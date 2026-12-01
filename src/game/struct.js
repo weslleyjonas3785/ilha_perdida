@@ -32,6 +32,8 @@ export const STYPES = {
   s_ramp: { name: 'Rampa', icon: '◢', kind: 'cell', mul: 1 },
   s_hatch: { name: 'Telhado com alçapão', icon: '🔳', kind: 'ceil', shape: 'sq', mul: 1, hatch: true, extra: { fiber: 1 } },
   s_troof: { name: 'Telhado triangular', icon: '🔻', kind: 'ceil', shape: 'tri', mul: 0.5 },
+  s_bars: { name: 'Grade de ferro', icon: '▦', kind: 'wall', h: 3, mul: 1, fixed: { iron: 6 }, metal: true },
+  s_gate: { name: 'Portão de ferro', icon: '🚧', kind: 'wall', h: 3, mul: 1, fixed: { iron: 10 }, metal: true },
 };
 export const isStruct = (t) => !!STYPES[t];
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]
@@ -45,7 +47,7 @@ export function costOf(type, tier) {
   if (tier === 0 && d.extra) for (const [k, n] of Object.entries(d.extra)) out[k] = (out[k] || 0) + n;
   return out;
 }
-export const maxHp = (type, tier) => Math.round(TIERS[STYPES[type].fixed ? 1 : tier].hp * (STYPES[type].mul && STYPES[type].mul < 1 ? 0.75 : 1));
+export const maxHp = (type, tier) => STYPES[type].metal ? TIERS[3].hp : Math.round(TIERS[STYPES[type].fixed ? 1 : tier].hp * (STYPES[type].mul && STYPES[type].mul < 1 ? 0.75 : 1));
 
 // bordas de uma peça de piso (quadrada: 4, triangular: 3): ponto médio, normal para fora, ângulo
 const A_SQ = [0, Math.PI / 2, Math.PI, -Math.PI / 2], A_TRI = [Math.PI, Math.PI / 3, -Math.PI / 3];
@@ -57,7 +59,11 @@ const inr = (shape) => (shape === 'tri' ? TRI_IN : 1.5);
 const L = (x, z, rot) => (lx, lz) => [x + lx * Math.cos(rot) + lz * Math.sin(rot), z - lx * Math.sin(rot) + lz * Math.cos(rot)];
 
 // ---------- colisores ----------
-export function structShapes(type, x, y, z, rot) {
+// partes que sobram de um painel 3×3 m com buracos (cortes de maçarico): colunas entre as bordas dos buracos, cada uma com as faixas de altura livres
+export function panelRects(holes) { const us = [-1.5, 1.5]; for (const h of holes || []) us.push(h[0], h[2]); us.sort((a, b) => a - b); const out = [];
+  for (let i = 0; i < us.length - 1; i++) { const a = us[i], b = us[i + 1]; if (b - a < 0.02) continue; const m = (a + b) / 2; const cut = (holes || []).filter((h) => m > h[0] && m < h[2]).map((h) => [h[1], h[3]]).sort((p, q) => p[0] - q[0]); let v = 0;
+    for (const [v0, v1] of cut) { if (v0 > v + 0.02) out.push([a, v, b, v0]); v = Math.max(v, v1); } if (v < 2.98) out.push([a, v, b, 3]); } return out; }
+export function structShapes(type, x, y, z, rot, data) {
   const W = L(x, z, rot); const box = (lx, lz, hx, hz, y0, y1, extra = {}) => { const [px, pz] = W(lx, lz); return { type: 'box', x: px, z: pz, hx, hz, rot, y0: y + y0, y1: y + y1, ...extra }; };
   const triSlices = (y0, y1) => { const out = [], N = 5, z0 = -TRI_IN, z1 = TRI_CR; for (let k = 0; k < N; k++) { const a = z0 + (z1 - z0) * k / N, b = z0 + (z1 - z0) * (k + 1) / N, m = (a + b) / 2; const hw = 1.5 * (TRI_CR - m) / (TRI_CR + TRI_IN); out.push(box(0, m, Math.max(0.08, hw), (b - a) / 2, y0, y1, { platform: true })); } return out; };
   switch (type) {
@@ -65,6 +71,7 @@ export function structShapes(type, x, y, z, rot) {
     case 's_tfound': return triSlices(-3, 0);
     case 's_wall': return [box(0, 0, 1.5, 0.15, 0, 3, { noClimb: true })];
     case 's_halfwall': return [box(0, 0, 1.5, 0.15, 0, 1.5)];
+    case 's_bars': case 's_gate': return panelRects(data && data.holes).map(([u0, v0, u1, v1]) => box((u0 + u1) / 2, 0, (u1 - u0) / 2, 0.08, v0, v1, { noClimb: true, metalPanel: true }));
     case 's_doorway': return [box(-1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(0, 0, 0.6, 0.15, 2.2, 3), box(0, 0, 0.6, 0.06, 0, 2.2, { leaf: true, noClimb: true })];
     case 's_roof': return [box(0, 0, 1.5, 1.5, -0.25, 0, { platform: true })];
     case 's_hatch': return [box(0, 1.05, 1.5, 0.45, -0.25, 0, { platform: true }), box(0, -1.05, 1.5, 0.45, -0.25, 0, { platform: true }), box(1.05, 0, 0.45, 0.6, -0.25, 0, { platform: true }), box(-1.05, 0, 0.45, 0.6, -0.25, 0, { platform: true }), box(0, 0, 0.6, 0.6, -0.2, 0, { leaf: true, platform: true })];
@@ -108,7 +115,19 @@ function floorTop(mb, tier, pts, y, c, hole) {
       if (seg.length < 2) continue; const a = seg[0], b = seg[seg.length - 1]; const m = (a + b) / 2; mb.box(M(along ? m : k, y + 0.006, along ? k : m), along ? b - a : 0.025, 0.012, along ? 0.025 : b - a, dk); } };
   if (tier === 0) { lines(true); } else if (tier === 1) lines(false); else { lines(true); lines(false); }
 }
-export function structMesh(type, tier) {
+// grade (barras redondas) ou portão (chapa com moldura e travessas) — os buracos cortados ficam vazios
+export function metalPanelMesh(type, holes) { const mb = new MeshBuilder(); const st = hex(0x5a6066), lt = hex(0x8a9098), dk = hex(0x3a3e44); const H = holes || [];
+  const inHole = (u, v) => H.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]);
+  const segs = (fixed, along, a0, a1, isU) => { const out = []; let s = null; for (let t = a0; t <= a1 + 1e-6; t += 0.05) { const free = !(isU ? inHole(fixed, t) : inHole(t, fixed)); if (free && s === null) s = t; if ((!free || t + 0.05 > a1 + 1e-6) && s !== null) { const e = free ? t : t - 0.05; if (e - s > 0.04) out.push([s, e]); s = null; } } return out; };
+  if (type === 's_bars') { for (let u = -1.42; u <= 1.43; u += 0.16) for (const [a, b] of segs(u, 'v', 0, 3, true)) { mb.setColor(st, 0.45); mb.cylinder(M(u, (a + b) / 2, 0), 0.022, 0.022, b - a, 6, st); }
+    for (const v of [0.08, 1.0, 2.0, 2.92]) for (const [a, b] of segs(v, 'u', -1.5, 1.5, false)) { mb.setColor(dk, 0.45); mb.box(M((a + b) / 2, v, 0), b - a, 0.06, 0.06, dk); } }
+  else { for (const [u0, v0, u1, v1] of panelRects(H)) { mb.setColor(st, 0.5); mb.box(M((u0 + u1) / 2, (v0 + v1) / 2, 0), u1 - u0, v1 - v0, 0.07, st); }
+    for (const sd of [-1, 1]) { for (const v of [0.1, 1.5, 2.9]) for (const [a, b] of segs(v, 'u', -1.5, 1.5, false)) { mb.setColor(lt, 0.45); mb.box(M((a + b) / 2, v, sd * 0.05), b - a, 0.1, 0.03, lt); }
+      for (const u of [-1.45, 0, 1.45]) for (const [a, b] of segs(u, 'v', 0, 3, true)) { mb.setColor(dk, 0.45); mb.box(M(u, (a + b) / 2, sd * 0.05), 0.1, b - a, 0.03, dk); } } }
+  // bordas do corte com rebarba escura
+  for (const h of H) { mb.setColor(hex(0x2a1c14), 0.6); for (const [x, y, w, hh] of [[(h[0] + h[2]) / 2, h[1], h[2] - h[0], 0.03], [(h[0] + h[2]) / 2, h[3], h[2] - h[0], 0.03], [h[0], (h[1] + h[3]) / 2, 0.03, h[3] - h[1]], [h[2], (h[1] + h[3]) / 2, 0.03, h[3] - h[1]]]) if (hh > 0.02 && w > 0.02) mb.box(M(x, y, 0), w, hh, 0.09, hex(0x2a1c14)); }
+  return mb.build(); }
+export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal) return metalPanelMesh(type, null);
   const mb = new MeshBuilder(); const c = hex(TIERS[tier].col); const S = (col) => mb.setColor(col, ROUGH[tier]); const dk = shade(c, 0.7);
   switch (type) {
     case 's_found': S(c); prism(mb, SQ_PTS, -0.32, 0, c); S(shade(c, 0.78)); prism(mb, [[-1.42, -1.42], [-1.42, 1.42], [1.42, 1.42], [1.42, -1.42]], -3, -0.32, shade(c, 0.78)); floorTop(mb, tier, SQ_PTS, 0, c); break;
@@ -142,6 +161,8 @@ export function hammerMesh() { const mb = new MeshBuilder(); const wd = hex(0x8a
 // ---------- sistema ----------
 export class StructSystem {
   constructor(game) { this.g = game; this.mode = null; this.ghost = null; this.rot = 0; this.meshes = {}; this.radial = null; this.target = null; this.grow = new Map(); }
+  meshFor(p) { const d = p.data || {}; if (STYPES[p.type] && STYPES[p.type].metal && d.holes && d.holes.length) { const k = p.type + JSON.stringify(d.holes); return this.meshes[k] || (this.meshes[k] = this.g.renderer.createMesh(metalPanelMesh(p.type, d.holes))); } return this.mesh(p.type, d.tier || 0); }
+  rebuildCols(p) { const g = this.g; for (const c of p.colliders || []) g.physics.remove(c); p.colliders = g.build._shapes(p.type, p.x, p.y, p.z, p.rot, p.data).map((s) => { s.piece = p; return g.physics.add(s); }); }
   mesh(type, tier) { const k = type + tier; return this.meshes[k] || (this.meshes[k] = this.g.renderer.createMesh(structMesh(type, tier))); }
   myId() { const g = this.g; return g.net ? g.net.pid() : 'me'; }
   flags() { return this.g.build.pieces.filter((p) => p.type === 'flag'); }
@@ -298,7 +319,7 @@ export class StructSystem {
   //  C4: galhos/madeira caem na hora em todo o raio (20 m); pedra perde 360 (2 C4); metal perde 370 (aguenta 2, cai na 3ª).
   //  Foguete, granada de fragmentação e do lança-granadas: dano bom na madeira, pouco na pedra e quase nada no metal.
   blast(p0, R, dmg, kind) { const g = this.g; let hit = false; const T = BLAST[kind] || null;
-    for (const p of [...this.structs()]) { const d = Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]); if (d > R + 1.5) continue; const D = p.data; const tier = STYPES[p.type].fixed ? 1 : (D.tier || 0); let dd;
+    for (const p of [...this.structs()]) { const d = Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]); if (d > R + 1.5) continue; const D = p.data; const tier = STYPES[p.type].metal ? 3 : STYPES[p.type].fixed ? 1 : (D.tier || 0); let dd;
       if (T) { const f = kind === 'c4' ? (d < 6 ? 1 : Math.max(0.4, 1 - (d - 6) / Math.max(1, R - 6) * 0.6)) : 1 - Math.min(1, d / (R + 1.5)) * 0.6; dd = T[tier] === Infinity ? Infinity : T[tier] * f; }
       else { const k = [1, 0.8, 0.45, 0.28][tier]; dd = dmg * 4 * k * (1 - Math.min(1, d / (R + 1.5)) * 0.6); }
       D.hp -= dd; hit = true; this.showHp(p);
@@ -314,7 +335,7 @@ export class StructSystem {
     const n = [Math.sin(p.rot) * -side, Math.cos(p.rot) * -side]; g.fx.burst([p.x + n[0] * 0.6, p.y + 1.1, p.z + n[1] * 0.6], 26, [0.35, 0.3, 0.26], 6, 1.2, 0.1); g.fx.burst([p.x, p.y + 1.2, p.z], 14, [1, 0.6, 0.25], 5, 0.4, 0.05); g.audio.play('ferro', { at: [p.x, p.y + 1, p.z], vol: 0.7 }); }
   // destroços quando a peça quebra: madeira = troncos que rolam (som de toras), pedra = blocos que caem (som de pedras),
   // metal = chapas retorcidas (som de ferro). Ficam ~12 s no chão e afundam.
-  debris(p) { const g = this.g, d = p.data || {}, st = STYPES[p.type]; if (!st) return; const tier = st.fixed ? 1 : (d.tier || 0); const kind = tier >= 3 ? 'metal' : tier === 2 ? 'stone' : 'wood';
+  debris(p) { const g = this.g, d = p.data || {}, st = STYPES[p.type]; if (!st) return; const tier = st.metal ? 3 : st.fixed ? 1 : (d.tier || 0); const kind = tier >= 3 ? 'metal' : tier === 2 ? 'stone' : 'wood';
     const L = this.deb || (this.deb = []); if (L.length > 160) L.splice(0, L.length - 160); const wall = st.kind === 'wall', h = st.h || 3, c = Math.cos(p.rot), sn = Math.sin(p.rot);
     const nx = sn, nz = c, ax = c, az = -sn; // normal da parede e direção ao longo dela
     const add = (o) => L.push({ t: 0, life: 11 + Math.random() * 4, spin: 0, roll: 0, rx: 0, rz: 0, ...o });
@@ -341,7 +362,7 @@ export class StructSystem {
     for (const o of L) { let m; if (o.kind === 'wood') { m = mat4.fromTRS(mat4.create(), [o.x, o.y, o.z], quat.fromEuler(0, o.yaw, 0), [1, 1, 1]); mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(o.roll, 0, 0), [1, 1, 1])); items.push({ mesh: o.tier === 0 ? D.stick : D.log, model: m, sphere: [o.x, o.y, o.z, 1.6] }); }
       else { m = mat4.fromTRS(mat4.create(), [o.x, o.y, o.z], quat.fromEuler(o.rx, o.yaw, o.rz), [o.sc, o.sc, o.sc]); items.push({ mesh: o.kind === 'stone' ? D.stone : D.plate, model: m, sphere: [o.x, o.y, o.z, 1] }); } } }
   // tiro em construção: aguenta muitos (madeira ~30 tiros de fuzil); pedra e metal quase não sentem
-  shot(p, dmg, at) { const g = this.g; if (!STYPES[p.type] || !p.data) return; const D = p.data, tier = STYPES[p.type].fixed ? 1 : (D.tier || 0); D.hp -= dmg * [0.35, 0.28, 0.08, 0.03][tier]; this.showHp(p);
+  shot(p, dmg, at) { const g = this.g; if (!STYPES[p.type] || !p.data) return; const D = p.data, tier = STYPES[p.type].metal ? 3 : STYPES[p.type].fixed ? 1 : (D.tier || 0); D.hp -= dmg * [0.35, 0.28, 0.08, 0.03][tier]; this.showHp(p);
     if (at) g.fx.burst(at, 5, tier >= 2 ? [0.6, 0.6, 0.6] : [0.6, 0.45, 0.3], 2.5, 0.35, 0.04);
     if (D.hp <= 0) { this._break(p); this.collapse(); } else { this._netT = (this._netT || 0); if (g.net && g.net.onBuild && performance.now() - this._netT > 300) { this._netT = performance.now(); g.net.onBuild('data', p); } } }
   _break(p) { const g = this.g; this.onRemoved(p); g.build.remove(p, false); g.fx.burst([p.x, p.y + 1, p.z], 30, [0.45, 0.4, 0.32], 4, 1.1, 0.12); this.debris(p); g.net && g.net.onBuild && g.net.onBuild('del', p); if (this.hpT && this.hpT.p === p) this.hpT = null; }
@@ -354,7 +375,7 @@ export class StructSystem {
     const p = H.p, D = p.data, tier = D.tier || 0, mx = maxHp(p.type, tier); const k = Math.max(0, D.hp) / mx; const h = STYPES[p.type].kind === 'wall' ? (STYPES[p.type].h || 3) + 0.4 : 1.4;
     const VP = g.renderer.viewProj, x = p.x, y = p.y + h, z = p.z; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
     if (cw <= 0.1) { el.style.display = 'none'; return; } const W = window.innerWidth, Hh = window.innerHeight; el.style.display = 'block'; el.style.left = (((cx / cw) * 0.5 + 0.5) * W) + 'px'; el.style.top = ((1 - ((cy / cw) * 0.5 + 0.5)) * Hh) + 'px'; el.style.opacity = Math.min(1, H.t / 0.6).toFixed(2);
-    el.querySelector('.nm').textContent = `${STYPES[p.type].name} (${TIERS[STYPES[p.type].fixed ? 1 : tier].short}) ${Math.max(0, Math.round(D.hp))}/${mx}`; const b = el.querySelector('i'); b.style.width = (k * 100).toFixed(1) + '%'; b.style.background = k > 0.6 ? '#4ad66a' : k > 0.3 ? '#e8c440' : '#e84a3a'; }
+    el.querySelector('.nm').textContent = `${STYPES[p.type].name} (${TIERS[STYPES[p.type].metal ? 3 : STYPES[p.type].fixed ? 1 : tier].short}) ${Math.max(0, Math.round(D.hp))}/${mx}`; const b = el.querySelector('i'); b.style.width = (k * 100).toFixed(1) + '%'; b.style.background = k > 0.6 ? '#4ad66a' : k > 0.3 ? '#e8c440' : '#e84a3a'; }
 
   // ---------- desenho ----------
   modelOf(p) { const t = this.grow.get(p); const base = mat4.fromTRS(mat4.create(), [p.x, p.y, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]); if (t === undefined) return base;
@@ -365,7 +386,7 @@ export class StructSystem {
     for (const p of B.pieces) {
       if (p.type === 'flag') continue; // Territoritek: desenhado pelo sistema de território
       if (!STYPES[p.type]) continue; const d = p.data || {}; const dist = Math.hypot(p.x - eye[0], p.z - eye[2]); if (dist > 400) continue;
-      let m = this.modelOf(p); const dmg = d.hp !== undefined ? d.hp / maxHp(p.type, d.tier || 0) : 1; if ((d.tier || 0) >= 3 && !STYPES[p.type].fixed && dmg < 0.97) { const k = 1 - dmg, sg = (p.id || 0) % 2 ? 1 : -1; m = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(sg * k * 0.22, sg * k * 0.12, k * 0.16), [1, 1 - k * 0.1, 1])); } /* metal amassado: vai retorcendo com o dano */ items.push({ mesh: this.mesh(p.type, d.tier || 0), model: m, sphere: [p.x, p.y + 1, p.z, 3], tint: dmg < 0.5 ? [0.75 + dmg * 0.5, 0.7 + dmg * 0.5, 0.65 + dmg * 0.5, 1] : undefined });
+      let m = this.modelOf(p); const dmg = d.hp !== undefined ? d.hp / maxHp(p.type, d.tier || 0) : 1; if ((d.tier || 0) >= 3 && !STYPES[p.type].fixed && dmg < 0.97) { const k = 1 - dmg, sg = (p.id || 0) % 2 ? 1 : -1; m = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(sg * k * 0.22, sg * k * 0.12, k * 0.16), [1, 1 - k * 0.1, 1])); } /* metal amassado: vai retorcendo com o dano */ items.push({ mesh: this.meshFor(p), model: m, sphere: [p.x, p.y + 1, p.z, 3], tint: dmg < 0.5 ? [0.75 + dmg * 0.5, 0.7 + dmg * 0.5, 0.65 + dmg * 0.5, 1] : undefined });
       if (p.type === 's_doorway' && d.blown) { for (const c of p.colliders || []) if (c.leaf && !c.ghost) c.ghost = true; // folha arrancada pela C4: caída e torta no chão
         const k = p._blowT ? Math.min(1, (performance.now() - p._blowT) / 650) : 1, f = k * k, sd = d.blown; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0.12 * sd * f, 0.1 * f, -sd * (0.15 + 0.4 * f)], quat.fromEuler(-sd * f * 1.36, 0.35 * f * sd, 0.2 * f), [1, 1, 1]));
         items.push({ mesh: this.leafM, model: lm, sphere: [p.x, p.y + 1, p.z, 3], tint: [0.45, 0.4, 0.36, 1] }); continue; }

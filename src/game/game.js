@@ -10,6 +10,8 @@ import { PowerSystem, PRINTS } from './power.js';
 import { Grapple } from './grapple.js';
 import { FishLife, flashlightMesh } from './fishlife.js';
 import { Survivors } from './survivors.js';
+import { Trains } from './trains.js';
+import { Torch, blowtorchMesh } from './torch.js';
 import { Storms } from './storms.js';
 import { GroundLoot } from './groundloot.js';
 import { Labs } from './labs.js';
@@ -111,7 +113,7 @@ export class Game {
     this.settings = Object.assign(defaults, saved); this.settings.v = 4;
     this.renderer = new Renderer(canvas); this.audio = new GameAudio(); { const A = this.audio, orig = A.play.bind(A); A.play = (name, o = {}) => { const res = orig(name, o); const R = NOISE_R[name]; const P0 = this.player; const quiet = P0 && (P0.crouch || P0.inCover || P0.hidden) && !LOUD.has(name); if (R && !quiet && !o.at && !o.noNoise && P0 && !P0.dead && this.state === 'playing') this.noise(this.player.pos, name === 'step' ? R * (o.vol ?? 1) : R, name === 'step' ? 'passo' : name); return res; }; } this.audio.listener = () => this.cam ? { eye: this.cam.eye, yaw: Math.atan2(this.cam.target[0] - this.cam.eye[0], this.cam.target[2] - this.cam.eye[2]) } : null; this.ui = new UI(this); this.input = new Input(canvas, this.ui); this.touchUI = new TouchControls(this); this.voice = new Voice(this);
     this.cam = new ThirdPersonCamera(); this.env = new Environment(this); this.fx = new FX(this);
-    this.guns = new Firearms(this); this.npcs = new NPCManager(this); this.fires = new FIRE.Campfires(this); this.convoys = new Convoys(this); this.survivors = new Survivors(this); this.helis = new Helis(this); this.territory = new Territory(this); this.markers = new Markers(this); this.rest = new Rest(this); this.furnace = new Furnaces(this); this.fishing = new Fishing(this); this.grenades = new Grenades(this); this.smoke = new SmokeSignals(this); this.admin = new Admin(this); this.blasts = new Blasts(this); this.struct = new STR.StructSystem(this); this.net = new Net(this); this.inv = new GridInventory(); this._bigPockets = typeof window !== 'undefined' && !!window.__TEST_BIG_POCKETS; this.quick = Array(8).fill(null); this.inv.onChange = () => { this.syncHand && this.equip && this.syncHand(); if (this.ui.open) this.ui.refresh(); }; this.inv.onAdd = (id) => { this._autoQuick(id); this._toBack && this._toBack(id); };
+    this.guns = new Firearms(this); this.npcs = new NPCManager(this); this.fires = new FIRE.Campfires(this); this.convoys = new Convoys(this); this.survivors = new Survivors(this); this.trains = new Trains(this); this.torch = new Torch(this); this.helis = new Helis(this); this.territory = new Territory(this); this.markers = new Markers(this); this.rest = new Rest(this); this.furnace = new Furnaces(this); this.fishing = new Fishing(this); this.grenades = new Grenades(this); this.smoke = new SmokeSignals(this); this.admin = new Admin(this); this.blasts = new Blasts(this); this.struct = new STR.StructSystem(this); this.net = new Net(this); this.inv = new GridInventory(); this._bigPockets = typeof window !== 'undefined' && !!window.__TEST_BIG_POCKETS; this.quick = Array(8).fill(null); this.inv.onChange = () => { this.syncHand && this.equip && this.syncHand(); if (this.ui.open) this.ui.refresh(); }; this.inv.onAdd = (id) => { this._autoQuick(id); this._toBack && this._toBack(id); };
     this.equip = this.freshEquip(); this._applyBack(); this.attach = {}; this.home = null; this.drops = []; this.logs = []; this.falling = []; this.projectiles = []; this.arrows = []; this.clouds = []; this.stats = { built: 0, kills: 0 };
     this.lastFire = [0, 0]; this.saveT = 60; this.grassCells = new Map(); this.menuT = 0; this.playTime = 0;
     this.input.wantLock = true;
@@ -140,7 +142,7 @@ export class Game {
     await loadModelOverride(this, 'assets/models/models.json').catch(() => null);
     this.creatureAssets = buildCreatureAssets(r);
     this.tools = {}; for (const t of ['axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear', 'torch', 'knife', 'scrapknife']) this.tools[t] = r.createMesh(P.toolMesh(t)); this.tools.jerrycan = r.createMesh(VEH.jerrycanMesh()); this.tools.jack = r.createMesh(VEH.jackMesh(0.12)); this.tools.blueprint = r.createMesh(STR.blueprintRollMesh()); this.tools.hammer = r.createMesh(STR.hammerMesh()); this._sheetMesh = r.createMesh(STR.blueprintSheetMesh()); for (const id of Object.keys(GREN)) this.tools[id] = r.createMesh(grenadeMesh(id));
-    for (const t of Object.keys(GUNS)) this.tools[t] = r.createMesh(gunMesh(t)); this.scopeMeshes = { scope4: r.createMesh(scopeMesh('scope4')), scope8: r.createMesh(scopeMesh('scope8')) }; this.tools.solarlamp = r.createMesh(P.solarLampMesh()); this.tools.flashlight = r.createMesh(flashlightMesh()); this.tools.fishing_rod = r.createMesh(rodMesh()); this.tools.geiger = r.createMesh(geigerMesh()); this.tools.c4 = r.createMesh(MXS.c4Mesh()); this.arrowMesh = r.createMesh(arrowMesh());
+    for (const t of Object.keys(GUNS)) this.tools[t] = r.createMesh(gunMesh(t)); this.scopeMeshes = { scope4: r.createMesh(scopeMesh('scope4')), scope8: r.createMesh(scopeMesh('scope8')) }; this.tools.solarlamp = r.createMesh(P.solarLampMesh()); this.tools.flashlight = r.createMesh(flashlightMesh()); this.tools.fishing_rod = r.createMesh(rodMesh()); this.tools.geiger = r.createMesh(geigerMesh()); this.tools.c4 = r.createMesh(MXS.c4Mesh()); this.tools.blowtorch = r.createMesh(blowtorchMesh()); this.arrowMesh = r.createMesh(arrowMesh());
     await step(0.55, 'Construindo cenário…');
     this._buildScenery();
     await step(0.8, 'Preparando sistemas…');
@@ -202,7 +204,7 @@ export class Game {
 
   // ---------- Estado do mundo ----------
   resetWorld() {
-    const w = this.world; if (this.vehicles) { if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.reset(); } if (this.survivors) this.survivors.reset(); this.jerryFuel = 0; this._xfer = null;
+    const w = this.world; if (this.vehicles) { if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.reset(); } if (this.survivors) this.survivors.reset(); if (this.trains) { this.trains.reset(); this.trains.T = 0; } if (this.torch) this.torch.reset(); this.jerryFuel = 0; this._xfer = null;
     for (const t of w.trees) { t.felled = false; t.hp = t.type === 'pine' ? 5 : 6; t.regrowAt = 0; t.collider.ghost = false; }
     for (const o of w.rocks) { o.mined = false; o.hp = o.rich || o.ore ? 10 : 6; o.regrowAt = 0; o.collider.ghost = false; }
     for (const b of w.bushes) { b.berries = true; b.regrowAt = 0; b.leafT = 0; }
@@ -254,7 +256,7 @@ export class Game {
     const w = this.world, P = this.player;
     const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368,
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
-      veh: this.vehicles.serialize(), surv: this.survivors ? this.survivors.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
+      veh: this.vehicles.serialize(), surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
       inv: this.inv.serialize(), quick: this.quick, equip: { ...this.equip, debugHand: undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
       world: this._worldState(),
       pieces: this.build.serialize(), drops: this.drops.map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
@@ -290,7 +292,7 @@ export class Game {
     { const E = this.freshEquip(), se = s.equip || {}; E.back = ITEMS[back0] ? back0 : null; E.suit = se.suit === 'ratsuit' ? 'ratsuit' : null; for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (se[k] !== undefined) E[k] = ITEMS[se[k]] ? se[k] : null; if (se.body && ITEMS[se.body] && ITEMS[se.body].slot) E[ITEMS[se.body].slot] = se.body; E.dur = se.dur || {}; if (!E.shoes && !se._shoesGiven) E.shoes = 'tenis'; if (E.shoes === 'rags_shoes' && !se._tenis) { E.shoes = 'tenis'; delete E.dur.shoes; } E._shoesGiven = true; E._tenis = true; this.equip = E; } this._noBack = true; this._applyBack(); this.inv.load(s.inv); this._noBack = false;
     if (s.equip?.hand && ITEMS[s.equip.hand]) { if (this.countAll(s.equip.hand) <= 0) this.inv.add(s.equip.hand, 1); this.equip.hand = s.equip.hand; }
     this.quick = Array(8).fill(null); if (Array.isArray(s.quick)) { if (s.quick.length === 8) s.quick.forEach((q, k) => { if (ITEMS[q] && quickClass(q) === slotClass(k)) this.quick[k] = q; }); else for (const q of s.quick) if (ITEMS[q]) this.bindQuick(q); } else for (const e of this.inv.slots) this._autoQuick(e.id);
-    this.syncHand(); if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.load(s.veh); if (this.survivors) { this.survivors.reset(); this.survivors.load(s.surv); } this.jerryFuel = s.jerryFuel || 0;
+    this.syncHand(); if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.load(s.veh); if (this.survivors) { this.survivors.reset(); this.survivors.load(s.surv); } if (this.trains) this.trains.load(s.trains); if (this.torch) this.torch.load(s.torch); this.jerryFuel = s.jerryFuel || 0;
     if (s.look) { this.look = { ...LOOK_DEFAULT, ...s.look }; this.applyLook(); }
     this.attach = {}; for (const [k, v] of Object.entries(s.attach || {})) { if (!GUNS[k]) continue; if (typeof v === 'string') { if (ITEMS[v]) this.attach[k] = { scope: v }; } else if (v && typeof v === 'object') { const o = {}; for (const sl of ['scope', 'mag', 'sil']) if (v[sl] === null) o[sl] = null; else if (v[sl] && ITEMS[v[sl]]) o[sl] = v[sl]; this.attach[k] = o; } }
     this.skills = new Set(s.skills || (s.v >= 2 ? [] : [])); if (!s.skills) this.skills.add('carpintaria'); this._initBooks(s.books);
@@ -352,7 +354,7 @@ export class Game {
     if (this.vehicles && this.vehicles.idle) this.vehicles.idle(dt);
     if (this.windGust > 0) this.windGust = Math.max(0, this.windGust - dt * 1.2); // deslocamento de ar da C4: árvores e folhas sacodem e acalmam
     if (!this.fishLife) this.fishLife = new FishLife(this); this.fishLife.update(dt);
-    if (!this.storms) this.storms = new Storms(this); this.storms.update(dt);
+    if (!this.storms) this.storms = new Storms(this); this.storms.update(dt); if (this.trains) this.trains.update(dt);
     if (!this.labs) this.labs = new Labs(this); this.labs.update(dt);
     if (this.bloodPools) for (const b of this.bloodPools) b.t += dt;
     const inp = this.input, ui = this.ui, P = this.player; this.menuMode = false; this.playTime += dt; this.stream.update(P.pos, 2);
@@ -371,12 +373,13 @@ export class Game {
     const pa = blocked ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
-    const gunUsed = this.guns.update(dt, act, blocked || this.build.mode);
+    const gunUsed = this.guns.update(dt, act, blocked || this.build.mode); if (this.torch) this.torch.update(dt, blocked || this.build.mode ? {} : act);
     if (!blocked) {
       if (act.slot && !(this.guns._rHold && this.guns._rT > 0.3)) this.hotbar(act.slot - 1); if (act.unequip) this.unequip('hand');
       if (this.build.mode) { if (act.cancel && !act.pause) this.build.cancel(); else this.build.update(dt, act); }
       else {
         if (gunUsed) P.setBlocking(false);
+        else if (this.equip.hand === 'blowtorch') { P.setBlocking(false); }
         else if (this.equip.hand === 'c4') { P.setBlocking(false); if (act.use) this.placeC4(); }
         else if (LOCKS[this.equip.hand] || this.equip.hand === 'fishing_rod') { P.setBlocking(false); } // tranca na mão: o sistema de território cuida do clique
         else if (this.equip.hand && ITEMS[this.equip.hand] && ITEMS[this.equip.hand].tool === 'grenade') { P.setBlocking(false); this.grenades.input(act, dt); }
@@ -813,6 +816,8 @@ export class Game {
     for (const c of this.physics.query(p[0], p[2], 3.5)) {
       if (c.tree && !c.tree.felled) { const s = score(c.x, c.z, 1.6 + c.r); if (s !== null && s < toolS) { toolS = s; tool = { o: c.tree, kind: 'tree' }; } }
       if (c.rock && !c.rock.mined) { const s = score(c.x, c.z, 1.5 + c.r, c.rock.y); if (s !== null && s < toolS) { toolS = s; tool = { o: c.rock, kind: 'rock' }; } }
+      if (c.cargo && !(this.torch && this.torch.isOpen(c.cargo))) consider(c.cargo, 'cargo', c.x, c.z, 2.4, c.cargo.y + 1);
+      if (c.crate && c.crate.cargo !== undefined && !(this.torch && this.world.cargos && this.torch.isOpen(this.world.cargos[c.crate.cargo]))) continue;
       if (c.crate && !c.crate.looted && this._facingLoot(c, f, fy)) consider(c.crate, 'crate', c.x, c.z, 2.0, c.crate.y);
       if (c.car && c.car.loot && !c.car.looted) consider(c.car, 'car', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.car && this.equip.hand === 'jerrycan' && !c.car.fuelTaken) consider(c.car, 'carfuel', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
@@ -857,6 +862,7 @@ export class Game {
         case 'corpse': if (o.npc) { const blade = this.equip.hand && ['knife', 'axe'].includes(ITEMS[this.equip.hand].tool); t = blade ? 'Picotar o corpo' : 'Revistar o corpo'; parts.push(`<span class="sub">${blade ? 'segure E: sobra a mochila, roupas, armas, carne e ossos' : 'pega a arma e a munição · com faca ou machado na mão dá para picotar'}</span>`); } else t = o.def.robot ? 'Desmontar androide' : 'Coletar carne'; break;
         case 'water': t = best.salt ? 'Beber água do mar (salgada!)' : 'Beber água contaminada'; if (!best.salt) parts.push(`<span class="sub">⚠ toda água natural é contaminada: pode dar infecção — ferva na fogueira</span>`, k('F', 'Encher garrafa', '(água suja)')); if (!best.salt && this.inv.contaminated()) t = this.inv.count('soap') > 0 ? `Lavar ${this.inv.contaminated()} item(ns) contaminado(s) (gasta 1 sabonete)` : t + ' · ☢ precisa de sabonete líquido para lavar a radiação'; break;
         case 'hdoor': t = o.open ? 'Fechar porta' : 'Abrir porta'; break;
+        case 'cargo': t = this.torch.promptFor(o) || 'Contêiner'; break;
         case 'housebed': t = 'Deitar na cama'; parts.push(`<span class="sub">${this.rest.canSleepNow() ? '😴 dormir até amanhecer' : 'dormir só depois das 20:00'}</span>`); break;
         case 'ladder': t = best.top ? 'Descer a escada' : 'Subir a escada'; parts.push('<span class="sub">W/S sobe e desce · Shift rápido (escorrega na descida) · Espaço solta</span>'); break;
         case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type], nm = VEH.vName(o), pct = Math.round(o.fuel / T.tank * 100);
@@ -925,6 +931,7 @@ export class Game {
         pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
       case 'piece': this._usePiece(o); break;
       case 'hdoor': this.toggleHouseDoor(o); break;
+      case 'cargo': this.torch.interact(o); break;
       case 'housebed': this.rest.lie(o); break;
       case 'trunk': this.openTrunk(o); break;
       case 'ladder': if (P.anim.busy) return; if (t.top) P.setPosition(o.x, o.y1 - 1.3, o.z); P.grabLadder(o); break;
@@ -1343,7 +1350,7 @@ export class Game {
   _boom(a, p) { const q = [p[0], p[1] + 0.1, p[2]];
     if (a.boom === 'rocket') this.explode(q, null, { r: 5.5, dmg: 170, playerDmg: 85, pr: 5, kind: 'rocket', cause: 'foguete', vis: 'frag', crater: [3.5, 0.7], flash: 1 });
     else if (a.btype === 'gren_gas') { this.audio.play('steam', { at: q }); this.fx.burst(q, 18, [0.4, 0.7, 0.2], 3, 0.8, 0.2, -0.5); this.clouds.push({ p: q, r: 5, t: 12, max: 12, kind: 'gas', emit: 0 }); }
-    else if (a.btype === 'gren_smoke') { this.audio.play('steam', { at: q }); this.fx.burst(q, 18, [0.7, 0.7, 0.72], 3, 0.8, 0.2, -0.5); this.clouds.push({ p: q, r: 6.5, t: 20, max: 20, kind: 'smoke', emit: 0 }); }
+    else if (a.btype === 'gren_smoke') { this.audio.play('steam', { at: q }); this.fx.burst(q, 18, [0.7, 0.7, 0.72], 3, 0.8, 0.2, -0.5); this.clouds.push({ p: q, r: 9, t: 25, max: 25, kind: 'smoke', emit: 0, noFx: true }); if (this.blasts) this.blasts.smokeCloud([q[0], this.world.height(q[0], q[2]), q[2]], { dur: 25, R: 11 }); }
     else this.explode(q, null, { r: 6, dmg: 230, playerDmg: 60, pr: 5.5, kind: 'grenade', cause: 'granada', vis: 'frag', crater: [3, 0.5], flash: 1, glNade: true }); } // granada do lança-granadas: forte o bastante para derrubar um robô comum com 1–2 tiros
   _updateClouds(dt) { const P = this.player; this.clouds = (this.clouds || []).filter((c) => (c.t -= dt) > 0);
     for (const c of this.clouds) { const f = Math.min(1, c.t / 3); c.emit -= dt; if (c.emit <= 0 && !c.noFx) { c.emit = 0.06; for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * c.r * 0.9; const col = c.kind === 'gas' ? [0.42 + Math.random() * 0.1, 0.68, 0.22] : [0.66, 0.66, 0.68];
@@ -1473,7 +1480,7 @@ export class Game {
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
     for (const c of this.caveMeshes) items.push({ mesh: c.mesh, sphere: [c.c.x, c.c.y + 3, c.c.z, c.c.R + 8], doubleSided: true });
-    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.labs) this.labs.render(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
+    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];
@@ -1559,6 +1566,8 @@ export class Game {
     for (const p of this.build.pieces) if (p.type === 'campfire' && p.lit) { const d = Math.hypot(p.x - eye[0], p.z - eye[2]); if (d < 120) { lights.push({ pos: [p.x, p.y + 0.8, p.z], range: 14, col: [3.2 * (0.85 + 0.15 * Math.sin(t * 13 + p.x)), 1.5, 0.45], d }); if (d < 70) this.fx.fire([p.x, p.y, p.z], 1); } }
     if (!this.menuMode && this.lampOn && !P.sleeping) { const hp = P.handWorldPos(); const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; lights.push({ pos: [hp[0] + f[0] * 2.5, hp[1] + 0.2, hp[2] + f[1] * 2.5], range: 22, col: [3.2, 3.1, 2.8], d: 0 }); lights.push({ pos: [hp[0] + f[0] * 9, hp[1], hp[2] + f[1] * 9], range: 14, col: [2.0, 2.0, 1.8], d: 0 }); }
     if (!this.menuMode && this.equip.hand === 'solarlamp' && !P.sleeping) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 14, col: [2.2, 2.5, 2.9], d: 0 }); }
+    if (this.torch && this.torch.light()) lights.push(this.torch.light());
+    if (this._trainLights) { for (const l of this._trainLights) lights.push(l); this._trainLights = null; }
     if (this._mechaLights) { for (const l of this._mechaLights) lights.push(l); this._mechaLights = null; }
     if (!this.menuMode && this.equip.hand === 'torch' && !P.swimming) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 12, col: [2.6 * (0.9 + 0.1 * Math.sin(t * 17)), 1.3, 0.4], d: 0 }); if (!P.sleeping) this.fx.fire([hp[0], hp[1] - 0.05, hp[2]], 0.45); }
     if (!this.menuMode) for (const c of this.caveMeshes) { const d = Math.hypot(c.c.x - eye[0], c.c.z - eye[2]); if (d < 40) lights.push({ pos: [c.c.x, c.c.y + 2, c.c.z], range: 13, col: [0.25, 0.6, 0.9], d: d + 5 }); }

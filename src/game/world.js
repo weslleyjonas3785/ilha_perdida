@@ -28,6 +28,7 @@ const CITY_NAMES = ['Porto Cinza']; // a cidade inicial; as demais têm região 
 const VILLAGE_NAMES = ['Pedra Alta', 'do Moinho', 'Três Pinheiros', 'Boa Vista', 'das Flores', 'Rio Seco', 'São Bento', 'Lagoa Azul', 'Campo Verde', 'Serra Baixa'];
 const IND_NAMES = ['Siderúrgica Norte', 'Fábrica Têxtil', 'Refinaria Leste', 'Complexo Químico'];
 const MIL_NAMES = ['Base militar Alfa', 'Base militar Bravo', 'Base militar Charlie', 'Base militar Delta'];
+const PORT_NAMES = ['Porto do Atlântico', 'Porto das Docas', 'Porto Sul'];
 const LAB_NAMES = ['Laboratório Ômega', 'Laboratório Gênesis', 'Laboratório Fênix', 'Laboratório Aurora'];
 export const TOXIC = { x: 1083, z: 1790, r: 640, city: 250 }; // a maior cidade, tomada pela névoa tóxica
 
@@ -231,6 +232,11 @@ export class World {
     // laboratórios (onde ficam as roupas R.A.T): um perto da zona tóxica, fora da névoa
     { const a = 2.4; place('lab', LAB_NAMES[0], 45, 300, TOXIC.x + Math.cos(a) * (TOXIC.r + 380), TOXIC.z + Math.sin(a) * (TOXIC.r + 380), 12); }
     for (let k = 1; k < LAB_NAMES.length; k++) place('lab', LAB_NAMES[k], 45, 500);
+    // portos: áreas grandes na costa (contêineres empilhados, fábricas, guindastes, píer e um navio cargueiro enorme atracado)
+    { const coastP = (x, z, rad) => { for (let q = 0; q < 16; q++) { const a = q * 0.3927; if (this.baseHeight(x + Math.cos(a) * (rad + 120), z + Math.sin(a) * (rad + 120)) < -1) return true; } return false; };
+      for (const nm of PORT_NAMES) { const n0 = out.length; place('port', nm, 95, 900, undefined, undefined, 0, { pred: coastP, minLand: 15 }); if (out.length === n0) continue; const st = out[out.length - 1];
+        let best = null; for (let q = 0; q < 48; q++) { const a = q / 48 * 6.2832; for (let d = st.r; d < st.r + 300; d += 6) if (this.baseHeight(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d) < -3) { if (!best || d < best[1]) best = [a, d]; break; } }
+        if (!best) { out.pop(); continue; } st.rot = best[0]; st.seaD = best[1]; } }
     // sítios menores: um de cada perto da cidade inicial, o resto espalhado
     const c0 = out[0]; const near = (a, d) => [c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d]; const ia = Math.atan2(-c0.z, -c0.x);
     { const [x, z] = near(ia + 0.9, 520); place('village', 'Vilarejo ' + VILLAGE_NAMES[0], 50, 300, x, z, 10); }
@@ -284,17 +290,18 @@ export class World {
       if (st.kind === 'village') { const cr = Math.cos(st.rot), sr = Math.sin(st.rot), Wv = (lx) => [st.x + lx * cr, st.z - lx * sr]; return [1, -1].map((s) => ({ gate: Wv(s * VL), stub: Wv(s * (VL + 26)) })); }
       if (st.kind === 'military' || st.kind === 'lab') { const cr = Math.cos(st.rot), sr = Math.sin(st.rot), P = (lx, lz) => [st.x + lx * cr - lz * sr, st.z + lx * sr + lz * cr]; const R = st.kind === 'military' ? st.r - 4 : st.r - 6, ga = st.kind === 'military' ? 0.5 / 56 * 6.2832 : 6.5 / 24 * 6.2832;
         return [{ gate: P(Math.cos(ga) * R, Math.sin(ga) * R), stub: P(Math.cos(ga) * (R + 32), Math.sin(ga) * (R + 32)) }]; }
-      return [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = k * 0.785; return { gate: [st.x + Math.cos(a) * (st.r - 8), st.z + Math.sin(a) * (st.r - 8)], stub: [st.x + Math.cos(a) * (st.r + 26), st.z + Math.sin(a) * (st.r + 26)] }; }); };
+      const gl = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = k * 0.785; return { gate: [st.x + Math.cos(a) * (st.r - 8), st.z + Math.sin(a) * (st.r - 8)], stub: [st.x + Math.cos(a) * (st.r + 26), st.z + Math.sin(a) * (st.r + 26)], a }; });
+      if (st.kind === 'port') { const f = gl.filter((g) => Math.cos(g.a - st.rot) < 0.2 && this.baseHeight(g.stub[0], g.stub[1], true) > 2); if (f.length) return f; } return gl; };
     // ruas de terra dos vilarejos
     for (const st of S) if (st.kind === 'village') { const [g1, g2] = gatesOf(st); st.street = addRoad({ pts: resample([g2.gate, g1.gate]), w: 6, surf: 'dirt', kind: 'vstreet', site: st.id, flatY: st.y }).id; }
-    const rank = { city: 0, industry: 1, military: 1, lab: 2, village: 3 };
+    const rank = { city: 0, port: 1, industry: 1, military: 1, lab: 2, village: 3 };
     const order = S.filter((st) => !(st.kind === 'military' && st.toxic)).map((st) => ({ st, d: Math.min(...gatesOf(st).map((g) => nearNet(g.stub[0], g.stub[1]).d)) })).sort((a, b) => rank[a.st.kind] - rank[b.st.kind] || a.d - b.d);
     for (const { st } of order) {
       const gs = gatesOf(st).map((g) => ({ ...g, nd: nearNet(g.stub[0], g.stub[1]).d })).sort((a, b) => a.nd - b.nd); const g = gs[0];
       const p = search(cellOf(g.stub[0], g.stub[1]), (k) => net[k] === 1, st.id, null); if (!p) continue;
       const last = p[p.length - 1]; const J = nearNet(last[0], last[1]);
       let mid = rdp([g.stub, ...p.slice(1, -1), [J.x, J.z]], 22); mid = chaikin(mid, 2);
-      const asph = st.kind === 'city' || st.kind === 'industry' || st.kind === 'military';
+      const asph = st.kind === 'city' || st.kind === 'industry' || st.kind === 'military' || st.kind === 'port';
       const rd = addRoad({ pts: resample([g.gate, ...mid]), w: asph ? 7 : 4.5, surf: asph ? 'asph' : 'dirt', kind: 'branch', site: st.id, startY: st.kind === 'city' || st.kind === 'village' ? st.y : undefined, joinRoad: J.road, joinS: J.s, cityGate: st.kind === 'city' });
       if (st.kind === 'city') { st.gate = { arm: g.arm, local: g.local, road: rd.id }; }
       markNet(rd, 0); if (st.kind === 'village') markNet(roads[st.street]); }
@@ -302,17 +309,40 @@ export class World {
     for (const st of S) { if (st.kind !== 'city' || !st.gate) continue; const gs = gatesOf(st).filter((g) => !(g.arm[0] === st.gate.arm[0] && g.arm[1] === st.gate.arm[1]));
       for (const g of gs) { const p = search(cellOf(g.stub[0], g.stub[1]), (k) => net[k] === 1 && !(SC[k] && SC[k] - 1 === st.id), st.id, null); if (!p || p.length < 3) continue; const last = p[p.length - 1]; const J = nearNet(last[0], last[1]); if (!J || Math.hypot(J.x - g.stub[0], J.z - g.stub[1]) < 120) continue;
         let mid = rdp([g.stub, ...p.slice(1, -1), [J.x, J.z]], 22); mid = chaikin(mid, 2); const rd = addRoad({ pts: resample([g.gate, ...mid]), w: 7, surf: 'asph', kind: 'branch', site: st.id, startY: st.y, joinRoad: J.road, joinS: J.s, cityGate: true }); (st.exits || (st.exits = [])).push({ arm: g.arm, local: g.local, road: rd.id }); markNet(rd, 0); } }
+    // 2b) ferrovias: uma linha em anel passando por estações ao lado das cidades (o trem roda sempre nela) e uma linha dos portos
+    { this.rails = []; const cities = S.filter((c) => c.kind === 'city' && !c.toxic && c.half); const cx0 = cities.reduce((a, c) => a + c.x, 0) / cities.length, cz0 = cities.reduce((a, c) => a + c.z, 0) / cities.length;
+      // estação: plataforma reta de 80 m do lado de fora da cidade (lado virado para o centro da ilha), longe da avenida do meio
+      const station = (c) => { const [lx, lz] = this.cityL(c, cx0, cz0); const ax = Math.abs(lx) > Math.abs(lz); const sg = ax ? Math.sign(lx) : Math.sign(lz); const off = c.half + 46, tan = c.half * 0.42;
+        const ctr = ax ? this.cityW(c, sg * off, tan) : this.cityW(c, tan, sg * off); const tp = ax ? this.cityW(c, sg * off, tan + 1) : this.cityW(c, tan + 1, sg * off); const t = [tp[0] - ctr[0], tp[1] - ctr[1]];
+        return { site: c.id, name: 'Estação ' + c.name, x: ctr[0], z: ctr[1], t, y: c.y, side: ax ? [sg, 0] : [0, sg] }; };
+      const ok = (P) => P.every(([x, z]) => this.baseHeight(x, z, true) > 1.2);
+      const link = (a, b, own) => { const gk = cellOf(b[0], b[1]); const gi = gk[1] * GN + gk[0]; const p = search(cellOf(a[0], a[1]), (q) => q === gi, own ?? -1, b); if (!p) return null; let mid = rdp([a, ...p.slice(1, -1), b], 30); mid = chaikin(mid, 3); return mid; };
+      const build = (stations, loop, name) => { const pts = []; const marks = []; const n = stations.length; let acc = 0; const push = (q) => { if (pts.length) acc += Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]); pts.push(q); };
+        for (let i = 0; i < n; i++) { const A = stations[i]; const prev = stations[(i - 1 + n) % n], next = stations[(i + 1) % n];
+          let tx = A.t[0], tz = A.t[1]; if (loop || i > 0) { const dp = (A.x - prev.x) * tx + (A.z - prev.z) * tz; if (dp < 0) { tx = -tx; tz = -tz; } } else { const dn = (next.x - A.x) * tx + (next.z - A.z) * tz; if (dn < 0) { tx = -tx; tz = -tz; } }
+          const a = [A.x - tx * 45, A.z - tz * 45], b = [A.x + tx * 45, A.z + tz * 45]; A.dir = [tx, tz];
+          if (pts.length) { const last = pts[pts.length - 1]; const lead = [a[0] - tx * 40, a[1] - tz * 40]; const mid = link(last, lead); if (!mid) return null; for (const q of mid.slice(1)) push(q); }
+          push(a); marks.push({ ...A, s0: acc }); push([A.x, A.z]); marks[marks.length - 1].s = acc; push(b); marks[marks.length - 1].s1 = acc; push([b[0] + tx * 40, b[1] + tz * 40]); if (!loop && i === n - 1) break; }
+        if (loop) { const first = stations[0]; const lead = [first.x - first.dir[0] * 85, first.z - first.dir[1] * 85]; const mid = link(pts[pts.length - 1], lead); if (!mid) return null; for (const q of mid.slice(1)) push(q); push([first.x - first.dir[0] * 45, first.z - first.dir[1] * 45]); }
+        const rd = addRoad({ pts: resample(pts, 24), w: 4.4, surf: 'track', kind: 'rail', loop, name }); rd.stations = marks; this.rails.push(rd); return rd; };
+      // anel: cidades em ordem de ângulo em volta do centro
+      const ring = cities.map((c) => ({ c, a: Math.atan2(c.z - cz0, c.x - cx0) })).sort((p, q) => p.a - q.a).map((o) => station(o.c));
+      if (ring.length >= 3) build(ring, true, 'Linha Circular');
+      // linha dos portos: porto → cidade mais perto → porto (o trem vai e volta)
+      const ports = S.filter((st) => st.kind === 'port'); if (ports.length >= 2) { const ps = ports.map((st) => { const back = st.rot + Math.PI; const x = st.x + Math.cos(back) * (st.r * 0.35) - Math.sin(back) * 30, z = st.z + Math.sin(back) * (st.r * 0.35) + Math.cos(back) * 30; return { site: st.id, name: 'Estação ' + st.name, x, z, t: [-Math.sin(back), Math.cos(back)], y: st.y, port: true }; });
+        const seq = [ps[0]]; for (let k = 1; k < ps.length; k++) seq.push(ps[k]); build(seq, false, 'Linha dos Portos'); } }
     // 3) perfil de altura suavizado de cada estrada (emendas presas à rua da cidade e à estrada de destino)
     for (const rd of roads) {
       const P = rd.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = cum[cum.length - 1];
       const n = Math.max(2, Math.ceil(L / 10) + 1), dsp = L / (n - 1); const at = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
       let pr = new Float32Array(n); for (let k = 0; k < n; k++) { const [x, z] = at(k * dsp); pr[k] = rd.flatY ?? Math.max(1.5, this.baseHeight(x, z, true)); }
-      if (rd.flatY === undefined) for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
+      if (rd.kind === 'rail') { for (let it = 0; it < 30; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; } for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp; const d = Math.max(sm.s0 - sk, sk - sm.s1, 0); if (d < 60) pr[k] = lerp(sm.y, pr[k], smoothstep(0, 60, d)); } }
+      else if (rd.flatY === undefined) for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
       if (rd.startY !== undefined) for (let k = 0; k < n; k++) { const s = k * dsp; if (s > 70) break; pr[k] = lerp(rd.startY, pr[k], smoothstep(rd.cityGate ? 55 : 8, 70, s)); }
       if (rd.joinRoad !== undefined) { const hy = roads[rd.joinRoad].profAt(rd.joinS); for (let k = n - 1; k >= 0; k--) { const s = L - k * dsp; if (s > 60) break; pr[k] = lerp(hy, pr[k], smoothstep(0, 60, s)); } }
       rd.cum = cum; rd.L = L; rd.prof = pr; rd.dsp = dsp; rd.at = at; rd.profAt = (s) => { const f = clamp(s / dsp, 0, n - 1.001), i = Math.floor(f); return pr[i] + (pr[i + 1] - pr[i]) * (f - i); };
       for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], Ls = cum[i + 1] - cum[i]; const m = Math.max(2, Math.ceil(Ls / 12) + 1); const q = new Float32Array(m); for (let k = 0; k < m; k++) q[k] = rd.profAt(cum[i] + Ls * k / (m - 1));
-        segs.push([a[0], a[1], b[0], b[1], rd.w, q, 'road', rd.surf, rd.id]); } }
+        segs.push([a[0], a[1], b[0], b[1], rd.w, q, rd.kind === 'rail' ? 'rail' : 'road', rd.surf, rd.id]); } }
     // ruas das cidades: grade de N×N quadras (chão plano)
     for (const c of S) if (c.kind === 'city') { const h = c.half; for (let i = 0; i <= c.N; i++) { const q = -h + i * PITCH; const flat = new Float32Array([c.y, c.y]);
       const [ax, az] = this.cityW(c, q, -h), [bx, bz] = this.cityW(c, q, h), [cx, cz] = this.cityW(c, -h, q), [dx, dz] = this.cityW(c, h, q); segs.push([ax, az, bx, bz, 7, flat, 'street', 'asph'], [cx, cz, dx, dz, 7, flat, 'street', 'asph']); } }
@@ -320,7 +350,7 @@ export class World {
     this.roadSegs = segs;
   }
   // estrada fora da cidade: a faixa de asfalto/terra é desenhada 10 cm acima do terreno — o chão físico sobe junto (o pé não entra no asfalto)
-  roadLift(x, z) { for (const s of this._fcell(x, z).roads) if (s[6] === 'road' && segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2) return 0.1; return 0; }
+  roadLift(x, z) { for (const s of this._fcell(x, z).roads) if ((s[6] === 'road' || s[6] === 'rail') && segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2) return 0.1; return 0; }
   onRoad(x, z, pad = 0.5) { for (const s of this._fcell(x, z).roads) if (segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2 + pad) return true; return false; }
   siteAt(x, z, pad = 0) { for (const st of this._fcell(x, z).sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; if (Math.abs(dx * st.cr - dz * st.sr) < st.half + HC + 3 + pad && Math.abs(dx * st.sr + dz * st.cr) < st.half + HC + 3 + pad) return st; } else if (Math.hypot(x - st.x, z - st.z) < st.r + pad) return st; } return null; }
   // referencial da cidade (mesma convenção de giro dos prédios): local → mundo e mundo → local
@@ -348,7 +378,7 @@ export class World {
       const d = Math.hypot(x - st.x, z - st.z); if (st.kind === 'village') { c = mixc(c, P.lawn, smoothstep(st.r + 8, st.r - 10, d) * 0.7); continue; }
       const col = st.kind === 'industry' ? P.ind : P.mil; c = mixc(c, col, smoothstep(st.r + 8, st.r - 10, d) * (0.6 + 0.2 * n.noise(x * 0.2, z * 0.2))); }
     for (const s of F.roads) { const w = s[4]; const [d] = segDist(x, z, s[0], s[1], s[2], s[3]); if (s[6] === 'street') { if (d < 5.8) c = mixc(c, d < 3.7 ? P.asph : P.walk, 0.95); continue; }
-      if (d < w + 2) c = mixc(c, s[7] === 'dirt' ? P.gravel : P.asph, (1 - smoothstep(w * 0.5 - 0.5, w * 0.5 + 1.5, d)) * (0.8 + 0.2 * n.noise(x * 0.4, z * 0.4))); }
+      if (d < w + 2) c = mixc(c, s[7] === 'dirt' || s[7] === 'track' ? P.gravel : P.asph, (1 - smoothstep(w * 0.5 - 0.5, w * 0.5 + 1.5, d)) * (0.8 + 0.2 * n.noise(x * 0.4, z * 0.4))); }
     for (const cv of F.caves) { const d = Math.hypot(x - cv.x, z - cv.z); c = mixc(c, P.cave, smoothstep(cv.R + 3, cv.R - 2, d)); }
     return c;
   }
@@ -505,6 +535,11 @@ export class World {
         const rot = Math.atan2(-pp[0] * side, -pp[1] * side); props.push({ kind: 'gasstation', x, z, y, rot, seed: Math.floor(r() * 1e6) }); const cr = Math.cos(rot), sr = Math.sin(rot);
         for (const [lx, lz] of [[-2, 1.45 + 1.2], [2, 1.45 + 1.2]]) this.pumps.push({ x: x + lx * cr + lz * sr, z: z - lx * sr + lz * cr, y });
         const sx = x + 3.2 * cr + (-3.4) * sr, sz = z - 3.2 * sr + (-3.4) * cr; this.crateSpots.push({ x: sx, z: sz, y: 0, rot, site: 'gasshop' }); } if (this.pads && this.tiles) this.tiles.clear(); this._lt = null; }
+    // estações de trem: plataforma ao lado do trilho, do lado da cidade; contêineres de maçarico ganham caixas por dentro
+    for (const rd of this.rails || []) for (const sm of rd.stations || []) { const site = this.sites[sm.site]; const dir = sm.dir || [0, 1]; let n = [-dir[1], dir[0]]; if ((site.x - sm.x) * n[0] + (site.z - sm.z) * n[1] < 0) n = [-n[0], -n[1]];
+      const cx = sm.x + n[0] * 4.7, cz = sm.z + n[1] * 4.7, rot = Math.atan2(dir[0], dir[1]); const xl = [Math.cos(rot), -Math.sin(rot)]; const rr = rot + (xl[0] * n[0] + xl[1] * n[1] > 0 ? 0 : Math.PI);
+      props.push({ kind: 'station', x: cx, z: cz, y: sm.y, rot: rr, name: sm.name }); sm.px = cx; sm.pz = cz; const c2 = Math.cos(rr), s2 = Math.sin(rr); this.crateSpots.push({ x: cx + 1.6 * c2 + 15.6 * s2, z: cz - 1.6 * s2 + 15.6 * c2, y: sm.y + 0.6, yFix: true, rot: rr, site: 'shop' }); }
+    for (const p of props) if (p.kind === 'cargo') { p.cid = (this.cargos || (this.cargos = [])).length; this.cargos.push(p); if (p.torch) this.crateSpots.push({ x: p.x, z: p.z, y: p.y + 0.12, yFix: true, rot: p.rot, site: 'cargo', cargo: p.cid, siteId: p.siteId }); }
     // faixas das estradas (malha que acompanha o terreno) em pedaços de ~40 m; guard-rail onde a estrada passa sobre a água
     for (const rd of this.roads) { const s0 = rd.cityGate ? HC + 0.2 : 0; let s1 = rd.L; if (rd.joinRoad !== undefined) s1 -= this.roads[rd.joinRoad].w / 2 + 0.3; if (s1 - s0 < 4) continue;
       const n = Math.max(1, Math.round((s1 - s0) / 40)), step = (s1 - s0) / n; const site = rd.kind === 'vstreet' ? this.sites[rd.site] : null;
@@ -596,7 +631,7 @@ export class World {
     const blocks = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const cx = Lq(i) + P / 2, cz = Lq(j) + P / 2; const [wx, wz] = W(cx, cz); if (inMil(wx, wz, 26)) continue; blocks.push({ i, j, cx, cz, d: Math.hypot(cx, cz) + (i * 7 + j * 3) % 5 * 0.01 }); }
     blocks.sort((a, b) => a.d - b.d);
     const spec = tox ? ['hospital', 'pharmapt', 'labs', 'church', 'shopgarage', 'labs', 'pharmapt', 'labs', 'shopgarage', 'hospital'] : N >= 3 ? ['hospital', 'church', 'shopgarage', 'park', 'pharmapt'] : ['church', 'shopgarage'];
-    if (!tox && N >= 4) spec.push('apartments', 'shopgarage'); if (!tox && N >= 5) spec.push('apartments', 'pharmapt');
+    if (!tox && N >= 4) spec.push('apartments', 'shopgarage'); if (!tox && N >= 5) spec.push('busstation', 'apartments', 'pharmapt');
     const fences = new Set(); const D = P / 2 - HC;
     const halves = (bk) => { const zs = (bk.i + bk.j) % 2 === 0; return [-1, 1].map((s) => (zs ? { fx: bk.cx, fz: bk.cz + s * D, dir: [0, s], lat: [1, 0] } : { fx: bk.cx + s * D, fz: bk.cz, dir: [s, 0], lat: [0, 1] })); };
     const place = (hl, style, w, d, floors, extra = {}) => { const phi = hl.dir[1] > 0.5 ? 0 : hl.dir[1] < -0.5 ? Math.PI : hl.dir[0] > 0 ? Math.PI / 2 : -Math.PI / 2; const b = (extra.set ?? 3) + d / 2;
@@ -614,6 +649,10 @@ export class World {
         for (const s of [-1, 1]) { const tx = gx + gf[0] * 7.2 + gl[0] * s * 7.0, tz = gz + gf[1] * 7.2 + gl[1] * s * 7.0; pushP({ kind: 'tires', x: tx, z: tz, rot: r() * 6, seed: Math.floor(r() * 1e6) }); }
         this.crateSpots.push({ x: gx + gf[0] * 6.6 - gl[0] * 7.5, z: gz + gf[1] * 6.6 - gl[1] * 7.5, y: 0, rot: C.rot + gphi, site: 'garage', siteId: sid }); return; }
       if (kind === 'pharmapt') { place(hs[0], 'pharmacy', 9, 9, 1, { set: 3 }); place(hs[1], 'apartment', 15, 11, tox ? 3 + Math.floor(r() * 2) : 3, { set: 2.5 }); tree(bk.cx + hs[0].lat[0] * 11, bk.cz + hs[0].lat[1] * 11); return; }
+      if (kind === 'busstation') { const hl = hs[0]; const phi = hl.dir[1] > 0.5 ? 0 : hl.dir[1] < -0.5 ? Math.PI : hl.dir[0] > 0 ? Math.PI / 2 : -Math.PI / 2; const rot = C.rot + phi + Math.PI / 2; const [x, z] = W(bk.cx, bk.cz); pushP({ kind: 'busstation', x, z, rot });
+        const c2 = Math.cos(rot), s2 = Math.sin(rot); const L2W = (lx, lz) => [x + lx * c2 + lz * s2, z - lx * s2 + lz * c2];
+        for (const [lx, lz] of [[2, -5], [4, 5], [-3, 5]]) { if (r() < 0.25) continue; const [bx, bz] = L2W(lx, lz); pushP({ kind: 'bus', x: bx, z: bz, rot: rot + Math.PI / 2 + (r() - 0.5) * 0.25, seed: Math.floor(r() * 1e6) }); }
+        for (const lz of [-3, 3]) { const [cx2, cz2] = L2W(-10, lz); this.crateSpots.push({ x: cx2, z: cz2, y: 0, rot, site: 'shop', siteId: sid }); } { const [cx2, cz2] = L2W(6, 10.5); this.crateSpots.push({ x: cx2, z: cz2, y: 0, rot, site: 'busstation', siteId: sid }); } return; }
       if (kind === 'labs') { for (const hl of hs) place(hl, 'lab', 16, 12, 2, { set: 2.5 }); return; }
       if (kind === 'apartments') { for (const hl of hs) place(hl, 'apartment', 14 + Math.floor(r() * 3), 11, tox ? 3 + Math.floor(r() * 3) : 2 + Math.floor(r() * 2), { set: 2.5 }); return; }
       for (const hl of hs) { if (tox && r() < 0.05) { for (let k = 0; k < 3; k++) { const [x, z] = W(hl.fx - hl.dir[0] * (4 + r() * 10) + hl.lat[0] * (r() - 0.5) * 24, hl.fz - hl.dir[1] * (4 + r() * 10) + hl.lat[1] * (r() - 0.5) * 24); pushP({ kind: 'rubble', x, z, rot: r() * 6.28, s: 0.5 + r() * 0.7, seed: Math.floor(r() * 1e6) }); } continue; }
@@ -662,6 +701,24 @@ World.prototype._genSites = function (r, B, props) {
       for (let k = 0; k < 6; k++) prop('container', -70 + (k % 3) * 3.4, -70 + Math.floor(k / 3) * 7, { turn: Math.PI / 2, stack: k % 2 ? 2 : 1, hue: 9 + (k % 2), loot: k % 2 === 0 });
       for (let k = 0; k < 6; k++) crate(-10 + (r() - 0.5) * 30, 20 + (r() - 0.5) * 20);
       for (let k = 0; k < 8; k++) prop('lamp', Math.cos(k * 0.785) * 60, Math.sin(k * 0.785) * 60, { bent: 0 });
+    } else if (st.kind === 'port') { // porto: pátio de contêineres empilhados, galpões/fábricas, guindastes, píer e um navio cargueiro atracado (+x = mar)
+      const RX = Math.atan2(-sr, cr), RZ = Math.atan2(cr, sr); const W = (lx, lz) => P(lx, lz); const y = st.y;
+      add(-55, -42, 28, 18, 2, { style: 'warehouse', decay: 0.12 }); add(-55, 24, 26, 16, 3, { style: 'warehouse', decay: 0.15 }); add(-22, -70, 14, 12, 3, { style: 'office' }); add(-62, 66, 18, 14, 2, { style: 'warehouse', decay: 0.2 });
+      for (let k = 0; k < 3; k++) prop('tank', -70 + k * 8, -8, { s: 1.1 }); prop('chimney', -40, 48); prop('chimney', -76, 40);
+      // pátio: 4 corredores de contêineres (empilhados até 3), alguns fechados só abrem com maçarico
+      for (const lx of [-18, -4, 10, 24]) for (let lz = -62; lz <= 62; lz += 2.7) { if (Math.abs(lz) < 7) continue; const [x, z] = W(lx, lz); if (r() < 0.16) { const fw = r() < 0.5 ? 1 : -1; props.push({ kind: 'cargo', x: x + Math.cos(RZ) * 0, z, y: this.height0(x, z), rot: fw > 0 ? RZ : RZ + Math.PI, hue: Math.floor(r() * 5), site: 'port', siteId: sid, torch: r() < 0.7 }); continue; }
+        props.push({ kind: 'container', x, z, y: this.height0(x, z), rot: RX, s: 1, seed: Math.floor(r() * 1e6), site: 'port', siteId: sid, stack: 1 + Math.floor(r() * 3), hue: Math.floor(r() * 5) }); }
+      for (const lz of [-34, 34]) { const [x, z] = W(st.r - 16, lz); props.push({ kind: 'crane', x, z, y: this.height0(x, z), rot: RX, site: 'port', siteId: sid }); }
+      for (let k = 0; k < 8; k++) crate(-40 + (r() - 0.5) * 40, (r() - 0.5) * 120); for (let k = 0; k < 10; k++) prop('lamp', -30 + (k % 5) * 18, k < 5 ? -76 : 76, { bent: 0 }); for (let k = 0; k < 8; k++) prop('barrel', 38 + (k % 4) * 1.1, -10 + Math.floor(k / 4) * 1.1);
+      // píer até o mar e o navio encostado no fim dele
+      const p0 = st.r - 12, pE = (st.seaD || st.r + 40) + 22; { const [x, z] = W(p0, 0); props.push({ kind: 'pier', x, z, y, rot: RZ, len: pE - p0, w: 16, site: 'port', siteId: sid }); }
+      const SH = { L: 120, W: 22, top: 8 }; const sy = Math.max(0, y + 3 - SH.top); const top = sy + SH.top; const sx = pE + SH.W / 2 + 0.8; { const [x, z] = W(sx, 0); props.push({ kind: 'ship', x, z, y: sy, rot: RX, seed: Math.floor(r() * 1e6), site: 'port', siteId: sid }); st.ship = { x, z, top }; }
+      { const [x, z] = W(pE - 2.2, -4); props.push({ kind: 'gangway', x, z, y, rot: RX, rise: top - y, site: 'port', siteId: sid }); }
+      // no convés: contêineres e caixas; castelo de popa é um prédio de 3 andares com loot
+      for (let k = 0; k < 10; k++) { const lz = -36 + (k % 5) * 14, lx2 = sx + (k < 5 ? -4.5 : 4.5); const [x, z] = W(lx2, lz); props.push({ kind: 'container', x, z, y: top, rot: RZ, s: 1, seed: Math.floor(r() * 1e6), site: 'port', siteId: sid, stack: 1 + Math.floor(r() * 2), hue: Math.floor(r() * 5) }); }
+      for (let k = 0; k < 6; k++) { const [x, z] = W(sx + (r() - 0.5) * 14, -20 + (r() - 0.5) * 50); this.crateSpots.push({ x, z, y: top, yFix: true, rot: r() * 6.28, site: 'ship', siteId: sid }); }
+      { const [x, z] = W(sx, 44); const bb = { x, z, y: top, w: 16, d: 14, floors: 3, style: 'office', decay: 0.06, furnish: true, rot: RX, seed: Math.floor(r() * 1e6), site: 'port', siteId: sid, doorWall: 2, ship: true }; B.push(bb);
+        for (const sp of interiorLoot(bb)) if (!sp.special) this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'ship', siteId: sid }); }
     } else if (st.kind === 'lab') { // laboratório: prédio principal, depósito, cerca e tambores de resíduos
       const labB = { w: 24, d: 18, floors: 2, style: 'lab', decay: 0.04, furnish: true }; /* laboratório grande */ const [x, z] = P(0, 0);
       const bb = { x, z, y: this.height0(x, z), ...labB, rot: rot0, seed: Math.floor(r() * 1e6), site: 'lab', siteId: sid, doorWall: 0 }; B.push(bb);

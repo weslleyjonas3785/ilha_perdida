@@ -532,6 +532,15 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 
 `assets/models/reference_player.glb` é o personagem atual exportado por `node tools/export_glb.mjs`. Ele serve de referência de escala, nomes e estrutura, e foi usado para validar o carregador.
 
+## Trens, portos, rodoviárias e maçarico
+
+- **Ferrovias**: a *Linha Circular* passa por estações ao lado de todas as cidades (dois trens dando a volta na ilha) e a *Linha dos Portos* liga os portos (um trem de carga que vai e volta). O trem freia, para na estação uns 30 s, apita e sai de novo. Atropela quem estiver nos trilhos. No mapa: 🚉 estações e 🚆 trens.
+- **Portos** (⚓): pátio enorme de contêineres empilhados, galpões/fábricas, guindastes, píer e um **navio cargueiro** atracado — sobe pela escada do píer, anda no convés e explora o castelo de popa (3 andares com loot). Vigiados por **civis armados**.
+- **Rodoviárias** nas cidades grandes, com ônibus destruídos e guarda-volumes para revistar.
+- **Maçarico** (cilindro de gás + bico de maçarico, na bancada mecânica): segurando o botão esquerdo, a chama deixa marca vermelha em **grades e portões de ferro** (novas peças do projeto) — ao fechar o contorno, o pedaço cai e fica o buraco. Nos **contêineres do porto**: E corta a trava (animação com faíscas) e E abre; dentro tem carga boa. Alguns contêineres são reforçados. Barra de gás no topo; R troca o cilindro.
+- **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
+- **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
+
 ## Atualização grande (dezembro)
 
 - **Escavação estilo 7 Days to Die**: com a picareta na mão, um quadrado no chão mostra o bloco que a mira vai cavar (fica mais vermelho a cada golpe). Cava, cava… e o bloco cede 1 m de uma vez. Buracos até **12 m** (alargue em volta para descer mais). Botão direito com 2 terra (ou areia) tapa 1 m.
@@ -578,6 +587,7 @@ python3 tests/play48.py  # 4 verificações: escavação em blocos (cava, cava e
 python3 tests/play49.py  # 8 verificações: modo deus (veículo/galão/Territoritek, criar fácil, clima, esqueletos, invisível) e tela de multiplayer
 python3 tests/play50.py  # 6 verificações: kuru (incubação, gemidos/risadas, símbolo aos 30 min, resistência, vômito −10%)
 python3 tests/play51.py  # 7 verificações: sobreviventes de IA (bases, nome, baú, invasão, veículo, salvamento)
+python3 tests/play52.py  # 9 verificações: ferrovias/trens, portos e navio, rodoviárias, maçarico (contêiner e grade), fumaça branca
 python3 tests/shots.py   # capturas de tela de várias cenas
 ```
 

@@ -448,7 +448,7 @@ body.scoped #prompt { display: none; }
 
 /* explosões: clarão na tela, fumaça densa e barra de vida das construções */
 #boomOv{position:fixed;inset:0;z-index:58;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,240,1) 0%,rgba(255,226,150,.96) 35%,rgba(255,150,60,.85) 75%,rgba(255,110,30,.7) 100%)}
-#smokeOv{position:fixed;inset:0;z-index:39;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(120,122,126,.9),rgba(92,94,98,1))}
+#smokeOv{position:fixed;inset:0;z-index:39;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(236,238,240,.93),rgba(214,217,220,1))}
 #pieceHp{position:fixed;z-index:45;transform:translate(-50%,-100%);pointer-events:none;text-align:center;display:none}
 #pieceHp .nm{font:700 12px Barlow,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;margin-bottom:3px;white-space:nowrap}
 #pieceHp .bar{width:140px;height:9px;border-radius:5px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.55);overflow:hidden;margin:0 auto}
@@ -684,3 +684,8 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 .wlock { display: flex; gap: 8px; margin: 10px 0; }
 .wlock button { flex: 1; opacity: .55; }
 .wlock button.on { opacity: 1; outline: 2px solid #7fd17f; }
+
+/* barra de gás do maçarico (topo da tela) */
+#torchBar { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; text-align: center; color: #fff; font-size: 13px; text-shadow: 0 1px 2px #000; }
+#torchBar span { display: block; width: 220px; height: 8px; margin: 4px auto 0; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.25); border-radius: 5px; overflow: hidden; }
+#torchBar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff7a1a, #ffd04a); }

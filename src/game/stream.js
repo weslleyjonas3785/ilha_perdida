@@ -7,6 +7,7 @@ import { mat4 } from '../engine/math.js';
 import { TILES, TILE, TC, CELL, HALF, NC, CC } from './world.js';
 import * as P from './props.js';
 import * as T from './town.js';
+import * as BP from './bigprops.js';
 const MC = new Map(); const cached = (k, fn) => { let m = MC.get(k); if (!m) MC.set(k, (m = fn())); return m; };
 
 const R_OBJ = 2, R_OBJ_OUT = 3, R_FINE = 3, R_FINE_OUT = 4, FAR = 1650, SITE_IN = 520, SITE_OUT = 680;
@@ -171,6 +172,15 @@ export class WorldStream {
       if (p.kind === 'tires') { appendRaw(mb, cached(`ti${p.seed % 4}`, () => T.tiresMesh(p.seed % 4)), m); add({ type: 'cyl', x: p.x, z: p.z, r: 0.42, y0: p.y - 0.5, y1: p.y + 1.0 }); continue; }
       if (p.kind === 'strip') { appendRaw(mb, T.roadStripMesh(p, g.world), null); continue; }
       if (p.kind === 'rail') { appendRaw(mb, T.railMesh(p, g.world), null); add({ type: 'box', x: p.x, z: p.z, hx: p.len / 2, hz: 0.08, rot: p.rot, y0: p.y - 1, y1: p.y + 1.0, noClimb: true }); continue; }
+      if (p.kind === 'station') { appendRaw(mb, cached('station', () => BP.stationMesh()), m); for (const c of BP.stationCols(p)) add(c); continue; }
+      if (p.kind === 'busstation') { appendRaw(mb, cached('busst', () => BP.busStationMesh()), m); for (const c of BP.busStationCols(p)) add(c); continue; }
+      if (p.kind === 'bus') { appendRaw(mb, cached('bus' + (p.seed % 6), () => BP.busMesh(p.seed % 6)), m); add({ type: 'box', x: p.x, z: p.z, hx: 1.3, hz: 5.8, rot: p.rot, y0: p.y - 0.5, y1: p.y + 3.2 }); continue; }
+      if (p.kind === 'crane') { appendRaw(mb, cached('crane', () => BP.craneMesh()), m); for (const c of BP.craneCols(p)) add(c); continue; }
+      if (p.kind === 'pier') { appendRaw(mb, cached('pier' + Math.round(p.len), () => BP.pierMesh(Math.round(p.len), p.w)), m); for (const c of BP.pierCols(p)) add(c); continue; }
+      if (p.kind === 'ship') { appendRaw(mb, cached('ship' + (p.seed % 3), () => BP.shipMesh(p.seed % 3)), m); for (const c of BP.shipCols(p)) add(c); continue; }
+      if (p.kind === 'gangway') { appendRaw(mb, cached('gw' + Math.round(p.rise * 4), () => BP.gangwayMesh(Math.round(p.rise * 4) / 4)), m); for (const c of BP.gangwayCols(p)) add(c); continue; }
+      if (p.kind === 'cargo') { const cols = [0x8a3a2a, 0x2a5a8a, 0x3a7a4a, 0xa07a2a, 0x6a6e72]; appendRaw(mb, cached('cg' + (p.hue % 5), () => BP.cargoBodyMesh(cols.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255])[p.hue % 5])), m); for (const c of BP.cargoCols(p)) add(c);
+        const open = g.torch ? g.torch.isOpen(p) : false; p.doorCol = ph.add(BP.localBox(p, 0, 2.97, 1.22, 0.06, -0.5, 2.6, { cargo: p, ghost: open })); cols.push(p.doorCol); continue; }
       if (p.kind === 'campfire') { appendRaw(mb, cached('cf', () => P.pieceMesh('campfire')), m); add({ type: 'cyl', x: p.x, z: p.z, r: 0.72, y0: p.y - 0.1, y1: p.y + 0.32 }); continue; }
       if (p.kind === 'gasstation') { appendRaw(mb, V.gasStationMesh(), m); for (const c of V.gasStationColliders(p)) add(c); continue; }
       if (p.kind === 'car') { const cs = P.carSpec(p.seed); appendRaw(mb, P.carMesh(p.seed), m); box(cs.L / 2 + 0.05, cs.W / 2 + 0.08, cs.H, { car: p }); }

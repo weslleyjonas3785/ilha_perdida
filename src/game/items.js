@@ -119,6 +119,9 @@ export const ITEMS = {
   nvcell: { name: 'Bateria comum', icon: '🔋', img: 'nvcell', stack: 6, type: 'misc', kg: 0.05, batt: 900, desc: 'Bateria pequena para aparelhos: óculos de visão noturna, lanterna… Dura ~15 min ligada. Clique nela para colocar num aparelho.' },
   bat_m: { name: 'Bateria média', icon: '🔋', img: 'bat_m', stack: 6, type: 'misc', kg: 0.08, batt: 1800, desc: 'Bateria média: dura o dobro da comum (~30 min ligada). Serve em qualquer aparelho pequeno (óculos de visão noturna, lanterna…).' },
   bat_l: { name: 'Bateria grande', icon: '🔋', img: 'bat_l', stack: 4, type: 'misc', kg: 0.12, batt: 3600, desc: 'A melhor bateria: dura muito mais (~1 h ligada). Serve em qualquer aparelho pequeno (óculos de visão noturna, lanterna…).' },
+  gascyl: { name: 'Cilindro de gás', icon: '🧯', img: 'gascyl', stack: 1, type: 'resource', kg: 2.5, desc: 'Cilindro de gás comprimido. Com o bico de maçarico vira um maçarico; também serve de refil (R com o maçarico na mão).' },
+  torchtip: { name: 'Bico de maçarico', icon: '🔩', img: 'torchtip', stack: 5, type: 'resource', kg: 0.3, desc: 'Bico de latão com válvula. Junte com um cilindro de gás na bancada mecânica para fazer um maçarico.' },
+  blowtorch: { name: 'Maçarico', icon: '🔥', img: 'blowtorch', stack: 1, type: 'tool', tool: 'blowtorch', dmg: 4, reach: 1.2, kg: 2.8, desc: 'Segure o botão esquerdo para a chama: corta portões e grades de ferro (passe a chama em volta — quando o contorno fecha, o pedaço cai) e a trava dos contêineres (E na porta). A barra no topo mostra o gás; R troca o cilindro.' },
   flashlight: { name: 'Lanterna', icon: '🔦', img: 'flashlight', stack: 1, type: 'tool', tool: 'flashlight', dmg: 3, reach: 1.3, kg: 0.3, desc: 'Lanterna a pilha: ilumina forte na frente enquanto está na mão. Precisa de bateria (comum, média ou grande) — clique numa bateria e escolha a lanterna.' },
   nvcell_dead: { name: 'Bateria descarregada', icon: '🪫', img: 'nvcell_dead', stack: 8, type: 'misc', kg: 0.05, desc: 'Bateria sem carga. Não serve mais para os aparelhos.' },
   hg_frag: { name: 'Granada de fragmentação', icon: '💣', img: 'hg_frag', stack: 5, type: 'tool', tool: 'grenade', kg: 0.4, desc: 'F puxa o pino (na mão explode em 5 s); segure o botão esquerdo para escolher a força e solte para jogar. Explode 3 s depois de jogada: bola de fogo com clarão forte, abre uma cratera no chão e fere todos num raio de 9 m (mata de perto).' },
@@ -281,6 +284,9 @@ export const RECIPES = [
   { id: 'epanel', out: 'epanel', n: 1, cost: { scrap: 4, circuit: 3, copperwire: 2 }, station: 'bench_mech' },
   { id: 'windkit', out: 'windkit', n: 1, cost: { scrap: 10, iron: 3, circuit: 2, wood: 4 }, station: 'bench_mech' },
   { id: 'wheelkit', out: 'wheelkit', n: 1, cost: { wood: 12, iron: 2, scrap: 4, circuit: 1 }, station: 'bench_mech' },
+  { id: 'torchtip', out: 'torchtip', n: 1, cost: { iron: 2, copperwire: 1 }, station: 'bench_mech' },
+  { id: 'gascyl', out: 'gascyl', n: 1, cost: { iron: 5, scrap: 2 }, station: 'bench_mech' },
+  { id: 'blowtorch', out: 'blowtorch', n: 1, cost: { gascyl: 1, torchtip: 1 }, station: 'bench_mech' },
   { id: 'flashlight', out: 'flashlight', n: 1, cost: { scrap: 2, circuit: 1, cloth: 1 }, station: 'bench_mech' },
   { id: 'nvcell', out: 'nvcell', n: 1, cost: { scrap: 1, copperwire: 1, crystal: 1 }, station: 'bench_mech' },
   { id: 'bat_m', out: 'bat_m', n: 1, cost: { scrap: 2, copperwire: 2, crystal: 2 }, station: 'bench_mech' },
@@ -370,6 +376,7 @@ const SIZE_BY_ID = {
   scope4: [2, 1], scope8: [2, 1], mag_pistol: [1, 1], mag_fa1: [1, 2], mag_fa2: [1, 2], mag_fa3: [1, 2], mag_fp1: [1, 1], mag_fp2: [1, 1], mag_fp3: [1, 2], sil_pistol: [2, 1], sil_rifle: [2, 1], sil_rifle_long: [3, 1], sil_sniper: [3, 1], sil_sniper_max: [4, 1], ratsuit: [2, 2], scraparmor: [2, 2], barkarmor: [2, 2], vest: [2, 2], parka: [2, 2],
   rags_shirt: [2, 2], rags_pants: [2, 2], rags_shoes: [2, 1], tenis: [2, 1], shirt: [2, 2], pants: [2, 2], clothvest: [2, 2], parka: [2, 2], milshirt: [2, 2], milpants: [2, 2], barkarmor: [2, 2], scraparmor: [2, 2], vest: [2, 2], hat: [2, 1], milhelmet: [2, 2], fibergloves: [1, 1], leathergloves: [1, 1], milgloves: [1, 1], fibershoes: [2, 1], leatherboots: [2, 1], milboots: [2, 1],
   harpoon: [2, 2], jack: [2, 1], motobag: [2, 2], repairkit: [1, 1], ingot_copper: [2, 1], ingot_silver: [2, 1], ingot_gold: [2, 1], geiger: [2, 2], c4: [2, 1], lock_wood: [1, 1], fishing_rod: [1, 3], fish_bass: [2, 1], fish_koi: [2, 1], fish_angel: [1, 1], lock_iron: [1, 1], lock_gold: [1, 1], nvg: [2, 1], tire: [2, 2], tire_suv: [2, 2], tire_sedan: [2, 2], tire_hatch: [2, 2], tire_pickup: [2, 2], mototire: [2, 2], engine: [3, 2], motoengine: [2, 2], gearbox: [2, 2], jerrycan: [2, 2], gl: [4, 2], rpg: [5, 1], rocket: [3, 1], gren_he: [1, 1], gren_gas: [1, 1], gren_smoke: [1, 1], soro: [1, 2], book_carpintaria: [2, 2], book_medicina: [2, 2], book_engenharia: [2, 2], book_mecanica: [2, 2], book_eletrica: [2, 2], book_agricultura: [2, 2], book_metalurgia: [2, 2], book_costura: [2, 2], book_eletronica: [2, 2], nvcell: [1, 1], nvcell_dead: [1, 1], harpoonammo: [3, 1], printer3d: [3, 3], epanel: [2, 2], windkit: [2, 4], wheelkit: [3, 3], battery: [2, 2], copperwire: [1, 1], filament: [1, 1], iron: [1, 1], gunparts: [1, 1],
+  gascyl: [1, 2], torchtip: [1, 1], blowtorch: [2, 2],
   pack_impro: [2, 2], pack_small: [2, 2], pack_medium: [2, 3], pack_large: [3, 3], pack_climb: [3, 4], solarpanel: [2, 1], core: [1, 1], cookedmeat: [1, 1], honey: [1, 1],
 };
 export function itemSize(id) { return SIZE_BY_ID[id] || [1, 1]; }

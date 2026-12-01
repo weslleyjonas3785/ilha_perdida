@@ -99,11 +99,18 @@ export function facadeExtras(mb, b, FH) {
 
 // ---------- faixa de estrada (asfalto ou terra) acompanhando o terreno; p.s = [[x, z, tx, tz, s], ...] ----------
 export function roadStripMesh(p, world) {
-  const mb = new MeshBuilder(); const hw = p.w / 2, dirt = p.surf === 'dirt', S = p.s; const H = (x, z) => world.height0(x, z);
+  const mb = new MeshBuilder(); const hw = p.w / 2, track = p.surf === 'track', dirt = p.surf === 'dirt' || track, S = p.s; const H = (x, z) => world.height0(x, z);
   const rows = S.map(([x, z, tx, tz]) => { const nx = -tz, nz = tx; const L = [x + nx * hw, z + nz * hw], R = [x - nx * hw, z - nz * hw]; return { x, z, nx, nz, L: [L[0], H(L[0], L[1]) + 0.1, L[1]], C: [x, H(x, z) + 0.1, z], R: [R[0], H(R[0], R[1]) + 0.1, R[1]] }; });
   const r = rng(Math.floor(S[0][0] * 7 + S[0][1] * 13) >>> 0);
   for (let k = 0; k < rows.length - 1; k++) { const a = rows[k], b = rows[k + 1]; const c = dirt ? shade(DIRT, 0.9 + r() * 0.15) : shade(p.toxic ? hex(0x45443f) : ASPH, 0.96 + r() * 0.06);
     mb.setColor(c, dirt ? 0.93 : STONE); upQuad(mb, a.L, b.L, b.C, a.C, c); upQuad(mb, a.C, b.C, b.R, a.R, c); }
+  if (track) { // ferrovia: lastro de brita, dormentes de madeira a cada 0,75 m e dois trilhos de aço (bitola ~1,4 m)
+    const wood = hex(0x4a3524), steel = hex(0x8a8e94), steelT = hex(0xc8ccd2);
+    for (let k = 0; k < rows.length - 1; k++) { const a = rows[k], b = rows[k + 1]; const L = Math.hypot(b.x - a.x, b.z - a.z); const n = Math.max(1, Math.round(L / 0.75)); const yaw = Math.atan2(b.x - a.x, b.z - a.z); const pitch = Math.atan2(b.C[1] - a.C[1], L);
+      for (let q = 0; q < n; q++) { const t = (q + 0.5) / n; const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.C[1] + (b.C[1] - a.C[1]) * t; mb.setColor(wood, 0.95); mb.box(M(x, y + 0.06, z, yaw), 2.5, 0.12, 0.24, wood); }
+      for (const o of [-0.72, 0.72]) { const pa = [a.x + a.nx * o, a.C[1] + 0.19, a.z + a.nz * o], pb = [b.x + b.nx * o, b.C[1] + 0.19, b.z + b.nz * o];
+        mb.setColor(steel, 0.5); mb.box(M((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2, yaw, 1, -pitch, 0), 0.08, 0.14, L + 0.04, steel); mb.setColor(steelT, 0.4); mb.box(M((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 + 0.075, (pa[2] + pb[2]) / 2, yaw, 1, -pitch, 0), 0.075, 0.012, L + 0.04, steelT); } }
+    return mb.build(); }
   if (!dirt) { const lineQ = (off, wdt, c, keep) => { for (let k = 0; k < rows.length - 1; k++) { if (keep && !keep(S[k][4], S[k + 1][4])) continue; const a = rows[k], b = rows[k + 1];
         const P = (q, o) => { const t = (o - -hw) / (2 * hw); const y = o > 0 ? q.C[1] + (q.L[1] - q.C[1]) * (o / hw) : q.C[1] + (q.R[1] - q.C[1]) * (-o / hw); return [q.x + q.nx * o, y + 0.012, q.z + q.nz * o]; };
         mb.setColor(c, STONE); upQuad(mb, P(a, off - wdt / 2), P(b, off - wdt / 2), P(b, off + wdt / 2), P(a, off + wdt / 2), c); } };

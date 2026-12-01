@@ -98,6 +98,9 @@ export class GameAudio {
       case 'rumble': this._noise(t, 3.2, 'lowpass', 90, 1, 0.6 * v); this._tone(t, 'sine', 34, 24, 3, 0.35 * v); break; // tremor de terra
       case 'wind': this._noise(t, 2.6, 'bandpass', 420, 0.5, 0.25 * v); break; // rajada
       case 'carHorn': for (const [d, l] of [[0, 0.55]]) { this._tone(t + d, 'square', 392, 392, l, 0.1 * v); this._tone(t + d, 'square', 494, 494, l, 0.08 * v); this._tone(t + d, 'sawtooth', 196, 196, l, 0.04 * v); } break; // buzina do carro
+      case 'trainHorn': for (const f of [311, 370, 466]) { this._tone(t, 'sawtooth', f, f * 0.99, 1.6, 0.07 * v); this._tone(t + 1.9, 'sawtooth', f, f * 0.99, 0.9, 0.06 * v); } this._tone(t, 'square', 155, 155, 1.6, 0.03 * v); break; // apito do trem (acorde grave, longo-curto)
+      case 'trainClack': this._noise(t, 0.05, 'bandpass', 1800, 2, 0.25 * v); this._noise(t + 0.13, 0.05, 'bandpass', 1500, 2, 0.22 * v); this._tone(t, 'sine', 70, 55, 0.25, 0.12 * v); this._noise(t, 0.5, 'lowpass', 300, 1, 0.08 * v); break; // rodas batendo nas emendas dos trilhos
+      case 'torchHiss': this._noise(t, 0.4, 'bandpass', 2600, 0.8, 0.09 * v); this._noise(t, 0.4, 'lowpass', 500, 1, 0.05 * v); if (Math.random() < 0.4) this._noise(t + Math.random() * 0.2, 0.03, 'highpass', 4000, 1, 0.08 * v); break; // chama do maçarico chiando (com estalos de faísca)
       case 'motoHorn': this._tone(t, 'square', 620, 620, 0.35, 0.09 * v); this._tone(t, 'square', 740, 740, 0.35, 0.06 * v); break;
       case 'tirePop': this._noise(t, 0.18, 'highpass', 900, 1, 0.5 * v); this._tone(t, 'sine', 120, 50, 0.2, 0.25 * v); this._noise(t + 0.05, 0.9, 'lowpass', 1500, 1, 0.1 * v); break;
       case 'carBoom': this._noise(t, 1.6, 'lowpass', 260, 1, 0.9 * v); this._tone(t, 'sine', 70, 28, 1.2, 0.6 * v); this._noise(t + 0.1, 2.4, 'bandpass', 900, 0.6, 0.18 * v); break;

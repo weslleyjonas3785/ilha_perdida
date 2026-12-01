@@ -77,7 +77,7 @@ export class WorldMap {
     for (const rv of w.rivers) { c.strokeStyle = '#2d6f95'; c.beginPath(); rv.forEach(([px, pz], i) => { const [a, b] = P(px, pz); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.lineWidth = 3.2; c.stroke(); }
     for (const l of w.lakes) { const [a, b] = P(l.x, l.z); c.fillStyle = '#2d6f95'; c.beginPath(); c.arc(a, b, l.r * S * 0.85, 0, 6.29); c.fill(); }
     for (const f of w.falls || []) { const [a, b] = P(f.px, f.pz); c.fillStyle = '#3d8fb0'; c.beginPath(); c.arc(a, b, 2.2, 0, 6.29); c.fill(); }
-    for (const pass of [0, 1]) for (const s of w.roadSegs) { if (s[6] === 'street') continue; const hw = s[4] >= 9, dirt = s[7] === 'dirt'; const [a, b] = P(s[0], s[1]), [d, e] = P(s[2], s[3]); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e);
+    for (const pass of [0, 1]) for (const s of w.roadSegs) { if (s[6] === 'street') continue; if (s[6] === 'rail') { const [a, b] = P(s[0], s[1]), [d, e] = P(s[2], s[3]); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); if (!pass) { c.strokeStyle = 'rgba(30,26,22,0.9)'; c.lineWidth = 3; c.setLineDash([]); c.stroke(); } else { c.strokeStyle = '#d8d0c0'; c.lineWidth = 1.2; c.setLineDash([3, 3]); c.stroke(); c.setLineDash([]); } continue; } const hw = s[4] >= 9, dirt = s[7] === 'dirt'; const [a, b] = P(s[0], s[1]), [d, e] = P(s[2], s[3]); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e);
       if (!pass) { c.strokeStyle = 'rgba(30,26,22,0.85)'; c.lineWidth = hw ? 5.2 : dirt ? 2.4 : 3.6; c.stroke(); }
       else { c.strokeStyle = hw ? '#f0c850' : dirt ? '#b8946a' : '#e8e2d0'; c.lineWidth = hw ? 3.2 : dirt ? 1.1 : 1.9; c.stroke(); } }
     for (const s of w.roadSegs) { if (s[6] !== 'street') continue; const [a, b] = P(s[0], s[1]), [d, e] = P(s[2], s[3]); c.strokeStyle = 'rgba(70,66,60,0.9)'; c.lineWidth = 1; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
@@ -93,7 +93,7 @@ export class WorldMap {
     for (const cv of w.caves) { const [a, b] = this.toScreen(cv.x, cv.z); c.fillStyle = '#b07cff'; c.beginPath(); c.arc(a, b, 3.5, 0, 6.29); c.fill(); }
     { const V = this.g && this.g.storms && this.g.storms.volc; if (V) { const [a, b] = this.toScreen(V.x, V.z); c.font = '16px sans-serif'; c.textAlign = 'center'; c.fillText('🌋', a, b + 6); } }
     for (const q of w.bunkers || []) { const [a, b] = this.toScreen(q.x, q.z); c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('🛖', a, b + 5); }
-    for (const s of w.sites) { const [a, b] = this.toScreen(s.x, s.z); const col = { city: '#ff5a4a', village: '#ffb347', industry: '#c8c8c8', military: '#9bc06a' }[s.kind]; let r0 = 0; const r = Math.max(s.kind === 'city' ? 6 : 4, s.r * v.s);
+    for (const s of w.sites) { const [a, b] = this.toScreen(s.x, s.z); const col = { city: '#ff5a4a', village: '#ffb347', industry: '#c8c8c8', military: '#9bc06a', port: '#5ab4ff' }[s.kind] || '#c8c8c8'; let r0 = 0; const r = Math.max(s.kind === 'city' ? 6 : 4, s.r * v.s);
       if (s.kind === 'city') { // ícone de cidade: casinhas e prédio
         const z = Math.max(7, Math.min(22, s.r * v.s * 0.55)) * (s.toxic ? 1.25 : 1); const big = s.r >= 100 || s.toxic; c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.8)';
         const house = (x, y, k, fill) => { c.fillStyle = fill; c.beginPath(); c.moveTo(x - k, y + k); c.lineTo(x - k, y - k * 0.2); c.lineTo(x, y - k); c.lineTo(x + k, y - k * 0.2); c.lineTo(x + k, y + k); c.closePath(); c.fill(); c.stroke(); };
@@ -102,6 +102,10 @@ export class WorldMap {
         r0 = z * 1.1; }
       else { c.fillStyle = col + '55'; c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); if (s.kind === 'military') c.rect(a - r, b - r, r * 2, r * 2); else c.arc(a, b, r, 0, 6.29); c.fill(); c.stroke(); }
       if (s.kind === 'city' || v.s > 0.12) { c.font = s.kind === 'city' ? '700 15px Barlow, sans-serif' : '600 12px Barlow, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(s.name, a, b - (r0 || r) - 6); c.fillStyle = '#fff'; c.fillText(s.name, a, b - (r0 || r) - 6); } }
+    { const g0 = this.g; c.textAlign = 'center'; // estações (🚉), portos (⚓) e trens andando (🚆)
+      for (const rd of w.rails || []) for (const sm of rd.stations || []) { const [a, b] = this.toScreen(sm.px ?? sm.x, sm.pz ?? sm.z); c.font = '700 13px sans-serif'; c.fillStyle = '#fff'; c.fillText('🚉', a, b + 5); }
+      for (const s of w.sites) if (s.kind === 'port') { const [a, b] = this.toScreen(s.x, s.z); c.font = '700 16px sans-serif'; c.fillText('⚓', a, b + 6); }
+      if (g0.trains) for (const t of g0.trains.info()) { const [a, b] = this.toScreen(t.x, t.z); c.font = '700 15px sans-serif'; c.fillText('🚆', a, b + 5); } }
     const g = this.g, P = g.player.pos;
     if (g.home) { const [a, b] = this.toScreen(g.home[0], g.home[2]); c.font = '700 16px sans-serif'; c.fillStyle = '#ffd36b'; c.fillText(g.homeBed ? '🛏' : '⌂', a, b + 5); }
     if (g.markers) g.markers.drawMap(c, (x, z) => this.toScreen(x, z));

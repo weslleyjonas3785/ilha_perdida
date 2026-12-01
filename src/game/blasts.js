@@ -47,11 +47,11 @@ export class Blasts {
   }
   // ---------- nuvem da granada de fumaça ----------
   smokeCloud(p, o = {}) { const c = { p: p.slice(), t: 0, dur: o.dur || 15, R: o.R || 11, balls: [] };
-    for (let k = 0; k < 70; k++) { const a = R() * 6.283, d = Math.sqrt(R()), h = R(); c.balls.push({ a, d, h, s: 0.55 + R() * 0.6, g: 0.26 + R() * 0.16, spin: R() * 6, wob: R() * 6, mesh: R() < 0.5 ? 'ball' : 'ball2', delay: d * 1.4 + R() * 0.4 }); }
+    for (let k = 0; k < 170; k++) { const a = R() * 6.283, d = Math.sqrt(R()), h = R(); c.balls.push({ a, d, h, s: 0.7 + R() * 0.7, g: 0.82 + R() * 0.14, spin: R() * 6, wob: R() * 6, mesh: R() < 0.5 ? 'ball' : 'ball2', delay: d * 1.4 + R() * 0.4 }); }
     this.clouds.push(c); return c; }
   // raio atual da nuvem (para a visão dos robôs/NPCs) e densidade no ponto (0..1)
   cloudR(c) { const t = c.t; return c.R * clamp01(t / 2.6) * (t > c.dur - 2 ? Math.max(0.4, (c.dur - t) / 2) : 1); }
-  densityAt(x, y, z) { let d = 0; for (const c of this.clouds) { const r = this.cloudR(c); if (r < 1) continue; const q = Math.hypot(x - c.p[0], z - c.p[2]); const hy = y - c.p[1]; if (hy < -1 || hy > 3.4) continue; d = Math.max(d, clamp01((r - q) / 2.2) * (c.t > c.dur - 2 ? (c.dur - c.t) / 2 : 1)); } return d; }
+  densityAt(x, y, z) { let d = 0; for (const c of this.clouds) { const r = this.cloudR(c); if (r < 1) continue; const q = Math.hypot(x - c.p[0], z - c.p[2]); const hy = y - c.p[1]; if (hy < -1 || hy > 4.6) continue; d = Math.max(d, clamp01((r - q) / 2.2) * (c.t > c.dur - 2 ? (c.dur - c.t) / 2 : 1)); } return d; }
   update(dt) {
     const w = this.g.world;
     for (const e of this.list) { e.t += dt; for (const b of e.parts) if (b.type === 'bit') { b.v[1] -= 18 * dt; b.p[0] += b.v[0] * dt; b.p[1] += b.v[1] * dt; b.p[2] += b.v[2] * dt; const h = w.height(b.p[0], b.p[2]); if (b.p[1] < h + b.r) { b.p[1] = h + b.r; b.v[1] *= -0.25; b.v[0] *= 0.5; b.v[2] *= 0.5; } } }
@@ -77,8 +77,8 @@ export class Blasts {
       }
     }
     for (const c of this.clouds) { const r = this.cloudR(c), fade = c.t > c.dur - 2 ? (c.dur - c.t) / 2 : 1;
-      for (const b of c.balls) { const tt = c.t - b.delay * 0.4; if (tt <= 0) continue; const d = b.d * r, x = c.p[0] + Math.cos(b.a + c.t * 0.02) * d, z = c.p[2] + Math.sin(b.a + c.t * 0.02) * d; const hmax = 2.0 * (1 - b.d * 0.45); // nuvem baixa: cobre a área onde caiu, na altura de uma pessoa
+      for (const b of c.balls) { const tt = c.t - b.delay * 0.4; if (tt <= 0) continue; const d = b.d * r, x = c.p[0] + Math.cos(b.a + c.t * 0.02) * d, z = c.p[2] + Math.sin(b.a + c.t * 0.02) * d; const hmax = 3.4 * (1 - b.d * 0.4); // nuvem baixa: cobre a área onde caiu, na altura de uma pessoa
         const y = c.p[1] + 0.2 + b.h * hmax + Math.sin(c.t * 0.6 + b.wob) * 0.15; const s = Math.max(0.3, (1.15 + r * 0.06) * b.s * (1.1 - b.d * 0.35) * Math.min(1, tt * 1.5));
-        items.push({ mesh: this.m ? this.m[b.mesh] : m.ball, model: mat4.compose([x, y, z], b.spin + c.t * 0.05, s), tint: [b.g * 0.72, b.g * 0.72, b.g * 0.75, 1], shadow: false, alpha: Math.min(0.97, 0.97 * fade), fogMul: 0.35 }); } }
+        items.push({ mesh: this.m ? this.m[b.mesh] : m.ball, model: mat4.compose([x, y, z], b.spin + c.t * 0.05, s), tint: [b.g, b.g, b.g * 1.02, 1], emissive: 0.25, shadow: false, alpha: Math.min(0.98, 0.98 * fade), fogMul: 0.2 }); } }
   }
 }

@@ -48,7 +48,7 @@ export class Net {
     if (this.client && !this.ready) return;
     this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / PS_HZ; this._sendPS(); }
     this.tDiff -= dt; if (this.tDiff <= 0) { this.tDiff = 1 / DIFF_HZ; this._diff(); }
-    if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize() }); } this._hostPopulate(dt); }
+    if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags();
   }
@@ -62,7 +62,8 @@ export class Net {
       case 'hostgone': this._closed(); break;
       case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${p.name} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
       case 'cs': if (this.client) this._applyCS(o); break;
-      case 'env': if (this.client) { g.env.load(o.env); } break;
+      case 'cargo': if (g.torch) g.torch.setCargo(o.cid, o.st, true); break;
+      case 'env': if (this.client) { g.env.load(o.env); if (g.trains && typeof o.tr === 'number' && Math.abs(g.trains.T - o.tr) > 1) g.trains.T = o.tr; } break;
       case 'hit': if (o.to === this.id) this._takeHit(o); break;
       case 'chit': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c && !c.dead) { const P0 = g.player; const pr = this.peers.get(o.from); c.lastHitBy = o.from; g.creatures.damage(c, o.dmg, o.yaw, o.kind); if (pr && c.npc && !c.dead) { c.target = 'player'; c.netTarget = o.from; } void P0; } } break;
       case 'cloot': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c) { if (o.butch) { g.creatures.remove(c); break; } if (o.searched) { c.searched = true; if (c.loadout) { c.loadout.weapon = []; c.loadout.misc = []; } } else c.looted = true; } } break;

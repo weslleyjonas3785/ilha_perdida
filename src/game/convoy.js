@@ -84,6 +84,10 @@ export class Convoys {
     const g = this.g, P = g.player; this.cool -= dt; this.timer -= dt;
     if (this.timer <= 0) { this.timer = 5; if (!this.list.length && this.cool <= 0 && !P.dead && g.world.toxicAt(P.pos[0], P.pos[2]) <= 0) { if (this.spawn()) this.cool = 480 + Math.random() * 300; else this.cool = 30; } }
     this.list = this.list.filter((cv) => { cv.members = cv.members.filter((c) => !c.dead && g.creatures.list.includes(c)); if (cv.porter && (cv.porter.dead || !g.creatures.list.includes(cv.porter))) cv.porter = null; return cv.members.length > 0 && !cv.done; });
+    // sem o carregador (morto ou sumiu), a escolta continua a marcha sozinha até a base
+    // entrando na base: quem ficou longe de todo mundo (fora da simulação) entra direto
+    for (const cv of this.list) if (cv.state === 'enter') for (const c of [...cv.members]) if (Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]) > 120) { cv.members.splice(cv.members.indexOf(c), 1); g.creatures.remove(c); if (c === cv.porter) cv.porter = null; }
+    for (const cv of this.list) if (!cv.porter && cv.state === 'march') { cv.s = Math.min(cv.L, cv.s + cv.speed * dt); if (cv.s >= cv.L - 0.5) cv.state = 'enter'; }
   }
   // alarme: atiraram, alguém foi visto ou ferido
   alert(cv, at, why) { if (cv.state === 'combat') return; const g = this.g; cv.state = 'combat'; cv.alertAt = at ? [at[0], at[2] ?? at[1]] : null; cv.trap = null;
@@ -92,8 +96,10 @@ export class Convoys {
     if (cv.porter) g.audio.play('shout', { at: cv.porter.pos, f0: 120, vol: 1, max: 90 }); void why; }
   // chamado pelo NPCManager.think: true = o comboio cuidou desse NPC neste quadro
   think(c, dt, dist) {
-    const cv = c.convoy; if (!cv || c.convoyFree) return false; const g = this.g, P = g.player, n = g.npcs;
+    const cv = c.convoy; if (cv && c.convoyFree && !c.target && (cv.state === 'march' || cv.state === 'enter')) { c.convoyFree = false; c.guard = false; c.state = 'wander'; } // sem briga: quem se soltou volta para a fila
+    if (!cv || c.convoyFree) return false; const g = this.g, P = g.player, n = g.npcs;
     if (c.porter) return this._porter(cv, c, dt, dist);
+    if (c.guard && !cv.porter && (cv.state === 'enter' || cv.state === 'march')) { c.guard = false; c.slot = c.slot ?? 0; } // carregador já entrou: o guarda-costas volta para a fila e entra também
     if (c.guard) { const q = cv.porter; if (!q) { c.convoyFree = true; return false; } // guarda-costas: correm junto com o carregador
       if (c.target) return false; const d = Math.hypot(q.pos[0] - c.pos[0], q.pos[2] - c.pos[2]); const side = c.slot % 2 ? 1 : -1; const tx = q.pos[0] - Math.sin(q.yaw) * 2.2 + Math.cos(q.yaw) * side * 1.6, tz = q.pos[2] - Math.cos(q.yaw) * 2.2 - Math.sin(q.yaw) * side * 1.6; const dd = Math.hypot(tx - c.pos[0], tz - c.pos[2]);
       n._move(c, dt, dd > 0.8 ? Math.min(c.def.run, dd * 1.6 + (d > 6 ? 2 : 0)) : 0, dd > 0.8 ? Math.atan2(tx - c.pos[0], tz - c.pos[2]) : q.yaw, dist); return true; }
@@ -108,11 +114,12 @@ export class Convoys {
       if (cv.dt > 4) { const tr = cv.trap; if (g.build.pieces.includes(tr)) { g.build.remove(tr, false); g.audio.play('trapArm', { at: [tr.x, tr.y, tr.z], max: 40 }); if (Math.hypot(tr.x - P.pos[0], tr.z - P.pos[2]) < 90) g.ui.toast('🪖 Os soldados acharam sua armadilha de granada e desarmaram', 'warn'); }
         cv.trap = null; cv.disarmer = null; cv.dt = 0; cv.state = 'march'; } return true; }
     const back = cv.state === 'halt' || cv.state === 'disarm' ? -7 : 0; const q = this._at(cv, cv.s + fa + back); tgt = [q.x - q.tz * la, q.z + q.tx * la];
-    if (cv.state === 'enter') tgt = [cv.door[0] + (c.slot % 3 - 1) * 1.2, cv.door[1] + Math.floor(c.slot / 3) * 0.9];
+    if (cv.state === 'enter') tgt = [cv.door[0] + (c.slot % 3 - 1) * 1.0, cv.door[1] + (Math.floor(c.slot / 3) % 3 - 1) * 0.8];
     const d = Math.hypot(tgt[0] - c.pos[0], tgt[1] - c.pos[2]); const sp = d > 0.6 ? Math.min(c.def.run, d * 0.9 + (cv.state === 'march' ? cv.speed : 0.6)) : 0;
     const face = d > 0.6 ? Math.atan2(tgt[0] - c.pos[0], tgt[1] - c.pos[2]) : cv.state === 'halt' && cv.trap ? Math.atan2(cv.trap.x - c.pos[0], cv.trap.z - c.pos[2]) : Math.atan2(q.tx, q.tz);
     n._move(c, dt, sp, face, dist);
-    if (cv.state === 'enter' && d < 2.5) this._vanish(cv, c);
+    const dd = Math.hypot(cv.door[0] - c.pos[0], cv.door[1] - c.pos[2]); if (cv.state === 'enter') c.enterT = (c.enterT || 0) + dt; // quem ficar enroscado na quina do alojamento também entra (dá a volta por trás)
+    if (cv.state === 'enter' && (d < 2.5 || dd < 3.2 || (c.enterT > 12 && dd < 14))) this._vanish(cv, c);
     return true;
   }
   _porter(cv, c, dt, dist) {
@@ -132,7 +139,7 @@ export class Convoys {
     if (cv.state === 'halt') { cv.ht += dt; if (cv.ht > 2.5) { const esc = cv.members.filter((q) => !q.porter && !q.convoyFree); esc.sort((a, b) => Math.hypot(a.pos[0] - cv.trap.x, a.pos[2] - cv.trap.z) - Math.hypot(b.pos[0] - cv.trap.x, b.pos[2] - cv.trap.z)); cv.disarmer = esc[0] || null; cv.dt = 0; cv.state = cv.disarmer ? 'disarm' : 'march'; } }
     let tgt; if (cv.state === 'enter') tgt = cv.door; else { const q = this._at(cv, cv.s + (cv.state === 'halt' || cv.state === 'disarm' ? -7 : 0)); tgt = [q.x, q.z]; }
     const d = Math.hypot(tgt[0] - c.pos[0], tgt[1] - c.pos[2]); n._move(c, dt, d > 0.4 ? Math.min(c.def.run, d * 1.2 + (cv.state === 'march' ? cv.speed * 0.5 : 0)) : 0, d > 0.4 ? Math.atan2(tgt[0] - c.pos[0], tgt[1] - c.pos[2]) : null, dist);
-    if (cv.state === 'enter' && d < 2.5) this._vanish(cv, c);
+    if (cv.state === 'enter') c.enterT = (c.enterT || 0) + dt; if (cv.state === 'enter' && (d < 3.2 || (c.enterT > 12 && d < 14))) this._vanish(cv, c);
     return true;
   }
   // entram no alojamento e somem (só quando o jogador não está vendo)

@@ -13,9 +13,16 @@ export const NPC_LOOKS = {
   // sobreviventes de IA: roupas de jogador com mochila
   survivor: [
     { hair: 0x1e1410, hairStyle: 'curto', jacket: 0x2c3a52, shirt: 0xc8c2b4, pants: 0x34363c, shoes: 0x2a2420, vestCol: 0x5a4a32, humanArms: true },
-    { hair: 0x7a4a22, hairStyle: 'longo', jacket: 0x6a2e2e, shirt: 0x2a2a2a, pants: 0x4a4a3a, shoes: 0x1e1e20, humanArms: true },
+    { sex: 'f', hair: 0x7a4a22, hairStyle: 'rabo', jacket: 0x6a2e2e, shirt: 0x2a2a2a, pants: 0x4a4a3a, shoes: 0x1e1e20, humanArms: true },
     { hair: 0x0e0e0e, hairStyle: 'curto', jacket: 0x3e4a2e, shirt: 0x3e4a2e, pants: 0x3a3226, shoes: 0x2a2018, vestCol: 0x2a2a24, hatKind: 'helmet', humanArms: true },
-    { hair: 0xc8a060, hairStyle: 'longo', jacket: 0x8a7a5a, shirt: 0xe0d8c8, pants: 0x2a3a5a, shoes: 0x4a3020, humanArms: true },
+    { sex: 'f', hair: 0xc8a060, hairStyle: 'longo', jacket: 0x8a7a5a, shirt: 0xe0d8c8, pants: 0x2a3a5a, shoes: 0x4a3020, humanArms: true },
+  ],
+  // civis armados dos portos (homens e mulheres com roupa de trabalho)
+  civarmed: [
+    { sex: 'm', hair: 0x1e1410, hairStyle: 'curto', jacket: 0xe07a1a, shirt: 0x3a3a3c, pants: 0x2a3550, shoes: 0x2a2018, humanArms: true },
+    { sex: 'f', hair: 0x3b2417, hairStyle: 'rabo', jacket: 0x2a4a6a, shirt: 0xd8d0c0, pants: 0x34363c, shoes: 0x1e1e20, humanArms: true },
+    { sex: 'm', hair: 0x6b4426, hairStyle: 'espetado', jacket: 0xd8c030, shirt: 0x5a5a5e, pants: 0x3d4a2e, shoes: 0x3a2c22, hatKind: 'helmet', humanArms: true },
+    { sex: 'f', hair: 0x120f0e, hairStyle: 'longo', jacket: 0x6a2e2e, shirt: 0x2a2a2a, pants: 0x4a3a2e, shoes: 0x2a2a2e, humanArms: true },
   ],
   porter: [{ hair: 0x2a1a10, hairStyle: 'curto', jacket: 0x55603e, shirt: 0x4a5436, pants: 0x4e5636, shoes: 0x3a2c22, vestCol: 0x3c4428, hatKind: 'helmet', humanArms: true }],
   bandit: [
@@ -53,6 +60,8 @@ export class NPCManager {
     for (const st of w.sites) if (st.kind === 'military' && !st.toxic) groups.push({ key: 'm' + st.id, x: st.x, z: st.z, r: st.r * 0.8, n: 30, kind: 'milsoldier', home: st, far: 200 });
     // patrulhas militares (4 soldados) em algumas cidades, rodando pelas ruas
     for (const st of w.sites) if (st.kind === 'city' && !st.toxic && st.N && (st.id * 7 + 3) % 10 < 5) groups.push({ key: 'p' + st.id, x: st.x, z: st.z, r: 6, n: 4, kind: 'milsoldier', home: st, far: 170, patrol: true });
+    // portos: civis armados vigiando o pátio de contêineres e o navio
+    for (const st of w.sites) if (st.kind === 'port') groups.push({ key: 'po' + st.id, x: st.x, z: st.z, r: st.r * 0.75, n: 10, kind: 'civarmed', home: st, far: 220 });
     for (const G of groups) { const d = Math.hypot(G.x - p[0], G.z - p[2]); if (d > (G.far || 175)) continue; const H = G.home;
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
       const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = G.n - (H.npcDead || 0); if (alive >= want) continue;
@@ -65,6 +74,7 @@ export class NPCManager {
   _setup(c, kind) {
     const r = Math.random(); c.looks = NPC_LOOKS[kind]; c.variant = c.variant ?? 0;
     if (kind === 'milsoldier' || kind === 'porter') c.weapon = r < 0.8 ? 'rifle' : r < 0.9 ? 'shotgun' : 'pistol';
+    else if (kind === 'civarmed') c.weapon = r < 0.45 ? 'pistol' : r < 0.7 ? 'shotgun' : r < 0.85 ? 'rifle' : 'axe';
     else if (kind === 'survivor') c.weapon = r < 0.35 ? 'pistol' : r < 0.55 ? 'rifle' : r < 0.7 ? 'shotgun' : r < 0.85 ? 'axe' : 'knife';
     else c.weapon = r < 0.25 ? 'pistol' : r < 0.4 ? 'shotgun' : r < 0.55 ? 'rifle' : r < 0.72 ? 'knife' : r < 0.87 ? 'axe' : 'club';
     c.W = W[c.weapon]; c.burst = 0; c.fireCd = 1 + Math.random(); c.voice = 130 + Math.random() * 90; c.state = 'wander'; c.timer = Math.random() * 3; c.npc = true;

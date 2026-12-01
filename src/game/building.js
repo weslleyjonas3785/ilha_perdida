@@ -90,8 +90,8 @@ export class BuildSystem {
     g.ui.toast(`${def.icon} ${def.name} construído`, 'ok'); g.stats.built++;
     if (!g.inv.has(def.cost)) this.cancel();
   }
-  _shapes(type, x, y, z, rot) {
-    if (STYPES[type] || type === 'flag') return structShapes(type, x, y, z, rot);
+  _shapes(type, x, y, z, rot, data) {
+    if (STYPES[type] || type === 'flag') return structShapes(type, x, y, z, rot, data);
     const c = Math.cos(rot), s = Math.sin(rot); const L = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
     const box = (lx, lz, hx, hz, y0, y1, extra = {}) => { const [px, pz] = L(lx, lz); return { type: 'box', x: px, z: pz, hx, hz, rot, y0: y + y0, y1: y + y1, ...extra }; };
     switch (type) {
@@ -124,7 +124,7 @@ export class BuildSystem {
     const g = this.game; const piece = { id: PID++, uid: p.uid, type: p.type, x: p.x, y: p.y, z: p.z, rot: p.rot, lit: p.lit ?? (p.type === 'campfire'), open: !!p.open, items: p.items || null, openAng: p.open ? 1.6 : 0, data: p.data ? JSON.parse(JSON.stringify(p.data)) : null };
     if (isContainer(piece.type) && !piece.items) piece.items = [];
     piece.model = mat4.fromTRS(mat4.create(), [p.x, p.y, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]);
-    piece.colliders = this._shapes(piece.type, p.x, p.y, p.z, p.rot).map((s) => { s.piece = piece; if (s.leaf && (piece.open || (piece.data && piece.data.blown))) s.ghost = true; return g.physics.add(s); });
+    piece.colliders = this._shapes(piece.type, p.x, p.y, p.z, p.rot, piece.data).map((s) => { s.piece = piece; if (s.leaf && (piece.open || (piece.data && piece.data.blown))) s.ghost = true; return g.physics.add(s); });
     this.pieces.push(piece); if (g.power) g.power.init(piece); if (g.struct) g.struct.onAdded(piece); return piece;
   }
   remove(piece, refund = true) {
