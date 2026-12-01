@@ -8,6 +8,7 @@ import { MAP } from './mapdata.js';
 import { interiorLoot } from './interiors.js';
 import { suburbPlan } from './houses.js';
 import { PITCH, HC, ladderWorld } from './town.js';
+import { genBunker, bunkerSpots, cellOf as bunkCell, toWorld as bunkW, BC as BUNK_C, BH as BUNK_H } from './bunkers.js';
 
 export const CELL = 3, TC = 64, TILE = TC * CELL, TILES = 54, SIZE = TILE * TILES, HALF = SIZE / 2, WATER = 0;
 const digKey = (gi, gj) => gj * (TC * TILES + 1) + gi;
@@ -179,6 +180,7 @@ export class World {
     let h = this.baseHeight(x, z);
     for (const c of this._fcell(x, z).caves) { const d = Math.hypot(x - c.x, z - c.z); const f = smoothstep(c.R + 9, c.R - 1, d); h = lerp(h, c.y, f); }
     if (this.pads) for (const pd of this.pads) { const dx = Math.abs(x - pd.x), dz = Math.abs(z - pd.z); if (dx > pd.R + 7 || dz > pd.R + 7) continue; const f = smoothstep(pd.R + 7, pd.R, Math.hypot(dx, dz)); if (f > 0) h = lerp(h, pd.y, f); }
+    if (this.bunk2) for (const b of this.bunk2) for (const sh of b.shafts) { if (Math.abs(x - sh[0]) > 6 || Math.abs(z - sh[1]) > 6) continue; const dx = x - sh[0], dz = z - sh[1]; const lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos; if (Math.abs(lx) <= 3.1 && Math.abs(lz) <= 3.1) h = Math.min(h, b.y0 - 0.3); } // poço da escada atravessa o chão
     return h;
   }
   _findCaves() {
@@ -424,7 +426,14 @@ export class World {
   loadDigs(list) { const prev = [...this.digs.keys()]; this.digs.clear(); for (const [k, d] of list || []) this.digs.set(k, d); for (const k of new Set([...prev, ...this.digs.keys()])) { const W = TC * TILES + 1; this._refreshAround(k % W, Math.floor(k / W)); } }
   hasTile(x, z) { const [ti, tj] = this.tileAt(x, z); return this.tiles.has(tj * TILES + ti); }
   // Altura exata (mesma triangulação da malha fina)
-  height(x, z) {
+  // altura do chão: nas células de um bunker subterrâneo é o piso dele (a superfície por cima tem colisores próprios)
+  height(x, z) { const h = this._terrainH(x, z); if (this.bunk2 && this.bunk2.length) { const f = this.bunkerFloor(x, z); if (f !== null) return f; } return h; }
+  bunkerFloor(x, z) { for (const b of this.bunk2) { if (Math.abs(x - b.cx) > b.R || Math.abs(z - b.cz) > b.R) continue; const [i, j] = bunkCell(b, x, z); if (b.cells.has(i * 1000 + j)) return b.y0; } return null; }
+  bunkerNearShaft(x, z, r) { if (!this.bunk2) return false; for (const b of this.bunk2) for (const sh of b.shafts) if (Math.abs(x - sh[0]) < r && Math.abs(z - sh[1]) < r) return true; return false; }
+  bunkerCell(x, z) { return !!(this.bunk2 && this.bunk2.length && this.bunkerFloor(x, z) !== null); }
+  // dentro do bunker (para escuridão, chuva, helicóptero): célula aberta e abaixo do teto (no poço, até perto da saída)
+  bunkerAt(x, y, z) { if (!this.bunk2) return null; for (const b of this.bunk2) { if (Math.abs(x - b.cx) > b.R || Math.abs(z - b.cz) > b.R) continue; const [i, j] = bunkCell(b, x, z); const k = b.cells.get(i * 1000 + j); if (!k) continue; const top = k === 'shaft' ? b.yE - 2 : k === 'shaft2' ? b.yX - 2 : b.y0 + BUNK_H + 0.5; if (y < top && y > b.y0 - 2) return b; } return null; }
+  _terrainH(x, z) {
     const fx = clamp((x + HALF) / CELL, 0, TC * TILES - 0.001), fz = clamp((z + HALF) / CELL, 0, TC * TILES - 0.001);
     const gi = Math.floor(fx), gj = Math.floor(fz); const ti = gi >> 6, tj = gj >> 6; let t = this._lt;
     if (!t || t.ti !== ti || t.tj !== tj) { t = this.tiles.get(tj * TILES + ti); if (!t) t = this.tile(ti, tj); this._lt = t; }
@@ -448,7 +457,7 @@ export class World {
   scatterTile(ti, tj) {
     const k = tj * TILES + ti, r = rng((this.seed * 7919 + k * 104729 + 3) >>> 0), n = this.noise; const x0 = -HALF + ti * TILE, z0 = -HALF + tj * TILE;
     const trees = [], rocks = [], bushes = [], pickups = []; let nt = 0, nr = 0, nb = 0, np = 0; const id = (c) => k * 5000 + c;
-    const ok = (x, z, minH = 1.2, maxSlope = 0.82) => { const h = this.height(x, z); if (h < minH) return null; if (this.normal(x, z)[1] < maxSlope) return null;
+    const ok = (x, z, minH = 1.2, maxSlope = 0.82) => { if (this.bunkerCell(x, z) || this.bunkerNearShaft(x, z, 13) || (this.bunk2 && this.bunk2.some((b) => { const q = bunkW(b, 0, -9); return Math.hypot(x - q[0], z - q[1]) < 9; }))) return null; const h = this._terrainH(x, z); if (h < minH) return null; if (this.normal(x, z)[1] < maxSlope) return null;
       for (const c of this._fcell(x, z).caves) if (Math.hypot(x - c.x, z - c.z) < c.R + 4) return null; return h; };
     const STEP = TILE / 37;
     for (let a = 0; a < 37; a++) for (let b = 0; b < 37; b++) {
@@ -561,7 +570,7 @@ export class World {
           props.push(k < 3 ? { kind: 'hut', x: tx, z: tz, y: this.height0(tx, tz), rot: face, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid } : { kind: 'tent', x: tx, z: tz, y: this.height0(tx, tz), rot: -a + Math.PI / 2, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid, civ: true }); }
         for (let k = 0; k < 2; k++) { const a = rc() * 6.28, d = 3 + rc() * 2; this.crateSpots.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y: 0, rot: rc() * 6.28, site: 'camp', siteId: sid }); }
         for (let k = 0; k < 3; k++) { const a = rc() * 6.28, d = 9 + rc() * 3; const bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d; props.push({ kind: 'barrel', x: bx, z: bz, y: this.height0(bx, bz), rot: 0, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid }); } } }
-    this._genBunkers(r, B);
+    this._genBunkers(r, B, props);
     // baldes de malha por célula de 128 m (cidades grandes não viram uma malha só)
     const cellKey = (o) => `site:${o.siteId}:${Math.floor(o.x / 128)}:${Math.floor(o.z / 128)}`;
     let ci = 0; for (const p of props) { if (p.kind === 'car') { p.id = ci++; p.loot = p.loot ?? (r() < 0.4); } if (!p.site) { const [ti, tj] = this.tileAt(p.x, p.z); p.bucket = 'road:' + (tj * TILES + ti); } else p.bucket = cellKey(p); }
@@ -573,15 +582,21 @@ export class World {
     this.vehicleSpots = (this.vehicleSpots || []).filter((v) => { const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; for (const o of [-2.6, -1.3, 0, 1.3, 2.6]) if (this.bldAt(v.x + f[0] * o, v.z + f[1] * o)) return false; return true; }); this.vehicleSpots.forEach((v, i) => { v.id = i; });
   }
   // bunkers: só nas montanhas — encosta com um platô cavado na rocha, porta virada para o vale
-  _genBunkers(r, B) { this.bunkers = []; const peaks = this.mtn.filter((m) => m.h >= 100).sort((a, b) => b.h - a.h);
-    for (const m of peaks) { if (this.bunkers.length >= 6) break; let best = null;
-      for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = m.r * (0.25 + r() * 0.4); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const h = this.height0(x, z); if (h < 35 || h > 110) continue;
-        if (this.siteAt(x, z, 80) || this.toxicAt(x, z) > 0 || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 90) || this.bunkers.some((q) => Math.hypot(q.x - x, q.z - z) < 1300)) continue;
-        const nx = this.height0(x + 6, z) - this.height0(x - 6, z), nz = this.height0(x, z + 6) - this.height0(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl > 1.1) continue; const sc = -Math.abs(sl - 0.45); if (!best || sc > best.sc) best = { x, z, h, sc, yaw: Math.atan2(-nx, -nz) }; }
-      if (!best) continue; const sid = 900 + this.bunkers.length; const y = best.h; (this.pads || (this.pads = [])).push({ x: best.x, z: best.z, y, R: 9 });
-      const bb = { x: best.x, z: best.z, y, w: 12, d: 9, floors: 1, style: 'bunker', decay: 0.05, furnish: true, rot: best.yaw, seed: Math.floor(r() * 1e6), site: 'bunker', siteId: sid, doorWall: 0, bunker: true };
-      B.push(bb); for (const sp of interiorLoot(bb)) this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'military', siteId: sid, mil: true });
-      this.bunkers.push({ x: best.x, z: best.z, y, rot: best.yaw, id: sid }); }
+  // bunkers subterrâneos dentro das montanhas (desenho diferente em cada um): fachada na encosta → escada → salas e corredores → escada da saída
+  _genBunkers(r, B, props) { this.bunkers = []; this.bunk2 = []; const peaks = this.mtn.filter((m) => m.h >= 90).sort((a, b) => b.h - a.h);
+    for (const m of peaks) { if (this.bunk2.length >= 6) break; let made = null;
+      for (let k = 0; k < 90 && !made; k++) { const a = r() * 6.283, d = m.r * (0.2 + r() * 0.5); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const h = this.baseHeight(x, z); if (h < 30 || h > 120) continue;
+        if (this.siteAt(x, z, 120) || this.toxicAt(x, z) > 0 || this.onRoad(x, z, 60) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 150) || this.bunk2.some((q) => Math.hypot(q.x - x, q.z - z) < 1200)) continue;
+        const nx = this.baseHeight(x + 6, z) - this.baseHeight(x - 6, z), nz = this.baseHeight(x, z + 6) - this.baseHeight(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl < 0.25 || sl > 1.2) continue;
+        const rot = Math.atan2(nx, nz); // +z local = morro acima
+        for (let t = 0; t < 6 && !made; t++) made = genBunker(this, r, x, z, h, rot); }
+      if (!made) continue; const b = made; const id = 900 + this.bunk2.length; b.id = id;
+      const sh1 = bunkW(b, 0, BUNK_C), sh2 = bunkW(b, b.exit.i * BUNK_C, b.exit.j * BUNK_C); b.shafts = [sh1, sh2];
+      const ap = bunkW(b, 0, -9); (this.pads || (this.pads = [])).push({ x: sh1[0], z: sh1[1], y: b.yE, R: 9 }, { x: ap[0], z: ap[1], y: b.yE, R: 7 }, { x: sh2[0], z: sh2[1], y: b.yX, R: 8 });
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const k of b.cells.keys()) { const j = ((k % 1000) + 1000) % 1000, jj = j > 500 ? j - 1000 : j, i = Math.round((k - jj) / 1000); const [wx, wz] = bunkW(b, i * BUNK_C, jj * BUNK_C); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
+      b.cx = (x0 + x1) / 2; b.cz = (z0 + z1) / 2; b.R = Math.max(x1 - x0, z1 - z0) / 2 + 4;
+      const sp = bunkerSpots(b, r); b.npc = sp.npc; for (const L of sp.loot) { const o = { x: L.x, z: L.z, y: b.y0, yFix: true, rot: L.rot, siteId: id, mil: true }; if (L.kind === 'milcrate') o.kind = 'milcrate'; o.site = L.kind === 'lab' || L.kind === 'medcab' ? 'lab' : 'military'; this.crateSpots.push(o); }
+      this.bunk2.push(b); this.bunkers.push({ x: sh1[0], z: sh1[1], y: b.yE, rot: b.rot, id, exit: sh2 }); props.push({ kind: 'bunker', x: b.cx, z: b.cz, y: b.y0, rot: 0, bunker: b }); }
     if (this.tiles) this.tiles.clear(); this._lt = null; }
   _addBuilding(bb, B, sid, tox) { bb.doorWall = bb.doorWall ?? 0; bb.siteId = sid; if (tox) bb.toxic = true; B.push(bb);
     for (const sp of interiorLoot(bb)) { if (sp.special) this.specials.push({ id: this.specials.length, kind: sp.special, x: sp.x, z: sp.z, y: sp.y, rot: sp.rot, taken: false, regrowAt: 0 }); else this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: sp.kind, toxic: tox, siteId: sid }); } }

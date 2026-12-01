@@ -167,7 +167,7 @@ export class UI {
     const hk = $('hitmark'); hk.classList.toggle('hidden', !(F && F.hitMark > 0)); if (F && F.hitMark > 0) { hk.classList.toggle('kill', F.hitKill); hk.classList.toggle('head', !F.hitKill && F.lastHitRegion === 'head'); hk.style.opacity = Math.min(1, F.hitMark / 0.1); }
     $('vignette').style.opacity = st.hp < 25 ? 0.9 : st.energy < 15 ? 0.6 : g.player.inCave ? 0.4 : 0;
     $('hurt').style.opacity = Math.min(1, P.hurtFlash * 2.5 + (st.hp < 15 ? 0.25 : 0));
-    $('caveTag').classList.toggle('hidden', !P.inCave);
+    $('caveTag').classList.toggle('hidden', !P.inCave); if (P.inCave) { const t = P.inCave.cells ? 'BUNKER' : 'CAVERNA'; if ($('caveTag').textContent !== t) $('caveTag').textContent = t; }
     // estado: temperatura corporal, sangramento, veneno, molhado
     const tC = st.temp ?? 37; const tags = [];
     tags.push(`<span class="st ${tC < 35.5 ? 'bad cold' : tC > 38.8 ? 'bad hot' : ''}">🌡 ${tC.toFixed(1)}°C</span>`);

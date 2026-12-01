@@ -18,7 +18,7 @@ export class Player {
   }
   setAssets(a) { this.assets = a; this.clips = a.clips; this.anim = new Animator(a.skel); this.anim.play(a.clips.idle, 0); }
   get height() { return this.crouch ? H_CROUCH : H_STAND; }
-  setPosition(x, y, z) { this.pos = [x, y, z]; this.vel = [0, 0, 0]; this.ladder = null; }
+  setPosition(x, y, z) { this.pos = [x, y, z]; this.vel = [0, 0, 0]; this.ladder = null; this.lastGroundY = y; }
 
   update(dt, act, camYaw) { this._dt = dt; this._act = act;
     const g = this.game, ph = g.physics, w = g.world, st = this.stats;
@@ -104,7 +104,7 @@ export class Player {
     if (act.jump && this._ladT <= 0) { this.ladder = null; this.vel = [L.nx * 2.2, 0, L.nz * 2.2]; this.anim.play(this.clips.idle, 0.2); return this._animate(dt), this.anim.update(dt), this._matrices(); }
     const dir = act.mz || 0; let v = 0; this.ladderSlide = false;
     if (dir > 0.2) v = act.sprint ? 3.0 : 1.5; else if (dir < -0.2) { v = act.sprint ? -7.5 : -1.7; this.ladderSlide = !!act.sprint; }
-    p[1] += v * dt; p[0] = L.x; p[2] = L.z; this.yaw = Math.atan2(-L.nx, -L.nz);
+    p[1] += v * dt; p[0] = L.x; p[2] = L.z; this.yaw = Math.atan2(-L.nx, -L.nz); this.lastGroundY = p[1]; // na escada a referência de chão acompanha (senão, ao descer, o chão "lembra" da altura de cima)
     if (p[1] <= L.y0) { p[1] = L.y0; if (dir < -0.2) { this.ladder = null; this.onGround = true; if (this.ladderSlide) g.audio.play('land', { vol: 0.6 }); this.anim.play(this.clips.idle, 0.2); } }
     if (this.ladder && p[1] >= L.y1 - 1.3) { if (dir > 0.2) { this.ladder = null; this.climb = { from: p.slice(), to: [L.ex, L.y1, L.ez], t: 0, dur: 0.75 }; this.anim.playAction(this.clips.climb, { fadeIn: 0.08, fadeOut: 0.15 }); this.fullBodyAction = true; g.audio.play('climb'); g.noise && g.noise(p, 12, 'escada'); this.anim.update(dt); this._matrices(); return; } p[1] = L.y1 - 1.3; }
     if (this.ladder) { this.anim.play(this.clips.ladder, 0.15, this.ladderSlide ? 0 : Math.abs(v) / 1.5 * 0.9);
@@ -239,7 +239,7 @@ export class Player {
     // travou num obstáculo: solta
     G.moved.push(Math.hypot(p[0] - before[0], p[1] - before[1], p[2] - before[2]) / Math.max(1e-4, sp * dt)); if (G.moved.length > 12) G.moved.shift();
     if (G.t > 0.4 && G.moved.length >= 12 && G.moved.reduce((a, b) => a + b, 0) / G.moved.length < 0.25) return done('Algo bloqueou o caminho da corda');
-    this.onGround = false; this.airTime = 0; this.lastGroundY = p[1]; this.inCave = g.world.caveAt(p[0], p[2]);
+    this.onGround = false; this.airTime = 0; this.lastGroundY = p[1]; this.inCave = g.world.caveAt(p[0], p[2]) || (g.world.bunkerAt && g.world.bunkerAt(p[0], p[1] + 0.5, p[2]));
   }
   _physicsStep(dt, vx, vz, speed) {
     const g = this.game, ph = g.physics, w = g.world, p = this.pos, v = this.vel;
@@ -276,7 +276,7 @@ export class Player {
     // chão
     const [gy, plat] = ph.ground(p[0], p[2], RAD, Math.max(p[1], this.lastGroundY), STEP);
     this.platform = plat;
-    this.inCave = w.caveAt(p[0], p[2]);
+    this.inCave = w.caveAt(p[0], p[2]) || (w.bunkerAt && w.bunkerAt(p[0], p[1] + 0.5, p[2]));
     if (this.swimming) { if (p[1] < gy) p[1] = gy; this.onGround = false; this.airTime = 0; this._unstuck(); return; }
     if (p[1] <= gy + 0.02 || (this.onGround && v[1] <= 0 && p[1] - gy < STEP + 0.05 && p[1] > gy - 0.01)) {
       const impact = -v[1];
@@ -290,7 +290,7 @@ export class Player {
     if (v[1] > 0) for (const c of ph.query(p[0], p[2], 1)) if (!c.ghost && !c.camOnly && c.y0 > p[1] && c.y0 < p[1] + this.height + 0.1 && ph.insideXZ(c, p[0], p[2], RAD * 0.8)) v[1] = 0;
     // anti-travamento: se estiver dentro de algo sólido, procura espaço livre
     this._unstuck();
-    this.inCave = w.caveAt(p[0], p[2]);
+    this.inCave = w.caveAt(p[0], p[2]) || (w.bunkerAt && w.bunkerAt(p[0], p[1] + 0.5, p[2]));
   }
   _unstuck() {
     const ph = this.game.physics, p = this.pos;

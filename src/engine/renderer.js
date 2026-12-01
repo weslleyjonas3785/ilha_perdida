@@ -204,6 +204,7 @@ export class Renderer {
       gl.uniform4fv(u.u_plPos, pp); gl.uniform4fv(u.u_plCol, pc);
     }
     gl.uniform1i(u.u_plCount, n);
+    if (u.u_cutN) { const C = this.terrainCuts || []; const m = Math.min(2, C.length); if (m) { const A = new Float32Array(8), B = new Float32Array(8); C.slice(0, m).forEach((c, i) => { A.set([c.x, c.z, c.cos, c.sin], i * 4); B.set([c.hx, c.hz, c.y0, c.y1], i * 4); }); gl.uniform4fv(u.u_cutA, A); gl.uniform4fv(u.u_cutB, B); } gl.uniform1i(u.u_cutN, m); }
   }
 
   // ---------- pós-processamento ----------

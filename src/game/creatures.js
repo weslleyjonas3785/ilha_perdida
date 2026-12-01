@@ -166,7 +166,7 @@ export class CreatureManager {
     const g = this.game, w = g.world;
     for (let k = 0; k < 20; k++) {
       const a = this.r() * 6.283, d = rmin + this.r() * (rmax - rmin); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const h = w.height(x, z);
-      if (h < 1.5 || Math.abs(x) > 5050 || Math.abs(z) > 5050) continue;
+      if (h < 1.5 || Math.abs(x) > 5050 || Math.abs(z) > 5050 || (w.bunkerCell && w.bunkerCell(x, z))) continue;
       if (['deer', 'boar', 'cow', 'chicken'].includes(kind) && w.biome(x, z) === 'desert') continue;
       if (!DEFS[kind].robot && !this.force && w.toxicAt(x, z) > 0) continue; // zona tóxica: só robôs e sentinelas (nada de animais ou NPCs)
       if (!FLYERS.has(kind)) { if (w.normal(x, z)[1] < 0.75) continue; if (g.physics.query(x, z, 1.5).some((c) => g.physics.insideXZ(c, x, z, DEFS[kind].radius + 0.5))) continue; }

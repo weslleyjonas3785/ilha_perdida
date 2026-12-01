@@ -8,6 +8,7 @@ import { TILES, TILE, TC, CELL, HALF, NC, CC } from './world.js';
 import * as P from './props.js';
 import * as T from './town.js';
 import * as BP from './bigprops.js';
+import * as BK from './bunkers.js';
 const MC = new Map(); const cached = (k, fn) => { let m = MC.get(k); if (!m) MC.set(k, (m = fn())); return m; };
 
 const R_OBJ = 2, R_OBJ_OUT = 3, R_FINE = 3, R_FINE_OUT = 4, FAR = 1650, SITE_IN = 520, SITE_OUT = 680;
@@ -172,6 +173,10 @@ export class WorldStream {
       if (p.kind === 'tires') { appendRaw(mb, cached(`ti${p.seed % 4}`, () => T.tiresMesh(p.seed % 4)), m); add({ type: 'cyl', x: p.x, z: p.z, r: 0.42, y0: p.y - 0.5, y1: p.y + 1.0 }); continue; }
       if (p.kind === 'strip') { appendRaw(mb, T.roadStripMesh(p, g.world), null); continue; }
       if (p.kind === 'rail') { appendRaw(mb, T.railMesh(p, g.world), null); add({ type: 'box', x: p.x, z: p.z, hx: p.len / 2, hz: 0.08, rot: p.rot, y0: p.y - 1, y1: p.y + 1.0, noClimb: true }); continue; }
+      if (p.kind === 'bunker') { const b = p.bunker; const R = BK.bunkerBuild(b, g.world); appendRaw(mb, R.data, mat4.compose([b.x, 0, b.z], b.rot)); for (const c of R.cols) add(c);
+        for (const d of R.doors) { d.id = `${key}:d${doors.length}`; d.open = g.openDoors.has(d.id); const cc = (yaw) => ({ type: 'box', x: d.x + Math.cos(yaw) * d.w / 2, z: d.z - Math.sin(yaw) * d.w / 2, hx: d.w / 2, hz: 0.06, rot: yaw, y0: d.y, y1: d.y + d.h, hdoor: d });
+          d.colC = ph.add({ ...cc(d.yawC), ghost: d.open }); d.colO = ph.add({ ...cc(d.yawO), ghost: !d.open }); cols.push(d.colC, d.colO); d.ang = d.open ? 1 : 0; doors.push(d); }
+        if (!b._lad) { b._lad = true; g.world.ladders.push(...R.ladders); } continue; }
       if (p.kind === 'station') { appendRaw(mb, cached('station', () => BP.stationMesh()), m); for (const c of BP.stationCols(p)) add(c); continue; }
       if (p.kind === 'busstation') { appendRaw(mb, cached('busst', () => BP.busStationMesh()), m); for (const c of BP.busStationCols(p)) add(c); continue; }
       if (p.kind === 'bus') { appendRaw(mb, cached('bus' + (p.seed % 6), () => BP.busMesh(p.seed % 6)), m); add({ type: 'box', x: p.x, z: p.z, hx: 1.3, hz: 5.8, rot: p.rot, y0: p.y - 0.5, y1: p.y + 3.2 }); continue; }
@@ -188,7 +193,7 @@ export class WorldStream {
       else if (p.kind === 'rubble') { appendRaw(mb, P.rubbleMesh(p.seed), mat4.compose([p.x, p.y, p.z], p.rot, p.s)); add({ type: 'cyl', x: p.x, z: p.z, r: 0.75 * p.s, y0: p.y - 0.5, y1: p.y + 0.42 * p.s }); }
     }
     let sphere; if (site) sphere = [site.x, site.y + 6, site.z, site.r + 12];
-    else { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, y = 0; for (const p of src.props) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y = p.y; } sphere = [(x0 + x1) / 2, y, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 30]; }
+    else { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, y = 0; for (const p of src.props) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y = p.y; } sphere = [(x0 + x1) / 2, y, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 30 + Math.max(0, ...src.props.filter((q) => q.kind === 'bunker').map((q) => q.bunker.R + 10))]; }
     this.buckets.set(key, { mesh: mb.idx.length ? r.createMesh(mb.build()) : null, colliders: cols, sphere, glass, doors, wins });
   }
   _unloadBucket(key) { const b = this.buckets.get(key); if (!b) return; if (b.mesh) this.g.renderer.disposeMesh(b.mesh); for (const c of b.colliders) this.g.physics.remove(c); this.buckets.delete(key); }

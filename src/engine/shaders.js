@@ -92,6 +92,9 @@ uniform float u_fogMul;
 uniform float u_fogDensity, u_fogHeight, u_alpha, u_emissive, u_shadowOn, u_time, u_wet, u_rim, u_detail;
 uniform vec4 u_tint;
 uniform vec4 u_plPos[${MAX_PL}]; uniform vec4 u_plCol[${MAX_PL}]; uniform int u_plCount;
+#ifdef TERRAIN
+uniform vec4 u_cutA[2], u_cutB[2]; uniform int u_cutN; // caixas onde o terreno some (poço dos bunkers)
+#endif
 out vec4 o;
 ${NOISE}
 const float PI = 3.14159265;
@@ -123,6 +126,9 @@ float D_GGX(float NoH, float a){ float a2 = max(a*a, 0.0025); float d = max(NoH*
 float V_Smith(float NoV, float NoL, float a){ float k = a*0.5; return 0.25/((NoV*(1.0-k)+k)*(NoL*(1.0-k)+k)); }
 vec3 F_Schlick(vec3 f0, float VoH){ return f0 + (1.0-f0)*pow(clamp(1.0-VoH, 0.0, 1.0), 5.0); }
 void main(){
+#ifdef TERRAIN
+  for (int i = 0; i < 2; i++) { if (i >= u_cutN) break; vec2 d = v_wpos.xz - u_cutA[i].xy; float lx = d.x*u_cutA[i].z - d.y*u_cutA[i].w, lz = d.x*u_cutA[i].w + d.y*u_cutA[i].z; if (abs(lx) < u_cutB[i].x && abs(lz) < u_cutB[i].y && v_wpos.y > u_cutB[i].z && v_wpos.y < u_cutB[i].w) discard; }
+#endif
   vec3 base = pow(v_col.rgb, vec3(2.2));
   float alphaTex = 1.0;
 #ifdef TEX

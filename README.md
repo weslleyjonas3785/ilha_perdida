@@ -541,6 +541,15 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Bunkers subterrâneos
+
+- Ficam nas encostas das montanhas e **cada um tem um desenho diferente** (gerado a partir da semente do mundo): sala de entrada → corredores em arco (trilhos no chão, canos, nervuras, barris, paletes, prateleiras) → **laboratório**, **alojamento** (beliches) e **sala militar** → **sala de saída**.
+- **Entrada**: fachada de concreto com porta de aço, luz vermelha, muros de arrimo e pátio plano na frente. Lá dentro há um poço com escada que desce uns 10 m até o subsolo.
+- **Saída**: escotilha de concreto num morrinho de grama, mais acima na montanha, com escada vinda da sala de saída.
+- **Soldados**: a sala de entrada fica vazia; das salas de dentro em diante há poucos soldados (até 7), bem armados.
+- **Escuridão total**: dentro do bunker não entra sol e a luz ambiente é quase zero. Só se enxerga com tocha, lanterna ou óculos de visão noturna.
+- Há caixas de loot militar e de laboratório nas salas. A montanha por cima continua andável, e não dá para cavar dentro do bunker.
+
 ## Atualização grande (dezembro)
 
 - **Escavação estilo 7 Days to Die**: com a picareta na mão, um quadrado no chão mostra o bloco que a mira vai cavar (fica mais vermelho a cada golpe). Cava, cava… e o bloco cede 1 m de uma vez. Buracos até **12 m** (alargue em volta para descer mais). Botão direito com 2 terra (ou areia) tapa 1 m.

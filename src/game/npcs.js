@@ -62,11 +62,13 @@ export class NPCManager {
     for (const st of w.sites) if (st.kind === 'city' && !st.toxic && st.N && (st.id * 7 + 3) % 10 < 5) groups.push({ key: 'p' + st.id, x: st.x, z: st.z, r: 6, n: 4, kind: 'milsoldier', home: st, far: 170, patrol: true });
     // portos: civis armados vigiando o pátio de contêineres e o navio
     for (const st of w.sites) if (st.kind === 'port') groups.push({ key: 'po' + st.id, x: st.x, z: st.z, r: st.r * 0.75, n: 10, kind: 'civarmed', home: st, far: 220 });
+    // bunkers: soldados nas salas de dentro (a sala de entrada fica vazia)
+    for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(7, b.npc.length + 2), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
     for (const G of groups) { const d = Math.hypot(G.x - p[0], G.z - p[2]); if (d > (G.far || 175)) continue; const H = G.home;
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
       const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = G.n - (H.npcDead || 0); if (alive >= want) continue;
       let route = null, lead = null; if (G.patrol) { route = this.cityRoute(H); lead = CM.list.find((c) => c.group === G.key && !c.dead && c.patrolLead) || null; }
-      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; const c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
+      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
         if (route) { c.patrol = route; c.pi = 0; if (!lead) { lead = c; c.patrolLead = true; } else { c.leader = lead; c.slot = [[-1.6, -2], [1.6, -2], [0, -4]][(k - 1) % 3]; } c.homeR = 0; } } }
   }
   // rota de patrulha numa cidade: volta pela 2ª rua de dentro da grade (quadrado), no sentido horário

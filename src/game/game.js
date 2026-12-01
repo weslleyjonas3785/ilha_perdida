@@ -1027,7 +1027,7 @@ export class Game {
   // ---------- barulho: robôs e NPCs no raio ouvem e vão ver (src = quem fez o barulho, se não foi o jogador) ----------
   // ---------- cover: F perto de parede, carro, pedra, árvore… o personagem se encosta abaixado; F de novo (ou afastar) sai ----------
   // abrigado da chuva: dentro de prédio/casa, caverna ou com telhado/teto em cima (construção, toldo, ponte)
-  sheltered(p) { if (this.world.caveAt(p[0], p[2])) return true; if (this._bldAt(p[0], p[2])) return true;
+  sheltered(p) { if (this.world.caveAt(p[0], p[2])) return true; if (this.world.bunkerAt && this.world.bunkerAt(p[0], p[1] + 0.5, p[2])) return true; if (this._bldAt(p[0], p[2])) return true;
     for (const c of this.physics.query(p[0], p[2], 0.3)) { if (c.ghost || c.tree || c.creature || c.player) continue; if (c.y0 > p[1] + 1.7 && c.y0 < p[1] + 14 && this.physics.insideXZ(c, p[0], p[2], 0)) return true; } return false; }
   _coverProbe() { const P = this.player, ph = this.physics; const y = P.pos[1]; let best = null;
     for (let k = -4; k <= 4; k++) { const a = P.yaw + k * 0.35, dx = Math.sin(a), dz = Math.cos(a); const e = [P.pos[0], y + 0.6, P.pos[2]], f = [P.pos[0] + dx * 1.3, y + 0.6, P.pos[2] + dz * 1.3];
@@ -1300,7 +1300,7 @@ export class Game {
   digTarget() { const P = this.player, w = this.world, c = this.cam; let fx = P.pos[0] + Math.sin(P.yaw) * 1.4, fz = P.pos[2] + Math.cos(P.yaw) * 1.4;
     if (c && c.eye && c.target) { const e = c.eye, d0 = [c.target[0] - e[0], c.target[1] - e[1], c.target[2] - e[2]], L = Math.hypot(...d0) || 1, d = d0.map((q) => q / L); for (let t = 0.5; t < 14; t += 0.25) { const x = e[0] + d[0] * t, y = e[1] + d[1] * t, z = e[2] + d[2] * t; if (y <= w.height(x, z)) { if (Math.hypot(x - P.pos[0], z - P.pos[2]) < 5.5) { fx = x; fz = z; } break; } } }
     const v = w.digVertex(fx, fz); v.h = w.height(v.x, v.z); return v; }
-  digBlocked(v) { const w = this.world, R = 3.4; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R;
+  digBlocked(v) { const w = this.world, R = 3.4; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R; if (w.bunkerCell && (w.bunkerCell(v.x, v.z) || w.bunkerCell(v.x + 3, v.z) || w.bunkerCell(v.x - 3, v.z) || w.bunkerCell(v.x, v.z + 3) || w.bunkerCell(v.x, v.z - 3))) return 'Chão de concreto do bunker — não dá para cavar aqui';
     if (w.trees.some((t) => near(t))) return 'Raízes de árvore aqui — cave mais longe das árvores';
     if (w.rocks.some((o) => near(o) && !o.mined)) return 'Há uma rocha aqui — minere-a primeiro';
     if (this.build.pieces.some((p) => near(p))) return 'Tem uma construção em cima';
@@ -1453,8 +1453,8 @@ export class Game {
       const key = i + ',' + j; keep.add(key); let c = this.grassCells.get(key);
       if (!c) {
         const r = rng((i * 73856093) ^ (j * 19349663)); const n = Math.floor(170 * this.settings.grass); const gm = [], fm = []; const tmp = mat4.create(); const gc = [], fc = [];
-        for (let k = 0; k < n; k++) { const x = (i + r()) * GS, z = (j + r()) * GS; const h = w.height(x, z); if (h < 2.6 || h > 68) continue; if (w.normal(x, z)[1] < 0.8) continue;
-          if (w.inRuins(x, z) && (r() < 0.75 || w.onRoad(x, z) || this.physics.query(x, z, 0.2).some((k) => k.platform && this.physics.insideXZ(k, x, z, 0)))) continue; if (w.caveAt(x, z) || w.isDug(x, z)) continue; if (w.onRoad(x, z, 0.3) && r() < 0.9) continue; const s = 0.6 + r() * 0.5;
+        for (let k = 0; k < n; k++) { const x = (i + r()) * GS, z = (j + r()) * GS; const h = w._terrainH ? w._terrainH(x, z) : w.height(x, z); if (h < 2.6 || h > 68) continue; if (w.normal(x, z)[1] < 0.8) continue;
+          if (w.inRuins(x, z) && (r() < 0.75 || w.onRoad(x, z) || this.physics.query(x, z, 0.2).some((k) => k.platform && this.physics.insideXZ(k, x, z, 0)))) continue; if (w.caveAt(x, z) || w.isDug(x, z) || (w.bunkerNearShaft && w.bunkerNearShaft(x, z, 7.5))) continue; if (w.onRoad(x, z, 0.3) && r() < 0.9) continue; const s = 0.6 + r() * 0.5;
           mat4.fromTRS(tmp, [x, h - 0.03, z], quat.fromEuler(0, r() * 6.28, 0), [s, s * (0.8 + r() * 0.5), s]);
           if (r() < 0.06) { fm.push(...tmp); fc.push(1, 1, 1, 1); } else { gm.push(...tmp); const v = 0.85 + r() * 0.3; gc.push(v, v * (0.95 + r() * 0.1), v * 0.9, 1); } }
         c = { g: gm.length ? this.renderer.createInstanced(this.grassMesh, new Float32Array(gm), new Float32Array(gc)) : null, f: fm.length ? this.renderer.createInstanced(this.flowerMesh, new Float32Array(fm), new Float32Array(fc)) : null };
@@ -1567,6 +1567,8 @@ export class Game {
     if (!this.menuMode && this.lampOn && !P.sleeping) { const hp = P.handWorldPos(); const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; lights.push({ pos: [hp[0] + f[0] * 2.5, hp[1] + 0.2, hp[2] + f[1] * 2.5], range: 22, col: [3.2, 3.1, 2.8], d: 0 }); lights.push({ pos: [hp[0] + f[0] * 9, hp[1], hp[2] + f[1] * 9], range: 14, col: [2.0, 2.0, 1.8], d: 0 }); }
     if (!this.menuMode && this.equip.hand === 'solarlamp' && !P.sleeping) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 14, col: [2.2, 2.5, 2.9], d: 0 }); }
     if (this.torch && this.torch.light()) lights.push(this.torch.light());
+    { const cuts = []; for (const b of this.world.bunk2 || []) { if (Math.hypot(b.cx - eye[0], b.cz - eye[2]) > b.R + 200) continue; for (const [k, sh] of b.shafts.entries()) cuts.push({ x: sh[0], z: sh[1], cos: b.cos, sin: b.sin, hx: 6.6, hz: 6.6, y0: b.y0 - 3, y1: (k ? b.yX : b.yE) - 0.08 }); } this.renderer.terrainCuts = cuts; } // o terreno some dentro do poço da escada
+    for (const b of this.world.bunk2 || []) if (b.redLight && Math.abs(b.redLight[0] - eye[0]) < 90 && Math.abs(b.redLight[1] - eye[2]) < 90) lights.push({ pos: [b.redLight[0], b.redLight[2], b.redLight[1]], range: 8, col: [2.6, 0.18, 0.12] }); // luz vermelha da porta do bunker
     if (this._trainLights) { for (const l of this._trainLights) lights.push(l); this._trainLights = null; }
     if (this._mechaLights) { for (const l of this._mechaLights) lights.push(l); this._mechaLights = null; }
     if (!this.menuMode && this.equip.hand === 'torch' && !P.swimming) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 12, col: [2.6 * (0.9 + 0.1 * Math.sin(t * 17)), 1.3, 0.4], d: 0 }); if (!P.sleeping) this.fx.fire([hp[0], hp[1] - 0.05, hp[2]], 0.45); }
