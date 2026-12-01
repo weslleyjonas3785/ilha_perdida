@@ -54,12 +54,13 @@ export class UI {
     const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
     for (const [k, list] of Object.entries(P)) { const box = $('cc' + k[0].toUpperCase() + k.slice(1)); for (const c of list) { const b = document.createElement('button'); b.style.background = hexs(c); b.dataset.v = c; b.title = hexs(c); b.onclick = () => { g.look[k] = c; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } }
     for (const [k, label] of Object.entries(g.constructor.HAIR_STYLES || {})) { const b = document.createElement('button'); b.textContent = label; b.dataset.v = k; b.onclick = () => { g.look.hairStyle = k; g.applyLook(); this.syncCreator(); }; $('ccHairStyle').appendChild(b); }
+    for (const b of $('ccSex').children) b.onclick = () => { const v = b.dataset.v; if (g.look.sex !== v) { g.look.sex = v; g.look.voice = v === 'f' ? 235 : null; if (v === 'f' && ['espetado', 'curto', 'moicano'].includes(g.look.hairStyle)) g.look.hairStyle = 'rabo'; if (v === 'm' && g.look.hairStyle === 'rabo') g.look.hairStyle = 'espetado'; } g.applyLook(); this.syncCreator(); };
     $('ccName').addEventListener('input', () => { g.look.name = $('ccName').value.trim() || 'Sobrevivente'; });
     $('btnCreateStart').onclick = () => { this.click(); g.look.name = $('ccName').value.trim() || 'Sobrevivente'; $('createPanel').classList.add('hidden'); g.newGame(); };
     $('btnCreateBack').onclick = () => { this.click(); $('createPanel').classList.add('hidden'); g.toMenu(); };
   }
   syncCreator() { const L = this.game.look; for (const k of ['hair', 'jacket', 'shirt', 'pants', 'shoes']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
-    for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); $('ccName').value = L.name; }
+    for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); $('ccName').value = L.name; }
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
   // ---------- Menus ----------

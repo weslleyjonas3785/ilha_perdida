@@ -6,8 +6,8 @@ import { quat, mat4, rng } from '../engine/math.js';
 import { Skeleton } from '../engine/skeleton.js';
 import { facetize } from './fauna.js';
 
-export const LOOK_DEFAULT = { name: 'Sobrevivente', hair: 0x3b2417, hairStyle: 'espetado', jacket: 0x34353b, shirt: 0xb4b4b8, pants: 0x29292e, shoes: 0x2a2a2e };
-export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano' };
+export const LOOK_DEFAULT = { name: 'Sobrevivente', sex: 'm', hair: 0x3b2417, hairStyle: 'espetado', jacket: 0x34353b, shirt: 0xb4b4b8, pants: 0x29292e, shoes: 0x2a2a2e };
+export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano', rabo: 'Rabo de cavalo' };
 const SKIN = 0.76, FAB = 0.83, MET = 0.5, RUB = 0.7, GLOW = 0.02;
 const B = (name, parent, pos) => ({ name, parent, pos });
 
@@ -57,6 +57,7 @@ export function buildChibiMesh(skel, look = {}) {
   for (const sd of [-1, 1]) { S(jacketL, FAB); mb.box(M(sd * 0.084, 1.32, 0.121, 0, 1, 0, sd * 0.05), 0.04, 0.32, 0.02, jacketL);
     S(jacketD, FAB); mb.box(M(sd * 0.075, 1.475, 0.08, 0, 1, -0.4, sd * 0.4), 0.06, 0.06, 0.035, jacketD); }
   S(jacketD, FAB); mb.roundBox(M(0, 1.47, -0.11), 0.27, 0.11, 0.1, jacketD, 0.04); mb.roundBox(M(0, 1.41, -0.14), 0.2, 0.09, 0.045, jacket, 0.02); // capuz caído
+  if (L.sex === 'f') { mb.setBone(I.chest); const top = L.vestCol ? hex(L.vestCol) : shirt; S(top, FAB); for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.068, 1.355, 0.105), 0.12, 0.1, 0.09, top, 0.04, 2); }
   // ---------- pescoço e cabeça ----------
   mb.setBone(I.neck); S(skinD, SKIN); mb.cylinder(M(0, 1.47), 0.05, 0.052, 0.13, 8, skinD);
   mb.setBone(I.head);
@@ -80,6 +81,9 @@ export function buildChibiMesh(skel, look = {}) {
   if (st === 'espetado' || st === 'curto') for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, el = 0.15 + r() * 1.25; const dx = Math.cos(a) * Math.cos(el), dz = Math.sin(a) * Math.cos(el) - 0.25, dy = Math.sin(el);
     if (dz > 0.35 && dy < 0.6) continue; const base = [dx * 0.075, hy + 0.08 + dy * 0.04, -0.02 + dz * 0.075];
     spike(base, [dx * 0.8, dy + 0.35, dz * 0.8 - 0.35], (0.05 + r() * 0.05) * big, (0.03 + r() * 0.013) * (0.8 + big * 0.2), r() < 0.3 ? hairD : hair); }
+  if (st === 'rabo') { S(hair, FAB); mb.roundBox(M(0, hy + 0.115, -0.1), 0.09, 0.08, 0.08, hairD, 0.03, 1); // prendedor do rabo no alto da cabeça
+    for (let i = 0; i < 7; i++) { const sx = (i - 3) * 0.012; spike([sx, hy + 0.12, -0.13], [sx * 2, -1, -0.32 - (i % 2) * 0.1], 0.3 + (i % 3) * 0.04, 0.034, i % 3 ? hair : hairD); }
+    for (const sd of [-1, 1]) { spike([sd * 0.1, hy + 0.06, 0.05], [sd * 0.18, -1, 0.15], 0.12, 0.024, hair); spike([sd * 0.105, hy + 0.04, 0.0], [sd * 0.2, -1, 0.05], 0.1, 0.022, hairD); } }
   if (st === 'moicano') for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.13 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); }
   if (st === 'longo') { for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025; spike([x, hy + 0.05, -0.08 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.15 + r() * 0.04, 0.034, i % 3 ? hair : hairD); }
     for (const sd of [-1, 1]) spike([sd * 0.095, hy + 0.05, 0.04], [sd * 0.25, -1, 0.1], 0.12, 0.028, hair); }
@@ -112,9 +116,15 @@ export function buildChibiMesh(skel, look = {}) {
     S(shoe, RUB); mb.roundBox(M(x, 0.065, 0.04), 0.12, 0.09, 0.27, shoe, 0.035);
     S(sole, RUB); mb.roundBox(M(x, 0.018, 0.04), 0.127, 0.036, 0.28, sole, 0.012); mb.roundBox(M(x, 0.055, 0.165), 0.105, 0.045, 0.03, sole, 0.01);
     S(shade(shoe, 1.6), RUB); for (let k = 0; k < 3; k++) mb.box(M(x, 0.105 - k * 0.006, 0.06 + k * 0.03), 0.07, 0.008, 0.012, shade(shoe, 1.6)); }
-  return finish(mb, I);
+  return finish(mb, I, L.sex);
 }
-function finish(mb, I) { const d = mb.build(); const piv = [0, 1.56, 0], K = 1.1; // cabeça um pouco marcada, como na arte, sem ficar infantil
+// corpo feminino: aperta ombros/peito/braços e a cintura, alarga um pouco o quadril e afina o queixo
+function femShape(d, I) { const up = new Set([I.chest, I.shoulderL, I.shoulderR, I.upperArmL, I.upperArmR, I.foreArmL, I.foreArmR, I.handL, I.handR]), low = new Set([I.hips, I.thighL, I.thighR]);
+  for (let v = 0; v < d.pos.length / 3; v++) { const j = d.joints[v * 4], y = d.pos[v * 3 + 1]; let kx = 1, kz = 1;
+    if (up.has(j)) { kx = j === I.chest ? 0.9 : 0.93; kz = j === I.chest ? 1 : 0.92; } else if (j === I.spine) { kx = 0.86; kz = 0.9; } else if (low.has(j) && y > 0.75) kx = 1.07; else if (j === I.head && y < 1.65) kx = 0.9;
+    d.pos[v * 3] *= kx; d.pos[v * 3 + 2] *= kz; } }
+function finish(mb, I, sex) { const d = mb.build(); const piv = [0, 1.56, 0], K = 1.1;
+  if (sex === 'f') femShape(d, I); // cabeça um pouco marcada, como na arte, sem ficar infantil
   for (let v = 0; v < d.pos.length / 3; v++) if (d.joints[v * 4] === I.head) for (let c = 0; c < 3; c++) d.pos[v * 3 + c] = piv[c] + (d.pos[v * 3 + c] - piv[c]) * K;
   return facetize(d, 3, 0.05); }
 // símbolo de risco biológico (três crescentes + anel) num plano voltado para a normal dada
