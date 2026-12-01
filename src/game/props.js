@@ -219,7 +219,8 @@ export function buildingMesh(b) {
     for (const sgn of [-1, 1]) { mb.box(M(0, yb + rise / 2 + 0.05, sgn * half / 2, 0, 1, sgn * th), W + 0.8, 0.14, half / Math.cos(th) + 0.1, tile);
       for (let k = 0; k < 6; k++) mb.box(M(0, yb + rise * (1 - (k + 0.5) / 6) + 0.14, sgn * half * (k + 0.5) / 6, 0, 1, sgn * th), W + 0.84, 0.03, 0.05, shade(tile, 0.75)); }
     for (const sx of [-1, 1]) { const x = sx * W / 2; const a = mb.vert([x, yb, -D / 2], [sx, 0, 0], base), bb = mb.vert([x, yb, D / 2], [sx, 0, 0], base), c = mb.vert([x, yb + rise, 0], [sx, 0, 0], base); if (sx > 0) mb.tri(a, c, bb); else mb.tri(a, bb, c); }
-    mb.flex = 0.93; }
+    mb.flex = 0.93; { const N = Math.max(4, Math.min(10, Math.ceil(rise / 0.3))); for (const sgn of [-1, 1]) for (let k = 0; k < N; k++) { const a0 = half * k / N, a1 = half * (k + 1) / N; const [qx, qz] = toW(0, sgn * (a0 + a1) / 2); colliders.push({ type: 'box', x: qx, z: qz, y0: b.y + yb + 0.05, y1: b.y + yb + rise * (1 - (k + 0.5) / N) + 0.12, hx: W / 2 + 0.4, hz: (a1 - a0) / 2 + 0.01, rot: b.rot, roof: true, platform: true }); } } // telhado sólido (gancho e dá para subir)
+  }
   else if (b.style !== 'warehouse' && b.style !== 'hangar') { const yt = b.floors * FH; // teto plano: platibanda, laje com acabamento e casa de máquinas/caixa d'água
     if (b.floors >= 2 || W * D > 90) { const cc = shade(base, 0.82); const hw = Math.min(2.6, W * 0.22), hd = Math.min(2.4, D * 0.22); const hx0 = -W / 2 + hw / 2 + 1.0, hz0 = -D / 2 + hd / 2 + 1.0;
       panel(hx0, yt, hz0, hw, 2.3, hd, cc); panel(hx0, yt + 2.3, hz0, hw + 0.25, 0.15, hd + 0.25, shade(cc, 0.8)); mb.box(M(hx0 + hw / 2 + 0.02, yt + 1.0, hz0), 0.05, 2.0, 0.9, hex(0x4a4a48));
@@ -431,18 +432,20 @@ export function caveMesh(c, seed) {
     const col = shade(rockC, 0.75 + r() * 0.35);
     mb.flatTri(pts[i][j], pts[i + 1][j], pts[i][j + 1], col); mb.flatTri(pts[i][j + 1], pts[i + 1][j], pts[i + 1][j + 1], col);
   }
-  // rochas externas que integram a caverna à montanha
+  // rochas externas que integram a caverna à montanha (com colisão: não dá para atravessar)
+  const cols = [];
   for (let k = 0; k < 16; k++) { const ph = r() * Math.PI * 2; if (Math.abs(((ph - c.ent) % 6.283 + 9.42) % 6.283 - 3.14) < c.entHalf + 0.15) continue;
-    mb.rockSmooth(M(c.x + Math.cos(ph) * (c.R + 1.5), c.y + 1 + r() * 4, c.z + Math.sin(ph) * (c.R + 1.5), r() * 6, [1, 0.8, 1]), 2.5 + r() * 2.5, 2, 0.45, rockC, r, (y, d) => shade(d[1] > 0.6 && r() < 0.5 ? hex(0x56693a) : rockC, 0.7 + r() * 0.4)); }
+    const rx = c.x + Math.cos(ph) * (c.R + 1.5), rz = c.z + Math.sin(ph) * (c.R + 1.5), ry = c.y + 1 + r() * 4, rot = r() * 6, sz = 2.5 + r() * 2.5; cols.push({ type: 'cyl', x: rx, z: rz, r: sz * 0.8, y0: ry - sz, y1: ry + sz * 0.7, rock: null, caveRock: true });
+    mb.rockSmooth(M(rx, ry, rz, rot, [1, 0.8, 1]), sz, 2, 0.45, rockC, r, (y, d) => shade(d[1] > 0.6 && r() < 0.5 ? hex(0x56693a) : rockC, 0.7 + r() * 0.4)); }
   // arco de entrada
   const ex = Math.cos(c.ent), ez = Math.sin(c.ent);
-  for (const s of [-1, 1]) { const a = c.ent + s * (c.entHalf + 0.05); mb.rock(M(c.x + Math.cos(a) * c.R, c.y + 1.5, c.z + Math.sin(a) * c.R, 0, [0.8, 1.6, 0.8]), 1.6, 1, 0.3, rockC, r, () => shade(rockC, 0.7 + r() * 0.3)); }
+  for (const s of [-1, 1]) { const a = c.ent + s * (c.entHalf + 0.05); cols.push({ type: 'cyl', x: c.x + Math.cos(a) * c.R, z: c.z + Math.sin(a) * c.R, r: 1.2, y0: c.y - 1, y1: c.y + 4, caveRock: true }); mb.rock(M(c.x + Math.cos(a) * c.R, c.y + 1.5, c.z + Math.sin(a) * c.R, 0, [0.8, 1.6, 0.8]), 1.6, 1, 0.3, rockC, r, () => shade(rockC, 0.7 + r() * 0.3)); }
   mb.rock(M(c.x + ex * c.R * 0.92, c.y + c.H * 0.68, c.z + ez * c.R * 0.92, 0, [2.4, 0.7, 1.2]), 2.2, 1, 0.3, rockC, r, () => shade(rockC, 0.7 + r() * 0.3));
   // estalactites e estalagmites
   for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = r() * c.R * 0.7; const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
     const top = c.y - 0.6 + Math.sqrt(Math.max(0, 1 - (d / c.R) ** 2)) * c.H;
     mb.cylinder(M(x, top, z, 0, 1, Math.PI), 0.35 + r() * 0.3, 0.02, 0.8 + r() * 1.6, 6, shade(rockC, 0.9)); }
-  return mb.build();
+  const out = mb.build(); out.cols = cols; return out;
 }
 
 // ---------- Ferramentas (empunhadura na origem, cabo ao longo de +Y) ----------

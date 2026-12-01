@@ -8,7 +8,7 @@ import * as MX from './machines.js';
 import { structShapes, STYPES, FLAG_GAP } from './struct.js';
 import * as BM from './basemeshes.js';
 import { isContainer, CHESTS } from './territory.js';
-const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh };
+const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh };
 
 const G = 3;
 let PID = 1;
@@ -84,7 +84,7 @@ export class BuildSystem {
     const gh = this.ghost, g = this.game; if (!gh) return;
     if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; }
     const def = PIECES[gh.type]; if (!g.inv.pay(def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
-    const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? { grow: g._clock() + 0.25 } : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } // árvore cortada aqui não renasce if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
+    const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? { grow: g._clock() + 0.25 } : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } /* árvore cortada aqui não renasce */ if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
     if (def.power) g.ui.toast(def.power === 'hub' ? 'Ligue aparelhos e fontes ao painel com fio de cobre (E no aparelho → Puxar fio)' : 'Ligue com fio de cobre a um painel elétrico (E no aparelho → Puxar fio)', 'info');
     g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 18, [0.55, 0.42, 0.28], 2.5, 0.7, 0.07);
     g.ui.toast(`${def.icon} ${def.name} construído`, 'ok'); g.stats.built++;
@@ -116,6 +116,7 @@ export class BuildSystem {
       case 'wind': return [{ type: 'cyl', x, z, r: 0.35, y0: y - 0.1, y1: y + 6.2 }];
       case 'waterwheel': return [box(0, 0, 0.85, 1.45, -0.05, 2.9)];
       case 'battery': return [box(0, 0, 0.3, 0.22, -0.05, 0.6)];
+      case 'rod': return [box(0, 0, 0.35, 0.35, -0.05, 0.3), { type: 'cyl', x, z, r: 0.08, y0: y, y1: y + 6.8 }];
     }
     return [];
   }

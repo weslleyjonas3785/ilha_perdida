@@ -8,6 +8,12 @@ if errorlevel 1 (
   pause
   exit /b
 )
+rem libera a porta 8790 no Firewall do Windows (so na primeira vez; pede permissao de administrador)
+netsh advfirewall firewall show rule name="Ilha Perdida 8790" >nul 2>nul
+if errorlevel 1 (
+  echo Liberando a porta 8790 no Firewall do Windows - clique em SIM no aviso do administrador...
+  powershell -NoProfile -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\"Ilha Perdida 8790\" dir=in action=allow protocol=TCP localport=8790 profile=any' -Verb RunAs -Wait"
+)
 echo Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e publicas).
 node server.mjs
 pause

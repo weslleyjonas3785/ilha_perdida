@@ -71,14 +71,14 @@ export class Grenades {
   }
   _activate(n) {
     const g = this.g, P = g.player, p = [n.p[0], n.p[1] + 0.1, n.p[2]], CM = g.creatures;
-    if (n.id === 'hg_frag') { g.explode(p, null, { r: 9, dmg: 150, playerDmg: 100, pr: 8, kind: 'grenade', cause: 'granada de fragmentação', vis: 'frag', crater: [4.5, 0.9], flash: 1 }); g.noise && g.noise(p, 120, 'explosão'); n.done = true; return; }
+    if (n.id === 'hg_frag') { g.explode(p, null, { r: 12, dmg: 170, playerDmg: 100, pr: 10.5, kind: 'grenade', cause: 'granada de fragmentação', vis: 'frag', crater: [4.5, 0.9], flash: 1 }); g.noise && g.noise(p, 120, 'explosão'); n.done = true; return; }
     if (n.id === 'hg_flash') { g.audio.play('flashbang', { at: p, vol: 1 }); g.fx.burst(p, 30, [6, 6, 6], 6, 0.25, 0.08, 0); g.blastLight = { pos: p.slice(), t: 0.5, big: true }; g.noise && g.noise(p, 90, 'flash');
       const dP = Math.hypot(P.pos[0] - p[0], P.pos[2] - p[2]); const los = g.physics.rayFree([P.pos[0], P.pos[1] + 1.6, P.pos[2]], p, 0.05) > 0.95; const look = Math.abs(((Math.atan2(p[0] - P.pos[0], p[2] - P.pos[2]) - g.cam.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.4;
       if (!P.dead && los && ((dP < 4) || (dP < 22 && look))) { this.flashT = 7; g.audio.play('tinnitus', { vol: 0.9 }); g.audio.play('tinnitus', { vol: 0.5, rate: 0.98 }); g.ui.toast('😵 Cegado pela granada de luz!', 'warn'); }
       for (const c of CM.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (d > 20) continue; if (g.physics.rayFree([c.pos[0], c.pos[1] + 1.4, c.pos[2]], p, 0.05) < 0.95) continue; if (c.npc) g.npcs.blind(c, 4); else if (c.def.robot) { c.blindT = 4; c.alerted = 0; if (['chase', 'attack', 'firing'].includes(c.state)) c.state = 'search'; } }
       n.done = true; return; }
     if (n.id === 'hg_smoke') { g.audio.play('smokegren', { at: p, vol: 1 }); const vis = g.blasts.smokeCloud([p[0], g.world.height(p[0], p[2]), p[2]], { dur: 15, R: 8 }); const cl = { p, r: 0.5, t: 15, max: 15, kind: 'smoke', emit: 1e9, noFx: true, vis }; g.clouds.push(cl); n.smoke = cl; n.smokeT = 15; n.done = true; g.npcs && g.npcs.hear(p, 35); return; }
-    if (n.id === 'hg_horn') { n.horn = { t: 7, fade: 2.2, hp: 8, shotCd: 0, bombCd: 1.2 }; n.hornV = g.audio.voice ? g.audio.voice('barulhenta', { at: p, vol: 1.2, max: 170 }) : null; if (!n.hornV) g.audio.play('horn', { at: p, vol: 1, max: 140 });
+    if (n.id === 'hg_horn') { n.horn = { t: 7, fade: 2.2, hp: 8, shotCd: 0, bombCd: 2.5, bombs: 0 }; n.hornV = g.audio.voice ? g.audio.voice('barulhenta', { at: p, vol: 0.5, max: 110 }) : null; if (!n.hornV) g.audio.play('horn', { at: p, vol: 0.45, max: 100 });
       g.noise && g.noise(p, 110, 'buzina', 'horn'); this._hornCall(n, true); n.done = true; }
   }
   // NPCs ouvem a sirene: quem não viu você vai procurar no barulho; dos que já tinham te visto, só alguns vão até a granada
@@ -98,7 +98,8 @@ export class Grenades {
     this._hcT = (this._hcT || 0) - dt; if (this._hcT <= 0) { this._hcT = 1; this._hornCall(n, false); }
     for (const c of CM.list) { if (c.dead || !c.def.robot || !c.def.hostile) continue; const d = Math.hypot(c.pos[0] - n.p[0], c.pos[2] - n.p[2]); if (d > 85) continue;
       c.hornT = 1.2; c.hornGoal = [n.p[0], n.p[2]]; const sentinel = c.def.ai === 'sentinel' || c.kind === 'mecha';
-      if (sentinel && d < 45 && H.bombCd <= 0) { H.bombCd = 1.6 + Math.random(); this._robotBomb(c, n.p); }
+      // só robô que joga granada (mecha) e que esteja perto e vendo a sirene; no máximo 1 por sirene
+      if (c.kind === 'mecha' && d < 30 && H.bombCd <= 0 && H.bombs < 1 && g.physics.rayFree([c.pos[0], c.pos[1] + 1.5, c.pos[2]], [n.p[0], n.p[1] + 0.3, n.p[2]], 0.1)) { H.bombCd = 5; H.bombs++; this._robotBomb(c, n.p); }
       if (d <= 13 && H.shotCd <= 0) { H.shotCd = 0.6; const from = [c.pos[0], c.pos[1] + 1.2 * c.def.scale, c.pos[2]]; g.fx.tracer(from, n.p); g.audio.play(c.def.gatling ? 'minigun' : 'laser', { at: c.pos, vol: 0.7 }); g.fx.burst(n.p, 6, [3, 2, 1], 3, 0.2, 0.03); if (--H.hp <= 0) { H.t = 0; H.fadeT = 0.3; g.audio.play('metalHit', { at: n.p }); g.fx.burst(n.p, 14, [0.5, 0.5, 0.4], 4, 0.4, 0.05); } } }
   }
   // bomba jogada por sentinela/mecha (arco até o alvo)

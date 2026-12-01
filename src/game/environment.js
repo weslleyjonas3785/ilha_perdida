@@ -8,6 +8,8 @@ const WEATHERS = {
   neblina: { cloud: 0.5, fog: 1.0, rain: 0, wind: 0.3, label: 'Neblina' },
   chuva: { cloud: 0.9, fog: 0.4, rain: 0.7, wind: 1.6, label: 'Chuva' },
   tempestade: { cloud: 1.0, fog: 0.5, rain: 1.0, wind: 2.6, label: 'Tempestade' },
+  vendaval: { cloud: 1.0, fog: 0.45, rain: 0.75, wind: 5.5, label: 'Vendaval (ventos fortes)' },
+  raios: { cloud: 1.0, fog: 0.4, rain: 0.9, wind: 2.2, label: 'Tempestade de raios' },
 };
 export class Environment {
   constructor(game) {
@@ -25,13 +27,13 @@ export class Environment {
     { const isDay = this.time > 0.25 && this.time < 0.75; this.time += dt / (isDay ? 4800 : 1800); } if (this.time >= 1) { this.time -= 1; this.day++; this.game.onNewDay && this.game.onNewDay(); }
     this.weatherT -= dt;
     if (this.weatherT <= 0) {
-      const r = Math.random(); const opts = r < 0.36 ? 'limpo' : r < 0.55 ? 'nublado' : r < 0.65 ? 'neblina' : r < 0.9 ? 'chuva' : 'tempestade';
+      const r = Math.random(); const opts = r < 0.34 ? 'limpo' : r < 0.52 ? 'nublado' : r < 0.61 ? 'neblina' : r < 0.82 ? 'chuva' : r < 0.9 ? 'tempestade' : r < 0.95 ? 'vendaval' : 'raios';
       this.weather = this.next; this.next = opts; this.blend = 0; this.weatherT = 150 + Math.random() * 240;
     }
     this.blend = Math.min(1, this.blend + dt / 25);
     const T = WEATHERS[this.next]; for (const k of ['cloud', 'fog', 'rain', 'wind']) this.cur[k] = lerp(this.cur[k], T[k], 1 - Math.exp(-dt / 8));
     this.wet = clamp(this.wet + (this.cur.rain > 0.2 ? dt / 30 : -dt / 90), 0, 1);
-    if (this.next === 'tempestade' && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }
+    if ((this.next === 'tempestade' || this.next === 'vendaval') && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }
     this.flash = Math.max(0, this.flash - dt * 3.5);
   }
   apply(r, playerPos, inCave) {
@@ -56,7 +58,7 @@ export class Environment {
     e.ambGround = e.ambSky.map((v, i) => v * [0.55, 0.5, 0.4][i]);
     e.fogCol = lerp3(e.horizon, [0.55 * day + 0.04, 0.58 * day + 0.045, 0.6 * day + 0.06], fogA * 0.8);
     e.fogDensity = (0.0028 + fogA * 0.014 + this.cur.rain * 0.004) * (this.game.settings.viewDist === 'curta' ? 1.6 : 1);
-    e.fogAmt = fogA * 0.9; e.cloud = cl; e.wind = 0.6 + this.cur.wind; e.wet = this.wet; e.rain = this.cur.rain;
+    e.fogAmt = fogA * 0.9; e.cloud = cl; e.wind = 0.6 + this.cur.wind + (this.game.windGust || 0) + (this.game.stormWind || 0); e.wet = this.wet; e.rain = this.cur.rain;
     e.flash = this.flash; e.time = this.elapsed;
     // dispersão solar na névoa/céu (linear) e altura da névoa
     const warm = lerp3([1.0, 0.82, 0.62], [1.0, 0.5, 0.22], dusk);
@@ -65,7 +67,7 @@ export class Environment {
     // névoa tóxica da Cidade Morta: verde-amarelada e densa dentro; vista de fora como um paredão esverdeado
     { const g = this.game, cp = g.renderer.camPos || g.player.pos; const tox = g.world.toxicAt ? g.world.toxicAt(cp[0], cp[2]) : 0; this.toxic = lerp(this.toxic || 0, tox, 0.05);
       const t = this.toxic; if (t > 0.01) { const tc = [0.42 * day + 0.06, 0.5 * day + 0.08, 0.16 * day + 0.03]; e.fogCol = lerp3(e.fogCol, tc, Math.min(1, t * 1.4)); e.horizon = lerp3(e.horizon, tc, t); e.zenith = lerp3(e.zenith, tc, t * 0.6); e.fogDensity = Math.max(e.fogDensity, lerp(e.fogDensity, 0.03, Math.min(1, t * 1.2))); e.fogHeight = lerp(e.fogHeight, 60, t); e.fogAmt = Math.max(e.fogAmt, t); e.sunCol = e.sunCol.map((v) => v * (1 - t * 0.45)); } }
-    const nv = this.game.nvgOn ? 1 : 0; r.exposure = (nv ? (inCave ? 7 : lerp(1.2, 7, e.night)) : 1);
+    const nv = this.game.nvgOn ? 1 : 0; r.exposure = (nv ? (inCave ? 7 : lerp(1.2, 7, e.night)) : 1); const ks = this.game.player && this.game.player.stats; if (!nv && ks && ks.kuruSym) r.exposure = inCave ? 1.5 : lerp(1, 1.45, e.night); /* kuru: enxerga um pouco melhor no escuro */
     if (nv) e.ambSky = e.ambSky.map((v) => v + 0.02), e.ambGround = e.ambSky.map((v, i) => v * [0.55, 0.5, 0.4][i]);
     if (inCave) { const k = 0.25; e.ambSky = e.ambSky.map((v) => v * k + 0.012); e.ambGround = e.ambGround.map((v) => v * k + 0.01); e.sunCol = e.sunCol.map((v) => v * 0.15); }
     // relâmpago ilumina tudo

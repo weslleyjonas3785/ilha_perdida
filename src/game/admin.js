@@ -6,7 +6,8 @@
 //   voar pelo mapa, esqueletos com nome/ID dos jogadores (e das criaturas), itens no mapa, regeneração, proteção
 //   ambiental e teleporte clicando no mapa.
 // • JOGADORES (ir até / trazer), MUNDO (hora, clima, inimigos, loot), SISTEMA (desempenho) e CONSOLE (comandos).
-import { ITEMS } from './items.js';
+import { ITEMS, PIECES, FREE } from './items.js';
+import { VTYPES } from './vehicles.js';
 import { DEFS } from './creatures.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,12 +17,14 @@ export const GOD = [
   ['immortal', 'Imortalidade', 'Não perde vida, não desmaia e não morre'],
   ['vital', 'Vitalidade infinita', 'Fome, sede, energia e fôlego sempre cheios'],
   ['dur', 'Durabilidade infinita', 'Roupas, mochila e ferramentas não gastam'],
-  ['invis', 'Invisibilidade', 'Robôs, NPCs e animais não te enxergam'],
+  ['invis', 'Invisibilidade', 'Fica transparente: os outros jogadores não te veem, e robôs, NPCs e animais não te enxergam'],
   ['ammo', 'Munição infinita', 'O pente não esvazia'],
   ['onehit', 'Um tiro mata', 'Qualquer dano seu mata a criatura na hora'],
   ['fly', 'Voar pelo mapa', 'WASD + câmera; Espaço sobe, C desce, Shift acelera'],
   ['esp', 'Esqueletos dos jogadores', 'Vê o esqueleto, o nome e o ID dos jogadores através das paredes'],
-  ['espc', 'Esqueletos das criaturas', 'Mesmo para NPCs, robôs e animais por perto'],
+  ['espn', 'Esqueletos dos NPCs e robôs', 'Vê NPCs, soldados e robôs através das paredes'],
+  ['espa', 'Esqueletos dos animais', 'Vê os animais por perto através das paredes'],
+  ['easy', 'Criar fácil', 'Constrói e fabrica sem gastar materiais (e sem precisar dos livros)'],
   ['items', 'Itens no mapa', 'Loot no chão, caixas, carros e baús aparecem no mapa'],
   ['regen', 'Regeneração rápida', 'Vida volta rápido e as doenças somem'],
   ['env', 'Proteção ambiental', 'Sem frio, calor, névoa tóxica ou radiação'],
@@ -37,7 +40,9 @@ const CATS = [
   ['food', 'Comida e bebida', (it) => it.type === 'food' || it.type === 'drink'],
   ['cloth', 'Roupas e mochilas', (it) => ['clothing', 'backpack', 'suit'].includes(it.type)],
   ['res', 'Materiais', (it) => it.type === 'resource' || it.type === 'part'],
-  ['misc', 'Máquinas, livros e outros', (it) => ['machine', 'book', 'misc'].includes(it.type)],
+  ['misc', 'Máquinas, livros e outros', (it) => ['machine', 'book', 'misc'].includes(it.type), null, () => ['x:jerryfull']],
+  ['veh', 'Veículos (prontos para andar)', null, null, () => Object.keys(VTYPES).map((k) => 'v:' + k)],
+  ['build', 'Territoritek e construções', null, null, () => Object.keys(PIECES).filter((k) => !k.startsWith('s_')).sort((a, b) => (b === 'flag') - (a === 'flag')).map((k) => 'b:' + k)],
   ['npc', 'NPCs', null, (d) => d.ai === 'npc'],
   ['robot', 'Robôs', null, (d) => d.robot],
   ['animal', 'Animais', null, (d) => !d.robot && !d.human],
@@ -112,7 +117,7 @@ export class Admin {
   _pageGeral() {
     const godRows = GOD.map(([k, n, tip]) => `<div class="admRow" title="${esc(tip)}"><span>${n}</span><button data-god="${k}" class="admBadge ${this.on[k] ? 'on' : ''}">${this.on[k] ? 'ATIVADO' : 'DESATIVADO'}</button></div>`).join('');
     const peers = this.g.net && this.g.net.host ? [...this.g.net.peers.values()] : [];
-    const dest = `<option value="me" ${this.dest === 'me' ? 'selected' : ''}>Aos meus pés</option><option value="aim" ${this.dest === 'aim' ? 'selected' : ''}>Onde estou mirando</option>${peers.map((p) => `<option value="p${p.id}" ${this.dest === 'p' + p.id ? 'selected' : ''}>Perto de ${esc(p.name)} (ID ${p.id})</option>`).join('')}`;
+    const dest = `<option value="me" ${this.dest === 'me' ? 'selected' : ''}>Aos meus pés</option><option value="aim" ${this.dest === 'aim' ? 'selected' : ''}>Onde estou mirando</option>${peers.map((p) => `<option value="p${p.id}" ${this.dest === 'p' + p.id ? 'selected' : ''}>Aos pés de ${esc(p.name)} (ID ${p.id})</option>`).join('')}`;
     const cart = this.cart.map((c, i) => `<div class="admCart"><span class="ic">${this._ic(c.id)}</span><span>${esc(this._name(c.id))}</span><b>x${c.n}</b><button data-rm="${i}">✕</button></div>`).join('') || '<div class="muted small">Nada na lista — escolha um item e clique em “Adicionar à lista”.</div>';
     return `<h3>PAINEL DE CONTROLE GERAL</h3><div class="admTabs"><button data-tab="drop" class="drop ${this.tab === 'drop' ? 'on' : ''}">DROPAR</button><button data-tab="god" class="god ${this.tab === 'god' ? 'on' : ''}">MODO DEUS</button></div>
       <div class="admCols"><div class="admCol ${this.tab === 'drop' ? 'act' : ''}"><div class="admSub">ITENS PARA DROPAR</div>
@@ -123,19 +128,21 @@ export class Admin {
         <div class="admSub">LISTA PARA DROPAR</div><div class="admCartBox">${cart}</div>
         <div class="admBtns"><button data-act="drop" class="admB">[DROPAR ITEM]</button><button data-act="add" class="admB">[ADICIONAR À LISTA]</button><button data-act="dropall" class="admB">[DROPAR TUDO]</button><button data-act="clear" class="admB dim">[LIMPAR LISTA]</button></div></div>
       <div class="admCol ${this.tab === 'god' ? 'act' : ''}"><div class="admSub">STATUS MODO DEUS</div>${godRows}
+        <div class="admSub">CLIMA E HORA</div><div class="admBtns"><button data-act="weather" data-arg="chuva" class="admB blue">🌧 CHUVA</button><button data-act="weather" data-arg="limpo" class="admB blue">☀ SOL</button><button data-act="time" data-arg="0.95" class="admB blue">🌙 NOITE</button><button data-act="time" data-arg="0.4" class="admB blue">🌞 DIA</button></div>
+        <div class="admSub">TELEPORTE DE JOGADORES</div>${peers.length ? peers.map((p) => `<div class="admRow"><span>${esc(p.name)} <small>(ID ${p.id})</small></span><span><button data-act="bring" data-arg="${p.id}" class="admB sm">Teleporte (traz ele pra perto)</button> <button data-act="goto" data-arg="${p.id}" class="admB sm">Ir até ele</button></span></div>`).join('') : '<div class="muted small">Nenhum jogador conectado no momento.</div>'}
         <div class="admBtns"><button data-act="tp" class="admB blue">[TELEPORTAR PELO MAPA]</button><button data-act="godoff" class="admB blue">[DESATIVAR MODO DEUS]</button><button data-act="reset" class="admB blue">[REDEFINIR ATRIBUTOS]</button></div></div></div>`;
   }
   _renderList() {
     const el = $('admList'); if (!el) return; const C = CATS.find((c) => c[0] === this.cat); const q = this.search.trim().toLowerCase(); let rows = [];
-    if (C[2]) rows = Object.entries(ITEMS).filter(([, it]) => C[2](it)).map(([id]) => id); else rows = Object.entries(DEFS).filter(([k, d]) => k !== 'avatar' && C[3](d)).map(([k]) => 'c:' + k);
+    if (C[2]) rows = Object.entries(ITEMS).filter(([, it]) => C[2](it)).map(([id]) => id).concat(C[4] ? C[4]() : []); else if (C[4]) rows = C[4](); else rows = Object.entries(DEFS).filter(([k, d]) => k !== 'avatar' && C[3](d)).map(([k]) => 'c:' + k);
     if (q) rows = rows.filter((id) => this._name(id).toLowerCase().includes(q) || id.includes(q));
     el.innerHTML = rows.map((id) => `<button data-item="${id}" class="${id === this.sel ? 'on' : ''}"><span class="ic">${this._ic(id)}</span><span>${esc(this._name(id))}</span><small>${id.replace('c:', '')}</small></button>`).join('') || '<div class="muted small">Nada encontrado</div>';
   }
-  _name(id) { if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d ? d.name : id; } return ITEMS[id] ? ITEMS[id].name : id; }
-  _ic(id) { if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d.ai === 'npc' ? '🧍' : d.robot ? '🤖' : '🐾'; } try { return this.g.ui._icon(id); } catch (e) { return ITEMS[id] ? ITEMS[id].icon : '?'; } }
+  _name(id) { if (id === 'x:jerryfull') return 'Galão de combustível CHEIO (20 L)'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].name + ' (completo, tanque cheio)'; if (id.startsWith('b:')) return PIECES[id.slice(2)].name; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d ? d.name : id; } return ITEMS[id] ? ITEMS[id].name : id; }
+  _ic(id) { if (id === 'x:jerryfull') id = 'jerrycan'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].moto ? '🏍️' : '🚗'; if (id.startsWith('b:')) return PIECES[id.slice(2)].icon || '🧱'; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d.ai === 'npc' ? '🧍' : d.robot ? '🤖' : '🐾'; } try { return this.g.ui._icon(id); } catch (e) { return ITEMS[id] ? ITEMS[id].icon : '?'; } }
   _pagePlayers() {
     const g = this.g, N = g.net, P = g.player; const me = `<tr><td>${esc(g.look?.name || 'Você')}</td><td>${N ? (N.host ? 1 : '-') : 'local'}</td><td>${P.pos.map((v) => v.toFixed(0)).join(', ')}</td><td>${Math.round(P.stats.hp)}</td><td>—</td></tr>`;
-    const rows = N && N.host ? [...N.peers.values()].map((p) => { const s = p.st; const d = s ? Math.hypot(s.p[0] - P.pos[0], s.p[2] - P.pos[2]) : 0; return `<tr><td>${esc(p.name)}</td><td>${p.id}</td><td>${s ? s.p.map((v) => v.toFixed(0)).join(', ') : '?'} <small>(${d.toFixed(0)} m)</small></td><td>${s && s.d ? '☠' : '—'}</td><td><button data-act="goto" data-arg="${p.id}" class="admB sm">Ir até</button> <button data-act="bring" data-arg="${p.id}" class="admB sm">Trazer</button></td></tr>`; }).join('') : '';
+    const rows = N && N.host ? [...N.peers.values()].map((p) => { const s = p.st; const d = s ? Math.hypot(s.p[0] - P.pos[0], s.p[2] - P.pos[2]) : 0; return `<tr><td>${esc(p.name)}</td><td>${p.id}</td><td>${s ? s.p.map((v) => v.toFixed(0)).join(', ') : '?'} <small>(${d.toFixed(0)} m)</small></td><td>${s && s.d ? '☠' : '—'}</td><td><button data-act="goto" data-arg="${p.id}" class="admB sm">Ir até ele</button> <button data-act="bring" data-arg="${p.id}" class="admB sm">Teleporte (traz ele pra perto)</button></td></tr>`; }).join('') : '';
     return `<h3>JOGADORES</h3><table class="admTable"><tr><th>Nome</th><th>ID</th><th>Posição</th><th>Vida</th><th></th></tr>${me}${rows}</table>${N && N.host ? '' : '<div class="muted small">Abra o mundo para amigos (Multiplayer → Hospedar) para ver os outros jogadores aqui.</div>'}`;
   }
   _pageWorld() {
@@ -152,7 +159,7 @@ export class Admin {
   }
 
   // ---------- ações ----------
-  set(k, v) { const g = this.g, P = g.player; this.on[k] = v; if (k === 'fly') { P.fly = v; P.vel = [0, 0, 0]; P.airTime = 0; if (!v) { P._flySafe = 2; } } if (k === 'invis') P.invis = v; this._hud(); }
+  set(k, v) { const g = this.g, P = g.player; this.on[k] = v; if (k === 'fly') { P.fly = v; P.vel = [0, 0, 0]; P.airTime = 0; if (!v) { P._flySafe = 2; } } if (k === 'invis') P.invis = v; if (k === 'easy') { FREE.on = v; if (g.ui.refreshCraft) g.ui.refreshCraft(); } this._hud(); }
   _hud() { let el = $('godBadge'); if (!el) { el = document.createElement('div'); el.id = 'godBadge'; document.body.appendChild(el); } const on = GOD.filter(([k]) => this.on[k]).map(([, n]) => n); el.classList.toggle('hidden', !on.length); el.textContent = '⚡ MODO DEUS: ' + on.join(' · '); }
   resetStats() { const g = this.g, P = g.player, s = P.stats; Object.assign(s, { hp: 100, hunger: 100, thirst: 100, energy: 100, stamina: 100 }); s.rad = 0; s.temp = 37; s.fever = 0; for (const k of ['kuru', 'burntSick', 'sickVomits', 'poison', 'bleed', 'infection']) { if (k in s) s[k] = 0; } if (g.status) g.status = {}; if (P.fainted > 0) { P.fainted = 0.01; } this.say('❤ Atributos redefinidos (vida, fome, sede, energia, doenças)'); }
   // onde dropar: aos pés, na mira ou perto de outro jogador
@@ -166,6 +173,9 @@ export class Admin {
     const g = this.g, at = this.where(dest); n = Math.max(1, Math.min(999, n | 0));
     if (id.startsWith('c:')) { const kind = id.slice(2); let k = 0; g.creatures.force = true; try { for (let i = 0; i < Math.min(n, 40); i++) { const c = g.creatures.spawnNear(kind, at[0], at[2], 1.5, 6 + i * 0.5) || g.creatures.spawnNear(kind, at[0], at[2], 3, 16); if (!c) continue; k++; if (DEFS[kind].ai === 'npc' && g.npcs && g.npcs._setup) { try { g.npcs._setup(c, kind); } catch (e) { /* ok */ } c.home = [c.pos[0], c.pos[2]]; c.homeR = 12; } c.adminSpawn = true; } } finally { g.creatures.force = false; }
       if (!quiet) this.say(k ? `🧍 ${k}x ${this._name(id)} criado(s)` : `Não deu para colocar ${this._name(id)} aí (sem espaço)`); return k; }
+    if (id === 'x:jerryfull') { for (let i = 0; i < Math.min(n, 20); i++) { g.dropItem('jerrycan', 1, at); } const d = g.drops.filter((q) => q.items.some((it) => it[0] === 'jerrycan')).sort((a, b) => Math.hypot(a.x - at[0], a.z - at[2]) - Math.hypot(b.x - at[0], b.z - at[2]))[0]; if (d) d.fuel = (d.fuel || 0) + 20 * Math.min(n, 20); if (!quiet) this.say(`⛽ ${Math.min(n, 20)}x galão cheio dropado(s)`); return n; }
+    if (id.startsWith('v:')) { const P = g.player; const k = Math.min(n, 6); for (let i = 0; i < k; i++) { const a = P.yaw + (i - (k - 1) / 2) * 0.5, R = 5 + i * 0.3; const x = at[0] + Math.sin(a) * (this.dest === 'me' ? R : 3 + i * 3.2), z = at[2] + Math.cos(a) * (this.dest === 'me' ? R : 3); g.vehicles.spawnAt(id.slice(2), x, z, P.yaw + Math.PI / 2); } if (!quiet) this.say(`🚗 ${k}x ${this._name(id)} colocado(s)`); return k; }
+    if (id.startsWith('b:')) { const type = id.slice(2), P = g.player; let k = 0; for (let i = 0; i < Math.min(n, 10); i++) { const x = at[0] + (i % 4) * 2.2, z = at[2] + Math.floor(i / 4) * 2.2; const [y] = g.physics.ground(x, z, 0.3, at[1] + 1, 0.6); const np = g.build.add({ type, x, y, z, rot: P.yaw, data: type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : undefined }); if (g.territory) g.territory.onPlaced(np); k++; } if (!quiet) this.say(`${PIECES[type].icon || '🧱'} ${k}x ${PIECES[type].name} colocado(s)`); return k; }
     if (!ITEMS[id]) return 0; g.dropItem(id, n, at); if (!quiet) this.say(`📦 ${n}x ${ITEMS[id].name} dropado(s)`); return n;
   }
   teleport(x, z) { const g = this.g, w = g.world, P = g.player; if (g.vehicles.driving) g.vehicles.exit(); g.stream.flush([x, 0, z]); const y = Math.max(w.height(x, z), 0) + (this.on.fly ? 3 : 0.2); P.setPosition(x, y, z); P.airTime = 0; P._flySafe = 2; if (!this.on.fly && w.height(x, z) < 0) P.swimming = true; this.say(`🌀 Teleportado para ${x.toFixed(0)}, ${z.toFixed(0)}`); }
@@ -199,7 +209,7 @@ export class Admin {
     if (this.on.env) { s.rad = 0; s.temp = 37; if (s.wet) s.wet = 0; }
     if (this.on.dur) { const E = g.equip; if (E.dur) for (const k of Object.keys(E.dur)) { const id = E[k]; if (id && ITEMS[id] && ITEMS[id].dur) E.dur[k] = ITEMS[id].dur; } }
     if (this.on.ammo && g.guns) { const id = g.guns.gunId, gun = g.guns.gun; if (id && gun) { if (gun.direct) { if (g.inv.count(gun.ammo) < 1) g.inv.add(gun.ammo, 1); } else if ((g.guns.mags[id] || 0) < gun.mag) g.guns.mags[id] = gun.mag; } }
-    P.invis = this.on.invis; P.fly = this.on.fly;
+    P.invis = this.on.invis; P.fly = this.on.fly; FREE.on = !!this.on.easy;
     this._drawEsp();
   }
   // dano do jogador com "um tiro mata"
@@ -217,12 +227,12 @@ export class Admin {
   // esqueletos através das paredes
   _espClear() { if (this.esp && this._espOn) { const x = this.esp.getContext('2d'); x.clearRect(0, 0, this.esp.width, this.esp.height); this._espOn = false; } }
   _drawEsp() {
-    const g = this.g; if (!this.esp) this._build(); const cv = this.esp; if (!this.on.esp && !this.on.espc) { this._espClear(); return; }
+    const g = this.g; if (!this.esp) this._build(); const cv = this.esp; if (!this.on.esp && !this.on.espn && !this.on.espa) { this._espClear(); return; }
     const W = window.innerWidth, H = window.innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const x = cv.getContext('2d'); x.clearRect(0, 0, W, H); this._espOn = true;
     const VP = g.renderer.viewProj; if (!VP) return; const P = g.player.pos;
     const proj = (p) => { const cx = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], cy = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13], cw = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; if (cw <= 0.1) return null; return [((cx / cw) * 0.5 + 0.5) * W, (1 - ((cy / cw) * 0.5 + 0.5)) * H]; };
     const list = []; if (this.on.esp && g.net) for (const p of g.net.peers.values()) if (p.av) list.push([p.av, `${p.name} · ID ${p.id}`, '#ff4466']);
-    if (this.on.espc) for (const c of g.creatures.list) { if (c.avatar || Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]) > 200) continue; list.push([c, `${c.def.name}${c.dead ? ' (morto)' : ''} · #${c.uid ?? c.nid ?? ''}`, c.def.robot ? '#ffaa33' : c.npc ? '#ffee55' : '#66ddff']); }
+    for (const c of g.creatures.list) { const isN = c.npc || c.def.robot || c.def.human || c.def.ai === 'npc'; if (isN ? !this.on.espn : !this.on.espa) continue; if (c.avatar || Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]) > 200) continue; list.push([c, `${c.def.name}${c.dead ? ' (morto)' : ''} · #${c.uid ?? c.nid ?? ''}`, c.def.robot ? '#ffaa33' : c.npc ? '#ffee55' : '#66ddff']); }
     for (const [c, label, col] of list) {
       const sk = c.skel || (c.rig && c.rig.skel); const A = c.anim; if (!A || !A.world) continue; const bones = sk && sk.bones; const pts = [];
       for (let i = 0; i < A.world.length; i++) { const m = A.world[i]; const lx = m[12], ly = m[13], lz = m[14]; const M = c.model; pts.push(proj([M[0] * lx + M[4] * ly + M[8] * lz + M[12], M[1] * lx + M[5] * ly + M[9] * lz + M[13], M[2] * lx + M[6] * ly + M[10] * lz + M[14]])); }

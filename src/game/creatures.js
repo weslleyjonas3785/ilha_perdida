@@ -90,7 +90,7 @@ export const DEFS = {
   // androides humanoides
   soldier: { name: 'Androide soldado', robot: true, hostile: true, ai: 'ranged', tactical: true, mag: 6, reloadT: 2.2, hp: 60, dmg: 8, walk: 1.4, run: 3.9, detect: 32, range: 1.6, rig: 'human', scale: 1.0, radius: 0.38, attack: 'punch', shoot: { min: 4, max: 24, cd: 1.8, dmg: 9, speed: 95, y: 1.35 }, loot: R_LOOT([['scrap', 1, 3], ['circuit', 0, 1], ['ammo555', 6, 18]]), lootChance: [['rifle', 0.12], ['rifle540', 0.06], ['medkit', 0.1]] },
   hunter: { name: 'Androide caçador', robot: true, hostile: true, ai: 'melee', hp: 85, dmg: 14, walk: 1.5, run: 5.1, detect: 26, range: 1.8, rig: 'human', scale: 1.05, radius: 0.38, attack: 'claw', shoot: { min: 6, max: 20, cd: 2.4, dmg: 8, speed: 96, y: 1.35 }, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
-  mecha: { name: 'Mecha de combate', robot: true, hostile: true, ai: 'melee', gatling: true, heavyArmor: true, noRoar: true, blindBack: true, fov: 1.95, gunRange: 48, hp: 600, dmg: 40, walk: 1.5, run: 2.6, detect: 46, range: 2.2, rig: 'human', scale: 2.9, radius: 1.3, attack: 'punch', attackSpeed: 0.6, leash: 90, loot: [['scrap', 10, 16], ['core', 2, 3], ['circuit', 3, 5], ['gunparts', 2, 4]] },
+  mecha: { name: 'Mecha de combate', robot: true, hostile: true, ai: 'melee', gatling: true, heavyArmor: true, noRoar: true, blindBack: true, fov: 1.95, gunRange: 48, hp: 600, dmg: 40, walk: 1.5, run: 2.6, detect: 46, range: 2.2, rig: 'human', scale: 2.9, radius: 1.3, attack: 'punch', attackSpeed: 0.6, leash: 90, loot: [['scrap', 14, 22], ['core', 3, 5], ['circuit', 4, 7], ['gunparts', 4, 7], ['ammo555', 25, 50], ['ammo790', 6, 14], ['copperwire', 4, 8]], lootChance: [['rifle', 0.4], ['sniper', 0.18], ['scope4', 0.45], ['scope8', 0.3], ['sil_rifle', 0.25], ['mag_fa1', 0.4], ['nvg', 0.35], ['bat_l', 0.6], ['bat_m', 0.8], ['medkit', 0.6], ['ratsuit', 0.15], ['flashlight', 0.4]] }, // sentinela: loot melhor (sem foguete nem granada de lança-granadas)
   heavy: { name: 'Gorila de combate', robot: true, hostile: true, ai: 'melee', hp: 260, dmg: 30, walk: 1.2, run: 4.2, detect: 26, range: 2.5, rig: 'human', scale: 1.55, radius: 0.7, attack: 'punch', attackSpeed: 0.75, charge: 9, hearMul: 1.3, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
   // quadrúpedes
   rhino: { name: 'Rinoceronte blindado', robot: true, hostile: true, ai: 'melee', missile: true, hp: 260, dmg: 26, walk: 1.2, run: 5.0, detect: 22, range: 2.3, rig: 'quad', scale: 1.95, radius: 0.9, charge: 11, loot: [['scrap', 4, 6], ['core', 1, 1]] },
@@ -110,6 +110,7 @@ export const DEFS = {
   // humanos (NPCs): saqueadores dos acampamentos e soldados das bases militares
   bandit: { name: 'Saqueador', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 12, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   avatar: { name: 'Jogador', human: true, hostile: false, ai: 'net', hp: 100, dmg: 0, walk: 1.4, run: 5, detect: 0, range: 0, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
+  survivor: { name: 'Sobrevivente (IA)', human: true, hostile: true, ai: 'npc', hp: 110, dmg: 12, walk: 1.5, run: 5.2, detect: 42, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   porter: { name: 'Carregador', human: true, hostile: true, ai: 'npc', hp: 160, dmg: 0, walk: 1.3, run: 4.4, detect: 40, range: 1.7, rig: 'human', scale: 1.0, radius: 0.42, loot: [] },
   milsoldier: { name: 'Soldado', human: true, hostile: true, ai: 'npc', hp: 140, dmg: 12, walk: 1.4, run: 4.8, detect: 55, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   // aves
@@ -134,7 +135,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
-  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } }
+  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } }
   return { rigs, meshes };
 }
 
@@ -215,7 +216,7 @@ export class CreatureManager {
     else if (site && site.kind === 'industry' && this.r() < 0.8) { pool = ['hauler', 'ant', 'ant', 'drone', 'spidertank', 'soldier', 'beetle']; area = 'site'; }
     else if (site && site.kind === 'village' && this.r() < 0.6) { pool = ['hunter', 'soldier', 'spider', 'drone', 'tiger']; area = 'site'; }
     else if (ruinsNear && (g.world.inRuins(p[0], p[2]) || this.r() < 0.7)) { pool = ['soldier', 'soldier', 'soldier', 'hunter', 'hunter', 'heavy']; area = 'ruins'; } // cidades: só humanoides armados
-    else if (caveNear && this.r() < 0.6) { pool = ['spider', 'spider', 'ant', 'tick', 'scorpion']; area = 'cave'; }
+    else if (caveNear && this.r() < 0.85) { pool = ['spider', 'spider', 'spidertank', 'ant', 'ant', 'scorpion', 'scorpion', 'hunter', 'tiger']; area = 'cave'; } // caverna: bem mais perigosa
     else if (night && this.r() < 0.65) pool = ['hunter', 'tiger', 'rhino', 'eagle', 'spider', 'soldier', 'fly', 'spidertank', 'scorpion'];
     else pool = ['spider', 'ant', 'beetle', 'tiger', 'rhino', 'fly', 'raven', 'spider', 'ant', 'scorpion', 'spidertank', 'drone', 'hauler'];
     let kind = null; for (let t = 0; t < 6; t++) { const k = pool[Math.floor(this.r() * pool.length)]; if ((counts[k] || 0) < (caps[k] || 4)) { kind = k; break; } }
@@ -223,7 +224,7 @@ export class CreatureManager {
     if (area === 'toxic') this.spawnNear(kind, p[0], p[2], 45, 110);
     else if (area === 'ruins') this.spawnNear(kind, city.x, city.z, 10, city.r * 0.7);
     else if (area === 'site') this.spawnNear(kind, site.x, site.z, 4, site.r + 20);
-    else if (area === 'cave') this.spawnNear(kind, caveNear.x, caveNear.z, 4, 30);
+    else if (area === 'cave') { this.spawnNear(kind, caveNear.x, caveNear.z, 2, 14); if (this.r() < 0.5) this.spawnNear(pool[Math.floor(this.r() * pool.length)], caveNear.x, caveNear.z, 2, 14); }
     else { const a = this.spawnNear(kind, p[0], p[2], 55, 120); if (a && (kind === 'spider' || kind === 'ant' || kind === 'fly') && this.r() < 0.5) this.spawnNear(kind, a.pos[0], a.pos[2], 2, 6); }
   }
   update(dt) {
@@ -490,7 +491,7 @@ export class CreatureManager {
       if (d > 40) { hv.warned = false; hv.torchTip = false; }
     }
   }
-  _los(c) { const g = this.game, P = g.player; const from = [c.pos[0], c.pos[1] + 1.2 * c.def.scale, c.pos[2]], to = [P.pos[0], P.pos[1] + 1.2, P.pos[2]]; return g.physics.rayFree(from, to, 0.02, null) > 0.97 && !(g.smokeBlocks && g.smokeBlocks(from, to)); }
+  _los(c) { const g = this.game, P = g.player; const from = [c.pos[0], c.pos[1] + 1.2 * c.def.scale, c.pos[2]], to = [P.pos[0], P.pos[1] + 1.2, P.pos[2]]; return g.physics.rayFree(from, to, 0.02, null, { seeGlass: true }) > 0.97 && !(g.smokeBlocks && g.smokeBlocks(from, to)); }
   // teia pela fiandeira (traseira): quem é atingido fica lento
   _web(c) { const g = this.game, P = g.player, def = c.def; c.shootCd = (def.shoot.cd || 2.5) + Math.random(); const back = [-Math.sin(c.yaw), -Math.cos(c.yaw)];
     const from = [c.pos[0] + back[0] * 1.2 * def.scale, c.pos[1] + 0.55 * def.scale, c.pos[2] + back[1] * 1.2 * def.scale]; const tgt = [P.pos[0] + (Math.random() - 0.5) * 0.8, P.pos[1] + 1.0, P.pos[2] + (Math.random() - 0.5) * 0.8];

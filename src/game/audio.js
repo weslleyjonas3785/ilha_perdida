@@ -46,7 +46,8 @@ export class GameAudio {
   // motor do veículo em laço: dente-de-serra grave + harmônico + ronco filtrado; rotação pela velocidade
   engineStart() { const c = this.ctx; if (!c || this._eng) return; const o1 = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2;
     g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.sfx); o1.frequency.value = 42; o2.frequency.value = 21; o1.start(); o2.start(); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 0.6); this._eng = { o1, o2, lp, g }; }
-  engineSet(rpm, load) { const e = this._eng; if (!e) return; const t = this.ctx.currentTime, f = 40 + rpm * 120 + load * 8; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.05 + rpm * 0.05 + load * 0.03, t, 0.2); }
+  // motor: acelerando o giro sobe (moto mais aguda e rasgada); soltando, cai
+  engineSet(rpm, load, moto) { const e = this._eng; if (!e) return; const t = this.ctx.currentTime, f = moto ? 62 + rpm * 230 + load * 22 : 40 + rpm * 120 + load * 14; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.05 + rpm * 0.06 + load * 0.05, t, 0.2); }
   engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
   _noise(t, dur, type, freq, q, peak, dest = this.sfx, a = 0.004) {
     const c = this.ctx; const s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
@@ -94,6 +95,12 @@ export class GameAudio {
       case 'suppressed': { const rr = o.rate || 1; this._noise(t, 0.09, 'bandpass', 1100 * rr, 1.2, 0.5 * v); this._noise(t, 0.03, 'highpass', 3500, 0.7, 0.22 * v); this._tone(t, 'sine', 160 * rr, 60, 0.08, 0.35 * v); this._tone(t + 0.01, 'triangle', 900 * rr, 300, 0.05, 0.08 * v); break; } // tiro com silenciador (abafado)
       case 'pin': this._tone(t, 'triangle', 2600, 2200, 0.05, 0.12 * v); this._noise(t + 0.06, 0.04, 'highpass', 4000, 1, 0.1 * v); this._tone(t + 0.12, 'square', 1300, 900, 0.04, 0.05 * v); break; // pino puxado + alavanca
       case 'flashbang': this._noise(t, 0.45, 'highpass', 900, 0.5, 1.2 * v, this.sfx, 0.001); this._tone(t, 'sine', 120, 40, 0.4, 0.9 * v); break;
+      case 'rumble': this._noise(t, 3.2, 'lowpass', 90, 1, 0.6 * v); this._tone(t, 'sine', 34, 24, 3, 0.35 * v); break; // tremor de terra
+      case 'wind': this._noise(t, 2.6, 'bandpass', 420, 0.5, 0.25 * v); break; // rajada
+      case 'carHorn': for (const [d, l] of [[0, 0.55]]) { this._tone(t + d, 'square', 392, 392, l, 0.1 * v); this._tone(t + d, 'square', 494, 494, l, 0.08 * v); this._tone(t + d, 'sawtooth', 196, 196, l, 0.04 * v); } break; // buzina do carro
+      case 'motoHorn': this._tone(t, 'square', 620, 620, 0.35, 0.09 * v); this._tone(t, 'square', 740, 740, 0.35, 0.06 * v); break;
+      case 'tirePop': this._noise(t, 0.18, 'highpass', 900, 1, 0.5 * v); this._tone(t, 'sine', 120, 50, 0.2, 0.25 * v); this._noise(t + 0.05, 0.9, 'lowpass', 1500, 1, 0.1 * v); break;
+      case 'carBoom': this._noise(t, 1.6, 'lowpass', 260, 1, 0.9 * v); this._tone(t, 'sine', 70, 28, 1.2, 0.6 * v); this._noise(t + 0.1, 2.4, 'bandpass', 900, 0.6, 0.18 * v); break;
       case 'horn': for (let i = 0; i < 10; i++) { const d = i * 0.6; this._tone(t + d, 'sawtooth', 420, 400, 0.45, 0.22 * v); this._tone(t + d, 'square', 840, 820, 0.45, 0.06 * v); } break; // buzina da granada barulhenta
       case 'shout': { const c = this.ctx, f0 = (o.f0 || 170) * (0.9 + R() * 0.2), dur = 0.5 + R() * 0.2; const src = c.createOscillator(); src.type = 'sawtooth'; src.frequency.setValueAtTime(f0 * 1.3, t); src.frequency.linearRampToValueAtTime(f0 * 1.5, t + 0.12); src.frequency.exponentialRampToValueAtTime(f0, t + dur);
         const out = c.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.35 * v, t + 0.03); out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -140,6 +147,13 @@ export class GameAudio {
         const out = c.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.2 * v * k, t + 0.04); out.gain.setValueAtTime(0.2 * v * k, t + dur * 0.55); out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         for (const [fq, q, gn] of [[650 + R() * 120, 6, 1], [1150 + R() * 150, 8, 0.55], [2500, 10, 0.18]]) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(fq, t); bp.frequency.linearRampToValueAtTime(fq * 0.82, t + dur); bp.Q.value = q; const gg = c.createGain(); gg.gain.value = gn; src.connect(bp); bp.connect(gg); gg.connect(out); }
         out.connect(this.sfx); src.start(t); vib.start(t); src.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); this._noise(t, 0.12, 'bandpass', 1800, 1.5, 0.03 * v * k); break; }
+      case 'laugh': { // risada involuntária (kuru): "ha-ha-ha-ha" — pulsos de voz com formantes de "a", tom caindo
+        const c = this.ctx, f0 = (o.f0 || 150) * 1.15, N = 5 + Math.floor(R() * 3);
+        for (let i = 0; i < N; i++) { const t0 = t + i * (0.17 + R() * 0.03), d = 0.11; const src = c.createOscillator(); src.type = 'sawtooth'; src.frequency.setValueAtTime(f0 * (1.25 - i * 0.05), t0); src.frequency.linearRampToValueAtTime(f0 * (1.05 - i * 0.05), t0 + d);
+          const out = c.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(0.16 * v, t0 + 0.02); out.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+          for (const [fq, q, gn] of [[780, 6, 1], [1250, 8, 0.5], [2600, 10, 0.15]]) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; const gg = c.createGain(); gg.gain.value = gn; src.connect(bp); bp.connect(gg); gg.connect(out); }
+          out.connect(this.sfx); src.start(t0); src.stop(t0 + d + 0.03); this._noise(t0, 0.05, 'bandpass', 2200, 1.2, 0.04 * v); }
+        break; }
       case 'hurt': { const o2 = this._tone(t, 'sawtooth', 220, 130, 0.25, 0.13); void o2; this._noise(t, 0.15, 'bandpass', 900, 3, 0.1); break; }
       case 'growl': { const o1 = this._tone(t, 'sawtooth', 75 + R() * 20, 55, 0.8, 0.16 * v, this.sfx, 0.1); void o1; this._noise(t, 0.7, 'bandpass', 300, 4, 0.12 * v, this.sfx, 0.1); break; }
       case 'screech': this._tone(t, 'sawtooth', 380, 220, 0.4, 0.12 * v); this._noise(t, 0.35, 'bandpass', 1300, 5, 0.12 * v); break;

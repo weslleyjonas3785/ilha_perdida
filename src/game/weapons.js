@@ -12,11 +12,11 @@ export const GUNS = {
   bow: { ammo: 'arrow', direct: true, mag: 1, dmg: 46, rate: 0.9, auto: false, pellets: 1, spread: 0.003, hipSpread: 0.035, recoil: 0.01, range: 140, projectile: true, speed: 52, sound: 'bowShot', muzzle: [0, 0.02, 0.12], hold: 'pistol', falloff: 999, silent: true },
   // pistolas (não aceitam luneta)
   // lança-granadas improvisado (só fabricação): tiro único em arco; munição escolhida com T
-  gl: { model: 'gl', ammo: 'gren_he', ammoTypes: ['gren_he', 'gren_gas', 'gren_smoke'], mag: 1, dmg: 0, rate: 0.9, auto: false, pellets: 1, spread: 0.004, hipSpread: 0.03, recoil: 0.12, range: 140, speed: 34, reload: 1.7, sound: 'glShot', muzzle: [0, 0.05, 0.62], hold: 'rifle', falloff: 999, boom: 'grenade', grav: 1 },
+  gl: { model: 'gl', ammo: 'gren_he', ammoTypes: ['gren_he', 'gren_gas', 'gren_smoke'], mag: 1, dmg: 0, rate: 0.9, auto: false, pellets: 1, spread: 0.004, hipSpread: 0.03, recoil: 0.12, range: 140, speed: 34, reload: 1.7, sound: 'glShot', muzzle: [0, 0.04, 0.48], hold: 'rifle', falloff: 999, boom: 'grenade', grav: 1 },
   // lança-foguetes (zona tóxica): foguete quase reto com rastro de fumaça
   rpg: { model: 'rpg', ammo: 'rocket', mag: 1, dmg: 0, rate: 1.2, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.16, range: 300, speed: 62, reload: 3.0, sound: 'rpgShot', muzzle: [0, 0.07, 0.8], hold: 'rifle', falloff: 999, boom: 'rocket', grav: 0.12 },
   // arpão-gancho (só impressora 3D): cada munição = 3 disparos; gruda e puxa o jogador
-  harpoon: { model: 'harpoon', ammo: 'harpoonammo', mag: 3, perItem: 3, dmg: 45, rate: 0.7, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.03, range: 40, speed: 70, reload: 1.6, sound: 'harpoon', muzzle: [0, 0.016, 0.2], hold: 'pistol', grapple: true, falloff: 999 },
+  harpoon: { model: 'harpoon', ammo: 'harpoonammo', mag: 3, perItem: 1, dmg: 45, rate: 3, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.03, range: 40, speed: 70, reload: 1.6, sound: 'harpoon', muzzle: [0, 0.016, 0.2], hold: 'pistol', grapple: true, falloff: 999 },
   pistol35: { model: 'pistol', ammo: 'ammo35', mag: 15, dmg: 22, rate: 0.13, auto: false, pellets: 1, spread: 0.011, hipSpread: 0.045, recoil: 0.032, range: 90, speed: 180, drag: 0.013, reload: 1.3, sound: 'pistol', pitch: 1.12, muzzle: [0, 0.075, 0.18], hold: 'pistol', falloff: 30, look: { len: 0.88, steel: 0xa9adb3, poly: 0x2a2b2e } },
   pistol: { model: 'pistol', ammo: 'ammo42', mag: 12, dmg: 30, rate: 0.17, auto: false, pellets: 1, spread: 0.010, hipSpread: 0.045, recoil: 0.045, range: 110, speed: 198, drag: 0.012, reload: 1.5, sound: 'pistol', muzzle: [0, 0.075, 0.2], hold: 'pistol', falloff: 40 },
   pistol65: { model: 'pistol', ammo: 'ammo65', mag: 7, dmg: 50, rate: 0.42, auto: false, pellets: 1, spread: 0.009, hipSpread: 0.05, recoil: 0.095, range: 130, speed: 225, drag: 0.011, reload: 1.9, sound: 'pistol', pitch: 0.88, muzzle: [0, 0.08, 0.26], hold: 'pistol', falloff: 45, look: { len: 1.3, scale: 1.12, steel: 0x6a5a3e, poly: 0x3a2a1c } },
@@ -87,6 +87,7 @@ export function gunMesh(gid, o = {}) {
     mb.setColor(camo, POLY); mb.roundBox(M(0, -0.07, -0.05, 0, 1, -0.25), 0.04, 0.12, 0.055, camo, 0.01, 1); B(0, -0.02, 0.02, 0.006, 0.05, 0.08, wire); // empunhadura e guarda-mato de arame
     mb.setColor(rustD, MET); for (const s of [-1, 1]) mb.cylinder(M(0, 0.04 + s * 0.035, -0.16, 0, 1, RX), 0.01, 0.01, 0.32, 6, rustD); B(0, 0.04, -0.43, 0.03, 0.14, 0.025, rustD); B(0, 0.04, -0.33, 0.05, 0.12, 0.08, camo, POLY); // coronha de vergalhão
     mb.setColor(wire, MET); mb.cylinder(M(0, 0.15, 0.0, 0, 1, 0, Math.PI / 2), 0.006, 0.006, 0.06, 5, wire); for (const z of [-0.04, 0.05]) mb.cylinder(M(0, 0.13, z), 0.006, 0.006, 0.08, 5, wire); // alça de arame
+    { const K = 0.78; for (let i = 0; i < mb.pos.length; i++) mb.pos[i] *= K; } // menor (estava grande demais)
     return mb.build(); }
   if (id === 'rpg') { // lança-foguetes: tubo verde-oliva com ogiva na boca, mira e duas empunhaduras
     const mb = new MeshBuilder(); const ol = hex(0x4e5634), olD = hex(0x3a4026), blk = hex(0x1e1f20), war = hex(0x5e6640);

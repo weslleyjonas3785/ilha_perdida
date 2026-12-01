@@ -35,7 +35,7 @@ export class Net {
   }
   async join(hostport, pass) {
     const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look });
-    this.mode = 'client'; this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
+    this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
   leave() { if (this.ws) { try { this.ws.close(); } catch (e) { /* ok */ } } this._closed(true); }
   _closed(quiet) { const was = this.mode; if (!was) return; this.mode = null; this.ws = null; for (const p of this.peers.values()) this._removeAvatar(p); this.peers.clear(); for (const c of this.proxies.values()) this.g.creatures.remove(c); this.proxies.clear(); this._badge(); this._tags();
@@ -56,11 +56,11 @@ export class Net {
     const g = this.g;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
-        const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou no mundo`, 'ok'); this._badge(); break; }
+        const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
       case 'snap': this._applySnap(o); break;
-      case 'leave': { const p = this.peers.get(o.from); if (p) { this.status(`🌐 ${p.name} saiu`, 'info'); this._removeAvatar(p); this.peers.delete(o.from); } this._badge(); break; }
+      case 'leave': { const p = this.peers.get(o.from); if (p) { this.status(`🌐 ${p.name} saiu da partida`, 'info'); g.ui.mpEvent(`${p.name} saiu da partida`); this._removeAvatar(p); this.peers.delete(o.from); } this._badge(); break; }
       case 'hostgone': this._closed(); break;
-      case 'ps': { let p = this.peers.get(o.from); if (!p) p = this._peer(o.from, o.name || '?', o.pid, o.look); if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
+      case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${p.name} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
       case 'cs': if (this.client) this._applyCS(o); break;
       case 'env': if (this.client) { g.env.load(o.env); } break;
       case 'hit': if (o.to === this.id) this._takeHit(o); break;
@@ -82,7 +82,7 @@ export class Net {
   // ---------- jogadores (avatares) ----------
   _sendPS() {
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
-    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0 };
+    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0 };
     const lk = JSON.stringify(g.look || {}); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = g.look; this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
@@ -96,7 +96,7 @@ export class Net {
     const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); const C = c.clips;
     const k = Math.min(1, dt * 12); const dx = s.p[0] - c.pos[0], dz = s.p[2] - c.pos[2]; if (Math.hypot(dx, dz) > 12) { c.pos[0] = s.p[0]; c.pos[1] = s.p[1]; c.pos[2] = s.p[2]; } else { c.pos[0] += dx * k; c.pos[1] += (s.p[1] - c.pos[1]) * k; c.pos[2] += dz * k; }
     let dy = s.y - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; c.yaw += dy * k; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.75;
-    const wasDead = c.dead; c.dead = !!s.d; c.collider.ghost = c.dead; c.hidden = !!s.dr;
+    const wasDead = c.dead; c.dead = !!s.d; c.collider.ghost = c.dead; c.hidden = !!s.dr; c.invis = !!s.iv; /* modo deus invisível: some para os outros */
     if (c.dead && !wasDead) c.anim.play(C.die || C.idle, 0.15); else if (!c.dead) { const want = C[s.b] || C.idle; if (c._b !== s.b) { c._b = s.b; c.anim.play(want, 0.18); }
       if (s.a && s.a !== c._a && C[s.a]) c.anim.playAction(C[s.a], { mask: C.masks && C.masks.upper, fadeIn: 0.08, fadeOut: 0.15 }); c._a = s.a;
       const ov = s.ov && C[s.ov] ? C[s.ov] : null; if (c.anim.setOverlay) c.anim.setOverlay(ov, C.masks && C.masks.upper, 0.15); }
@@ -108,7 +108,7 @@ export class Net {
     const r = this.g.renderer, VP = r.viewProj, cv = r.canvas; const W = cv.clientWidth, H = cv.clientHeight;
     for (const p of this.peers.values()) { const c = p.av; let el = document.getElementById('tag' + p.id); if (!c) { if (el) el.remove(); continue; } if (!el) { el = document.createElement('div'); el.id = 'tag' + p.id; el.className = 'ntag'; box.appendChild(el); }
       const x = c.pos[0], y = c.pos[1] + 2.25, z = c.pos[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
-      const d = Math.hypot(x - this.g.player.pos[0], z - this.g.player.pos[2]); if (cw <= 0.1 || d > 160 || c.hidden) { el.style.display = 'none'; continue; } el.style.display = '';
+      const d = Math.hypot(x - this.g.player.pos[0], z - this.g.player.pos[2]); if (cw <= 0.1 || d > 160 || c.hidden || c.invis) { el.style.display = 'none'; continue; } el.style.display = '';
       el.style.left = ((cx / cw) * 0.5 + 0.5) * W + 'px'; el.style.top = (1 - ((cy / cw) * 0.5 + 0.5)) * H + 'px'; el.textContent = (c.dead ? '☠ ' : '') + p.name; el.style.opacity = d > 60 ? 0.6 : 1; }
   }
   // dano que eu recebi de outro jogador (ou de uma criatura do mundo do dono)
@@ -129,7 +129,7 @@ export class Net {
   // ---------- criaturas (dono → outros) ----------
   minDist(p) { let d = Math.hypot(p[0] - this.g.player.pos[0], p[2] - this.g.player.pos[2]); for (const q of this.peers.values()) if (q.st) d = Math.min(d, Math.hypot(p[0] - q.st.p[0], p[2] - q.st.p[2])); return d; }
   proxyFor(peer) { const s = peer.st; if (!s) return null; const pr = peer.proxy || (peer.proxy = { remote: true, id: peer.id, pos: [0, 0, 0], vel: [0, 0, 0], yaw: 0, crouch: false, dead: false, sleeping: false, sprinting: false, inCave: null, seat: null, fainted: 0, onGround: true, speed: 0, stats: { hp: 100 }, push() {} });
-    pr.pos[0] = s.p[0]; pr.pos[1] = s.p[1]; pr.pos[2] = s.p[2]; pr.yaw = s.y; pr.crouch = !!s.cr; pr.dead = !!s.d || !!s.f; pr.seat = s.dr ? { hidden: false } : null; return pr; }
+    pr.pos[0] = s.p[0]; pr.pos[1] = s.p[1]; pr.pos[2] = s.p[2]; pr.yaw = s.y; pr.crouch = !!s.cr; pr.dead = !!s.d || !!s.f; pr.seat = s.dr ? { hidden: false } : null; pr.invis = !!s.iv; return pr; }
   // alvo mais perto para a IA do dono (o próprio dono ou um jogador conectado)
   nearestTarget(c) { const g = this.g; let best = g.player, bd = g.player.dead ? 1e9 : Math.hypot(c.pos[0] - g.player.pos[0], c.pos[2] - g.player.pos[2]);
     if (c.netTarget) { const pr = this.peers.get(c.netTarget); if (pr && pr.st && !pr.st.d) { const x = this.proxyFor(pr); if (x) return x; } else c.netTarget = null; }

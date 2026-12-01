@@ -288,3 +288,9 @@ export function rocketMesh() { const mb = new MeshBuilder(); const ol = hex(0x5e
   mb.setColor(fl, 0.02); mb.cylinder(M(0, 0, -0.42, 0, 1, RX), 0.0, 0.035, 0.12, 8, fl); return mb.build(); }
 export function grenadeMesh(t) { const mb = new MeshBuilder(); const RX = Math.PI / 2; const body = hex({ gren_he: 0xd8a820, gren_gas: 0x5a6a3a, gren_smoke: 0x9a9a98 }[t] || 0xd8a820), tip = hex({ gren_he: 0xd87a20, gren_gas: 0x7a7a74, gren_smoke: 0x6a6a68 }[t] || 0xd87a20);
   mb.setColor(body, 0.5); mb.cylinder(M(0, 0, -0.06, 0, 1, RX), 0.022, 0.022, 0.08, 10, body); mb.setColor(tip, 0.5); mb.cylinder(M(0, 0, 0.02, 0, 1, RX), 0.022, 0.008, 0.04, 10, tip); return mb.build(); }
+
+// para-raios: haste de cobre alta com ponta, base de concreto e cabo de descida até a caixa de baterias
+export function rodMesh() { const mb = new MeshBuilder(); const cu = hex(0xb87333), cn = hex(0x8a8780), dk = hex(0x2a2a2c);
+  mb.setColor(cn, 0.95); mb.box(M(0, 0.15, 0), 0.7, 0.3, 0.7, cn); mb.setColor(cu, 0.45); mb.cylinder(M(0, 0.3, 0), 0.045, 0.035, 6.2, 8, cu);
+  mb.cylinder(M(0, 6.5, 0), 0.06, 0.005, 0.5, 8, cu); for (const a of [0, 2.1, 4.2]) mb.cylinder(M(Math.cos(a) * 0.12, 6.3, Math.sin(a) * 0.12, 0, 1, 0.5), 0.015, 0.004, 0.35, 5, cu);
+  mb.setColor(dk, 0.6); mb.box(M(0.3, 0.55, 0), 0.22, 0.4, 0.18, dk); mb.setColor(hex(0xffd040), 0.5); mb.box(M(0.3, 0.62, 0.095), 0.12, 0.08, 0.01, hex(0xffd040)); return mb.build(); }

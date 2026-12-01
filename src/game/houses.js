@@ -143,6 +143,10 @@ function windowTrim(kit, q, yb, outN, trim, shutter, b, glassOk) {
 function poly(mb, pts, n, c) { mb.setColor(c, FAB); const id = pts.map((p) => mb.vert(p, n, c)); const id2 = pts.map((p) => mb.vert(p, [-n[0], -n[1], -n[2]], c));
   for (let i = 1; i < pts.length - 1; i++) { mb.tri(id[0], id[i], id[i + 1]); mb.tri(id2[0], id2[i + 1], id2[i]); } }
 // telhado de duas águas (cumeeira ao longo de x) cobrindo [x0,x1]×[z0,z1] a partir de yb
+// telhado sólido: degraus finos (colisores) seguindo a inclinação — o gancho crava no telhado e dá para ficar em cima dele
+function roofCols(kit, cx, cz, W, half, yb, rise, alongX) { if (!kit.col) return; const N = Math.max(4, Math.min(10, Math.ceil(rise / 0.3)));
+  for (const sg of [-1, 1]) for (let k = 0; k < N; k++) { const a = half * k / N, b = half * (k + 1) / N, top = yb + rise * (1 - (k + 0.5) / N) + 0.12, mid = (a + b) / 2;
+    if (alongX) kit.col(cx, cz + sg * mid, yb + 0.05, top, W / 2 + 0.3, (b - a) / 2 + 0.01, { roof: true, platform: true }); else kit.col(cx + sg * mid, cz, yb + 0.05, top, (b - a) / 2 + 0.01, W / 2 + 0.3, { roof: true, platform: true }); } }
 function gable(kit, x0, x1, z0, z1, yb, pitch, tile, wallC, trim, ridgeZ = true) {
   const { mb, box } = kit; const W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   if (!ridgeZ) { // cumeeira ao longo de z: troca os eixos girando 90°
@@ -150,7 +154,7 @@ function gable(kit, x0, x1, z0, z1, yb, pitch, tile, wallC, trim, ridgeZ = true)
     for (const sg of [-1, 1]) { mb.setColor(tile, STONE); mb.box(M(cx + sg * half / 2, yb + rise / 2 + 0.06, cz, 0, 1, 0, -sg * pitch), half / Math.cos(pitch) + 0.12, 0.14, D + 0.7, tile); mb.setColor(trim, STONE); mb.box(M(cx + sg * (half - 0.02), yb - 0.02, cz), 0.08, 0.2, D + 0.72, trim); }
     for (const sz of [-1, 1]) { const z = cz + sz * D / 2; const g = rise * 0.45 / half; poly(mb, [[x0, yb, z], [x1, yb, z], [x1, yb + g, z], [cx, yb + rise, z], [x0, yb + g, z]], [0, 0, sz], wallC);
       const L = Math.hypot(half, rise) + 0.1; for (const sg of [-1, 1]) { mb.setColor(trim, STONE); mb.box(M(cx + sg * half / 2, yb + rise / 2 + 0.02, z + sz * 0.36, 0, 1, 0, -sg * pitch), L, 0.18, 0.06, trim); } }
-    box(cx, yb + rise, cz, 0.16, 0.1, D + 0.75, shade(tile, 0.8)); return rise;
+    box(cx, yb + rise, cz, 0.16, 0.1, D + 0.75, shade(tile, 0.8)); roofCols(kit, cx, cz, D, half, yb, rise, false); return rise;
   }
   const half = D / 2 + 0.45, rise = half * Math.tan(pitch);
   for (const sg of [-1, 1]) { mb.setColor(tile, STONE); mb.box(M(cx, yb + rise / 2 + 0.06, cz + sg * half / 2, 0, 1, sg * pitch), W + 0.7, 0.14, half / Math.cos(pitch) + 0.12, tile);
@@ -158,7 +162,7 @@ function gable(kit, x0, x1, z0, z1, yb, pitch, tile, wallC, trim, ridgeZ = true)
     mb.setColor(trim, STONE); mb.box(M(cx, yb - 0.02, cz + sg * (half - 0.02)), W + 0.72, 0.2, 0.08, trim); }
   for (const sx of [-1, 1]) { const x = cx + sx * W / 2; const g = rise * 0.45 / half; poly(mb, [[x, yb, z0], [x, yb, z1], [x, yb + g, z1], [x, yb + rise, cz], [x, yb + g, z0]], [sx, 0, 0], wallC);
     const L = Math.hypot(half, rise) + 0.1; for (const sg of [-1, 1]) { mb.setColor(trim, STONE); mb.box(M(x + sx * 0.36, yb + rise / 2 + 0.02, cz + sg * half / 2, 0, 1, sg * pitch), 0.06, 0.18, L, trim); } }
-  box(cx, yb + rise, cz, W + 0.75, 0.1, 0.16, shade(tile, 0.8)); return rise;
+  box(cx, yb + rise, cz, W + 0.75, 0.1, 0.16, shade(tile, 0.8)); roofCols(kit, cx, cz, W, half, yb, rise, true); return rise;
 }
 
 // ---------------- móveis novos (os antigos vêm de props.furniture) ----------------

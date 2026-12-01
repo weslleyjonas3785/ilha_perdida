@@ -91,15 +91,15 @@ export const ITEMS = {
   sil_rifle_long: { name: 'Silenciador de fuzil (longo)', icon: '▬', stack: 1, type: 'attachment', att: 'sil', img: 'att_sil_rifle_long', desc: 'Para fuzis de assalto: mais comprido, abafa mais (o barulho alcança cerca de 1/6).' },
   sil_sniper: { name: 'Silenciador de precisão (grande)', icon: '▬', stack: 1, type: 'attachment', att: 'sil', img: 'att_sil_sniper', desc: 'Para fuzis de precisão: abafa o estrondo do tiro (o barulho alcança cerca de 1/3).' },
   sil_sniper_max: { name: 'Silenciador de precisão (máximo)', icon: '▬', stack: 1, type: 'attachment', att: 'sil', img: 'att_sil_sniper_max', desc: 'Para fuzis de precisão: o maior de todos, abafa ao máximo (o barulho alcança cerca de 1/5).' },
-  ammo35: { img: 'ammo35', name: 'Munição .35', icon: '•', stack: 60, type: 'ammo', desc: 'Para a pistola .35.' },
-  ammo42: { img: 'ammo42', name: 'Munição .42', icon: '•', stack: 60, type: 'ammo', desc: 'Para a pistola .42.' },
-  ammo65: { img: 'ammo65', name: 'Munição .65', icon: '•', stack: 40, type: 'ammo', desc: 'Para a pistola .65 Magnum.' },
-  ammo540: { img: 'ammo540', name: 'Munição 5.40', icon: '⁍', stack: 90, type: 'ammo', desc: 'Para o fuzil de assalto 5.40.' },
-  ammo555: { img: 'ammo555', name: 'Munição 5.55', icon: '⁍', stack: 90, type: 'ammo', desc: 'Para o fuzil de assalto 5.55.' },
-  ammo577: { img: 'ammo577', name: 'Munição 5.77', icon: '⁍', stack: 90, type: 'ammo', desc: 'Para o fuzil de assalto 5.77.' },
-  ammo745: { img: 'ammo745', name: 'Munição 7.45', icon: '⁌', stack: 40, type: 'ammo', desc: 'Para o fuzil de precisão 7.45.' },
-  ammo769: { img: 'ammo769', name: 'Munição 7.69', icon: '⁌', stack: 40, type: 'ammo', desc: 'Para o fuzil de precisão 7.69.' },
-  ammo790: { img: 'ammo790', name: 'Munição 7.90', icon: '⁌', stack: 40, type: 'ammo', desc: 'Para o fuzil de precisão 7.90.' },
+  ammo35: { img: 'ammo35', name: 'Munição .35', icon: '•', stack: 50, type: 'ammo', desc: 'Para a pistola .35.' },
+  ammo42: { img: 'ammo42', name: 'Munição .42', icon: '•', stack: 50, type: 'ammo', desc: 'Para a pistola .42.' },
+  ammo65: { img: 'ammo65', name: 'Munição .65', icon: '•', stack: 50, type: 'ammo', desc: 'Para a pistola .65 Magnum.' },
+  ammo540: { img: 'ammo540', name: 'Munição 5.40', icon: '⁍', stack: 50, type: 'ammo', desc: 'Para o fuzil de assalto 5.40.' },
+  ammo555: { img: 'ammo555', name: 'Munição 5.55', icon: '⁍', stack: 50, type: 'ammo', desc: 'Para o fuzil de assalto 5.55.' },
+  ammo577: { img: 'ammo577', name: 'Munição 5.77', icon: '⁍', stack: 50, type: 'ammo', desc: 'Para o fuzil de assalto 5.77.' },
+  ammo745: { img: 'ammo745', name: 'Munição 7.45', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.45.' },
+  ammo769: { img: 'ammo769', name: 'Munição 7.69', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.69.' },
+  ammo790: { img: 'ammo790', name: 'Munição 7.90', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.90.' },
   solarlamp: { img: 'solarlamp', name: 'Lanterna solar', icon: '🔦', stack: 1, type: 'tool', tool: 'torch', light: true, dmg: 4, reach: 1.4, desc: 'Ilumina como a tocha, mas não apaga com chuva nem se gasta: recarrega com a placa solar.' },
   iron: { img: 'iron', name: 'Lingote de ferro', icon: '🧱', stack: 20, type: 'resource', desc: 'Derreta minério de ferro no forno (ou sucata na fogueira). Também aparece em carros, galpões e bases.' },
   ingot_copper: { img: 'ingot_copper', name: 'Lingote de cobre', icon: '🟫', stack: 20, type: 'resource', kg: 1.4, desc: 'Minério de cobre derretido no forno. Vai em fios, motores, circuitos e cápsulas de munição.' },
@@ -115,9 +115,12 @@ export const ITEMS = {
   gunparts: { img: 'gunparts', name: 'Peças de armas', icon: '⚙️', stack: 10, type: 'resource', desc: 'Molas, gatilhos e mecanismos impressos na impressora 3D. Usadas no arpão e em lunetas.' },
   copperwire: { img: 'copperwire', name: 'Fio de cobre', icon: '〰️', stack: 40, type: 'resource', desc: 'Liga aparelhos elétricos. Cada rolo cobre 5 m de distância. Use na impressora/painel/fontes: "Puxar fio".' },
   harpoon: { name: 'Gancho', img: 'harpoon', icon: '🪝', stack: 1, type: 'tool', tool: 'gun', dmg: 6, reach: 1.5, desc: 'Pistola de corda (só fabricada na impressora 3D). Dispara um gancho de garras: ele crava e puxa você deitado pelo ar. Em beirada de prédio, casa, muro ou montanha você se agarra e fica pendurado — E sobe, Espaço solta. Mira verde = alcança, vermelha = longe demais (40 m). Fica sempre no atalho 3.' },
-  nvg: { name: 'Óculos de visão noturna', icon: '🥽', img: 'nvg', stack: 1, type: 'clothing', slot: 'hat', dur: 99999, nvg: true, kg: 0.6, desc: 'Vista no lugar do chapéu. Arraste uma bateria de célula sobre ele para anexar; liga/desliga com N. Clique direito nele para tirar a bateria. Encontrado só em áreas militares.' },
-  nvcell: { name: 'Bateria de célula', icon: '🔋', img: 'nvcell', stack: 4, type: 'misc', kg: 0.05, desc: 'Pequena célula de energia. Arraste sobre o óculos de visão noturna para anexar (dura cerca de uma noite ligada). Achada em casas nas cidades.' },
-  nvcell_dead: { name: 'Bateria descarregada', icon: '🪫', img: 'nvcell_dead', stack: 8, type: 'misc', kg: 0.05, desc: 'Célula sem carga. Não serve mais para o óculos.' },
+  nvg: { name: 'Óculos de visão noturna', icon: '🥽', img: 'nvg', stack: 1, type: 'clothing', slot: 'hat', dur: 99999, nvg: true, kg: 0.6, desc: 'Vista no lugar do chapéu. Arraste uma bateria (comum, média ou grande) sobre ele para anexar; liga/desliga com N. Clique direito nele para tirar a bateria. Encontrado só em áreas militares.' },
+  nvcell: { name: 'Bateria comum', icon: '🔋', img: 'nvcell', stack: 6, type: 'misc', kg: 0.05, batt: 900, desc: 'Bateria pequena para aparelhos: óculos de visão noturna, lanterna… Dura ~15 min ligada. Clique nela para colocar num aparelho.' },
+  bat_m: { name: 'Bateria média', icon: '🔋', img: 'bat_m', stack: 6, type: 'misc', kg: 0.08, batt: 1800, desc: 'Bateria média: dura o dobro da comum (~30 min ligada). Serve em qualquer aparelho pequeno (óculos de visão noturna, lanterna…).' },
+  bat_l: { name: 'Bateria grande', icon: '🔋', img: 'bat_l', stack: 4, type: 'misc', kg: 0.12, batt: 3600, desc: 'A melhor bateria: dura muito mais (~1 h ligada). Serve em qualquer aparelho pequeno (óculos de visão noturna, lanterna…).' },
+  flashlight: { name: 'Lanterna', icon: '🔦', img: 'flashlight', stack: 1, type: 'tool', tool: 'flashlight', dmg: 3, reach: 1.3, kg: 0.3, desc: 'Lanterna a pilha: ilumina forte na frente enquanto está na mão. Precisa de bateria (comum, média ou grande) — clique numa bateria e escolha a lanterna.' },
+  nvcell_dead: { name: 'Bateria descarregada', icon: '🪫', img: 'nvcell_dead', stack: 8, type: 'misc', kg: 0.05, desc: 'Bateria sem carga. Não serve mais para os aparelhos.' },
   hg_frag: { name: 'Granada de fragmentação', icon: '💣', img: 'hg_frag', stack: 5, type: 'tool', tool: 'grenade', kg: 0.4, desc: 'F puxa o pino (na mão explode em 5 s); segure o botão esquerdo para escolher a força e solte para jogar. Explode 3 s depois de jogada: bola de fogo com clarão forte, abre uma cratera no chão e fere todos num raio de 9 m (mata de perto).' },
   hg_flash: { name: 'Granada de luz (flash)', icon: '💥', img: 'hg_flash', stack: 5, type: 'tool', tool: 'grenade', kg: 0.3, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar. Ativa 3 s depois de jogada: quem estiver perto e olhando fica com a tela branca por 4 s e zumbido no ouvido, e depois a visão volta embaçada aos poucos. NPCs cobrem o rosto e robôs perdem o alvo.' },
   hg_smoke: { name: 'Granada de fumaça', icon: '🌫️', img: 'hg_smoke', stack: 5, type: 'tool', tool: 'grenade', kg: 0.35, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar. Ativa 3 s depois de jogada: uma nuvem densa e baixa que cobre a área onde caiu (uns 8 m) e esconde tudo o que está dentro, por 15 s. Robôs não te veem lá dentro; os NPCs ficam em alerta e só atiram se te virem.' },
@@ -136,7 +139,7 @@ export const ITEMS = {
   cooked_fillet: { name: 'Filé de peixe assado', icon: '🍣', img: 'cooked_fillet', stack: 10, type: 'food', food: 30, heal: 5, desc: 'Filé assado na fogueira: leve e nutritivo. +30 fome.' },
   burnt_fillet: { name: 'Filé de peixe queimado', icon: '🍣', img: 'burnt_fillet', stack: 10, type: 'food', food: 8, burnt: true, desc: 'Passou do ponto na fogueira. Comer pode fazer mal depois de uns minutos.' },
   geiger: { name: 'Contador Geiger', img: 'geiger', icon: '📟', stack: 1, type: 'tool', tool: 'geiger', dmg: 2, reach: 1.2, desc: 'Na mão, aponte para as coisas: a barra mostra quanta radiação vem daquela direção (zona tóxica, itens e caixas contaminados). Botão direito: apontar com precisão. Achado em laboratórios e bases militares, ou impresso na impressora 3D.' },
-  harpoonammo: { name: 'Munição do gancho', img: 'harpoonammo', icon: '🪝', stack: 6, type: 'ammo', desc: 'Gancho de garras de ferro com corda. Cada uma dá 3 disparos.' },
+  harpoonammo: { name: 'Munição do gancho', img: 'harpoonammo', icon: '🪝', stack: 3, type: 'ammo', desc: 'Gancho de garras de ferro com corda. O gancho leva 3 por vez: depois dos 3 disparos ele recarrega.' },
   printer3d: { name: 'Impressora 3D', img: 'printer3d', icon: '🖨️', stack: 1, type: 'machine', place: 'printer', desc: 'Imprime peças de armas, o arpão e lunetas usando filamento e energia. Posicione no chão e ligue a um painel com fio de cobre.' },
   epanel: { img: 'epanel', name: 'Painel elétrico', icon: '🎛️', stack: 2, type: 'machine', place: 'panel', desc: 'Centro da rede elétrica: ligue aparelhos, fontes de energia e baterias nele.' },
   windkit: { img: 'windkit', name: 'Turbina eólica (kit)', icon: '🌬️', stack: 1, type: 'machine', place: 'wind', desc: 'Gera energia com o vento (mais no alto e com tempestade).' },
@@ -146,14 +149,14 @@ export const ITEMS = {
   leather: { img: 'leather', name: 'Couro', icon: '🟫', stack: 20, type: 'resource', desc: 'Pele de cervo ou javali. Usada em roupas e mochilas.' },
   cord: { img: 'cord', name: 'Corda de fibra', icon: '🪢', stack: 20, type: 'resource', desc: 'Fibras trançadas. Usada no arco e em amarrações.' },
   bow: { name: 'Arco', icon: '🏹', stack: 1, type: 'tool', tool: 'gun', dmg: 5, reach: 1.5, desc: 'Arma silenciosa de longo alcance. Botão direito mira; a flecha cai com a distância.' },
-  arrow: { img: 'arrow', name: 'Flecha', icon: '➶', stack: 30, type: 'ammo', desc: 'Ponta de pedra. Pode ser recolhida depois do disparo.' },
+  arrow: { img: 'arrow', name: 'Flecha', icon: '➶', stack: 50, type: 'ammo', desc: 'Ponta de pedra. Pode ser recolhida depois do disparo.' },
   gl: { name: 'Lança-granadas improvisado', icon: '💣', img: 'gl', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, kg: 4.5, desc: 'Feito de sucata, vergalhão e trapos — só dá para fabricar. Tiro único em arco. T troca a munição: amarela (fragmentação), verde (gás tóxico), cinza (fumaça). 14 granadas derrubam um mecha.' },
   rpg: { name: 'Lança-foguetes', icon: '🚀', img: 'rpg', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, kg: 6.5, desc: 'Arma antitanque: 2 foguetes derrubam um mecha. Só é achado na área militar da zona tóxica.' },
   rocket: { name: 'Foguete', icon: '🚀', img: 'rocket', stack: 4, type: 'ammo', kg: 2.2, desc: 'Munição do lança-foguetes. Só cai de robôs dentro da zona tóxica (raramente).' },
   gren_he: { name: 'Granada de fragmentação (amarela)', icon: '🟡', img: 'gren_he', stack: 8, type: 'ammo', kg: 0.25, desc: 'Explode no impacto espalhando estilhaços. Achada só em bases militares.' },
   gren_gas: { name: 'Granada de gás tóxico (verde)', icon: '🟢', img: 'gren_gas', stack: 8, type: 'ammo', kg: 0.25, desc: 'Solta uma nuvem de gás que envenena por alguns segundos. Achada só em bases militares.' },
   gren_smoke: { name: 'Granada de fumaça (cinza)', icon: '⚪', img: 'gren_smoke', stack: 8, type: 'ammo', kg: 0.25, desc: 'Cortina de fumaça: inimigos não enxergam através dela. Achada só em bases militares.' },
-  shells: { img: 'shells', name: 'Cartuchos de escopeta', icon: '▮', stack: 30, type: 'ammo', desc: 'Para a escopeta.' },
+  shells: { img: 'shells', name: 'Cartuchos de escopeta', icon: '▮', stack: 50, type: 'ammo', desc: 'Para a escopeta.' },
   barkarmor: { img: 'barkarmor', name: 'Armadura de casca', icon: '🦺', stack: 1, type: 'clothing', slot: 'vest', armor: 0.2, warm: 2.5, dur: 300, desc: 'Colete de casca: reduz 20% do dano e protege do frio.' },
   scraparmor: { img: 'scraparmor', name: 'Armadura de sucata', icon: '🛡️', stack: 1, type: 'clothing', slot: 'vest', armor: 0.4, warm: 1, dur: 500, desc: 'Colete de sucata: reduz 40% do dano recebido.' },
   vest: { img: 'vest', name: 'Colete tático militar', icon: '🥋', stack: 1, type: 'clothing', slot: 'vest', mil: true, armor: 0.5, warm: 1.5, pockets: [4, 3], dur: 1500, desc: 'Placas militares: reduz 50% do dano e tem 12 bolsos. Encontrado em bases militares.' },
@@ -199,35 +202,35 @@ export const RECIPES = [
   { id: 'axe', out: 'axe', n: 1, cost: { stick: 2, stone: 3, fiber: 2 }, station: null },
   { id: 'pickaxe', out: 'pickaxe', n: 1, cost: { stick: 2, stone: 4, fiber: 2 }, station: null },
   { id: 'spear', out: 'spear', n: 1, cost: { stick: 3, stone: 1, fiber: 2 }, station: null },
-  { id: 'c4', out: 'c4', n: 1, cost: { scrap: 2, circuit: 1, cloth: 1, crystal: 1 }, station: 'bench' },
-  { id: 'shirt', out: 'shirt', n: 1, cost: { cloth: 4, cord: 2 }, station: null },
-  { id: 'pants', out: 'pants', n: 1, cost: { cloth: 5, cord: 2 }, station: null },
-  { id: 'clothvest', out: 'clothvest', n: 1, cost: { cloth: 3, leather: 1, cord: 1 }, station: null },
-  { id: 'hat', out: 'hat', n: 1, cost: { fiber: 6, cord: 1 }, station: null },
+  { id: 'c4', out: 'c4', n: 1, cost: { scrap: 2, circuit: 1, cloth: 1, crystal: 1 }, station: 'bench_guns' },
+  { id: 'shirt', out: 'shirt', n: 1, cost: { cloth: 4, cord: 2 }, station: 'bench' },
+  { id: 'pants', out: 'pants', n: 1, cost: { cloth: 5, cord: 2 }, station: 'bench' },
+  { id: 'clothvest', out: 'clothvest', n: 1, cost: { cloth: 3, leather: 1, cord: 1 }, station: 'bench' },
+  { id: 'hat', out: 'hat', n: 1, cost: { fiber: 6, cord: 1 }, station: 'bench' },
   { id: 'fibergloves', out: 'fibergloves', n: 1, cost: { fiber: 6, cord: 1 }, station: null },
   { id: 'fibershoes', out: 'fibershoes', n: 1, cost: { fiber: 8, cord: 2 }, station: null },
   { id: 'leathergloves', out: 'leathergloves', n: 1, cost: { leather: 2, cord: 1 }, station: 'bench' },
   { id: 'leatherboots', out: 'leatherboots', n: 1, cost: { leather: 3, cord: 2 }, station: 'bench' },
   { id: 'knife', out: 'knife', n: 1, cost: { stone: 2, stick: 1, fiber: 1 }, station: null },
   { id: 'scrapknife', out: 'scrapknife', n: 1, cost: { scrap: 2, wood: 1, cloth: 1 }, station: 'bench' },
-  { id: 'torch', out: 'torch', n: 1, cost: { stick: 1, leaf: 2, fiber: 1 }, station: null },
-  { id: 'solarlamp', out: 'solarlamp', n: 1, cost: { solarpanel: 1, circuit: 1, scrap: 2 }, station: 'bench' },
+  { id: 'torch', out: 'torch', n: 1, cost: { stick: 1, leaf: 2, fiber: 1 }, station: 'bench' },
+  { id: 'solarlamp', out: 'solarlamp', n: 1, cost: { solarpanel: 1, circuit: 1, scrap: 2 }, station: 'bench_mech' },
   { id: 'fishing_rod', out: 'fishing_rod', n: 1, cost: { stick: 3, cord: 2, scrap: 1 }, station: null },
-  { id: 'bait_lure', out: 'bait_lure', n: 1, cost: { scrap: 2, fiber: 1 }, station: null },
+  { id: 'bait_lure', out: 'bait_lure', n: 1, cost: { scrap: 2, fiber: 1 }, station: 'bench' },
   { id: 'cooked_fillet', out: 'cooked_fillet', n: 1, cost: { fish_fillet: 1 }, station: 'fire' },
-  { id: 'lock_wood', out: 'lock_wood', n: 1, cost: { wood: 3, scrap: 1 } },
+  { id: 'lock_wood', out: 'lock_wood', n: 1, cost: { wood: 3, scrap: 1 }, station: 'bench' },
   { id: 'lock_iron', out: 'lock_iron', n: 1, cost: { iron: 3, scrap: 2 }, station: 'bench' },
   { id: 'lock_gold', out: 'lock_gold', n: 1, cost: { iron: 2, ingot_gold: 2, circuit: 1 }, station: 'bench' },
   { id: 'cord', out: 'cord', n: 1, cost: { fiber: 3 }, station: null },
-  { id: 'bow', out: 'bow', n: 1, cost: { stick: 1, cord: 2 }, station: null },
-  { id: 'arrow', out: 'arrow', n: 1, cost: { stick: 1, stone: 1 }, station: null },
-  { id: 'bandage', out: 'bandage', n: 1, cost: { fiber: 3, leaf: 2 }, station: null },
+  { id: 'bow', out: 'bow', n: 1, cost: { stick: 1, cord: 2 }, station: 'bench' },
+  { id: 'arrow', out: 'arrow', n: 1, cost: { stick: 1, stone: 1 }, station: 'bench' },
+  { id: 'bandage', out: 'bandage', n: 1, cost: { fiber: 3, leaf: 2 }, station: 'bench' },
   { id: 'cookedmeat', out: 'cookedmeat', n: 1, cost: { meat: 1 }, station: 'fire' },
   ...['cow', 'boar', 'chicken', 'deer', 'human'].map((k) => ({ id: 'cooked_' + k, out: 'cooked_' + k, n: 1, cost: { ['meat_' + k]: 1 }, station: 'fire' })),
   { id: 'cookedmush', out: 'cookedmush', n: 1, cost: { mushroom: 1 }, station: 'fire' },
   { id: 'scrapaxe', out: 'scrapaxe', n: 1, cost: { wood: 2, scrap: 3, fiber: 2 }, station: 'bench' },
   { id: 'scrapspear', out: 'scrapspear', n: 1, cost: { wood: 3, scrap: 2, fiber: 2 }, station: 'bench' },
-  { id: 'shockspear', out: 'shockspear', n: 1, cost: { wood: 2, scrap: 3, circuit: 2, core: 1 }, station: 'bench' },
+  { id: 'shockspear', out: 'shockspear', n: 1, cost: { wood: 2, scrap: 3, circuit: 2, core: 1 }, station: 'bench_mech' },
   { id: 'barkarmor', out: 'barkarmor', n: 1, cost: { wood: 6, fiber: 5 }, station: 'bench' },
   { id: 'scraparmor', out: 'scraparmor', n: 1, cost: { scrap: 6, cloth: 2, circuit: 1 }, station: 'bench' },
   { id: 'ammo42', out: 'ammo42', n: 10, cost: { scrap: 2, stone: 1 }, station: 'bench_guns' },
@@ -236,7 +239,7 @@ export const RECIPES = [
   { id: 'antidote', out: 'antidote', n: 1, cost: { mushroom: 2, honey: 1 }, station: 'fire' },
   { id: 'parka', out: 'parka', n: 1, cost: { cloth: 5, fiber: 4, leaf: 6 }, station: 'bench' },
   { id: 'iron', out: 'iron', n: 1, cost: { scrap: 3 }, station: 'fire' },
-  { id: 'copperwire', out: 'copperwire', n: 4, cost: { circuit: 1, scrap: 1 }, station: 'bench' },
+  { id: 'copperwire', out: 'copperwire', n: 4, cost: { circuit: 1, scrap: 1 }, station: 'bench_mech' },
   // ---- bancada de armas: armas, peças, acessórios e munições ----
   { id: 'gunparts_b', out: 'gunparts', n: 1, cost: { iron: 2, scrap: 2 }, station: 'bench_guns' },
   { id: 'pistol35', out: 'pistol35', n: 1, cost: { iron: 3, gunparts: 2, wood: 1 }, station: 'bench_guns' },
@@ -270,15 +273,19 @@ export const RECIPES = [
   { id: 'motobag', out: 'motobag', n: 1, cost: { leather: 4, cloth: 4, iron: 1 }, station: 'bench_mech' },
   // ---- bancada comum: kit de conserto e eletrônica com os lingotes ----
   { id: 'repairkit', out: 'repairkit', n: 1, cost: { cloth: 2, cord: 1, scrap: 2, fiber: 2 }, station: 'bench' },
-  { id: 'circuit_b', out: 'circuit', n: 1, cost: { ingot_silver: 1, ingot_copper: 1, scrap: 1 }, station: 'bench' },
-  { id: 'copperwire_b', out: 'copperwire', n: 6, cost: { ingot_copper: 1 }, station: 'bench' },
+  { id: 'circuit_b', out: 'circuit', n: 1, cost: { ingot_silver: 1, ingot_copper: 1, scrap: 1 }, station: 'bench_mech' },
+  { id: 'copperwire_b', out: 'copperwire', n: 6, cost: { ingot_copper: 1 }, station: 'bench_mech' },
   { id: 'jack', out: 'jack', n: 1, cost: { iron: 3, scrap: 4 }, station: 'bench_mech' },
   { id: 'harpoonammo', out: 'harpoonammo', n: 1, cost: { cord: 2, iron: 1, scrap: 1 }, station: 'bench_guns' },
-  { id: 'printer3d', out: 'printer3d', n: 1, cost: { scrap: 8, iron: 4, circuit: 4, wood: 2 }, station: 'bench' },
-  { id: 'epanel', out: 'epanel', n: 1, cost: { scrap: 4, circuit: 3, copperwire: 2 }, station: 'bench' },
-  { id: 'windkit', out: 'windkit', n: 1, cost: { scrap: 10, iron: 3, circuit: 2, wood: 4 }, station: 'bench' },
-  { id: 'wheelkit', out: 'wheelkit', n: 1, cost: { wood: 12, iron: 2, scrap: 4, circuit: 1 }, station: 'bench' },
-  { id: 'battery', out: 'battery', n: 1, cost: { scrap: 4, circuit: 2, crystal: 2 }, station: 'bench' },
+  { id: 'printer3d', out: 'printer3d', n: 1, cost: { scrap: 8, iron: 4, circuit: 4, wood: 2 }, station: 'bench_mech' },
+  { id: 'epanel', out: 'epanel', n: 1, cost: { scrap: 4, circuit: 3, copperwire: 2 }, station: 'bench_mech' },
+  { id: 'windkit', out: 'windkit', n: 1, cost: { scrap: 10, iron: 3, circuit: 2, wood: 4 }, station: 'bench_mech' },
+  { id: 'wheelkit', out: 'wheelkit', n: 1, cost: { wood: 12, iron: 2, scrap: 4, circuit: 1 }, station: 'bench_mech' },
+  { id: 'flashlight', out: 'flashlight', n: 1, cost: { scrap: 2, circuit: 1, cloth: 1 }, station: 'bench_mech' },
+  { id: 'nvcell', out: 'nvcell', n: 1, cost: { scrap: 1, copperwire: 1, crystal: 1 }, station: 'bench_mech' },
+  { id: 'bat_m', out: 'bat_m', n: 1, cost: { scrap: 2, copperwire: 2, crystal: 2 }, station: 'bench_mech' },
+  { id: 'bat_l', out: 'bat_l', n: 1, cost: { scrap: 3, copperwire: 3, crystal: 3, circuit: 1 }, station: 'bench_mech' },
+  { id: 'battery', out: 'battery', n: 1, cost: { scrap: 4, circuit: 2, crystal: 2 }, station: 'bench_mech' },
   { id: 'pack_impro', out: 'pack_impro', n: 1, cost: { stick: 3, cord: 3, leaf: 8 }, station: null },
   { id: 'jerrycan', out: 'jerrycan', n: 1, cost: { scrap: 4, iron: 1 }, station: 'bench_mech' },
   { id: 'soro', out: 'soro', n: 1, cost: { water: 1, honey: 1 }, station: 'fire' },
@@ -301,17 +308,21 @@ export const SKILLS = [
 ];
 // o que cada habilidade libera (receitas por id e construções por tipo); o que não está aqui é livre (sobrevivência básica)
 export const SKILL_OF = {
-  wall: 'carpintaria', floor: 'carpintaria', door: 'carpintaria', chest: 'carpintaria', bench: 'carpintaria', shelter: 'carpintaria', bed: 'carpintaria', bench_mech: 'engenharia',
-  bandage: 'medicina', medkit: 'medicina', antidote: 'medicina', soro: 'medicina',
-  windkit: 'engenharia', waterwheel: 'engenharia', wind: 'engenharia', c4: 'engenharia',
-  wheelkit: 'mecanica', pistol: 'mecanica', jerrycan: 'metalurgia', gl: 'mecanica',
-  copperwire: 'eletrica', solarlamp: 'eletrica', shockspear: 'eletrica', panel: 'eletrica', solar: 'eletrica',
-  planter: 'agricultura', composter: 'agricultura',
-  iron: 'metalurgia', scrapaxe: 'metalurgia', scrapspear: 'metalurgia', scrapknife: 'metalurgia', scraparmor: 'metalurgia', ammo42: 'metalurgia', shells: 'metalurgia', harpoonammo: 'metalurgia',
-  shirt: 'costura', pants: 'costura', clothvest: 'costura', hat: 'costura', parka: 'costura', leathergloves: 'costura', leatherboots: 'costura', barkarmor: 'costura',
-  printer3d: 'eletronica', epanel: 'eletronica', battery: 'eletronica',
+  // nível 1 (livro Nv. 1)
+  wall: 'carpintaria', floor: 'carpintaria', door: 'carpintaria', chest: 'carpintaria', bench: 'carpintaria', shelter: 'carpintaria', bed: 'carpintaria', lock_wood: 'carpintaria', bench_mech: 'engenharia',
+  bandage: 'medicina', soro: 'medicina', windkit: 'engenharia', waterwheel: 'engenharia', wind: 'engenharia', wheelkit: 'mecanica', jack: 'mecanica', tire_sedan: 'mecanica', tire_hatch: 'mecanica', tire_suv: 'mecanica', tire_pickup: 'mecanica', mototire: 'mecanica',
+  copperwire: 'eletrica', copperwire_b: 'eletrica', solarlamp: 'eletrica', planter: 'agricultura', iron: 'metalurgia', scrapaxe: 'metalurgia', scrapspear: 'metalurgia', scrapknife: 'metalurgia',
+  shirt: 'costura', pants: 'costura', clothvest: 'costura', hat: 'costura', battery: 'eletronica', flashlight: 'eletronica', nvcell: 'eletronica', circuit_b: 'eletronica',
+  // nível 2
+  antidote: 'medicina2', lock_iron: 'carpintaria2', engine: 'mecanica2', gearbox: 'mecanica2', motoengine: 'mecanica2', pistol: 'mecanica2', panel: 'eletrica2', solar: 'eletrica2', rod: 'eletrica2', composter: 'agricultura2',
+  jerrycan: 'metalurgia2', ammo42: 'metalurgia2', shells: 'metalurgia2', harpoonammo: 'metalurgia2', leathergloves: 'costura2', leatherboots: 'costura2', barkarmor: 'costura2', epanel: 'eletronica2', bat_m: 'eletronica2',
+  // nível 3
+  medkit: 'medicina3', lock_gold: 'carpintaria3', c4: 'engenharia3', gl: 'mecanica3', shockspear: 'eletrica3', scraparmor: 'metalurgia3', parka: 'costura3', printer3d: 'eletronica3', bat_l: 'eletronica3',
 };
-for (const s of SKILLS) ITEMS['book_' + s.id] = { name: 'Livro de ' + s.name, icon: '📕', img: 'book_' + s.id, stack: 1, type: 'book', skill: s.id, kg: 0.5, desc: `Livro raro. Clique com o botão direito e escolha "Ler" para aprender ${s.name}: ${s.desc}` };
+// livros em 3 níveis: Nv. 1 libera o básico, Nv. 2 e Nv. 3 liberam mais fabricações; só lê o nível seguinte depois de ler o anterior
+export const skillBase = (k) => String(k).replace(/[23]$/, ''); export const skillLvl = (k) => { const m = /([23])$/.exec(String(k)); return m ? +m[1] : 1; };
+for (const s of SKILLS) for (const lv of [1, 2, 3]) { const key = lv === 1 ? s.id : s.id + lv; const list = Object.keys(SKILL_OF).filter((k) => SKILL_OF[k] === key).map((k) => (ITEMS[k] && ITEMS[k].name) || k);
+  ITEMS['book_' + s.id + (lv > 1 ? '_' + lv : '')] = { name: `Livro de ${s.name} — Nv. ${lv}`, icon: lv === 1 ? '📕' : lv === 2 ? '📘' : '📗', img: 'book_' + s.id, stack: 1, type: 'book', skill: key, lvl: lv, kg: 0.5, desc: `Livro raro (nível ${lv}). Clique com o botão direito e escolha "Ler".${lv > 1 ? ` Precisa ter lido o Nv. ${lv - 1} antes.` : ''} Libera: ${list.length ? list.join(', ') : s.desc}` }; }
 export const PIECES = {
   flag: { name: 'Territoritek', icon: '📡', img: 'tk_territoritek', cost: { scrap: 6, wood: 4, fiber: 4 }, desc: 'Estaca de território: você finca no chão, se afasta e ela abre, arma e dispara uma luz bem alta para o céu. Marca sua área (raio de 32 m): só dentro dela dá para construir a base (Projeto), bancadas, baús e o armário. Não pode ficar perto do território de outro jogador.', shape: { type: 'cyl', r: 0.6, h: 2.2 }, snap: false },
   campfire: { name: 'Fogueira', icon: '🔥', cost: { stone: 5, stick: 4 }, desc: 'Luz, calor e cozinhar.', shape: { type: 'cyl', r: 0.75, h: 0.4 }, snap: false },
@@ -327,7 +338,7 @@ export const PIECES = {
   chest_iron: { name: 'Baú de ferro', icon: '🧰', img: 'tk_chest_iron', cost: { iron: 8, scrap: 4 }, desc: 'Todo de chapa rebitada: guarda 32 tipos de itens e aguenta umas 3 cargas de C4.', shape: { type: 'box', hx: 0.45, hz: 0.29, h: 0.66 }, snap: false },
   cabinet: { name: 'Armário de manutenção', icon: '🗄️', img: 'tk_cabinet', cost: { wood: 12, iron: 2 }, desc: 'Um por território. Guarde aqui madeira, pedra e sucata/ferro: ele gasta um pouco por dia para manter as construções de pé (o material de cada nível). Vazio, as paredes vão perdendo vida até cair. Mostra quantos dias o estoque aguenta.', shape: { type: 'box', hx: 0.56, hz: 0.3, h: 1.85 }, snap: false },
   bench: { name: 'Bancada comum', icon: '🛠️', img: 'bench_common', cost: { wood: 10, stone: 6 }, desc: 'Cria as coisas comuns do jogo: ferramentas, roupas, trancas, kit de conserto, máquinas.', shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false },
-  bench_mech: { name: 'Bancada mecânica', icon: '🔧', img: 'bench_mech', cost: { iron: 6, scrap: 8, copperwire: 2, wood: 4 }, desc: 'Peças de veículos: pneus, motores, câmbio, macaco, galão e a bolsa da moto. Só com a habilidade Engenharia.', shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false },
+  bench_mech: { name: 'Bancada mecânica e de tecnologia', icon: '🔧', img: 'bench_mech', cost: { iron: 6, scrap: 8, copperwire: 2, wood: 4 }, desc: 'Peças de veículos (pneus, motores, câmbio, macaco, galão, bolsa da moto) e tudo de tecnologia: baterias, lanterna, fios, circuitos, painéis, impressora 3D, kits de turbina e roda. Só com a habilidade Engenharia.', shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false },
   bench_guns: { name: 'Bancada de armas', icon: '🔫', img: 'bench_guns', cost: { iron: 6, scrap: 6, wood: 6 }, desc: 'Armas, peças de armas, acessórios e munições.', shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false },
   furnace: { name: 'Forno', icon: '🔥', img: 'furnace', cost: { stone: 30, wood: 6 }, desc: 'Forno de pedra: coloque minério e combustível e acenda — o minério derrete e vira lingote.', shape: { type: 'box', hx: 1.1, hz: 1.1, h: 1.9 }, snap: false },
   printer: { name: 'Impressora 3D', icon: '🖨️', cost: { printer3d: 1 }, desc: 'Imprime peças com filamento + energia.', shape: { type: 'box', hx: 0.5, hz: 0.45, h: 1.0 }, snap: false, power: 'use', kit: true },
@@ -335,6 +346,7 @@ export const PIECES = {
   solar: { name: 'Placa solar', icon: '🔷', cost: { solarpanel: 1, scrap: 2 }, desc: 'Fonte: energia do sol (até 60 W). Poste improvisado com asas de borboleta solar como painéis, controlador numa caixa de munição, bateria e inversor.', shape: { type: 'box', hx: 1.45, hz: 0.6, h: 2.5 }, snap: false, power: 'gen', kit: true },
   wind: { name: 'Turbina eólica', icon: '🌬️', cost: { windkit: 1 }, desc: 'Fonte: energia do vento (até 120 W).', shape: { type: 'cyl', r: 0.45, h: 6.5 }, snap: false, power: 'gen', kit: true },
   waterwheel: { name: 'Roda d’água', icon: '🛞', cost: { wheelkit: 1 }, desc: 'Fonte: 90 W constantes na beira de rio/lago.', shape: { type: 'box', hx: 1.0, hz: 1.6, h: 2.8 }, snap: false, power: 'gen', kit: true },
+  rod: { name: 'Para-raios', icon: '⚡', cost: { iron: 3, copperwire: 4, stone: 4 }, desc: 'Atrai os raios das tempestades num raio de 35 m: eles caem nele e não nas suas construções. Cada raio carrega as baterias por perto (até 15 m).', shape: { type: 'box', hx: 0.35, hz: 0.35, h: 6.8 }, snap: false },
   battery: { name: 'Bateria', icon: '🔋', cost: { battery: 1 }, desc: 'Armazena até 6 kJ de energia.', shape: { type: 'box', hx: 0.3, hz: 0.22, h: 0.6 }, snap: false, power: 'store', kit: true },
   planter: { name: 'Canteiro elevado', icon: '🌱', cost: { wood: 4, dirt: 6, berry: 2 }, desc: 'Plante frutas: depois de algumas horas do dia dá para colher (E). Com adubo cresce no dobro da velocidade e rende mais.', shape: { type: 'box', hx: 0.95, hz: 0.6, h: 0.45 }, snap: false },
   collector: { name: 'Coletor de chuva', icon: '🛢️', cost: { wood: 4, cloth: 3, scrap: 2 }, desc: 'Barril com funil de lona: junta a água da chuva, que é potável (até 10 garrafas). E para encher garrafas.', shape: { type: 'box', hx: 0.95, hz: 0.65, h: 2.2 }, snap: false },
@@ -380,6 +392,8 @@ export function slotClass(k) { return k < 2 ? 'big' : k === 2 ? 'side' : 'misc';
 
 // Inventório em grade: cada item ocupa células conforme o tamanho; pilhas de munição/recursos somam no mesmo espaço.
 // Itens contaminados por radiação (rad) não empilham com os limpos.
+// modo deus “criar fácil”: construir e fabricar sem gastar materiais
+export const FREE = { on: false };
 export class GridInventory {
   constructor() { this.conts = [{ key: 'pockets', name: 'Bolsos', w: POCKETS[0], h: POCKETS[1] }]; this.items = []; this.onChange = null; this.onAdd = null; }
   get slots() { return this.items; }
@@ -391,7 +405,7 @@ export class GridInventory {
   _spot(id, occ) { const [w, h] = itemSize(id); for (let ci = this.conts.length - 1; ci >= 0; ci--) for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) return { c: ci, x, y, rot }; } return null; }
   _mark(occ, e) { const [w, h] = this.dims(e), c = this.conts[e.c], o = occ[e.c]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[(e.y + y) * c.w + e.x + x] = 1; }
   count(id) { let n = 0; for (const e of this.items) if (e.id === id) n += e.qty; return n; }
-  has(cost) { for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
+  has(cost) { if (FREE.on && this.main !== false) return true; for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
   room(id, rad = false) { const st = ITEMS[id].stack; let r = 0; for (const e of this.items) if (e.id === id && !!e.rad === !!rad) r += st - e.qty; const occ = this._occ(); let k = 0; while (k < 60) { const sp = this._spot(id, occ); if (!sp) break; this._mark(occ, { id, ...sp }); r += st; k++; } return r; }
   add(id, qty = 1, opt = {}) {
     if (!ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, rad = !!opt.rad; let left = qty;
@@ -400,7 +414,7 @@ export class GridInventory {
     if (left !== qty) { this._changed(); this.onAdd && this.onAdd(id); } return qty - left;
   }
   remove(id, qty = 1) { let left = qty; for (let i = this.items.length - 1; i >= 0 && left > 0; i--) { const e = this.items[i]; if (e.id !== id) continue; const k = Math.min(e.qty, left); e.qty -= k; left -= k; if (e.qty <= 0) this.items.splice(i, 1); } if (left !== qty) this._changed(); return qty - left; }
-  pay(cost) { if (!this.has(cost)) return false; for (const [id, n] of Object.entries(cost)) this.remove(id, n); return true; }
+  pay(cost) { if (FREE.on && this.main !== false) return true; if (!this.has(cost)) return false; for (const [id, n] of Object.entries(cost)) this.remove(id, n); return true; }
   takeSlot(i, qty) { const e = this.items[i]; if (!e) return null; const k = Math.min(qty ?? e.qty, e.qty); e.qty -= k; if (e.qty <= 0) this.items.splice(i, 1); this._changed(); return { id: e.id, qty: k, rad: !!e.rad }; }
   // move um item para (contêiner, x, y); junta com pilha igual se soltar em cima dela
   moveTo(i, ci, x, y, rot) {
@@ -441,7 +455,7 @@ export class Inventory {
   constructor(size = 24, hotbar = 0) { this.size = size; this.hotbar = hotbar; this.slots = new Array(size).fill(null); this.onChange = null; }
   resize(n) { const out = []; if (n < this.size) for (let i = n; i < this.size; i++) if (this.slots[i]) out.push(this.slots[i]); this.slots = n > this.size ? this.slots.concat(new Array(n - this.size).fill(null)) : this.slots.slice(0, n); this.size = n; for (const s of out) { const k = this.add(s.id, s.qty); if (k < s.qty) s.qty -= k; else s.qty = 0; } this._changed && this._changed(); return out.filter((s) => s.qty > 0); }
   count(id) { let n = 0; for (const s of this.slots) if (s && s.id === id) n += s.qty; return n; }
-  has(cost) { for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
+  has(cost) { if (FREE.on && this.main !== false) return true; for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
   // quantidade que cabe
   room(id) { const st = ITEMS[id].stack; let r = 0; for (const s of this.slots) { if (!s) r += st; else if (s.id === id) r += st - s.qty; } return r; }
   add(id, qty = 1, opt = {}) {
@@ -457,7 +471,7 @@ export class Inventory {
     for (let i = this.size - 1; i >= 0 && left > 0; i--) { const s = this.slots[i]; if (s && s.id === id) { const k = Math.min(s.qty, left); s.qty -= k; left -= k; if (s.qty <= 0) this.slots[i] = null; } }
     if (left !== qty) this._changed(); return qty - left;
   }
-  pay(cost) { if (!this.has(cost)) return false; for (const [id, n] of Object.entries(cost)) this.remove(id, n); return true; }
+  pay(cost) { if (FREE.on && this.main !== false) return true; if (!this.has(cost)) return false; for (const [id, n] of Object.entries(cost)) this.remove(id, n); return true; }
   takeSlot(i, qty) { const s = this.slots[i]; if (!s) return null; const k = Math.min(qty ?? s.qty, s.qty); s.qty -= k; if (s.qty <= 0) this.slots[i] = null; this._changed(); return { id: s.id, qty: k, rad: !!s.rad }; }
   move(a, b) {
     if (a === b) return; const A = this.slots[a], Bs = this.slots[b];
@@ -471,3 +485,6 @@ export class Inventory {
   load(a) { const AL = { ammo9: 'ammo42', ammo556: 'ammo555', ammo762: 'ammo769' }; this.slots = new Array(this.size).fill(null); (a || []).forEach((s, i) => { const id = s && (AL[s[0]] || s[0]); if (s && ITEMS[id] && i < this.size) this.slots[i] = s[2] ? { id, qty: s[1], rad: true } : { id, qty: s[1] }; }); this._changed(); }
 }
 export const costText = (cost, inv) => Object.entries(cost).map(([id, n]) => `<span class="${inv && inv.count(id) >= n ? 'ok' : 'no'}">${ITEMS[id].icon} ${inv ? inv.count(id) + '/' : ''}${n} ${ITEMS[id].name}</span>`).join(' ');
+
+// baterias pequenas (aparelhos): segundos de uso por tipo
+export const BATT = { nvcell: 900, bat_m: 1800, bat_l: 3600 };

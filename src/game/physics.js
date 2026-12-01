@@ -67,7 +67,7 @@ export class Physics {
   }
   // Altura do chão sob o corpo: terreno ou topo de plataformas alcançáveis
   ground(x, z, rad, feetY, step) {
-    let g = this.world.height(x, z), plat = null;
+    let g = this.world.height(x, z), plat = null; if (this.world.roadLift) g += this.world.roadLift(x, z);
     for (const c of this.query(x, z, rad + 0.5)) {
       if (c.ghost || c.camOnly || c.y1 > feetY + step || c.y1 < g) continue;
       if (!this.insideXZ(c, x, z, rad * 0.6)) continue;
@@ -76,18 +76,19 @@ export class Physics {
     return [g, plat];
   }
   // Bloqueio de um ponto (câmera)
-  pointBlocked(x, y, z, pad, insideCave) {
+  pointBlocked(x, y, z, pad, insideCave, o) {
     if (y < this.world.height(x, z) + pad) return true;
-    for (const c of this.query(x, z, pad + 0.5)) { if (c.ghost || c.noCam || c.dyn) continue; if (y < c.y0 - pad || y > c.y1 + pad) continue; if (this.insideXZ(c, x, z, pad)) return true; }
+    for (const c of this.query(x, z, pad + 0.5)) { if (c.ghost || c.noCam || (c.dyn && !c.vehicle && !(o && o.dyn)) || (o && o.seeGlass && c.glass)) continue; /* veículos tapam visão e tiro (cover atrás do carro) */ if (y < c.y0 - pad || y > c.y1 + pad) continue; if (this.insideXZ(c, x, z, pad)) return true; }
     if (insideCave) { const cv = insideCave; const d = Math.hypot(x - cv.x, z - cv.z); const hr = cv.R - 0.8; const yTop = cv.y - 0.6 + Math.sqrt(Math.max(0, 1 - (d / cv.R) ** 2)) * cv.H;
       if (d > hr) { const ang = Math.atan2(z - cv.z, x - cv.x); const da = Math.abs(((ang - cv.ent) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (da > cv.entHalf * 0.8) return true; }
       if (y > yTop - 0.8) return true; }
     return false;
   }
   // Marcha do raio: retorna fração livre [0..1]
-  rayFree(a, b, pad, insideCave) {
+  // o: { dyn: veículos e corpos também bloqueiam (balas), seeGlass: vidro não bloqueia (visão pela janela) }
+  rayFree(a, b, pad, insideCave, o) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const len = Math.hypot(dx, dy, dz); const steps = Math.ceil(len / 0.15);
-    for (let i = 1; i <= steps; i++) { const t = i / steps; if (this.pointBlocked(a[0] + dx * t, a[1] + dy * t, a[2] + dz * t, pad, insideCave)) return Math.max(0, (i - 1) / steps); }
+    for (let i = 1; i <= steps; i++) { const t = i / steps; if (this.pointBlocked(a[0] + dx * t, a[1] + dy * t, a[2] + dz * t, pad, insideCave, o)) return Math.max(0, (i - 1) / steps); }
     return 1;
   }
   // Teste de sobreposição de uma área (construção)

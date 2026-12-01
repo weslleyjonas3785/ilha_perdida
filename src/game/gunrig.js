@@ -13,7 +13,7 @@ export const GRIPS = {
   harpoon: { cls: 'pistol', cup: true, load: [0, 0.06, 0.09] },
   rifle: { cls: 'rifle', rail: [0.2, 0.42], railY: 0.0, mag: [0, -0.1, 0.13], bolt: [0.032, 0.05, 0.02], butt: 0.3 },
   shotgun: { cls: 'rifle', rail: [0.3, 0.44], railY: -0.006, port: [0, -0.005, 0.13], butt: 0.32, pump: true },
-  gl: { cls: 'rifle', rail: [0.3, 0.5], railY: -0.06, butt: 0.3, load: [0, 0.02, 0.12], launcher: 'shell' },
+  gl: { cls: 'rifle', rail: [0.23, 0.39], railY: -0.05, butt: 0.23, load: [0, 0.016, 0.094], launcher: 'shell' },
   rpg: { cls: 'rifle', rail: [0.26, 0.46], railY: -0.06, butt: 0.1, load: [0, 0.03, 0.6], launcher: 'bolt' },
   sniper: { cls: 'rifle', rail: [0.14, 0.44], railY: -0.012, mag: [0, -0.06, 0.08], bolt: [0.062, 0.072, -0.03], butt: 0.32, boltAction: true },
 };
@@ -109,6 +109,11 @@ export class GunRig {
     mat4.fromTRS(A.world[ua], S, qU, [1, 1, 1]); mat4.fromTRS(A.world[fa], E, qF, [1, 1, 1]); mat4.fromTRS(A.world[ha], Wp, qH, [1, 1, 1]);
     const tmp = mat4.create(); for (const bi of [ua, fa, ha]) { mat4.mul(tmp, A.world[bi], sk.invBind.subarray(bi * 16, bi * 16 + 16)); A.boneMats.set(tmp, bi * 16); }
   }
+  // mãos no guidão da moto (pontos no mundo): IK dos dois braços até as manoplas
+  handsTo(worldL, worldR) { const P = this.P; const inv = mat4.invert(mat4.create(), P.model); if (!inv) return;
+    for (const [side, wp] of [['L', worldL], ['R', worldR]]) { if (!wp) continue; const at = mat4.transformPoint(inv, wp); const fd = norm([side === 'L' ? 0.25 : -0.25, -0.35, 1]);
+      const Y = mulS(fd, -1); let Z = [0, -1, 0]; Z = norm(sub(Z, mulS(Y, dot(Z, Y)))); const X = cross(Y, Z); const wrist = sub(at, mulS(fd, 0.06));
+      this._solveArm(side, basis(X, Y, Z, wrist), [side === 'L' ? 1 : -1, -1, -0.4], 1); } }
   // trajetória da mão esquerda (recarga): chaves [t, ponto, 'g'|'c'] (g = espaço da arma, c = do personagem)
   _path(keys, ph, G, off) { const pt = (k) => (k[2] === 'c' ? add(k[1], off) : mat4.transformPoint(G, k[1]));
     if (ph <= keys[0][0]) return pt(keys[0]); for (let i = 1; i < keys.length; i++) if (ph <= keys[i][0]) { const t = sm((ph - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0] || 1)); return lerp3(pt(keys[i - 1]), pt(keys[i]), t); } return pt(keys[keys.length - 1]); }

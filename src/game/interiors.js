@@ -5,6 +5,9 @@ import { rng } from '../engine/math.js';
 import { suburbPlan, hospitalPlan } from './houses.js';
 
 // converte (u, v) do referencial da porta para o local do prédio (lx, lz) e o giro dos móveis
+// corredor de descontaminação do laboratório (logo depois da porta da frente), no espaço da porta (u ao longo da parede, v para a frente)
+export function labCorridor(b) { const F = doorFrame(b); const bays = Math.max(2, Math.round(F.Wu / 3)), bl = F.Wu / bays, db = Math.floor(bays / 2); const off = -F.Wu / 2 + bl * (db + 0.5);
+  const u = F.dw === 1 || F.dw === 2 ? -off : off; return { F, u, v0: F.Dv / 2 - 5.6, v1: F.Dv / 2, hw: 1.55 }; }
 export function doorFrame(b) {
   const dw = b.doorWall ?? 0; const Wu = dw < 2 ? b.w : b.d, Dv = dw < 2 ? b.d : b.w;
   const L = [(u, v) => [u, v], (u, v) => [-u, -v], (u, v) => [v, -u], (u, v) => [-v, u]][dw];
@@ -39,14 +42,20 @@ export function interiorLayout(b) {
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) add('pew', s * (hu * 0.45 + 0.1), -hv + 3.2 + i * 1.5, Math.PI); add('altar', 0, -hv + 1.0, 0, 'church'); add('lamp', -hu + 0.4, -hv + 0.4, 0); add('lamp', hu - 0.4, -hv + 0.4, 0);
     return { F, P, walls };
   }
+  if (st === 'bunker') { // bunker de montanha: armários militares, caixas, beliches no fundo, mesa de rádio
+    add('wardrobe', -hu + 0.32, -1.2, Math.PI / 2, 'locker'); add('wardrobe', -hu + 0.32, 0.6, Math.PI / 2, 'locker'); add('wardrobe', hu - 0.32, -1.2, -Math.PI / 2, 'milcontainer'); add('wardrobe', hu - 0.32, 0.6, -Math.PI / 2, 'locker');
+    add('bed', -hu + 1.6, -hv + 1.08, 0); add('bed', hu - 1.6, -hv + 1.08, 0); add('desk', 0, -hv + 0.6, 0, 'night'); add('labcabinet', 1.8, -hv + 0.4, 0, 'lab'); return { F, P, walls };
+  }
   if (st === 'barracks') { // quartel: beliches e armários militares nas duas paredes
-    const n = Math.max(2, Math.floor((F.Wu - 2) / 2.2)); for (let i = 0; i < n; i++) { const u = -hu + 1.2 + i * 2.2; add('bed', u, -hv + 1.08, 0); add('wardrobe', u + 0.95, -hv + 0.3, 0, i % 2 ? 'locker' : null); if (i < n - 1) add('bed', u, hv - 1.5, Math.PI); }
+    const n = Math.max(2, Math.floor((F.Wu - 2) / 2.2)); for (let i = 0; i < n; i++) { const u = -hu + 1.2 + i * 2.2; add('bed', u, -hv + 1.08, 0); add('wardrobe', u + 0.95, -hv + 0.3, 0, i % 2 ? 'locker' : null); if (i < n - 1 && Math.abs(u) > 1.9) add('bed', u, hv - 1.5, Math.PI); } /* beliches da frente não ficam na frente da porta (porta no meio da parede da frente) */
     add('wardrobe', hu - 0.32, 0, -Math.PI / 2, 'locker'); add('desk', -hu + 0.9, 0.2, Math.PI / 2); return { F, P, walls };
   }
   if (st === 'lab') {
     for (let i = 0; i < 3; i++) add('labbench', -hu + 1.6 + i * ((F.Wu - 3.2) / 2), -0.6, 0, i === 1 ? null : 'lab');
     add('labcabinet', -hu + 0.3, -hv + 1.4, Math.PI / 2, 'lab'); add('labcabinet', hu - 0.3, -hv + 1.4, -Math.PI / 2, 'lab'); add('fumehood', 0, -hv + 0.45, 0, 'lab');
     add('ratsuit', -hu + 1.6 + (F.Wu - 3.2) / 2, -0.6, r() * 0.6 - 0.3, null, { onTable: true }); // a roupa R.A.T dobrada sobre a bancada do meio
+    if (F.Wu >= 20) { add('labbench', -hu + 2.2, -hv + 3.4, 0, 'lab'); add('labbench', hu - 2.2, -hv + 3.4, 0, 'lab'); add('labcabinet', -hu + 0.3, 1.8, Math.PI / 2, 'lab'); add('labcabinet', hu - 0.3, 1.8, -Math.PI / 2, 'lab'); }
+    { const C = labCorridor(b); for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; if (Math.abs(q.u - C.u) < C.hw + 1.4 && q.v > C.v0 - 1.6) P.splice(i, 1); } } // corredor de descontaminação livre
     return { F, P, walls };
   }
   // casa / apartamento: parede divisória entre a sala (frente) e o fundo (quarto | cozinha)

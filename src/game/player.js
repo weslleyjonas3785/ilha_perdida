@@ -20,7 +20,7 @@ export class Player {
   get height() { return this.crouch ? H_CROUCH : H_STAND; }
   setPosition(x, y, z) { this.pos = [x, y, z]; this.vel = [0, 0, 0]; this.ladder = null; }
 
-  update(dt, act, camYaw) { this._dt = dt;
+  update(dt, act, camYaw) { this._dt = dt; this._act = act;
     const g = this.game, ph = g.physics, w = g.world, st = this.stats;
     this.attackCd = Math.max(0, this.attackCd - dt); this.locked = Math.max(0, this.locked - dt); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     if (this.seat) { const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; this.crouch = false; this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
@@ -250,12 +250,23 @@ export class Player {
     if (!this.swimming && depth > 1.35 && p[1] < WATER - 0.9) { this.swimming = true; this.crouch = false; g.audio.play('splash'); }
     if (this.swimming && depth < 1.15) this.swimming = false;
     if (this.swimming) {
-      const target = WATER - 1.25; v[1] += ((target - p[1]) * 5 - v[1]) * Math.min(1, 6 * dt);
+      // mergulho: segurando C desce; ESPAÇO sobe; solto, boia de volta devagar. Debaixo d'água o fôlego vai acabando.
+      const A = this._act || {}; const surf = WATER - 1.25; const floor = th + 0.4;
+      if (A.diveHeld && !A.upHeld) { this.diving = true; v[1] += (-2.4 - v[1]) * Math.min(1, 4 * dt); if (p[1] < floor) { p[1] = floor; v[1] = Math.max(0, v[1]); } }
+      else if (A.upHeld && p[1] < surf - 0.05) { v[1] += (3.2 - v[1]) * Math.min(1, 5 * dt); }
+      else if (p[1] < surf - 0.3) { v[1] += (0.9 - v[1]) * Math.min(1, 3 * dt); }
+      else { this.diving = false; v[1] += ((surf - p[1]) * 5 - v[1]) * Math.min(1, 6 * dt); }
+      if (p[1] > surf) { p[1] = Math.min(p[1], surf + 0.05); if (v[1] > 0) v[1] = 0; }
     } else if (!this.onGround) v[1] -= GRAV * dt;
+    // fôlego: só quando a cabeça está debaixo d'água
+    { const under = this.swimming && p[1] + 1.55 < WATER; this.underwater = under; if (this.air == null) this.air = 1;
+      if (under) { this.air = Math.max(0, this.air - dt / 35); if (this.air <= 0) g.damage(6 * dt, 'afogamento', true); } else this.air = Math.min(1, this.air + dt / 4);
+      const ab = document.getElementById('airBar'); if (ab) { const show = this.air < 0.999; ab.style.display = show ? 'flex' : 'none'; if (show) { ab.lastChild.firstChild.style.width = (this.air * 100).toFixed(0) + '%'; ab.classList.toggle('low', this.air < 0.25); } } }
     // terreno íngreme: desliza
     if (this.onGround && !this.swimming && !this.platform) {
       const n = w.normal(p[0], p[2]);
-      if (n[1] < 0.62) { const s = (0.62 - n[1]) * 40; v[0] += n[0] * s * dt; v[2] += n[2] * s * dt; const into = v[0] * n[0] + v[2] * n[2]; if (into < 0) { v[0] -= n[0] * into * 0.8; v[2] -= n[2] * into * 0.8; } }
+      // encosta íngreme (montanha): não dá para subir a pé — escorrega; só sobe com gancho, escada ou corda
+      if (n[1] < 0.74) { const hn = Math.hypot(n[0], n[2]) || 1, nx = n[0] / hn, nz = n[2] / hn; const s = (0.74 - n[1]) * 60 + 2; v[0] += nx * s * dt; v[2] += nz * s * dt; const into = v[0] * nx + v[2] * nz; if (into < 0) { v[0] -= nx * into; v[2] -= nz * into; } }
     }
     const before = [p[0], p[2]];
     { const mv = Math.hypot(v[0], v[2]) * dt, n = Math.min(8, Math.max(1, Math.ceil(mv / 0.12))); for (let k = 0; k < n; k++) { p[0] += v[0] * dt / n; p[2] += v[2] * dt / n; ph.resolve(p, RAD, this.height, this.onGround ? STEP : 0.15); } }
@@ -358,9 +369,11 @@ export class Player {
   _matrices() {
     if (!this.grapple && !this.hang && this.leanX) this._lean(this._dt || 1 / 60, 0);
     if (this.leanX) { const c = 0.95; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(this.leanX, 0, 0), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
+    else if (this.seat && (this.seatPitch || this.seatRoll)) mat4.fromTRS(this.model, this.pos, quat.fromEuler(this.seatPitch || 0, this.yaw, this.seatRoll || 0), [1, 1, 1]); // sentado: inclina junto com o carro/moto
     else mat4.fromTRS(this.model, this.pos, quat.fromEuler(0, this.yaw, 0), [1, 1, 1]);
     if (this.assets.offset) mat4.mul(this.model, this.model, this.assets.offset);
     if (!this.rig && this.assets.skel.index.upperArmL !== undefined) this.rig = new GunRig(this);
+    if (this.rig && this.seat && this.rideGrips) this.rig.handsTo(this.rideGrips[0], this.rideGrips[1]); // moto: mãos firmes nas manoplas do guidão
     if (this.rig && !this.grapple && !this.hang && this.rig.apply(this._dt || 1 / 60)) return; // empunhadura de arma por IK (puxado pelo gancho/pendurado: pose da animação)
     const hand = this.anim.world[this.assets.skel.index.handR ?? 0];
     const tmp = mat4.mul(mat4.create(), this.model, hand);

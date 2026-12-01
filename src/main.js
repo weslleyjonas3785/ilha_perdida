@@ -17,8 +17,8 @@ window.addEventListener('unhandledrejection', (e) => { if (/Erro de shader: null
 setTimeout(() => { try { sessionStorage.removeItem('glReload'); } catch (e) {} }, 60000);
 try {
   const game = new Game(canvas);
-  window.__game = game; // usado pelos testes automatizados
-  game.init().catch((e) => { console.error(e); if (/Erro de shader: null/.test(e.message)) return gpuReload('shader'); fail('Falha ao iniciar: ' + e.message); });
+  window.__gameBoot = game;
+  game.init().then(() => { window.__game = game; /* usado pelos testes: só depois de carregar (evita clicar antes do menu) */ }).catch((e) => { console.error(e); if (/Erro de shader: null/.test(e.message)) return gpuReload('shader'); fail('Falha ao iniciar: ' + e.message); });
 } catch (e) {
   console.error(e); if (/Erro de shader: null/.test(e.message)) gpuReload('shader'); else
   fail(e.message.includes('WebGL2') ? 'Seu navegador não suporta WebGL2. Use uma versão recente do Chrome, Edge, Firefox ou Safari.' : 'Falha ao iniciar: ' + e.message);

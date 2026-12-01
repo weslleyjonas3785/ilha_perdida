@@ -1,6 +1,7 @@
 // Sistema de armas de fogo: mirar sobre o ombro (botão direito), disparo hitscan a partir da mira
 // com dispersão, recuo de câmera, dano por região do corpo (cabeça/tronco/membros), queda de dano
 // com a distância, recarga com animação e eventos sonoros, impactos por superfície, ruído que atrai inimigos.
+import { FLAG_R } from './struct.js';
 import { mat4, quat, clamp } from '../engine/math.js';
 import { GRIPS } from './gunrig.js';
 import { ITEMS } from './items.js';
@@ -9,6 +10,7 @@ import { GUNS, SCOPES, SIL_LEN, SIL_NOISE } from './weapons.js';
 const REGION = (name) => /head|skull|visor/i.test(name) ? 'head' : /neck/i.test(name) ? 'neck' : /hips|spine|chest|body|torso|abd|thorax|pelvis|root/i.test(name) ? 'torso' : 'limb';
 const MULT = { head: 2.4, neck: 1.6, torso: 1.0, limb: 0.65 };
 
+const moving0 = (P) => Math.hypot(P.vel[0], P.vel[2]) > 0.5;
 export class Firearms {
   constructor(game) {
     this.g = game; this.mags = {}; this.reloading = null; this.cool = 0; this.bloom = 0; this.aimT = 0; this.aiming = false;
@@ -21,6 +23,14 @@ export class Firearms {
   save() { return { ...this.mags, _gl: GUNS.gl ? GUNS.gl.ammo : undefined }; }
   load(m) { this.mags = m && typeof m === 'object' ? { ...m } : {}; this.reloading = null; if (GUNS.gl) GUNS.gl.ammo = this.mags._gl && ITEMS[this.mags._gl] ? this.mags._gl : 'gren_he'; delete this.mags._gl; }
   // T: troca o tipo de munição (lança-granadas); a granada carregada volta para a mochila
+  _setAmmo(nx) { const g = this.g, gun = this.gun, id = this.gunId; if (!gun) return; if (this.mag(id) > 0) { g.inv.add(gun.ammo, this.mag(id)); this.mags[id] = 0; } gun.ammo = nx; this.reloading = null; g.audio.play('click'); g.ui.toast(`Munição: ${ITEMS[nx].name}`, 'info'); if (g.inv.count(nx) > 0) setTimeout(() => this.reload(), 120); }
+  _ammoPicker(gun, act) { const g = this.g; let el = document.getElementById('ammoPick'); if (!el) { el = document.createElement('div'); el.id = 'ammoPick'; document.body.appendChild(el); }
+    const L = gun.ammoTypes; if (el.style.display !== 'flex') { this._pickI = Math.max(0, L.indexOf(gun.ammo)); this._pickX = 0; el.style.display = 'flex'; el._sig = ''; }
+    this._pickX += g.input.mouse.dx; if (Math.abs(this._pickX) > 70) { this._pickI = (this._pickI + Math.sign(this._pickX) + L.length) % L.length; this._pickX = 0; }
+    for (let k = 0; k < L.length; k++) if (g.input.hit && g.input.hit('Digit' + (k + 1))) this._pickI = k;
+    const sig = this._pickI + ':' + L.map((a) => g.inv.count(a)).join(','); if (el._sig === sig) return; el._sig = sig;
+    el.innerHTML = '<div class="apT">Munição do lança-granadas — solte o R para escolher</div><div class="apL">' + L.map((a, k) => `<div class="apO${k === this._pickI ? ' on' : ''}${g.inv.count(a) ? '' : ' none'}" data-k="${k}"><img src="assets/icons/${ITEMS[a].img || a}.png" alt=""><b>${k + 1}</b><span>${ITEMS[a].name}</span><i>${g.inv.count(a)}</i></div>`).join('') + '</div>';
+    for (const o of el.querySelectorAll('.apO')) o.onpointerdown = (e) => { e.preventDefault(); this._pickI = +o.dataset.k; el._sig = ''; }; }
   cycleAmmo() { const g = this.g, gun = this.gun, id = this.gunId; if (!gun || !gun.ammoTypes) return; const L = gun.ammoTypes; let k = L.indexOf(gun.ammo);
     for (let n = 1; n <= L.length; n++) { const nx = L[(k + n) % L.length]; if (g.inv.count(nx) > 0 || n === L.length) { k = (k + n) % L.length; break; } }
     const nx = L[k]; if (nx === gun.ammo && this.mag(id) > 0) { g.ui.toast(`Só tem ${ITEMS[nx].name}`, 'info'); return; }
@@ -38,6 +48,15 @@ export class Firearms {
     const scId = gun && g.attOf ? g.attOf(id, 'scope') : null, sc = scId && SCOPES[scId]; this.scope = sc ? scId : null; this.scopes = this.scopes || {};
     if (sc) { let m = this.scopes[id] ?? sc.mag; if (this.aiming && this.aimT > 0.5 && g.input.mouse.wheel) m = clamp(m - Math.sign(g.input.mouse.wheel) * 0.5, sc.min, sc.max); this.scopes[id] = Math.min(sc.max, Math.max(sc.min, m)); this.magX = this.scopes[id]; }
     this.scoped = !!sc && this.aimT > 0.05;
+    // mira viva: com a arma apontada a mira balança um pouco; SHIFT segura a respiração (mira firme) até o fôlego acabar
+    { if (this.breath == null) this.breath = 1; const hold = this.aiming && act.sprint && !this.breathLock && this.breath > 0; this.holding = hold;
+      if (hold) { this.breath -= dt / 5; if (this.breath <= 0) { this.breath = 0; this.breathLock = true; g.audio.play('breathOut', { vol: 0.6 }); } } else { this.breath = Math.min(1, this.breath + dt / (this.breathLock ? 4 : 3)); if (this.breathLock && this.breath >= 0.65) this.breathLock = false; }
+      if (hold && !this._wasHold) g.audio.play('breathIn', { vol: 0.5 }); this._wasHold = hold;
+      this._swT = (this._swT || 0) + dt; const t = this._swT; const kuru = g.kuruShake ? g.kuruShake() : 0;
+      const amp = this.aiming ? (0.0055 * (P.crouch ? 0.55 : 1) * (hold ? 0.06 : this.breathLock ? 2.2 : 1) * (1 + (moving0(P) ? 0.8 : 0)) + kuru * 0.012) : kuru * 0.006;
+      const sy = amp * (Math.sin(t * 1.1) + 0.45 * Math.sin(t * 2.7 + 1.3)), sp = amp * 0.8 * (Math.sin(t * 1.27 + 0.7) * 0.8 + 0.35 * Math.sin(t * 3.3)) + kuru * 0.01 * Math.sin(t * 6.1);
+      const py = this._swY || 0, pp = this._swP || 0; g.cam.yaw += sy - py; g.cam.pitch += sp - pp; this._swY = sy; this._swP = sp;
+      const bb = document.getElementById('breathBar'); if (bb) { const show = this.aiming && (hold || this.breath < 1); bb.style.display = show ? 'block' : 'none'; if (show) { bb.firstChild.style.width = (this.breath * 100).toFixed(0) + '%'; bb.classList.toggle('lock', !!this.breathLock); } } }
     P.aiming = this.aiming; g.cam.aimZoom = sc ? 1 / this.magX : gun && gun.hold === 'rifle' ? 0.7 : 0.78; g.cam.scopeT = sc ? this.aimT : 0;
     // postura da arma (camada sobre a locomoção)
     const C = P.clips;
@@ -57,11 +76,25 @@ export class Firearms {
       if (this.reloading && a && (a.clip === C2.reloadRifle || a.clip === C2.reloadPistol || a.clip === C2.loadShell)) reload = { ph: Math.min(1, a.time / a.clip.duration), kind: gun.perShell ? 'shell' : gun.perItem ? 'harpoon' : 'mag' };
       const busyOther = a && !reload && !a.ending; P.rig.set({ active: !!GR && !busyOther && !P.swimming && !P.climb && !P.grapple && !P.hang && !P.dead && !P.sleeping, model: gun && gun.model, aimT: this.aimT, pitch: g.cam.pitch, recoil: this.recoilV, sprint: P.sprinting && !this.aiming, reload }); }
     // arpão-gancho: testa se o ponto sob a mira está ao alcance (mira verde) ou não (vermelha)
-    this.grappleOK = false; this.grappleDist = 0;
-    if (canUse && gun.grapple) { const o = this._aimOrigin(), d = this._rayDir(); this._dryTrace = true; const h = this._worldTrace(o, d, gun.range); this._dryTrace = false; this.grappleOK = !!h; this.grappleDist = h ? h.t : 0; }
+    this.grappleOK = false; this.grappleDist = 0; this.grappleBan = null;
+    if (canUse && gun.grapple) { const o = this._aimOrigin(), d = this._rayDir(); this._dryTrace = true; const h = this._worldTrace(o, d, gun.range); const hc = this.trace(o, d, gun.range); this._dryTrace = false; this.grappleOK = !!h; this.grappleDist = h ? h.t : 0;
+      // não funciona dentro da área (Territoritek) de outro jogador, nem mirando em jogador, NPC ou bicho
+      const T = g.territory, me = T && T.me(); const foreign = (x, z) => T && g.build.pieces.some((f) => f.type === 'flag' && f.data && f.data.owner && f.data.owner !== me && T.deployed(f) && Math.hypot(f.x - x, f.z - z) <= FLAG_R);
+      if (hc && (hc.c || hc.remote) && (!h || hc.t <= h.t + 0.3)) this.grappleBan = 'alvo'; else if (foreign(P.pos[0], P.pos[2]) || (h && foreign(h.p[0], h.p[2]))) this.grappleBan = 'area'; }
+    // arpão: 3 disparos por carga, 3 s entre um e outro; vazio recarrega sozinho. Contador com X vermelho enquanto não pode disparar
+    if (gun && gun.grapple) { if (canUse && this.mag(id) <= 0 && !this.reloading && !g.grapple.busy && this.reserve(id) > 0 && !blocked) this.reload();
+      const el = document.getElementById('harpCd'); if (el) { const wait = canUse && (this.cool > 0.05 || this.reloading || this.grappleBan); el.style.display = wait ? 'flex' : 'none';
+        if (wait) el.querySelector('span').textContent = this.grappleBan === 'area' ? 'área de outro jogador' : this.grappleBan === 'alvo' ? 'não pode em pessoas' : this.reloading ? 'recarregando…' : this.cool.toFixed(1) + ' s'; }
+      document.getElementById('crosshair')?.classList.toggle('noGrab', !!(canUse && this.grappleBan)); }
+    else { const el = document.getElementById('harpCd'); if (el && el.style.display !== 'none') el.style.display = 'none'; document.getElementById('crosshair')?.classList.remove('noGrab'); }
     if (!canUse) { if (this.reloading) this.reloading = null; return false; }
     if (blocked) return true;
-    if (act.reload) this.reload(); if (act.ammoNext) this.cycleAmmo();
+    // lança-granadas: toque rápido em R recarrega; SEGURAR R abre a escolha de munição (mexa o mouse ou aperte 1-3 e solte o R)
+    if (gun.ammoTypes) { if (act.reload) { this._rHold = true; this._rT = 0; this._pickX = 0; }
+      if (this._rHold) { if (act.reloadHeld) { this._rT += dt; if (this._rT > 0.3) this._ammoPicker(gun, act); } else { const el = document.getElementById('ammoPick'); const shown = el && el.style.display === 'flex'; this._rHold = false;
+          if (shown) { el.style.display = 'none'; const nx = gun.ammoTypes[this._pickI]; if (nx && nx !== gun.ammo) this._setAmmo(nx); } else this.reload(); } } }
+    else if (act.reload) this.reload();
+    if (act.ammoNext) this.cycleAmmo();
     const trig = gun.auto ? act.useHeld : act.use;
     if (trig && gun.grapple && g.grapple.busy) { if (act.use) g.grapple.release(); }
     else if (trig && !this.reloading && this.cool <= 0) {
@@ -76,7 +109,7 @@ export class Firearms {
   reload() {
     const g = this.g, P = g.player, id = this.gunId, gun = this.gun; if (!gun || this.reloading) return;
     if (gun.direct) return; // o arco puxa a flecha direto da mochila
-    if (gun.perItem && this.mag(id) > 0) { g.ui.toast(`Ainda restam ${this.mag(id)} disparo(s) no arpão`, 'info'); return; }
+    if (gun.perItem && this.mag(id) >= gun.mag) { g.ui.toast(`O arpão já está com ${this.mag(id)} disparos`, 'info'); return; }
     if (g.hasMag && !g.hasMag(id)) { g.ui.toast('Sem pente encaixado nessa arma', 'warn'); return; }
     if (this.mag(id) >= gun.mag) return; if (this.reserve(id) <= 0) { g.ui.toast(`Sem ${ITEMS[gun.ammo].name} na mochila`, 'warn'); return; }
     if (P.anim.busy) P.anim.stopAction(0.05);
@@ -84,7 +117,7 @@ export class Firearms {
     this.reloading = { id };
     const finish = () => {
       if (!this.reloading || this.reloading.id !== id || this.gunId !== id) { this.reloading = null; return; }
-      if (gun.perItem) { if (this.reserve(id) > 0) { g.inv.remove(gun.ammo, 1); this.mags[id] = gun.perItem; } this.reloading = null; return; }
+      if (gun.perItem) { const n = Math.min(gun.mag - this.mag(id), this.reserve(id)); if (n > 0) { g.inv.remove(gun.ammo, n); this.mags[id] = this.mag(id) + n; } this.reloading = null; return; }
       const need = gun.perShell ? 1 : gun.mag - this.mag(id); const got = Math.min(need, this.reserve(id));
       if (got > 0) { g.inv.remove(gun.ammo, got); this.mags[id] = this.mag(id) + got; }
       this.reloading = null;
@@ -115,6 +148,7 @@ export class Firearms {
     const origin = [e[0] + dir0[0] * t0, e[1] + dir0[1] * t0, e[2] + dir0[2] * t0];
     const mz = this.muzzle();
     if (g.net && g.net.active) g.net.onShot(origin, dir0, this.silencer(id) ? 'suppressed' : gun.sound);
+    if (gun.grapple && this.grappleBan) { if (!(g.admin && g.admin.on.ammo)) this.mags[id] = this.mag(id) + 1; g.audio.play('dryfire'); g.ui.toast('❌ O arpão não pode ser usado aqui' + (this.grappleBan === 'alvo' ? ' (não funciona em jogadores, NPCs ou animais)' : ' — área de outro jogador'), 'warn'); this.cool = 0.6; return; }
     if (gun.grapple) { g.grapple.fire(origin, dir0, mz, gun); g.audio.play('harpoon'); cam.pitch = clamp(cam.pitch - gun.recoil, -1.15, 1.2); this.recoilV = Math.min(1.5, this.recoilV + 0.3); return; }
     // balística: cada bala/flecha é um projétil físico. Sai da boca do cano rumo ao ponto sob a mira
     // e cai com a gravidade: de longe é preciso mirar acima do alvo (calibres mais rápidos caem menos)
@@ -174,7 +208,8 @@ export class Firearms {
       const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
       if (y < w.height(x, z)) { let a = t - step, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (o[1] + d[1] * m < w.height(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m; } return { t: b, p: [o[0] + d[0] * b, o[1] + d[1] * b, o[2] + d[2] * b], surf: w.caveAt(x, z) ? 'stone' : g.surfaceAt([x, y, z]) }; }
       for (const c of ph.query(x, z, 0.3)) {
-        if (c.ghost || c.dyn || c.creature || c.player) continue; if (y < c.y0 || y > c.y1) continue; if (!ph.insideXZ(c, x, z, 0)) continue;
+        if (c.ghost || (c.dyn && !c.vehicle) || c.creature || c.player) continue; if (y < c.y0 || y > c.y1) continue; if (!ph.insideXZ(c, x, z, 0)) continue;
+        if (c.vehicle) { if (c.vehicle === g.vehicles.driving) continue; return { t, p: [x, y, z], col: c, veh: c.vehicle, surf: 'metal' }; }
         if (c.glass) { if (!this._dryTrace) g.breakGlass(c.glass, [x, y, z]); continue; } // vidro quebra e a bala segue
         return { t, p: [x, y, z], col: c, surf: c.tree ? 'wood' : c.rock ? 'stone' : c.piece ? (c.piece.type === 'wall' || c.piece.type === 'door' || c.piece.type === 'floor' || c.piece.type === 'chest' ? 'wood' : 'stone') : 'metal' };
       }

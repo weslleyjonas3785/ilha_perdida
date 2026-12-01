@@ -532,6 +532,14 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 
 `assets/models/reference_player.glb` é o personagem atual exportado por `node tools/export_glb.mjs`. Ele serve de referência de escala, nomes e estrutura, e foi usado para validar o carregador.
 
+## Atualização grande (dezembro)
+
+- **Escavação estilo 7 Days to Die**: com a picareta na mão, um quadrado no chão mostra o bloco que a mira vai cavar (fica mais vermelho a cada golpe). Cava, cava… e o bloco cede 1 m de uma vez. Buracos até **12 m** (alargue em volta para descer mais). Botão direito com 2 terra (ou areia) tapa 1 m.
+- **Modo deus (Ctrl+Shift+F1)**: dropar qualquer coisa aos seus pés ou aos pés de um jogador (inclusive **galão cheio**, **veículos prontos** e o **Territoritek** já fincado); lista de jogadores com **Teleporte (traz ele pra perto)** e **Ir até ele**; **Criar fácil** (constrói/fabrica sem material); esqueletos separados (**jogadores**, **NPCs e robôs**, **animais**); botões **Chuva / Sol / Noite / Dia**; **invisível** = transparente para você e some para os outros jogadores.
+- **Multiplayer novo**: a tela Multiplayer só tem **IP do amigo → Buscar** (entra direto; se o mundo tiver senha, pede a senha). O dono abre/tranca o mundo em **Pausa → Configurações do mundo** (nome, 🔓 aberto / 🔒 trancado, senha) e, rodando pelo *Hospedar mundo.bat*, o mundo aberto já fica disponível ao entrar no jogo. Aviso grande na tela: “Fulano entrou/saiu da partida”. O *.bat* agora libera a porta 8790 no Firewall do Windows (resolve “conexão recusada”).
+- **Kuru (sem cura)**: depois de comer carne humana fica incubado; 5 min depois começam gemidos e risadas involuntárias a cada 5 min (fazem barulho); com **30 min reais** aparece o símbolo 🧠 e vêm os tremores (a mira treme). Vantagens: aguenta mais dano (−25%) e enxerga um pouco melhor no escuro. Desvantagem: só carne humana para no estômago — outra comida faz vomitar e tira 10% de fome e sede.
+- **Sobreviventes de IA** (`src/game/survivors.js`): 8 “jogadores” do computador com nome (Lobo_77, Nanda.BR…), cada um com base própria (Territoritek, baú, fogueira e barraca). Saqueiam caixas, caçam, pescam, guardam o que acham no baú, pegam veículos prontos para ir longe e, a partir do dia 3, **invadem a sua base** (quebram paredes/portas e roubam dos baús). São hostis: se te virem, atacam. Quando morrem, deixam o que carregavam no corpo.
+
 ## Testes
 
 Com o servidor rodando em `localhost:8765`:
@@ -566,6 +574,10 @@ python3 tests/play23.py  # 9 verificações: granada (F puxa o pino, barra de fo
 python3 tests/play24.py  # 8 verificações: braços humanos dos NPCs, bases (30 soldados + mecha), base tóxica só robôs, patrulhas, acampamentos, sinal de fumaça e brilho, carregador nas alças
 python3 tests/play22.py  # 33 verificações: comboio (formação, armadilha, tiro, fuga, base), fogueira (combustível, grelha,
                          # carvão/cinza, queimar, pegar mirando, sem duplicar), kuru, vômito, desmaio/finalização, flash
+python3 tests/play48.py  # 4 verificações: escavação em blocos (cava, cava e afunda), 12 m de fundo, tapar com terra
+python3 tests/play49.py  # 8 verificações: modo deus (veículo/galão/Territoritek, criar fácil, clima, esqueletos, invisível) e tela de multiplayer
+python3 tests/play50.py  # 6 verificações: kuru (incubação, gemidos/risadas, símbolo aos 30 min, resistência, vômito −10%)
+python3 tests/play51.py  # 7 verificações: sobreviventes de IA (bases, nome, baú, invasão, veículo, salvamento)
 python3 tests/shots.py   # capturas de tela de várias cenas
 ```
 

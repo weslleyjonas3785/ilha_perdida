@@ -177,6 +177,7 @@ export class World {
   height0(x, z) {
     let h = this.baseHeight(x, z);
     for (const c of this._fcell(x, z).caves) { const d = Math.hypot(x - c.x, z - c.z); const f = smoothstep(c.R + 9, c.R - 1, d); h = lerp(h, c.y, f); }
+    if (this.pads) for (const pd of this.pads) { const dx = Math.abs(x - pd.x), dz = Math.abs(z - pd.z); if (dx > pd.R + 7 || dz > pd.R + 7) continue; const f = smoothstep(pd.R + 7, pd.R, Math.hypot(dx, dz)); if (f > 0) h = lerp(h, pd.y, f); }
     return h;
   }
   _findCaves() {
@@ -188,7 +189,7 @@ export class World {
         if (h < 14 || h > 80) continue; const ex = Math.cos(a), ez = Math.sin(a); const hOut = this.baseHeight(x + ex * 20, z + ez * 20), hIn = this.baseHeight(x - ex * 20, z - ez * 20);
         if (hOut < 0.5) continue; const score = hIn - hOut; if (!best || score > best.score) best = { x, z, h: Math.min(h, hOut + 2), score, ang: Math.atan2(ez, ex) };
       }
-      if (best) { const c = { x: best.x, z: best.z, y: best.h, R: 11, H: 7.5, ent: best.ang, entHalf: 0.42, id: this.caves.length }; this.caves.push(c); this._idx('caves', c, c.x - 24, c.z - 24, c.x + 24, c.z + 24); }
+      if (best) { const c = { x: best.x, z: best.z, y: best.h - 3.2, R: 15, H: 9.5, ent: best.ang, entHalf: 0.38, id: this.caves.length }; /* caverna maior e mais funda (o chão desce ~3 m) */ this.caves.push(c); this._idx('caves', c, c.x - 28, c.z - 28, c.x + 28, c.z + 28); }
     }
   }
   // ---------- assentamentos ----------
@@ -297,6 +298,10 @@ export class World {
       const rd = addRoad({ pts: resample([g.gate, ...mid]), w: asph ? 7 : 4.5, surf: asph ? 'asph' : 'dirt', kind: 'branch', site: st.id, startY: st.kind === 'city' || st.kind === 'village' ? st.y : undefined, joinRoad: J.road, joinS: J.s, cityGate: st.kind === 'city' });
       if (st.kind === 'city') { st.gate = { arm: g.arm, local: g.local, road: rd.id }; }
       markNet(rd, 0); if (st.kind === 'village') markNet(roads[st.street]); }
+    // mais estradas entrando e saindo das cidades: as outras saídas (avenidas) também se ligam à rede, em direções diferentes
+    for (const st of S) { if (st.kind !== 'city' || !st.gate) continue; const gs = gatesOf(st).filter((g) => !(g.arm[0] === st.gate.arm[0] && g.arm[1] === st.gate.arm[1]));
+      for (const g of gs) { const p = search(cellOf(g.stub[0], g.stub[1]), (k) => net[k] === 1 && !(SC[k] && SC[k] - 1 === st.id), st.id, null); if (!p || p.length < 3) continue; const last = p[p.length - 1]; const J = nearNet(last[0], last[1]); if (!J || Math.hypot(J.x - g.stub[0], J.z - g.stub[1]) < 120) continue;
+        let mid = rdp([g.stub, ...p.slice(1, -1), [J.x, J.z]], 22); mid = chaikin(mid, 2); const rd = addRoad({ pts: resample([g.gate, ...mid]), w: 7, surf: 'asph', kind: 'branch', site: st.id, startY: st.y, joinRoad: J.road, joinS: J.s, cityGate: true }); (st.exits || (st.exits = [])).push({ arm: g.arm, local: g.local, road: rd.id }); markNet(rd, 0); } }
     // 3) perfil de altura suavizado de cada estrada (emendas presas à rua da cidade e à estrada de destino)
     for (const rd of roads) {
       const P = rd.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = cum[cum.length - 1];
@@ -314,6 +319,8 @@ export class World {
     for (const s of segs) this._idxSeg('roads', s, s[4] + 10);
     this.roadSegs = segs;
   }
+  // estrada fora da cidade: a faixa de asfalto/terra é desenhada 10 cm acima do terreno — o chão físico sobe junto (o pé não entra no asfalto)
+  roadLift(x, z) { for (const s of this._fcell(x, z).roads) if (s[6] === 'road' && segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2) return 0.1; return 0; }
   onRoad(x, z, pad = 0.5) { for (const s of this._fcell(x, z).roads) if (segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2 + pad) return true; return false; }
   siteAt(x, z, pad = 0) { for (const st of this._fcell(x, z).sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; if (Math.abs(dx * st.cr - dz * st.sr) < st.half + HC + 3 + pad && Math.abs(dx * st.sr + dz * st.cr) < st.half + HC + 3 + pad) return st; } else if (Math.hypot(x - st.x, z - st.z) < st.r + pad) return st; } return null; }
   // referencial da cidade (mesma convenção de giro dos prédios): local → mundo e mundo → local
@@ -379,7 +386,7 @@ export class World {
   digVertex(x, z) { const gi = Math.round((x + HALF) / CELL), gj = Math.round((z + HALF) / CELL); return { gi, gj, x: -HALF + gi * CELL, z: -HALF + gj * CELL, d: this.digs.get(digKey(gi, gj)) || 0 }; }
   isDug(x, z) { if (!this.digs.size) return false; const fx = (x + HALF) / CELL, fz = (z + HALF) / CELL, i = Math.floor(fx), j = Math.floor(fz); return !!(this.digs.get(digKey(i, j)) || this.digs.get(digKey(i + 1, j)) || this.digs.get(digKey(i, j + 1)) || this.digs.get(digKey(i + 1, j + 1))); }
   // várias de uma vez (cratera de explosão): refaz cada bloco do terreno uma vez só
-  setDigs(list) { const out = new Set(); for (const [gi, gj, d] of list) { const k = digKey(gi, gj); if (d > 0) this.digs.set(k, Math.min(6, d)); else this.digs.delete(k); for (const di of [-1, 0, 1]) for (const dj of [-1, 0, 1]) { const ti = clamp(Math.floor((gi + di) / TC), 0, TILES - 1), tj = clamp(Math.floor((gj + dj) / TC), 0, TILES - 1); out.add(tj * TILES + ti); } } for (const k of out) this.refreshTile(k); }
+  setDigs(list) { const out = new Set(); for (const [gi, gj, d] of list) { const k = digKey(gi, gj); if (d > 0) this.digs.set(k, Math.min(12, d)); else this.digs.delete(k); for (const di of [-1, 0, 1]) for (const dj of [-1, 0, 1]) { const ti = clamp(Math.floor((gi + di) / TC), 0, TILES - 1), tj = clamp(Math.floor((gj + dj) / TC), 0, TILES - 1); out.add(tj * TILES + ti); } } for (const k of out) this.refreshTile(k); }
   setDig(gi, gj, d) { const k = digKey(gi, gj); if (d > 0) this.digs.set(k, d); else this.digs.delete(k); this._refreshAround(gi, gj); }
   _refreshAround(gi, gj) { const out = new Set(); for (const di of [-1, 0, 1]) for (const dj of [-1, 0, 1]) { const ti = clamp(Math.floor((gi + di) / TC), 0, TILES - 1), tj = clamp(Math.floor((gj + dj) / TC), 0, TILES - 1); out.add(tj * TILES + ti); }
     for (const k of out) this.refreshTile(k); return out; }
@@ -446,7 +453,7 @@ export class World {
     }
     for (const c of this.caves) { const [ci, cj] = this.tileAt(c.x, c.z); if (ci !== ti || cj !== tj) continue; const rc = rng(c.id * 31 + 5);
       for (let q = 0; q < 7; q++) { const a = rc() * 6.28, d = 2 + rc() * (c.R - 4); const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; pickups.push({ kind: q < 4 ? 'mushroom' : 'crystal', x, y: this.height(x, z), z, rot: rc() * 6.28, id: id(np++) }); }
-      for (let q = 0; q < 3; q++) { const a = c.ent + Math.PI + (rc() - 0.5) * 2, d = c.R - 3.5; const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; rocks.push({ x, y: this.height(x, z), z, s: 1.1, rot: rc() * 6.28, seed: Math.floor(rc() * 1e6), rich: true, id: id(nr++) }); } }
+      for (let q = 0; q < 3; q++) { const a = c.ent + Math.PI + (rc() - 0.5) * 2, d = c.R - 4.5; const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; rocks.push({ x, y: this.height0(x, z), z, s: 1.1, rot: rc() * 6.28, seed: Math.floor(rc() * 1e6), rich: true, id: id(nr++) }); } }
     const T = trees.map((t) => ({ ...t, hp: t.type === 'pine' ? 5 : 6, felled: false, regrowAt: 0 })), R = rocks.map((t) => ({ ...t, hp: t.rich || t.ore ? 10 : 6, mined: false, regrowAt: 0 }));
     const B = bushes.map((t) => ({ ...t, regrowAt: 0 })), PK = pickups.map((t) => ({ ...t, taken: false, regrowAt: 0 }));
     // colmeia de abelhas robóticas: no máximo uma por bloco, em árvore de folhas largas de floresta densa
@@ -494,10 +501,10 @@ export class World {
     // postos de combustível: um por cidade, à beira do ramal de asfalto logo na saída da cidade, com 2 bombas e uma lojinha
     { this.pumps = []; for (const c of this.sites) { if (c.kind !== 'city' || c.toxic || !c.gate) continue; const rd = this.roads[c.gate.road]; if (!rd || rd.L < 90) continue;
         const s0 = 52, [ax, az] = rd.at(s0), [bx, bz] = rd.at(s0 + 4); const L = Math.hypot(bx - ax, bz - az) || 1;
-        const d = [(bx - ax) / L, (bz - az) / L], pp = [-d[1], d[0]]; const side = r() < 0.5 ? 1 : -1, off = rd.w / 2 + 9.5; const x = ax + pp[0] * off * side, z = az + pp[1] * off * side; const y = this.height0(x, z); if (y < 1.5) continue;
+        const d = [(bx - ax) / L, (bz - az) / L], pp = [-d[1], d[0]]; const side = r() < 0.5 ? 1 : -1, off = rd.w / 2 + 9.5; const x = ax + pp[0] * off * side, z = az + pp[1] * off * side; const y = this.height0(x, z); if (y < 1.5) continue; (this.pads || (this.pads = [])).push({ x, z, y, R: 10 }); // chão nivelado sob o posto (nada flutuando)
         const rot = Math.atan2(-pp[0] * side, -pp[1] * side); props.push({ kind: 'gasstation', x, z, y, rot, seed: Math.floor(r() * 1e6) }); const cr = Math.cos(rot), sr = Math.sin(rot);
         for (const [lx, lz] of [[-2, 1.45 + 1.2], [2, 1.45 + 1.2]]) this.pumps.push({ x: x + lx * cr + lz * sr, z: z - lx * sr + lz * cr, y });
-        const sx = x + 3.2 * cr + (-3.4) * sr, sz = z - 3.2 * sr + (-3.4) * cr; this.crateSpots.push({ x: sx, z: sz, y: 0, rot, site: 'gasshop' }); } }
+        const sx = x + 3.2 * cr + (-3.4) * sr, sz = z - 3.2 * sr + (-3.4) * cr; this.crateSpots.push({ x: sx, z: sz, y: 0, rot, site: 'gasshop' }); } if (this.pads && this.tiles) this.tiles.clear(); this._lt = null; }
     // faixas das estradas (malha que acompanha o terreno) em pedaços de ~40 m; guard-rail onde a estrada passa sobre a água
     for (const rd of this.roads) { const s0 = rd.cityGate ? HC + 0.2 : 0; let s1 = rd.L; if (rd.joinRoad !== undefined) s1 -= this.roads[rd.joinRoad].w / 2 + 0.3; if (s1 - s0 < 4) continue;
       const n = Math.max(1, Math.round((s1 - s0) / 40)), step = (s1 - s0) / n; const site = rd.kind === 'vstreet' ? this.sites[rd.site] : null;
@@ -519,6 +526,7 @@ export class World {
           props.push(k < 3 ? { kind: 'hut', x: tx, z: tz, y: this.height0(tx, tz), rot: face, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid } : { kind: 'tent', x: tx, z: tz, y: this.height0(tx, tz), rot: -a + Math.PI / 2, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid, civ: true }); }
         for (let k = 0; k < 2; k++) { const a = rc() * 6.28, d = 3 + rc() * 2; this.crateSpots.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y: 0, rot: rc() * 6.28, site: 'camp', siteId: sid }); }
         for (let k = 0; k < 3; k++) { const a = rc() * 6.28, d = 9 + rc() * 3; const bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d; props.push({ kind: 'barrel', x: bx, z: bz, y: this.height0(bx, bz), rot: 0, seed: Math.floor(rc() * 1e6), site: 'camp', siteId: sid }); } } }
+    this._genBunkers(r, B);
     // baldes de malha por célula de 128 m (cidades grandes não viram uma malha só)
     const cellKey = (o) => `site:${o.siteId}:${Math.floor(o.x / 128)}:${Math.floor(o.z / 128)}`;
     let ci = 0; for (const p of props) { if (p.kind === 'car') { p.id = ci++; p.loot = p.loot ?? (r() < 0.4); } if (!p.site) { const [ti, tj] = this.tileAt(p.x, p.z); p.bucket = 'road:' + (tj * TILES + ti); } else p.bucket = cellKey(p); }
@@ -529,6 +537,17 @@ export class World {
     // veículos encostados em construções ficariam presos: descarta esses pontos
     this.vehicleSpots = (this.vehicleSpots || []).filter((v) => { const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; for (const o of [-2.6, -1.3, 0, 1.3, 2.6]) if (this.bldAt(v.x + f[0] * o, v.z + f[1] * o)) return false; return true; }); this.vehicleSpots.forEach((v, i) => { v.id = i; });
   }
+  // bunkers: só nas montanhas — encosta com um platô cavado na rocha, porta virada para o vale
+  _genBunkers(r, B) { this.bunkers = []; const peaks = this.mtn.filter((m) => m.h >= 100).sort((a, b) => b.h - a.h);
+    for (const m of peaks) { if (this.bunkers.length >= 6) break; let best = null;
+      for (let k = 0; k < 60; k++) { const a = r() * 6.283, d = m.r * (0.25 + r() * 0.4); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const h = this.height0(x, z); if (h < 35 || h > 110) continue;
+        if (this.siteAt(x, z, 80) || this.toxicAt(x, z) > 0 || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 90) || this.bunkers.some((q) => Math.hypot(q.x - x, q.z - z) < 1300)) continue;
+        const nx = this.height0(x + 6, z) - this.height0(x - 6, z), nz = this.height0(x, z + 6) - this.height0(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl > 1.1) continue; const sc = -Math.abs(sl - 0.45); if (!best || sc > best.sc) best = { x, z, h, sc, yaw: Math.atan2(-nx, -nz) }; }
+      if (!best) continue; const sid = 900 + this.bunkers.length; const y = best.h; (this.pads || (this.pads = [])).push({ x: best.x, z: best.z, y, R: 9 });
+      const bb = { x: best.x, z: best.z, y, w: 12, d: 9, floors: 1, style: 'bunker', decay: 0.05, furnish: true, rot: best.yaw, seed: Math.floor(r() * 1e6), site: 'bunker', siteId: sid, doorWall: 0, bunker: true };
+      B.push(bb); for (const sp of interiorLoot(bb)) this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'military', siteId: sid, mil: true });
+      this.bunkers.push({ x: best.x, z: best.z, y, rot: best.yaw, id: sid }); }
+    if (this.tiles) this.tiles.clear(); this._lt = null; }
   _addBuilding(bb, B, sid, tox) { bb.doorWall = bb.doorWall ?? 0; bb.siteId = sid; if (tox) bb.toxic = true; B.push(bb);
     for (const sp of interiorLoot(bb)) { if (sp.special) this.specials.push({ id: this.specials.length, kind: sp.special, x: sp.x, z: sp.z, y: sp.y, rot: sp.rot, taken: false, regrowAt: 0 }); else this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: sp.kind, toxic: tox, siteId: sid }); } }
   // lote de casa (cidade ou vilarejo): 1 casa (com ou sem garagem) ou 2 casas lado a lado, cerca de madeira, árvores no quintal
@@ -564,6 +583,7 @@ export class World {
     const gate = C.gate; const armIdx = (a) => (a[0] > 0 ? 0 : a[0] < 0 ? 1 : a[1] > 0 ? 2 : 3);
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const lx = Lq(i), lz = Lq(j); const arms = [i < N, i > 0, j < N, j > 0];
       if (gate && Math.abs(gate.local[0] - lx) < 1 && Math.abs(gate.local[1] - lz) < 1) arms[armIdx(gate.arm)] = true;
+      for (const ex of C.exits || []) if (ex.local && Math.abs(ex.local[0] - lx) < 1 && Math.abs(ex.local[1] - lz) < 1) arms[armIdx(ex.arm)] = true;
       const [x, z] = W(lx, lz); if (inMil(x, z, 4)) continue; pushP({ kind: 'xing', x, z, rot: C.rot, arms }); }
     const lamp = (lx, lz, nx, nz) => { const [x, z] = W(lx, lz); const ax = nx * C.cr + nz * C.sr, az = -nx * C.sr + nz * C.cr; pushP({ kind: 'lamp', x, z, rot: Math.atan2(-az, ax), bent: tox && r() < 0.2 ? (r() - 0.5) * 0.6 : 0 }); };
     const car = (lx, lz, alongX) => { const [x, z] = W(lx, lz); const dv = alongX ? [C.cr, -C.sr] : [C.sr, C.cr]; const s = r() < 0.5 ? 1 : -1; const rr = [r(), r(), r()]; pushP({ kind: 'car', x, z, rot: Math.atan2(-dv[1] * s, dv[0] * s) + (rr[0] < (tox ? 0.3 : 0.1) ? (rr[1] - 0.5) * 1.0 : (rr[1] - 0.5) * 0.08), seed: Math.floor(rr[2] * 1e6), loot: r() < 0.45 }); };
@@ -637,20 +657,20 @@ World.prototype._genSites = function (r, B, props) {
       // tendas em fileiras e quartéis
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { prop('tent', -55 + i * 12, 30 + j * 14, { turn: Math.PI / 2 }); mil(-55 + i * 12, 30 + j * 14, { kind: 'tentbox' }); } // tendas abertas com um baú dentro
       for (const bz of [35, 52]) { const [x, z] = P(30, bz); const bb = { x, z, y: this.height0(x, z), w: 16, d: 7, floors: 1, style: 'barracks', decay: 0.04, furnish: true, rot: rot0, seed: Math.floor(r() * 1e6), site: 'military', siteId: sid, doorWall: 0 }; B.push(bb);
-        for (const sp of interiorLoot(bb)) this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'military', siteId: sid, mil: true }); } add(-5, 5, 10, 10, 2, { style: 'bunker', decay: 0 });
+        for (const sp of interiorLoot(bb)) this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'military', siteId: sid, mil: true }); } add(-5, 5, 10, 10, 2, { style: 'office', decay: 0 }); /* bunker agora só nas montanhas */
       for (let k = 0; k < 10; k++) prop('sandbag', Math.cos(ga) * (R - 12) + (k % 5 - 2) * 3, Math.sin(ga) * (R - 12) + Math.floor(k / 5) * 3, { turn: -ga });
       for (let k = 0; k < 6; k++) prop('container', -70 + (k % 3) * 3.4, -70 + Math.floor(k / 3) * 7, { turn: Math.PI / 2, stack: k % 2 ? 2 : 1, hue: 9 + (k % 2), loot: k % 2 === 0 });
       for (let k = 0; k < 6; k++) crate(-10 + (r() - 0.5) * 30, 20 + (r() - 0.5) * 20);
       for (let k = 0; k < 8; k++) prop('lamp', Math.cos(k * 0.785) * 60, Math.sin(k * 0.785) * 60, { bent: 0 });
     } else if (st.kind === 'lab') { // laboratório: prédio principal, depósito, cerca e tambores de resíduos
-      const labB = { w: 16, d: 12, floors: 2, style: 'lab', decay: 0.04, furnish: true }; const [x, z] = P(0, 0);
+      const labB = { w: 24, d: 18, floors: 2, style: 'lab', decay: 0.04, furnish: true }; /* laboratório grande */ const [x, z] = P(0, 0);
       const bb = { x, z, y: this.height0(x, z), ...labB, rot: rot0, seed: Math.floor(r() * 1e6), site: 'lab', siteId: sid, doorWall: 0 }; B.push(bb);
       for (const sp of interiorLoot(bb)) { if (sp.special) this.specials.push({ id: this.specials.length, kind: sp.special, x: sp.x, z: sp.z, y: sp.y, rot: sp.rot, taken: false, regrowAt: 0 }); else this.crateSpots.push({ x: sp.x, z: sp.z, y: sp.y, yFix: true, rot: sp.rot, furn: sp.kind, site: 'lab', siteId: sid }); }
-      add(14, -2, 8, 7, 1, { style: 'warehouse', decay: 0.05 }); for (let k = 0; k < 3; k++) crate(14 + (r() - 0.5) * 4, -2 + (r() - 0.5) * 3);
-      prop('container', -14, 6, { turn: Math.PI / 2, hue: 4 }); for (let k = 0; k < 6; k++) prop('barrel', -12 + (k % 3) * 1.1, -8 + Math.floor(k / 3) * 1.1);
+      add(19.5, -3, 8, 7, 1, { style: 'warehouse', decay: 0.05 }); for (let k = 0; k < 3; k++) crate(19.5 + (r() - 0.5) * 4, -3 + (r() - 0.5) * 3);
+      prop('container', -17, 6, { turn: Math.PI / 2, hue: 4 }); for (let k = 0; k < 6; k++) prop('barrel', -19 + (k % 3) * 1.1, -8 + Math.floor(k / 3) * 1.1);
       const R = st.r - 6; for (let k = 0; k < 24; k++) { if (k === 6) continue; const a0 = (k / 24) * Math.PI * 2, a1 = ((k + 1) / 24) * Math.PI * 2; const [x0, z0] = [Math.cos(a0) * R, Math.sin(a0) * R], [x1, z1] = [Math.cos(a1) * R, Math.sin(a1) * R];
         prop('fence', (x0 + x1) / 2, (z0 + z1) / 2, { turn: chord(x0, z0, x1, z1), len: Math.hypot(x1 - x0, z1 - z0) + 0.15 }); }
-      for (let k = 0; k < 3; k++) prop('lamp', -8 + k * 8, 10, { bent: 0 });
+      for (let k = 0; k < 3; k++) prop('lamp', -8 + k * 8, 12, { bent: 0 });
     }
   }
 };

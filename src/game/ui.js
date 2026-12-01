@@ -1,3 +1,4 @@
+import { BATT } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, SLOT_NAMES as SLOT_LABEL } from './items.js';
@@ -34,7 +35,8 @@ export class UI {
     $('btnBackFromQuit').onclick = () => this.showMain();
     $('btnResume').onclick = () => { this.click(); game.resume(); };
     $('btnMulti').onclick = () => { this.click(); this.showMulti(); };
-    $('btnOpenWorld').onclick = () => { this.click(); this.showMulti(true); };
+    $('btnOpenWorld').onclick = () => { this.click(); this.showWorld(); };
+    for (const b of document.querySelectorAll('.wlock button')) b.onclick = () => { this.click(); this._wLocked = b.dataset.lock === '1'; this._wPaint(); };
     $('mpFind').onclick = () => { this.click(); this.mpFind(); };
     $('mpJoin').onclick = () => { this.click(); this.mpJoin(); };
     $('mpHost').onclick = () => { this.click(); this.mpHost(); };
@@ -61,7 +63,7 @@ export class UI {
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
   // ---------- Menus ----------
-  hideMenus() { for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
+  hideMenus() { for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
   showMain() {
     this.hideMenus(); this.closePanels(true); $('hud').classList.add('hidden'); $('mainMenu').classList.remove('hidden'); this.prev = 'mainMenu';
     const info = this.game.saveInfo(); $('btnContinue').disabled = !info;
@@ -71,26 +73,36 @@ export class UI {
   updatePauseInfo() { const i = this.game.saveInfo(); $('pauseInfo').textContent = i ? `Último salvamento: ${new Date(i.at).toLocaleTimeString('pt-BR')} (salvamento automático a cada 60 s)` : ''; }
   // ---------- multiplayer ----------
   mpServed() { return location.protocol === 'http:' && !!location.port; }
-  async showMulti(fromPause) { const g = this.game, N = g.net; this.menuStack('multiPanel'); $('mpName').value = (g.look && g.look.name) || 'Sobrevivente'; $('mpWorld').value = $('mpWorld').value || `Mundo de ${(g.look && g.look.name) || 'Sobrevivente'}`;
-    $('mpStatus').textContent = N.active ? (N.host ? `Hospedando "${N.worldName}" — ${1 + N.peers.size} jogador(es)` : `Conectado a "${N.worldName}"`) : '';
-    let served = false; if (this.mpServed()) { try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); served = j.game === 'ilha_perdida'; } catch (e) { served = false; } }
-    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-    $('mpHost').disabled = !(served && local) || N.active; $('mpHostInfo').innerHTML = N.host ? '✔ Seu mundo está aberto.' : served && local ? `Servidor ligado ✔ — os amigos usam o IP deste PC na VPN (aparece na janela preta do servidor).${fromPause ? '' : ' Vai abrir o seu jogo salvo (ou um novo).'}` : 'Para hospedar: baixe o jogo, dê dois cliques em <b>Hospedar mundo.bat</b> (precisa do Node.js) e jogue pela janela que ele abrir.';
+  async showMulti() { const g = this.game, N = g.net; this.menuStack('multiPanel'); $('mpName').value = (g.look && g.look.name) || 'Sobrevivente';
+    $('mpFound').classList.add('hidden'); $('mpPassRow').classList.add('hidden'); $('mpJoin').classList.add('hidden');
+    $('mpStatus').textContent = N.active ? (N.host ? `Você está hospedando "${N.worldName}" — ${1 + N.peers.size} jogador(es)` : `Conectado a "${N.worldName}"`) : (g.settings.lastIp ? 'Último IP usado já está preenchido.' : '');
+    if (!$('mpIp').value && g.settings.lastIp) $('mpIp').value = g.settings.lastIp;
     if (location.hash.startsWith('#mp=')) { const ip = decodeURIComponent(location.hash.slice(4)); $('mpIp').value = ip; history.replaceState(null, '', location.pathname + location.search); this.mpFind(); } }
-  _mpAddr() { let ip = $('mpIp').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!ip) return null; if (!/:\d+$/.test(ip)) ip += ':8790'; return ip; }
-  async mpFind() { const g = this.game, addr = this._mpAddr(); if (!addr) return this.toast('Digite o IP do dono do mundo', 'warn'); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm;
-    // páginas https (GitHub Pages) não podem falar com http: vai para o jogo servido pelo próprio dono
-    if (location.protocol === 'https:' || (location.host !== addr && !this.mpServed())) { $('mpStatus').textContent = 'Abrindo o jogo pelo servidor do dono…'; location.href = `http://${addr}/#mp=${encodeURIComponent(addr)}`; return; }
-    $('mpStatus').textContent = 'Procurando…'; $('mpFound').classList.add('hidden'); $('mpJoin').classList.add('hidden');
-    try { const r = await fetch(`http://${addr}/mp/info`, { cache: 'no-store' }); const j = await r.json(); if (j.game !== 'ilha_perdida') throw new Error();
-      if (!j.open) { $('mpStatus').textContent = 'Achei o servidor, mas o dono ainda não abriu o mundo.'; return; }
-      $('mpFound').classList.remove('hidden'); $('mpFound').innerHTML = `<b>🌍 ${j.name}</b><br>${j.players} jogador${j.players > 1 ? 'es' : ''}: ${j.names.join(', ')}${j.pass ? '<br>🔒 Precisa de senha' : '<br>🔓 Sem senha'}`;
-      $('mpPassRow').classList.toggle('hidden', !j.pass); $('mpJoin').classList.remove('hidden'); $('mpStatus').textContent = j.pass ? 'Digite a senha e clique em Entrar.' : 'Mundo encontrado — clique em Entrar.'; this._mpFoundAddr = addr; }
-    catch (e) { $('mpStatus').textContent = 'Não achei nenhum mundo nesse IP. Confira o IP da VPN, se o servidor está aberto e se o Firewall permitiu.'; } }
+  _mpAddr() { let ip = $('mpIp').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\s+/g, ''); if (!ip) return null; if (!/:\d+$/.test(ip)) ip += ':8790'; return ip; }
+  // Multiplayer: IP do amigo → Buscar → entra direto (se o mundo tiver senha, pede a senha antes)
+  async mpFind() { const g = this.game, addr = this._mpAddr(); if (!addr) return this.toast('Digite o IP do seu amigo', 'warn'); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; g.settings.lastIp = $('mpIp').value.trim(); g._saveJSON && g._saveJSON('ilha_settings', g.settings);
+    // a página do GitHub (https) não pode falar direto com o PC do amigo (http): abre o jogo servido pelo próprio dono
+    if (location.protocol === 'https:' || (location.host !== addr && !this.mpServed())) { $('mpStatus').innerHTML = `Abrindo o jogo pelo PC do seu amigo (<b>http://${addr}</b>)…<br>Se aparecer <b>“conexão recusada”</b>: o amigo precisa estar com o <b>Hospedar mundo.bat</b> aberto e ter clicado em <b>Sim/Permitir</b> no aviso do Firewall; confira também se os dois estão conectados na mesma rede da VPN.`; setTimeout(() => { location.href = `http://${addr}/#mp=${encodeURIComponent(addr)}`; }, 2200); return; }
+    $('mpStatus').textContent = 'Procurando…'; $('mpFound').classList.add('hidden'); $('mpJoin').classList.add('hidden'); $('mpPassRow').classList.add('hidden');
+    try { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000); const r = await fetch(`http://${addr}/mp/info`, { cache: 'no-store', signal: ctl.signal }); clearTimeout(tm); const j = await r.json(); if (j.game !== 'ilha_perdida') throw new Error();
+      if (!j.open) { $('mpStatus').textContent = 'Achei o PC do seu amigo, mas o mundo dele está fechado (trancado ou ele ainda não entrou no jogo).'; return; }
+      $('mpFound').classList.remove('hidden'); $('mpFound').innerHTML = `<b>🌍 ${j.name}</b><br>${j.players} jogador${j.players > 1 ? 'es' : ''}: ${j.names.join(', ')}${j.pass ? '<br>🔒 Precisa de senha' : ''}`; this._mpFoundAddr = addr;
+      if (j.pass) { $('mpPassRow').classList.remove('hidden'); $('mpJoin').classList.remove('hidden'); $('mpStatus').textContent = 'Esse mundo tem senha — digite e clique em Entrar.'; $('mpPass').focus(); }
+      else { $('mpStatus').textContent = 'Mundo encontrado — entrando…'; this.mpJoin(); } }
+    catch (e) { $('mpStatus').innerHTML = 'Não achei o mundo nesse IP. Confira: <b>1)</b> o IP da VPN do amigo, <b>2)</b> se ele está com o <b>Hospedar mundo.bat</b> aberto e dentro do jogo, <b>3)</b> se ele permitiu o Firewall do Windows.'; } }
   async mpJoin() { const g = this.game, addr = this._mpFoundAddr || this._mpAddr(); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; $('mpStatus').textContent = 'Conectando…';
     try { if (g.state === 'playing' || g.state === 'paused') g.saveGameIfAny(); await g.net.join(addr, $('mpPass').value); this.hideMenus(); } catch (e) { $('mpStatus').textContent = e.message; } }
-  async mpHost() { const g = this.game; $('mpStatus').textContent = 'Abrindo o mundo…';
-    try { if (g.state === 'menu') { if (g.saveInfo()) g.continueGame(); else { g.newGame(); } } await g.net.startHost($('mpWorld').value.trim() || 'Mundo', $('mpWorldPass').value); this.hideMenus(); if (g.state === 'paused') g.resume(); else this.showHUD && this.showHUD(); } catch (e) { $('mpStatus').textContent = e.message; } }
+  // Configurações do mundo (dono): nome, aberto/trancado e senha. Aberto = os amigos entram pelo IP; trancado = ninguém entra
+  worldCfg() { const s = this.game.settings; if (!s.world) s.world = { name: `Mundo de ${(this.game.look && this.game.look.name) || 'Sobrevivente'}`, locked: false, pass: '' }; return s.world; }
+  async showWorld() { const g = this.game, N = g.net, c = this.worldCfg(); this.menuStack('worldPanel'); $('mpWorld').value = c.name; $('mpWorldPass').value = c.pass || ''; this._wLocked = !!c.locked; this._wPaint();
+    let served = false; if (this.mpServed()) { try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); served = j.game === 'ilha_perdida'; } catch (e) { served = false; } } this._served = served && ['localhost', '127.0.0.1'].includes(location.hostname);
+    $('mpHostInfo').innerHTML = N.client ? 'Você está no mundo de outra pessoa — só o dono muda estas opções.' : N.host ? `✔ Mundo aberto agora — ${1 + N.peers.size} jogador(es). Os amigos usam o IP deste PC na VPN (aparece na janela preta do servidor).` : this._served ? 'Servidor ligado ✔ — com o mundo <b>aberto</b>, os amigos já podem entrar pelo seu IP.' : 'Para os amigos entrarem: baixe o jogo, dê dois cliques em <b>Hospedar mundo.bat</b> (precisa do Node.js) e jogue pela janela que ele abrir. Ele já libera o Firewall.'; }
+  _wPaint() { $('wOpen').classList.toggle('on', !this._wLocked); $('wLock').classList.toggle('on', !!this._wLocked); }
+  async mpHost() { const g = this.game, N = g.net; if (N.client) return this.back(); const c = this.worldCfg(); const before = JSON.stringify(c); c.name = $('mpWorld').value.trim() || c.name; c.pass = $('mpWorldPass').value; c.locked = !!this._wLocked; g._saveJSON && g._saveJSON('ilha_settings', g.settings);
+    try { if (N.host && (c.locked || JSON.stringify(c) !== before)) { N.leave(); if (c.locked) this.toast('🔒 Mundo trancado — ninguém mais entra', 'info'); }
+      if (!c.locked && !N.active && (g.state === 'playing' || g.state === 'paused')) await g.autoHost(true); this.back(); } catch (e) { $('mpHostInfo').textContent = e.message; } }
+  // aviso grande no meio da tela: "Fulano entrou / saiu da partida"
+  mpEvent(msg) { const el = $('mpEvent'); if (!el) return; el.textContent = msg; el.classList.remove('hidden'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(this._mpEvT); this._mpEvT = setTimeout(() => el.classList.add('hidden'), 4200); }
   menuStack(id) { const cur = ['mainMenu', 'pauseMenu'].find((m) => !$(m).classList.contains('hidden')); if (cur) this.prev = cur; this.hideMenus(); $(id).classList.remove('hidden'); }
   back() { this.hideMenus(); $(this.prev || 'mainMenu').classList.remove('hidden'); if (this.prev === 'mainMenu') this.showMain(); }
   showDeath(cause) { this.hideMenus(); this.closePanels(true); $('deathScreen').classList.remove('hidden'); $('deathCause').textContent = cause; $('btnLoadLast').disabled = !this.game.saveInfo(); }
@@ -158,7 +170,7 @@ export class UI {
     // estado: temperatura corporal, sangramento, veneno, molhado
     const tC = st.temp ?? 37; const tags = [];
     tags.push(`<span class="st ${tC < 35.5 ? 'bad cold' : tC > 38.8 ? 'bad hot' : ''}">🌡 ${tC.toFixed(1)}°C</span>`);
-    if (st.bleed > 0) tags.push('<span class="st bad">🩸 Sangrando</span>'); if (st.poison > 0) tags.push('<span class="st bad">🧪 Envenenado</span>'); if (st.kuru) tags.push('<span class="st bad">🧠 Kuru</span>'); if (st.burntSick) tags.push('<span class="st bad">🤢 Enjoado</span>'); if (g.player.fainted > 0) tags.push('<span class="st bad">💫 Desmaiado</span>');
+    if (st.bleed > 0) tags.push('<span class="st bad">🩸 Sangrando</span>'); if (st.poison > 0) tags.push('<span class="st bad">🧪 Envenenado</span>'); if (st.kuruSym) tags.push('<span class="st bad" title="Kuru (sem cura): tremores, só carne humana; resiste mais a dano e enxerga melhor no escuro">🧠 Kuru</span>'); if (st.burntSick) tags.push('<span class="st bad">🤢 Enjoado</span>'); if (g.player.fainted > 0) tags.push('<span class="st bad">💫 Desmaiado</span>');
     if ((st.wet || 0) > 25) tags.push('<span class="st">💧 Molhado</span>');
     { let seen = false, hunted = false; for (const c of g.creatures.list) { if (c.dead || !(c.def.hostile || c.angry > 0)) continue; if (Math.abs(c.pos[0] - P.pos[0]) > 60 || Math.abs(c.pos[2] - P.pos[2]) > 60) continue; if ((c.seenT ?? 99) < 0.3 && c.state !== 'wander') seen = true; else if (c.state === 'chase' || c.state === 'search') hunted = true; }
       if (seen) tags.push('<span class="st bad">👁 Visto</span>'); else if (hunted) tags.push('<span class="st">❓ Procurando você</span>'); else if (P.crouch) tags.push('<span class="st ok">🥷 Furtivo</span>'); }
@@ -216,8 +228,8 @@ export class UI {
     for (const [label, fn, off] of opts) { const b = document.createElement('button'); b.innerHTML = label; if (off) { b.disabled = true; b.title = off; } b.onclick = () => { d.remove(); fn && fn(); this.refresh(); }; acts.appendChild(b); }
     const c = document.createElement('button'); c.className = 'n'; c.textContent = 'Cancelar'; c.onclick = () => d.remove(); acts.appendChild(c); d.onclick = (e) => { if (e.target === d) d.remove(); }; document.body.appendChild(d); return d; }
   // clique numa bateria: onde colocar
-  cellMenu(i) { const g = this.game, T = g.cellTargets(); if (!T.length) return this.toast('🔋 Nenhum aparelho para essa bateria (ela serve no óculos de visão noturna)', 'info');
-    this.choose('🔋 Equipar a bateria? Escolha onde colocar:', T.map((t) => [t.has ? `${t.label} — trocar a bateria atual` : t.label, () => { if (t.has) g.removeCell(); const k = g.inv.slots.findIndex((e) => e && e.id === 'nvcell'); if (k >= 0) g.attachCell(k); }])); }
+  cellMenu(i) { const g = this.game, T = g.cellTargets(); if (!T.length) return this.toast('🔋 Nenhum aparelho para essa bateria (serve no óculos de visão noturna e na lanterna)', 'info'); const bid = g.inv.slots[i] && g.inv.slots[i].id;
+    this.choose('🔋 Colocar a bateria? Escolha o aparelho:', T.map((t) => [t.has ? `${t.label} — trocar a bateria atual` : t.label, () => { const k = g.inv.slots[i] && g.inv.slots[i].id === bid ? i : g.inv.slots.findIndex((e) => e && e.id === bid); if (k >= 0) g.attachCell(k, t.id); }])); }
   // clique numa roupa: vestir (no lugar dela) ou cortar em retalhos com algo afiado
   clothMenu(i) { const g = this.game, s = g.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; const cur = g.equip[it.slot]; const n = g.ragsOf(s.id), b = g.blade();
     const opts = [[`👕 Vestir — ${SLOT_LABEL[it.slot] || it.slot}${cur ? ` (troca: ${ITEMS[cur].name})` : ' (vazio)'}`, () => g.equipFromSlot(i), g.equip.suit && it.slot !== 'hat' ? 'Tire a roupa R.A.T primeiro' : null]];
@@ -228,8 +240,8 @@ export class UI {
     this.choose(`${it.icon} <b>${it.name}</b> — o que fazer?`, [[`🔪 Tirar ${it.fish} filé${it.fish > 1 ? 's' : ''} de peixe${b ? ` com ${ITEMS[b].name}` : ''}`, () => g.fillet(i), b ? null : 'Precisa de um objeto cortante (faca ou machado)']]); }
   ask(text, yes, no) { document.querySelector('.askbox')?.remove(); const d = document.createElement('div'); d.className = 'askbox'; d.innerHTML = `<div class="askin"><p>${text}</p><div class="acts"><button class="y">Sim</button><button class="n">Não</button></div></div>`;
     document.body.appendChild(d); const close = () => d.remove(); d.querySelector('.y').onclick = () => { close(); yes && yes(); this.refresh(); }; d.querySelector('.n').onclick = () => { close(); no && no(); }; return d; }
-  askAttachCell(i) { const g = this.game; if (g.equip.nvgCell != null) return this.toast('O óculos já tem bateria. Clique direito nele para tirar a atual.', 'warn'); this.ask('🔋 Anexar esta bateria ao óculos de visão noturna?', () => g.attachCell(i)); }
-  askRemoveCell() { const g = this.game, c = g.equip.nvgCell; if (c == null) return this.toast('O óculos está sem bateria', 'info'); const pct = Math.round(c / 900 * 100);
+  askAttachCell(i) { const g = this.game; this.ask('🔋 Anexar esta bateria ao óculos de visão noturna?', () => g.attachCell(i)); }
+  askRemoveCell() { const g = this.game, c = g.equip.nvgCell; if (c == null) return this.toast('O óculos está sem bateria', 'info'); const pct = Math.round(c / (BATT[g.equip.nvgCellT] || 900) * 100);
     this.ask(c > 0 ? `Tirar a bateria do óculos? Ela ainda tem ${pct}% de carga${pct < 98 ? ' (uma bateria usada não volta a carregar)' : ''}.` : '🪫 A bateria acabou. Tirar a bateria do óculos?', () => g.removeCell()); }
   _icon(id) { const it = ITEMS[id]; if (id === 'nvg' && !(this.game.equip.nvgCell > 0)) return `<img class="iimg" draggable="false" src="assets/icons/nvg_off.png" alt="">`; return it.img ? `<img class="iimg" draggable="false" src="assets/icons/${it.img}.png" alt="">` : `<span class="iemo">${it.icon}</span>`; }
   _slotEl(s, i, onClick, sel) { const d = document.createElement('div'); d.className = 'slot' + (sel ? ' sel' : '') + (s && s.rad ? ' rad' : ''); d.innerHTML = s ? `${this._icon(s.id)}<span class="q">${s.qty > 1 ? s.qty : ''}</span>` : ''; if (s) d.title = ITEMS[s.id].name + (s.rad ? ' (contaminado)' : ''); d.onclick = onClick; return d; }
@@ -278,7 +290,7 @@ export class UI {
       for (const [i, e] of inv.items.entries()) { if (e.c !== ci) continue; const [w, h] = inv.dims(e); const el = document.createElement('div'); el.className = 'gitem' + (this.sel === i ? ' sel' : '') + (e.rad ? ' rad' : '') + (g.equip.hand === e.id ? ' eq' : '');
         el.style.left = e.x * C + 'px'; el.style.top = e.y * C + 'px'; el.style.width = w * C - 2 + 'px'; el.style.height = h * C - 2 + 'px'; el.dataset.idx = i;
         el.innerHTML = `<div class="gimg${e.rot ? ' rot' : ''}" style="--w:${w * C}px;--h:${h * C}px">${this._icon(e.id)}</div><span class="q">${e.qty > 1 ? e.qty : ''}</span>${e.rad ? '<span class="radb">☢</span>' : ''}`;
-        el.title = ITEMS[e.id].name + (e.rad ? ' — contaminado por radiação' : ''); if (this.multi.has(i)) el.classList.add('msel'); el.onclick = (ev) => { if (ev.shiftKey) { if (this.multi.has(i)) this.multi.delete(i); else this.multi.add(i); this.renderInv(); return; } if (!this._justDragged) { const I0 = ITEMS[e.id]; if (I0.type === 'backpack' && g.betterPack(e.id)) { g.equipFromSlot(i); this.sel = null; this.refresh(); return; } if (e.id === 'nvcell') this.cellMenu(i); else if (I0.fish) this.fishMenu(i); else if (I0.type === 'clothing' && I0.slot) this.clothMenu(i); else { this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); return; } } this.sel = this.sel === i ? null : i; this.renderInv(); }; el.dataset.si = i; el.oncontextmenu = (ev) => { ev.preventDefault(); this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); }; this._dragItem(el, i); gr.appendChild(el); }
+        el.title = ITEMS[e.id].name + (e.rad ? ' — contaminado por radiação' : ''); if (this.multi.has(i)) el.classList.add('msel'); el.onclick = (ev) => { if (ev.shiftKey) { if (this.multi.has(i)) this.multi.delete(i); else this.multi.add(i); this.renderInv(); return; } if (!this._justDragged) { const I0 = ITEMS[e.id]; if (I0.type === 'backpack' && g.betterPack(e.id)) { g.equipFromSlot(i); this.sel = null; this.refresh(); return; } if (BATT[e.id]) this.cellMenu(i); else if (I0.fish) this.fishMenu(i); else if (I0.type === 'clothing' && I0.slot) this.clothMenu(i); else { this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); return; } } this.sel = this.sel === i ? null : i; this.renderInv(); }; el.dataset.si = i; el.oncontextmenu = (ev) => { ev.preventDefault(); this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); }; this._dragItem(el, i); gr.appendChild(el); }
       wrap.appendChild(gr); box.appendChild(wrap); });
     { const kg = g.carryKg ?? inv.kg(); $('invCap').classList.toggle('heavy', kg > 25); }
     $('invCap').textContent = `Peso: ${(g.carryKg ?? inv.kg()).toFixed(1)} kg${(g.carryKg ?? 0) > 25 ? ' (pesado: você fica mais lento)' : ' / 25 kg sem perder velocidade'} · Ocupado: ${inv.used()}/${inv.size} células${inv.contaminated() ? ` · ☢ ${inv.contaminated()} item(ns) contaminado(s): lave num rio com sabonete líquido` : ''} · arraste para mover · ESPAÇO (ou R) gira ao arrastar`;
@@ -297,10 +309,11 @@ export class UI {
     if (it.place && PIECES[it.place]) add(`Posicionar ${PIECES[it.place].name.toLowerCase()}`, () => { if (!g.inv.has(PIECES[it.place].cost)) return this.toast(`Precisa de: ${Object.entries(PIECES[it.place].cost).map(([k, n]) => n + '× ' + ITEMS[k].name).join(', ')}`, 'warn'); this.closePanels(true); g.build.start(it.place); g.onPanelClosed(); });
     if (it.slot || it.type === 'backpack' || it.type === 'suit') add(it.type === 'backpack' ? '🎒 Usar (equipar mochila)' : '👕 Usar (vestir)', () => g.equipFromSlot(idx)); if (LARGE.has(s.id)) add('Pôr nas costas', () => g.invToBack(idx, !g.equip.backA ? 'backA' : 'backB')); if (it.type === 'attachment' && g.equip.hand && fits(g.equip.hand, s.id)) add('Encaixar na arma da mão', () => g.attachItem(idx)); if (GUNS[s.id] && it.tool === 'gun') add('🔧 Verificar', () => this.gunCheck(s.id));
     if (s.id === 'nvg') { if (g.equip.nvgCell != null) add('Tirar bateria', () => this.askRemoveCell()); }
+    if (s.id === 'flashlight') { if (g.equip.lampCell != null) add(`Tirar bateria (${Math.round(g.equip.lampCell / (BATT[g.equip.lampCellT] || 900) * 100)}%)`, () => g.removeCell('flashlight')); else add('Colocar bateria', () => { const k = g.inv.slots.findIndex((e) => e && BATT[e.id]); if (k < 0) return this.toast('Você não tem bateria', 'warn'); this.cellMenu(k); }); }
     if (s.id === 'repairkit') add('🧰 Usar (consertar o que está vestindo)', () => g.useRepairKit());
     if (it.fish) add(`🔪 Tirar ${it.fish} filé${it.fish > 1 ? 's' : ''}`, () => g.fillet(idx));
     if (it.type === 'book') add(g.skills.has(it.skill) ? '📖 Ler (já sabe)' : '📖 Ler', () => g.readBook(idx));
-    if (s.id === 'nvcell' && (g.equip.hat === 'nvg' || g.countAll('nvg') > 0)) add('Anexar ao óculos', () => this.askAttachCell(idx));
+    if (BATT[s.id] && g.cellTargets().length) add('Colocar num aparelho', () => this.cellMenu(idx));
     if (['tool', 'food', 'drink', 'medical'].includes(it.type)) add(g.quick.includes(s.id) ? `Na barra (tecla ${g.quick.indexOf(s.id) + 1})` : 'Pôr na barra rápida', () => g.bindQuick(s.id));
     add('🔍 Examinar', () => this.examine(idx)); add(s.qty > 1 ? '⬇ Descartar 1' : '⬇ Descartar', () => { g.dropFromSlot(idx, 1); this.sel = null; }); if (s.qty > 1) { add('⬇ Descartar qtd…', () => this.dropQty(idx)); add('⬇ Descartar tudo', () => { g.dropFromSlot(idx, s.qty); this.sel = null; }); }
     if (s.qty > 1) add('Dividir', () => { if (!inv.split(idx)) this.toast('Sem espaço para dividir', 'warn'); });
@@ -322,7 +335,7 @@ export class UI {
         const t = document.elementFromPoint(ev.clientX, ev.clientY); const q = t && t.closest && t.closest('[data-quick]'), gr = t && t.closest && t.closest('[data-cont]'), eq = t && t.closest && t.closest('[data-eq]');
         const inPanel = t && t.closest && t.closest('#invPanel, #chestPanel');
         if (q) { g.bindQuick(e0.id, +q.dataset.quick); g.audio.play('ui'); }
-        else if (e0.id === 'nvcell' && ((eq && eq.dataset.eq === 'hat' && g.equip.hat === 'nvg') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'nvg'))) this.askAttachCell(i);
+        else if (BATT[e0.id] && ((eq && eq.dataset.eq === 'hat' && g.equip.hat === 'nvg') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'nvg'))) this.askAttachCell(i);
         else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') g.invToBack(i, k); else if ((k === 'hand' && ty === 'tool') || (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
         else if (!inPanel) { if (this.multi.has(i) && this.multi.size > 1) this.dropMany(); else { g.dropFromSlot(i, e0.qty); this.multi.clear(); } this.sel = null; }
         else if (gr) { const rc = gr.getBoundingClientRect(); const x = Math.floor((ev.clientX - Math.min(off[0], 20) - rc.left + C / 2) / C), y = Math.floor((ev.clientY - Math.min(off[1], 20) - rc.top + C / 2) / C);
@@ -388,8 +401,9 @@ export class UI {
     el.querySelector('.t').style.width = Math.min(100, o.tank / o.tankMax * 100) + '%'; el.querySelector('.tv').textContent = `${o.tank.toFixed(1)} L`; el.querySelector('.tl').textContent = o.tankLabel; }
   driveHud(v, T) { const el = $('driveHud'); el.classList.remove('hidden'); el.querySelector('.spd').textContent = Math.round(Math.abs(v.speed) * 3.6); el.querySelector('i').style.width = (v.fuel / T.tank * 100).toFixed(1) + '%'; el.querySelector('.nm').textContent = `⛽ ${v.fuel.toFixed(1)} L · E para sair`; }
   renderSkills() { const g = this.game, box = $('skillList'); box.innerHTML = '';
-    for (const s of SKILLS) { const on = g.skills.has(s.id); const unl = [...RECIPES.filter((r) => SKILL_OF[r.id] === s.id).map((r) => ITEMS[r.out].name), ...Object.keys(PIECES).filter((k) => SKILL_OF[k] === s.id).map((k) => PIECES[k].name)];
-      const d = document.createElement('div'); d.className = 'skill' + (on ? ' on' : ''); d.innerHTML = `<img class="bk" src="assets/icons/book_${s.id}.png" draggable="false" alt=""><div><div class="nm">${s.name} ${on ? '<span class="ok">✔ liberada</span>' : '<span class="lk">🔒 encontre o livro</span>'}</div><div class="muted">${s.desc}</div>${unl.length ? `<div class="unl">Libera: ${unl.join(', ')}</div>` : ''}<div class="where">📍 ${s.where}</div></div>`; box.appendChild(d); } }
+    for (const s of SKILLS) { const lv = g.skills.has(s.id + '3') ? 3 : g.skills.has(s.id + '2') ? 2 : g.skills.has(s.id) ? 1 : 0;
+      const rows = [1, 2, 3].map((n) => { const key = n === 1 ? s.id : s.id + n; const unl = [...RECIPES.filter((r) => SKILL_OF[r.id] === key).map((r) => ITEMS[r.out].name), ...Object.keys(PIECES).filter((k) => SKILL_OF[k] === key).map((k) => PIECES[k].name)]; return `<div class="unl">${lv >= n ? '✔' : '🔒'} <b>Nv. ${n}</b>: ${unl.length ? unl.join(', ') : '—'}</div>`; }).join('');
+      const d = document.createElement('div'); d.className = 'skill' + (lv ? ' on' : ''); d.innerHTML = `<img class="bk" src="assets/icons/book_${s.id}.png" draggable="false" alt=""><div><div class="nm">${s.name} ${lv ? `<span class="ok">✔ nível ${lv} de 3</span>` : '<span class="lk">🔒 encontre o livro Nv. 1</span>'}</div><div class="muted">${s.desc}</div>${rows}<div class="where">📍 ${s.where} (Nv. 2 e 3 são mais raros)</div></div>`; box.appendChild(d); } }
   readProgress(p) { const el = $('readRing'); if (p === null || p === undefined) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.querySelector('.rr').style.setProperty('--p', (p * 100).toFixed(1) + '%'); el.querySelector('.rrtx').textContent = p >= 1 ? 'Concluído!' : `Lendo… ${Math.round(p * 100)}%`; }
   // "Verificar": a arma com os acessórios encaixados e os espaços de pente, mira e silenciador
   gunCheck(gid) { this._gc = gid; this._renderGunCheck(); }
@@ -494,7 +508,7 @@ export class UI {
       if (cab && T) { const f = T.flagFor(p.x, p.z); const N = { wood: '🪵 madeira', stone: '🪨 pedra', scrap: '⚙ sucata/ferro', iron: 'ferro' }; if (f) { const r = T.daysLeft(f); const need = Object.entries(r.need); html += need.length ? `Gasto por dia: ${need.map(([k, n]) => `${n < 10 ? n.toFixed(1) : Math.round(n)} ${N[k] || k}`).join(' · ')}<br>Mantém a base de pé por <b>${isFinite(r.days) ? r.days.toFixed(1) : '∞'} dia(s)</b>${r.days < 1 ? ' — ⚠ coloque mais material!' : ''}` : 'Nenhuma construção do Projeto neste território ainda.'; info.className = 'chestInfo' + (need.length && r.days < 1 ? ' bad' : ''); } else { html = 'Fora de um território: não mantém nada.'; info.className = 'chestInfo bad'; } html += '<br><span class="muted">Aceita madeira, pedra, sucata e barras de ferro (1 barra = 2 sucatas).</span>'; }
       else info.className = 'chestInfo';
       if (L) html += `${html ? '<br>' : ''}🔒 ${LOCKS[L.id].name} (${Math.round(L.hp)}/${LOCKS[L.id].hp})${L.owner === T.me() ? ' <button class="itb" id="unlockBtn">Tirar tranca</button>' : ''}`;
-      else if (!cab) html += `${html ? '<br>' : ''}<span class="muted">Sem tranca: qualquer um pode abrir${p.type === 'trunk' ? ' (e ver pelo TAB → Próximo enquanto estiver aberto)' : ''}. Crie uma tranca e, com ela na mão, clique ${p.type === 'trunk' ? 'no veículo' : 'no baú'}.</span>`;
+      else if (!cab && p.type !== 'loot') html += `${html ? '<br>' : ''}<span class="muted">Sem tranca: qualquer um pode abrir${p.type === 'trunk' ? ' (e ver pelo TAB → Próximo enquanto estiver aberto)' : ''}. Crie uma tranca e, com ela na mão, clique ${p.type === 'trunk' ? 'no veículo' : 'no baú'}.</span>`;
       if (p.type === 'trunk') html += `${html ? '<br>' : ''}<button class="itb" id="trunkClose">${p.veh.type === 'moto' ? 'Fechar a bolsa' : 'Fechar o porta-malas'}</button> <span class="muted">(se sair sem fechar, ele fica aberto)</span>`;
       info.innerHTML = html; info.style.display = html ? 'block' : 'none'; const ub = $('unlockBtn'); if (ub) ub.onclick = () => { T.removeLock(p); this.renderChest(); }; const tc = $('trunkClose'); if (tc) tc.onclick = () => { g.closeTrunk(p.veh); this.closePanels(); }; }
     if (cab) { const bad = box.slots.map((q, k) => q && !CABINET_OK.includes(q.id) ? k : -1).filter((k) => k >= 0); for (const k of bad) { const q = box.slots[k]; const n = g.inv.add(q.id, q.qty); if (n < q.qty) g.dropItem(q.id, q.qty - n, [p.x, p.y + 0.5, p.z]); box.takeSlot(k, q.qty); } if (bad.length) { p.items = box.serialize(); this.toast('O armário só guarda madeira, pedra, sucata e ferro', 'warn'); } }

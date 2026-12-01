@@ -10,6 +10,13 @@ const RIG_MODEL = { rifle: 'rifle', shotgun: 'shotgun', pistol: 'pistol' };
 
 // visuais (paleta do personagem chibi): civis e militares das referências
 export const NPC_LOOKS = {
+  // sobreviventes de IA: roupas de jogador com mochila
+  survivor: [
+    { hair: 0x1e1410, hairStyle: 'curto', jacket: 0x2c3a52, shirt: 0xc8c2b4, pants: 0x34363c, shoes: 0x2a2420, vestCol: 0x5a4a32, humanArms: true },
+    { hair: 0x7a4a22, hairStyle: 'longo', jacket: 0x6a2e2e, shirt: 0x2a2a2a, pants: 0x4a4a3a, shoes: 0x1e1e20, humanArms: true },
+    { hair: 0x0e0e0e, hairStyle: 'curto', jacket: 0x3e4a2e, shirt: 0x3e4a2e, pants: 0x3a3226, shoes: 0x2a2018, vestCol: 0x2a2a24, hatKind: 'helmet', humanArms: true },
+    { hair: 0xc8a060, hairStyle: 'longo', jacket: 0x8a7a5a, shirt: 0xe0d8c8, pants: 0x2a3a5a, shoes: 0x4a3020, humanArms: true },
+  ],
   porter: [{ hair: 0x2a1a10, hairStyle: 'curto', jacket: 0x55603e, shirt: 0x4a5436, pants: 0x4e5636, shoes: 0x3a2c22, vestCol: 0x3c4428, hatKind: 'helmet', humanArms: true }],
   bandit: [
     { hair: 0x4a2a16, hairStyle: 'curto', jacket: 0xb02a26, shirt: 0xe2ddd0, pants: 0x3a5a8a, shoes: 0x5a3a22, humanArms: true }, // camisa xadrez vermelha e jeans
@@ -58,6 +65,7 @@ export class NPCManager {
   _setup(c, kind) {
     const r = Math.random(); c.looks = NPC_LOOKS[kind]; c.variant = c.variant ?? 0;
     if (kind === 'milsoldier' || kind === 'porter') c.weapon = r < 0.8 ? 'rifle' : r < 0.9 ? 'shotgun' : 'pistol';
+    else if (kind === 'survivor') c.weapon = r < 0.35 ? 'pistol' : r < 0.55 ? 'rifle' : r < 0.7 ? 'shotgun' : r < 0.85 ? 'axe' : 'knife';
     else c.weapon = r < 0.25 ? 'pistol' : r < 0.4 ? 'shotgun' : r < 0.55 ? 'rifle' : r < 0.72 ? 'knife' : r < 0.87 ? 'axe' : 'club';
     c.W = W[c.weapon]; c.burst = 0; c.fireCd = 1 + Math.random(); c.voice = 130 + Math.random() * 90; c.state = 'wander'; c.timer = Math.random() * 3; c.npc = true;
     c.loadout = this._loadout(c, kind);
@@ -90,13 +98,15 @@ export class NPCManager {
     if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target;
       const pv = !P.dead && !P.sleeping && !P.invis && !(P.seat && P.seat.hidden && dist > 6) && this._visible(c, P.pos, engaged ? detect * 1.3 : detect, engaged ? null : c.yaw);
       let best = pv ? { t: 'player', d: dist } : null;
-      for (const r of CM.list) { if (r.dead || !r.def.robot || r.def.hostile === false && !(r.angry > 0)) continue; if (r.kind === 'wasp' || r.kind === 'butterfly') continue; const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); if (d > 45 || (best && d > best.d)) continue;
+      for (const r of CM.list) { if (r.dead || !r.def.robot || r.def.hostile === false && !(r.angry > 0)) continue; if (r.kind === 'wasp' || r.kind === 'butterfly') continue; if (r.kind === 'mecha' && (c.kind === 'milsoldier' || c.garrison !== undefined)) continue; /* a sentinela da base é aliada dos militares */ const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); if (d > 45 || (best && d > best.d)) continue;
         if (this._visible(c, r.pos, 45, engaged ? null : c.yaw)) best = { t: r, d }; }
       if (best) { const first = !c.target; c.target = best.t; c.lostT = 0;
         if (first && c.shoutCd <= 0) { c.shoutCd = 6; g.audio.play('shout', { at: c.pos, f0: c.voice, vol: 1, max: 70 }); this._alertGroup(c, best.t === 'player' ? P.pos : best.t.pos); } }
       else if (c.target) { c.lostT = (c.lostT || 0) + 0.3; if (c.lostT > 1.5) { c.lastSeen = c.target === 'player' ? [P.pos[0], P.pos[2]] : [c.target.pos[0], c.target.pos[2]]; c.target = null; c.state = 'search'; c.timer = 10; } } }
     if (c.target && c.target !== 'player' && c.target.dead) c.target = null;
     if (c.target === 'player' && P.dead) c.target = null;
+    // sobrevivente de IA sem briga (ou dirigindo): vive a rotina de jogador (saquear, caçar, pescar, base, invadir)
+    if (c.surv && g.survivors && (c.inVeh || !c.target) && g.survivors.think(c, dt, dist)) return;
     let speed = 0, face = null;
     if (c.target) {
       const T = c.target === 'player' ? P.pos : c.target.pos; const d = Math.hypot(T[0] - c.pos[0], T[2] - c.pos[2]); const ang = Math.atan2(T[0] - c.pos[0], T[2] - c.pos[2]); face = ang;
@@ -130,6 +140,8 @@ export class NPCManager {
     const g = this.g, P = g.player, Wp = c.W; c.burst++; if (c.burst >= Wp.burst) { c.burst = 0; c.fireCd = Wp.pause + Math.random() * 0.6; } else c.fireCd = Wp.cd;
     const mz = this.muzzle(c); c._recoil = 1; const isP = c.target === 'player'; const moving = isP ? Math.hypot(P.vel[0], P.vel[2]) > 2 : (c.target.speed || 0) > 1;
     let hit = Math.random() < Wp.acc * clamp(1.15 - d / (Wp.range * 1.3), 0.2, 1) * (moving ? 0.7 : 1) * (isP && P.crouch ? 0.8 : 1) * (g.smokeBlocks && g.smokeBlocks(mz, [T[0], T[1] + 1.2, T[2]]) ? 0.1 : 1);
+    // a bala não atravessa parede, árvore, pedra, carro nem construção: precisa de linha livre até o corpo (no cover só a cabeça aparece)
+    if (hit) { const yy = isP ? (P.inCover ? [0.95] : P.crouch ? [0.8, 1.05] : [1.2, 1.55, 0.7]) : [0.8]; let free = false; for (const y of yy) if (g.physics.rayFree(mz, [T[0], T[1] + y, T[2]], 0.02, null, { seeGlass: true }) > 0.985) { free = true; break; } if (!free) hit = false; }
     const aim = [T[0] + (hit ? 0 : (Math.random() - 0.5) * 2.5), T[1] + (isP ? 1.2 : 0.8) + (hit ? 0 : (Math.random() - 0.3) * 1.5), T[2] + (hit ? 0 : (Math.random() - 0.5) * 2.5)];
     g.fx.tracer(mz, aim); g.fx.burst(mz, 3, [3, 2, 1], 1.5, 0.08, 0.03, 0); g.audio.play(Wp.sound, { at: c.pos, vol: 0.9, max: 160 });
     if (g.noise) g.noise(c.pos, 70, 'tiro', c);
@@ -181,7 +193,7 @@ export class NPCManager {
     const npcs = CM.list.filter((c) => c.npc && !c.dead); if (!npcs.length) return;
     for (const r of CM.list) { if (r.dead || !r.def.robot || !r.def.hostile || r.kind === 'wasp' || r.kind === 'butterfly' || r.kind === 'mecha' && r.blind) continue;
       const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; let best = r.npcFoe && !r.npcFoe.dead ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
-      for (const n of npcs) { const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
+      for (const n of npcs) { if (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined)) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
       if (!best || (dP < bd && ['chase', 'attack', 'firing', 'spinup'].includes(r.state))) continue;
       if (!this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) continue;
       r.yaw = Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]); r.npcFoe = best; r.robCd = (r.robCd || 0) - 0.3; if (best.target === null || best.target === undefined) { best.target = r; }

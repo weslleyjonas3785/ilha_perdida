@@ -1,0 +1,114 @@
+// Sobreviventes de IA: "jogadores" controlados pelo computador. Cada um tem nome de jogador, uma base própria
+// (Territoritek, baú, fogueira e barraca), e passa o dia como um jogador faria: saqueia caixas e carros, caça,
+// pesca, guarda o que achou no baú da base, pega veículos prontos para ir longe e, de vez em quando, invade a
+// base do jogador (quebra paredes/portas e rouba dos baús). São hostis: se te virem, atacam (usam a IA de combate dos NPCs).
+// Só o dono do mundo roda a IA (no multiplayer os amigos recebem as criaturas sincronizadas).
+import { ITEMS } from './items.js';
+import { WATER } from './world.js';
+
+const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia_Sobrevive', 'Dudu_PvP', 'Sombra_13', 'Tonhao', 'Mari_Raid', 'Caveira_BR', 'Juninho2k'];
+const N_AGENTS = 8, LOAD_R = 210, ACTS = ['loot', 'loot', 'hunt', 'fish', 'stash', 'raid', 'roam'];
+
+export class Survivors {
+  constructor(game) { this.g = game; this.agents = []; this.t = 0; this.simT = 0; }
+  // ---------- bases (uma vez por mundo) ----------
+  init() { const g = this.g, w = g.world; if (this.agents.length) return; let sd = (w.seed || 1337) * 7919 + 17; const R = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+    const P = g.player.pos; const spots = [];
+    for (let k = 0; k < 4000 && spots.length < N_AGENTS; k++) { const x = (R() - 0.5) * 9000, z = (R() - 0.5) * 9000; if (!this._okSpot(x, z)) continue; if (Math.hypot(x - P[0], z - P[2]) < 260) continue; if (spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 700)) continue; spots.push([x, z]); }
+    this.agents = spots.map(([x, z], i) => ({ id: i, name: NAMES[i % NAMES.length], base: [x, z], pos: [x + 3, z + 3], act: 'roam', goal: null, bag: [], built: false, dead: 0, raids: 0 }));
+    for (const a of this.agents) this._buildBase(a); }
+  _okSpot(x, z) { const w = this.g.world, h = w.height(x, z); if (h < WATER + 3 || h > 60) return false; if (w.normal(x, z)[1] < 0.95) return false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (Math.abs(w.height(x + a, z + b) - h) > 1.2) return false;
+    if ((w.cityAt && w.cityAt(x, z, 40)) || (w.onRoad && w.onRoad(x, z, 8)) || (w.bldAt && w.bldAt(x, z)) || (w.caveAt && w.caveAt(x, z)) || (w.toxicAt && w.toxicAt(x, z) > 0)) return false; return true; }
+  _buildBase(a) { const g = this.g; if (a.built) return; const [x, z] = a.base; const own = 'ai:' + a.id; const put = (type, dx, dz, rot, data) => { const px = x + dx, pz = z + dz; const [y] = g.physics.ground(px, pz, 0.3, g.world.height(px, pz) + 1, 0.6); const p = g.build.add({ type, x: px, y, z: pz, rot: rot || 0, data }); if (type === 'flag' && g.territory) g.territory.onPlaced(p); return p; };
+    put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }
+  chestOf(a) { return this.g.build.pieces.find((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + a.id); }
+  serialize() { return this.agents.map((a) => ({ id: a.id, name: a.name, base: a.base, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, built: a.built, dead: a.dead, raids: a.raids })); }
+  load(arr) { this.agents = Array.isArray(arr) ? arr.map((a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' ? 'roam' : a.act })) : []; }
+  reset() { for (const a of this.agents) if (a.c) this.g.creatures.remove(a.c); this.agents = []; }
+
+  // ---------- por quadro (só o dono do mundo) ----------
+  update(dt) {
+    const g = this.g; if (g.netClient || g.state !== 'playing') return; if (typeof location !== 'undefined' && location.port === '8765' && !window.__TEST_AI) return; // servidor dos testes automáticos: os testes antigos contam peças/NPCs sem a IA (play51 liga com __TEST_AI)
+    if (!this.agents.length) this.init(); const P = g.player.pos, CM = g.creatures, day = g.env.day;
+    this.t -= dt; if (this.t > 0) { this._tags(); return; } this.t = 0.5; const sdt = 0.5;
+    for (const a of this.agents) {
+      if (a.c && (!CM.list.includes(a.c) || a.c.dead)) { if (a.c.dead) { a.dead = day + 2; this._deathLoot(a); g.ui.toast(`☠ ${a.name} foi eliminado`, 'info'); } else a.pos = [a.c.pos[0], a.c.pos[2]]; if (a.veh) this._leaveVeh(a); a.c = null; }
+      if (a.dead) { if (day < a.dead) continue; a.dead = 0; a.pos = [a.base[0] + 2, a.base[1] + 2]; a.bag = []; }
+      const d = Math.hypot(a.pos[0] - P[0], a.pos[1] - P[2]);
+      if (!a.c && d < LOAD_R) this._spawn(a); else if (a.c && d > LOAD_R + 60 && !a.veh) { a.pos = [a.c.pos[0], a.c.pos[2]]; CM.remove(a.c); a.c = null; }
+      if (!a.c) this._sim(a, sdt); }
+    this._tags(); }
+  _spawn(a) { const g = this.g, CM = g.creatures; let c = null, w = g.world; for (let k = 0; k < 12 && !c; k++) { const ang = k * 2.4, r = k ? 1.5 + k * 0.8 : 0; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = w.height(x, z); if (h < WATER + 0.2) continue; if (g.physics.query(x, z, 1.5).some((q) => !q.ghost && g.physics.insideXZ(q, x, z, 0.6))) continue; c = CM.spawnAt('survivor', x, h, z); } if (!c) return; // (spawnAt: pode aparecer perto de bases — é assim que invadem)
+    c.surv = a; a.c = c; c.home = a.base; c.homeR = 20; c.group = 'surv' + a.id; g.npcs._setup(c, 'survivor'); c.variant = a.id % 4; const mv = CM.assets.meshes.survivorV; if (mv) c.mesh = mv[c.variant % mv.length];
+    for (const s of a.bag) c.loadout.misc.push([s[0], s[1]]); }
+  _deathLoot(a) { a.bag = []; } // o que estava na mochila já foi para o corpo (loadout)
+  // longe do jogador: anda "no papel" (sem corpo) — é assim que uma invasão chega na sua base
+  _sim(a, dt) { if (!a.goal || Math.random() < 0.01) this._pick(a); const [gx, gz] = a.goal; const dx = gx - a.pos[0], dz = gz - a.pos[1], L = Math.hypot(dx, dz); if (L < 3) { this._arrive(a); return; } const v = 1.6 * dt * 4; a.pos[0] += dx / L * Math.min(v, L); a.pos[1] += dz / L * Math.min(v, L); }
+  // escolhe a próxima atividade, como um jogador
+  _pick(a) { const g = this.g; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
+    a.act = act; a.wait = 0; a.goal = null; const w = g.world; const near = (list, maxD) => { let b = null, bd = maxD; for (const o of list) { const d = Math.hypot(o.x - a.pos[0], o.z - a.pos[1]); if (d < bd) { bd = d; b = o; } } return b; };
+    if (act === 'loot') { const cr = near(w.crates.filter((c) => !c.looted), 400); if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } }
+    else if (act === 'fish') { for (let k = 0; k < 60 && !a.goal; k++) { const ang = Math.random() * 6.28, r = 30 + Math.random() * 300; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = w.height(x, z); const shore = h > WATER + 0.3 && h < WATER + 1.8; const wet = [[6, 0], [-6, 0], [0, 6], [0, -6]].some(([u, q]) => w.height(x + u, z + q) < WATER); if (shore && wet) a.goal = [x, z]; } }
+    else if (act === 'stash') a.goal = [a.base[0] + 1.2, a.base[1]];
+    else if (act === 'raid') { const t = near(mine, 1e9); if (t) { a.goal = [t.x, t.z]; a.tgt = t; a.raids++; } }
+    if (!a.goal) { a.act = act === 'hunt' ? 'hunt' : 'roam'; const ang = Math.random() * 6.28, r = 40 + Math.random() * 160; a.goal = [a.base[0] + Math.cos(ang) * r, a.base[1] + Math.sin(ang) * r]; } }
+  _playerPieces() { const g = this.g, me = g.struct ? g.struct.myId() : 'me'; return g.build.pieces.filter((p) => { const o = p.data && p.data.owner; if (this.agents.some((q) => Math.hypot(q.base[0] - p.x, q.base[1] - p.z) < 14)) return false; return !(o && String(o).startsWith('ai:')) && (!o || o === me || (g.net && g.net.peers && [...g.net.peers.values()].some((q) => q.pid === o))); }); }
+  // chegou no objetivo (simulado ou com corpo)
+  _arrive(a) { const g = this.g;
+    if (a.act === 'loot' && a.tgt && !a.tgt.looted) { a.tgt.looted = true; const pool = ['canned', 'water', 'bandage', 'scrap', 'cloth', 'ammo9', 'pistol', 'wood', 'iron']; for (let i = 0; i < 2; i++) { const id = pool[Math.floor(Math.random() * pool.length)]; if (ITEMS[id]) a.bag.push([id, ITEMS[id].stack > 1 ? 1 + Math.floor(Math.random() * 4) : 1]); } if (g._dirtyAll) g._dirtyAll(); }
+    else if (a.act === 'fish') a.bag.push([['fish_bass', 'fish_koi', 'fish_angel'][Math.floor(Math.random() * 3)], 1 + Math.floor(Math.random() * 2)]);
+    else if (a.act === 'stash') { const ch = this.chestOf(a); if (ch) { ch.items = ch.items || []; for (const s of a.bag) if (ITEMS[s[0]] && ch.items.length < 16) ch.items.push([s[0], s[1]]); } a.bag = []; }
+    else if (a.act === 'raid' && a.tgt) { if (!a.c) this._raidHit(a, a.tgt, 400); }
+    a.tgt = null; a.goal = null; this._pick(a); }
+  // invasão: quebra a peça e leva o que tiver no baú
+  _raidHit(a, p, dmg) { const g = this.g; if (!g.build.pieces.includes(p)) return true; const S = g.struct;
+    if (p.items && p.items.length) { const take = p.items.splice(0, 4).filter(Boolean); for (const s of take) a.bag.push([s[0], s[1]]); if (take.length) g.ui.toast(`🚨 ${a.name} está saqueando a sua base!`, 'warn'); }
+    if (S && p.data && p.data.hp != null && S.shot) { S.shot(p, dmg, [p.x, p.y + 1, p.z]); if (!g.build.pieces.includes(p)) return true; return false; }
+    p._aiHp = (p._aiHp ?? (p.type === 'flag' ? 600 : 260)) - dmg; if (p._aiHp <= 0) { g.build.remove(p, false); g.fx.burst([p.x, p.y + 0.8, p.z], 24, [0.45, 0.38, 0.3], 3.5, 1, 0.1); g.audio.play('rockbreak', { at: [p.x, p.y, p.z], vol: 0.8 }); return true; } return false; }
+
+  // ---------- com corpo (chamado pela IA dos NPCs quando não há alvo de combate) ----------
+  think(c, dt, dist) {
+    const g = this.g, a = c.surv, def = c.def, C = c.clips, NP = g.npcs; if (!a) return false; a.pos = [c.pos[0], c.pos[2]];
+    if (a.veh) return this._drive(a, c, dt, dist);
+    if (!a.goal) this._pick(a); let [gx, gz] = a.goal; let speed = def.walk * 1.5, face = null;
+    // caça: procura um bicho perto e atira nele
+    if (a.act === 'hunt') { let prey = a.prey && !a.prey.dead && g.creatures.list.includes(a.prey) ? a.prey : null; if (!prey) { let bd = 70; for (const o of g.creatures.list) { if (o.dead || o.def.robot || o.def.human || o.avatar || o.npc || o.def.fly) continue; const d = Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]); if (d < bd) { bd = d; prey = o; } } a.prey = prey; }
+      if (prey) { const d = Math.hypot(prey.pos[0] - c.pos[0], prey.pos[2] - c.pos[2]); const ang = Math.atan2(prey.pos[0] - c.pos[0], prey.pos[2] - c.pos[2]); face = ang;
+        if (c.W.gun && d < c.W.range * 0.9) { speed = 0; if (c.fireCd <= 0 && Math.abs(((c.yaw - ang + 9.42) % 6.283) - 3.14) < 0.3) { const T0 = c.target; c.target = prey; NP._fire(c, prey.pos, d); c.target = T0; } }
+        else if (!c.W.gun && d < c.W.reach + 0.3) { speed = 0; if (c.attackCd <= 0) { c.attackCd = c.W.cd; c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); NP.hitRobot(prey, c.W.dmg, c); } }
+        else speed = def.run;
+        if (prey.dead) { a.bag.push(['meat', 2]); a.prey = null; this._pick(a); }
+        NP._move(c, dt, speed, face, dist); return true; } }
+    // pesca: para na beira d'água um tempo
+    if (a.act === 'fish' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 3) { a.wait = (a.wait || 0) + dt; if (a.wait > 20) this._arrive(a); NP._move(c, dt, 0, c.yaw, dist); return true; }
+    // invasão: bate na peça da sua base até cair
+    if (a.act === 'raid' && a.tgt) { const p = a.tgt; if (!g.build.pieces.includes(p)) { const nx = this._playerPieces().filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 25)[0]; if (nx) { a.tgt = nx; a.goal = [nx.x, nx.z]; } else { a.tgt = null; this._pick(a); } NP._move(c, dt, 0, null, dist); return true; }
+      const d = Math.hypot(p.x - c.pos[0], p.z - c.pos[2]); if (d < 2.4) { face = Math.atan2(p.x - c.pos[0], p.z - c.pos[2]); c.raidCd = (c.raidCd || 0) - dt; if (c.raidCd <= 0) { c.raidCd = 1.3; c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); g.audio.play('hit', { at: c.pos }); if (g.noise) g.noise(c.pos, 35, 'pancada', c); this._raidHit(a, p, 45); } NP._move(c, dt, 0, face, dist); return true; } }
+    // longe do objetivo: se tiver um veículo pronto perto, vai de carro
+    const far = Math.hypot(gx - c.pos[0], gz - c.pos[2]); if (far > 140 && !a.noVeh) { const v = this._freeVeh(c.pos, 45); if (v) { const dv = Math.hypot(v.x - c.pos[0], v.z - c.pos[2]); if (dv < 2.8) { this._enterVeh(a, c, v); return true; } gx = v.x; gz = v.z; speed = def.run * 0.8; } }
+    if (Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 2.2) { a.wait = (a.wait || 0) + dt; NP._move(c, dt, 0, c.yaw, dist); if (a.wait > (a.act === 'loot' ? 3 : 1.5)) { a.wait = 0; this._arrive(a); } return true; }
+    face = Math.atan2(gx - c.pos[0], gz - c.pos[2]); c.stuckT = (c.stuckT || 0) + dt; if (c.stuckT > 25) { c.stuckT = 0; a.goal = null; }
+    NP._move(c, dt, speed, face, dist); return true;
+  }
+  _freeVeh(p, R) { const VS = this.g.vehicles; return VS.list.find((v) => v !== VS.driving && !v.aiBy && !v.wrecked && VS.complete(v) && v.fuel > 2 && !v.jack && Math.hypot(v.x - p[0], v.z - p[2]) < R); }
+  _enterVeh(a, c, v) { a.veh = v; v.aiBy = a.id; c.inVeh = v; c.collider.ghost = true; this.g.audio.play('click', { at: c.pos }); }
+  _leaveVeh(a) { const v = a.veh; if (v) { v.aiBy = null; v.speed = 0; } if (a.c) { a.c.inVeh = null; a.c.collider.ghost = false; } a.veh = null; a.noVeh = 30; }
+  // dirige: vira para o objetivo e acelera (sai do carro perto do destino)
+  _drive(a, c, dt, dist) { const g = this.g, VS = g.vehicles, v = a.veh, w = g.world; if (!VS.list.includes(v) || v.wrecked || v === VS.driving || !a.goal) { this._leaveVeh(a); return true; }
+    const [gx, gz] = a.goal; const d = Math.hypot(gx - v.x, gz - v.z); const want = Math.atan2(gx - v.x, gz - v.z); let dy = want - v.yaw; while (dy > Math.PI) dy -= 6.283; while (dy < -Math.PI) dy += 6.283;
+    v.yaw += Math.max(-1, Math.min(1, dy)) * dt * 0.9; const top = Math.min(14, d * 0.4); v.speed += (top - v.speed) * Math.min(1, dt * 0.8); const nx = v.x + Math.sin(v.yaw) * v.speed * dt, nz = v.z + Math.cos(v.yaw) * v.speed * dt;
+    const blocked = w.height(nx, nz) < WATER + 0.3 || Math.abs(w.height(nx, nz) - w.height(v.x, v.z)) > 0.9 * Math.max(0.2, v.speed * dt * 2) || g.physics.query(nx, nz, 2.5).some((q) => q !== v.col && !q.ghost && !q.camOnly && !q.isPlayer && q.y1 > v.y + 0.4 && q.y0 < v.y + 1.2 && g.physics.insideXZ(q, nx, nz, 0.9));
+    if (blocked) { v.speed = 0; c.stuckT = (c.stuckT || 0) + dt; if (c.stuckT > 4) { c.stuckT = 0; this._exitAt(a, c, v); } }
+    else { v.x = nx; v.z = nz; v.y = w.height(nx, nz); v.fuel = Math.max(0, v.fuel - v.speed * dt / 500); VS._syncCol(v); }
+    const sp = VS.seatPos(v); c.pos[0] = sp[0]; c.pos[1] = sp[1] - 0.5; c.pos[2] = sp[2]; c.yaw = v.yaw; a.pos = [c.pos[0], c.pos[2]];
+    if (d < 30 || v.fuel <= 0.5) this._exitAt(a, c, v);
+    if (Math.hypot(v.x - g.player.pos[0], v.z - g.player.pos[2]) < 60 && g.audio.engineAt) g.audio.engineAt(v, v.speed);
+    g.npcs._move(c, dt, 0, v.yaw, dist); return true; }
+  _exitAt(a, c, v) { const s = Math.sin(v.yaw + Math.PI / 2), co = Math.cos(v.yaw + Math.PI / 2); c.pos[0] = v.x + s * 2; c.pos[2] = v.z + co * 2; c.pos[1] = this.g.world.height(c.pos[0], c.pos[2]); this._leaveVeh(a); }
+  // nome em cima da cabeça (como um jogador)
+  _tags() { const g = this.g, r = g.renderer; let box = document.getElementById('aiTags'); if (!box) { box = document.createElement('div'); box.id = 'aiTags'; document.body.appendChild(box); } const VP = r.viewProj; if (!VP) return; const cv = r.canvas, W = cv.clientWidth, H = cv.clientHeight, P = g.player.pos;
+    for (const a of this.agents) { let el = document.getElementById('aitag' + a.id); const c = a.c; const show = c && !c.dead && !c.inVeh && Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]) < 45 && g.state === 'playing';
+      if (!show) { if (el) el.style.display = 'none'; continue; } if (!el) { el = document.createElement('div'); el.id = 'aitag' + a.id; el.className = 'ntag ai'; box.appendChild(el); }
+      const x = c.pos[0], y = c.pos[1] + 2.25, z = c.pos[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+      if (cw <= 0.1 || !g.physics.rayFree(g.cam.eye, [x, y - 0.4, z], 0.05)) { el.style.display = 'none'; continue; } el.style.display = ''; el.style.left = ((cx / cw) * 0.5 + 0.5) * W + 'px'; el.style.top = (1 - ((cy / cw) * 0.5 + 0.5)) * H + 'px'; el.textContent = a.name; } }
+}

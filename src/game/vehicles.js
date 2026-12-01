@@ -166,23 +166,58 @@ export class VehicleSystem {
     v.wheels = Math.floor(R() * (T.wheels + 1)); v.engine = R() < 0.45; v.gear = T.moto ? true : R() < 0.55; v.bad = { engine: v.engine && R() < 0.55, gear: !T.moto && v.gear && R() < 0.4, flat: v.wheels && R() < 0.35 ? 1 : 0 };
     if (this.complete(v)) { v.engine = false; v.bad.engine = false; } return v; }
   _make(s) { const T = VTYPES[s.type]; return { id: s.id, type: s.type, color: s.color, x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: 0, roll: 0, wheels: 0, engine: false, gear: !T.moto, bad: { engine: false, gear: false, flat: 0 }, jack: false, lift: 0, trunk: [], trunkOpen: false, trunkAng: 0, bag: false, data: {}, door: 0, fuel: Math.round(T.tank * (Math.random() < 0.6 ? Math.random() * 0.35 : 0)), speed: 0, steer: 0, spin: 0, siph: false }; }
-  serialize() { return { v: this.list.map((v) => [v.id, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), +v.yaw.toFixed(3), v.wheels, v.engine ? 1 : 0, v.gear ? 1 : 0, +v.fuel.toFixed(1), (v.bad.engine ? 1 : 0) | (v.bad.gear ? 2 : 0) | (v.bad.flat << 2), v.jack ? 1 : 0, v.trunk || [], v.trunkOpen ? 1 : 0, v.bag ? 1 : 0, v.data && v.data.lock ? v.data.lock : null]), p: this.pumps.map((p) => +p.fuel.toFixed(1)) }; }
-  load(st) { this.reset(); if (!st) return; const byId = new Map(this.list.map((v) => [v.id, v]));
-    for (const [id, x, y, z, yaw, wh, en, ge, fu, bd, jk, tr, to, bg, lk] of st.v || []) { const v = byId.get(id); if (!v) continue; Object.assign(v, { x, y, z, yaw, wheels: wh, engine: !!en, gear: !!ge, fuel: fu, jack: !!jk, lift: jk ? 1 : 0, trunk: Array.isArray(tr) ? tr : [], trunkOpen: !!to, trunkAng: to ? 1 : 0, bag: !!bg, data: lk ? { lock: lk } : {} }); if (bd !== undefined) v.bad = { engine: !!(bd & 1), gear: !!(bd & 2), flat: bd >> 2 }; }
+  serialize() { return { v: this.list.map((v) => [v.id, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), +v.yaw.toFixed(3), v.wheels, v.engine ? 1 : 0, v.gear ? 1 : 0, +v.fuel.toFixed(1), (v.bad.engine ? 1 : 0) | (v.bad.gear ? 2 : 0) | (v.bad.flat << 2), v.jack ? 1 : 0, v.trunk || [], v.trunkOpen ? 1 : 0, v.bag ? 1 : 0, v.data && v.data.lock ? v.data.lock : null, Math.round(this.hp(v)), v.wrecked ? 1 : 0, v.flats || [], v.ph || null, v.fallen || null]), p: this.pumps.map((p) => +p.fuel.toFixed(1)), sp: this.list.filter((v) => v.spawned).map((v) => [v.id, v.type, v.color]) }; }
+  load(st) { this.reset(); if (!st) return; for (const [id, type, color] of st.sp || []) if (VTYPES[type]) { const v = this._make({ id, type, color, x: 0, y: 0, z: 0, yaw: 0 }); v.spawned = true; this.list.push(v); }
+    const byId = new Map(this.list.map((v) => [v.id, v]));
+    for (const [id, x, y, z, yaw, wh, en, ge, fu, bd, jk, tr, to, bg, lk, hp, wr, fl, ph, fa] of st.v || []) { const v = byId.get(id); if (!v) continue; if (hp != null) v.hp = hp; v.wrecked = !!wr; v.flats = fl || []; if (ph) v.ph = ph; if (fa) v.fallen = fa; Object.assign(v, { x, y, z, yaw, wheels: wh, engine: !!en, gear: !!ge, fuel: fu, jack: !!jk, lift: jk ? 1 : 0, trunk: Array.isArray(tr) ? tr : [], trunkOpen: !!to, trunkAng: to ? 1 : 0, bag: !!bg, data: lk ? { lock: lk } : {} }); if (bd !== undefined) v.bad = { engine: !!(bd & 1), gear: !!(bd & 2), flat: bd >> 2 }; }
     (st.p || []).forEach((f, i) => { if (this.pumps[i]) this.pumps[i].fuel = f; }); this._clearCols(); this._addCols(); }
   name(v) { return vName(v); }
   // banco do motorista (lado esquerdo do carro, atrás do volante) / banco da moto
   seatPos(v) { const T = VTYPES[v.type]; if (T.moto) return this.toW(v, 0, 0.05, -0.25); const cw = T.W - 0.16, zs = (T.cab[0] + (v.type === 'sedan' ? 0.5 : 0.12) + T.cab[1] - 0.55) / 2; return this.toW(v, cw * 0.24, T.clear - 0.2, zs + 0.15); }
   doorHinge(v) { const T = VTYPES[v.type]; return [T.W / 2 - 0.02, T.clear + 0.14, T.cab[1] - 0.5]; }
   // pontos locais → mundo
-  toW(v, lx, ly, lz) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.x + lx * c + lz * s, v.y + ly, v.z - lx * s + lz * c]; }
+  toW(v, lx, ly, lz) { if (v.pitch || v.roll) return mat4.transformPoint(mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0), [lx, ly, lz]); const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.x + lx * c + lz * s, v.y + ly, v.z - lx * s + lz * c]; }
+  toL(v, p) { const m = mat4.invert(mat4.create(), mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0)); return mat4.transformPoint(m, p); }
   lockModel(v) { const T = VTYPES[v.type]; const p = T.moto ? this.toW(v, 0.2, 0.75, -0.25) : this.toW(v, T.W / 2 + 0.03, T.belt - 0.12, (T.cab[0] + T.cab[1]) / 2 + 0.25); return mat4.compose(p, v.yaw + Math.PI / 2); }
   trunkPoint(v) { const T = VTYPES[v.type]; return this.toW(v, 0, 0, -T.L / 2 - (T.moto ? 0.35 : 0.55)); }
   // porta-malas como "baú" (para o painel de baú): itens, espaço e tranca do veículo
   trunkBox(v) { if (!v._tp) { const V = this; v._tp = { type: 'trunk', veh: v, get title() { return `${v.type === 'moto' ? '👜 Bolsa da' : '🧳 Porta-malas do'} ${vName(v)} — ${TRUNK[v.type]} de espaço`; }, get items() { return v.trunk; }, set items(x) { v.trunk = x; }, get x() { return V.trunkPoint(v)[0]; }, get y() { return v.y; }, get z() { return V.trunkPoint(v)[2]; }, get data() { return v.data || (v.data = {}); } }; } return v._tp; }
   // perto da traseira (de frente para ela)
   nearTrunk(p, yaw) { let best = null, bd = 1.8; for (const v of this.list) { if (v === this.driving || Math.abs(v.x - p[0]) > 6 || Math.abs(v.z - p[2]) > 6) continue; const q = this.trunkPoint(v); const d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d < bd && Math.abs(q[1] - p[1]) < 2) { bd = d; best = v; } } return best; }
-  complete(v) { const T = VTYPES[v.type]; return v.wheels >= T.wheels && v.engine && v.gear; }
+  // modo deus: cria um veículo inteiro (pneus, motor, câmbio e tanque cheio) no ponto pedido; fica salvo no mundo
+  spawnAt(type, x, z, yaw, color) { const T = VTYPES[type]; if (!T) return null; const w = this.g.world; const id = 10000 + (this._spawnN = Math.max(this._spawnN || 0, ...this.list.filter((q) => q.spawned).map((q) => q.id - 10000)) + 1);
+    const v = this._make({ id, type, color: color ?? Math.floor(Math.random() * 4), x, z, y: w.height(x, z), yaw: yaw || 0 }); Object.assign(v, { wheels: T.wheels, engine: true, gear: true, fuel: T.tank, spawned: true }); v.bad = { engine: false, gear: false, flat: 0 };
+    this.list.push(v); v.col = this._col(v); this.g.physics.dynamic.push(v.col); return v; }
+  complete(v) { const T = VTYPES[v.type]; return !v.wrecked && v.wheels >= T.wheels && v.engine && v.gear; }
+  // ---------- dano: tiro amassa e marca a lataria (portas, capô, porta-malas podem cair), pneu fura, fumaça e por fim explode ----------
+  hp(v) { if (v.hp == null) v.hp = VTYPES[v.type].moto ? 350 : 1000; return v.hp; }
+  hpMax(v) { return VTYPES[v.type].moto ? 350 : 1000; }
+  _wheelPos(v) { const T = VTYPES[v.type]; return T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]]; }
+  shot(v, p, dmg) { if (!v || v.wrecked) return; const g = this.g, T = VTYPES[v.type]; const L = this.toL(v, p); const [lx, ly, lz] = L; dmg = dmg || 20;
+    // pneu: tiro perto da roda fura (o carro puxa para o lado furado e perde velocidade)
+    const W = this._wheelPos(v); for (let i = 0; i < Math.min(v.wheels, W.length); i++) { const [wx, wz] = W[i]; if (Math.hypot(lx - wx, lz - wz) < T.wr + 0.12 && ly < T.wr * 2 + 0.1) { v.flats = v.flats || []; if (!v.flats.includes(i)) { v.flats.push(i); v.bad.flat = Math.min(v.wheels, v.flats.length); g.audio.play('tirePop', { at: p, max: 60 }); if (this.driving === v) g.ui.toast('💥 Pneu furado! Pare, levante com o macaco e troque o pneu', 'warn'); } return; } }
+    v.marks = v.marks || []; v.marks.push([lx, ly, lz]); if (v.marks.length > 40) v.marks.shift();
+    const part = T.moto ? 'body' : lz > T.hood[0] - 0.05 && ly > T.clear ? 'hood' : lz < T.cab[0] - 0.25 && ly > T.clear ? 'trunk' : lx > T.W / 2 - 0.3 ? 'doorR' : lx < -(T.W / 2 - 0.3) ? 'doorL' : 'body';
+    if (part !== 'body') { v.ph = v.ph || { hood: 100, trunk: 100, doorL: 100, doorR: 100 }; v.fallen = v.fallen || {}; if (!v.fallen[part]) { v.ph[part] -= dmg * 0.9; if (v.ph[part] <= 0) { v.fallen[part] = true; g.audio.play('metalHit', { at: p }); g.fx.burst(p, 10, [0.6, 0.6, 0.6], 3, 0.6, 0.06); } } }
+    g.fx.burst(p, 4, [3, 2.4, 1.2], 2, 0.15, 0.02); this.damage(v, dmg * 0.55); }
+  damage(v, n) { if (!v || v.wrecked || n <= 0) return; v.hp = this.hp(v) - n; if (v.hp <= 0) this.explode(v); }
+  // explosão: o veículo vira sucata queimada; o que estava no porta-malas cai no chão junto com sucata
+  explode(v) { if (v.wrecked) return; const g = this.g, T = VTYPES[v.type]; v.wrecked = true; v.hp = 0; v.burnT = 45; const at = [v.x, v.y + 0.8, v.z];
+    if (this.driving === v) { this.exit(); g.damage(70, 'explosão do veículo'); }
+    g.audio.play('carBoom', { at, max: 400, vol: 1 }); g.explode(at, null, { r: 7, dmg: 160, playerDmg: 80, pr: 6.5, kind: 'grenade', cause: 'explosão de veículo', vis: 'frag', flash: 1, vehBoom: true });
+    const items = (v.trunk || []).filter((q) => q && q[1] > 0).map((q) => [q[0], q[1]]); items.push(['scrap', 4 + Math.floor(Math.random() * 6)]); if (Math.random() < 0.5) items.push(['copperwire', 1 + Math.floor(Math.random() * 3)]);
+    v.trunk = []; v.wheels = 0; v.engine = false; v.gear = false; v.fuel = 0; v.jack = false; v.lights = false; v.flats = [];
+    const side = [Math.cos(v.yaw), -Math.sin(v.yaw)]; g.drops.push({ items, x: v.x + side[0] * (T.W / 2 + 1.2), y: g.world.height(v.x + side[0] * (T.W / 2 + 1.2), v.z + side[1] * (T.W / 2 + 1.2)), z: v.z + side[1] * (T.W / 2 + 1.2), rot: v.yaw });
+    if (g.net && g.net.onVehicle) g.net.onVehicle(v); }
+  // explosão por perto (C4, foguete…): perto explode na hora; um pouco mais longe só amassa
+  blast(p, R, dmg) { for (const v of this.list) { const d = Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]); if (d > R * 1.8) continue; if (d < R) this.explode(v); else this.damage(v, dmg * 0.4 * (1 - (d - R) / (R * 0.8))); } }
+  lights(list) { for (const v of this.list) { if (!v.lights || v.wrecked) continue; const T = VTYPES[v.type]; const f = [Math.sin(v.yaw), Math.cos(v.yaw)];
+      const a = this.toW(v, 0, (T.moto ? 0.9 : T.belt || 0.9) - 0.2, T.L / 2 + 3), b = this.toW(v, 0, 0.6, T.L / 2 + 12); list.push({ pos: a, range: 16, col: [3.2, 3.0, 2.6], d: 0 }); list.push({ pos: b, range: 18, col: [2.4, 2.3, 2.0], d: 0 }); } }
+  // física dos veículos parados: caem se o chão sumir (buraco/cratera) ou se estiverem no ar
+  idle(dt) { const g = this.g, P = g.player, ph = g.physics; for (const v of this.list) { if (v === this.driving || Math.abs(v.x - P.pos[0]) > 140 || Math.abs(v.z - P.pos[2]) > 140) continue; if (v.burnT > 0) v.burnT -= dt;
+      v.col.ghost = true; const gy = ph.ground(v.x, v.z, 0.3, v.y + 0.5, 0.9)[0]; v.col.ghost = false;
+      if (v.y > gy + 0.06 || (v.vy || 0) > 0) { v.vy = (v.vy || 0) - 9.8 * dt; v.y += v.vy * dt; if (v.y <= gy) { const imp = -v.vy; v.y = gy; v.vy = 0; if (imp > 7) { this.damage(v, (imp - 7) * 70); g.audio.play('metalHit', { at: [v.x, v.y, v.z] }); } } this._syncCol(v); }
+      else if (v.y < gy - 0.02) { v.y = gy; this._syncCol(v); } } }
   damaged(v) { const b = v.bad || {}; const m = []; if (v.engine && b.engine) m.push(VTYPES[v.type].moto ? 'motor de moto danificado' : 'motor danificado'); if (v.gear && b.gear) m.push('câmbio danificado'); if (b.flat && v.wheels) m.push(`${Math.min(b.flat, v.wheels)} pneu(s) furado(s)`); return m; }
   usable(v) { return this.complete(v) && !this.damaged(v).length; }
   missing(v) { const T = VTYPES[v.type]; const m = []; if (v.wheels < T.wheels) m.push(`${T.wheels - v.wheels} ${T.moto ? 'pneu(s) de moto' : 'pneu(s)'}`); if (!v.engine) m.push(T.moto ? 'motor de moto' : 'motor'); if (!v.gear) m.push('câmbio'); return m; }
@@ -200,7 +235,7 @@ export class VehicleSystem {
     if (v.fuel <= 0.05) return g.ui.toast('⛽ Sem combustível — abasteça com o galão (segure o galão e aperte E perto do veículo)', 'warn');
     this.driving = v; v.speed = 0; g.equip.hand = null; P.seat = { v, clip: T.moto ? 'rideFootL' : 'sit', hidden: false }; this.entering = { v, t: 0, dur: T.moto ? 0.8 : 1.4, from: P.pos.slice() }; if (!T.moto) { v.doorT = 0; g.audio.play('door', { at: [v.x, v.y, v.z] }); } g.audio.engineStart(); g.audio.play('engineStart', { at: [v.x, v.y, v.z] });
     g.cam.yaw = v.yaw; this._camDist = g.cam.targetDist; g.cam.targetDist = T.moto ? 5.5 : 7.5; g.ui.toast(`🚗 ${vName(v)} — W/S acelera e freia, A/D vira, Espaço freio de mão, E para sair`, 'info'); }
-  exit() { const g = this.g, P = g.player, v = this.driving; if (!v) return; const T = VTYPES[v.type]; this.driving = null; this.entering = null; P.seat = null; if (!T.moto) { v.doorT = 0; v.doorOut = true; g.audio.play('door', { at: [v.x, v.y, v.z] }); } g.audio.engineStop(); g.cam.targetDist = this._camDist || 4.2;
+  exit() { const g = this.g, P = g.player, v = this.driving; if (!v) return; const T = VTYPES[v.type]; this.driving = null; this.entering = null; P.seat = null; P.rideGrips = null; P.seatPitch = 0; P.seatRoll = 0; if (!T.moto) { v.doorT = 0; v.doorOut = true; g.audio.play('door', { at: [v.x, v.y, v.z] }); } g.audio.engineStop(); g.cam.targetDist = this._camDist || 4.2;
     const r = [Math.cos(v.yaw), -Math.sin(v.yaw)]; for (const side of [-1, 1, 2]) { const off = side === 2 ? [Math.sin(v.yaw) * -(T.L / 2 + 1), Math.cos(v.yaw) * -(T.L / 2 + 1)] : [r[0] * side * (T.W / 2 + 0.9), r[1] * side * (T.W / 2 + 0.9)];
       const x = v.x + off[0], z = v.z + off[1]; const blocked = g.physics.query(x, z, 0.5).some((c) => !c.dyn && !c.ghost && !c.camOnly && c.y1 > v.y + 0.4 && g.physics.insideXZ(c, x, z, 0.35)); if (!blocked || side === 2) { P.setPosition(x, g.world.height(x, z), z); break; } }
     P.vel = [0, 0, 0]; v.speed = 0; this._syncCol(v); }
@@ -209,23 +244,31 @@ export class VehicleSystem {
     const ent = this.entering; if (ent) { ent.t += dt; if (ent.t >= ent.dur) this.entering = null; }
     let thr = ent ? 0 : act.mz || 0; if (v.fuel <= 0) { thr = 0; if (!this._noFuelTip) { this._noFuelTip = true; g.ui.toast('⛽ Acabou o combustível!', 'warn'); } } else this._noFuelTip = false;
     const hand = inp.down('Space');
-    if (thr > 0) v.speed = Math.min(T.max, v.speed + T.acc * thr * dt * (v.speed < 0 ? 2.2 : 1));
+    const flats = (v.flats || []).length; const vmax = T.max * (1 - 0.28 * flats) * (this.hp(v) < this.hpMax(v) * 0.25 ? 0.7 : 1);
+    if (act.lights) { v.lights = !v.lights; g.audio.play('click'); g.ui.toast(v.lights ? '💡 Faróis ligados (L)' : 'Faróis desligados', 'info'); }
+    if (act.horn && !(this._hornT > 0)) { this._hornT = 0.6; g.audio.play(T.moto ? 'motoHorn' : 'carHorn', { at: [v.x, v.y + 1, v.z], max: 90, vol: 1 }); g.noise && g.noise([v.x, v.y, v.z], 60, 'buzina'); } this._hornT = (this._hornT || 0) - dt;
+    if (thr > 0) v.speed = Math.min(vmax, v.speed + T.acc * thr * dt * (v.speed < 0 ? 2.2 : 1));
     else if (thr < 0) v.speed = v.speed > 0.4 ? Math.max(0, v.speed - 16 * dt) : Math.max(-6, v.speed - 4 * dt);
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), (0.6 + Math.abs(v.speed) * 0.04 + (hand ? 18 : 0) + (thr === 0 ? 1.4 : 0)) * dt);
     // direção (A/D); vira menos em alta velocidade
     const want = -(act.mx || 0) * (T.moto ? 0.55 : 0.6) * (1 - Math.min(0.6, Math.abs(v.speed) / 45)); v.steer = damp(v.steer, want, 7, dt);
     const wb = T.wf - T.wb; v.yaw += v.speed * Math.tan(v.steer) / wb * dt;
+    if (flats) { let pull = 0; const W = this._wheelPos(v); for (const i of v.flats) pull += Math.sign(W[i] ? W[i][0] : 0) || 0.5; v.yaw += pull * 0.022 * Math.min(1, Math.abs(v.speed) / 8) * Math.sign(v.speed) * dt * 3; v.speed *= 1 - 0.15 * flats * dt; } // pneu furado: puxa para o lado e instável
     // movimento com subpassos e colisão (dois círculos: frente e traseira)
     v.col.ghost = true; const P = g.player; const mv = v.speed * dt, n = Math.max(1, Math.ceil(Math.abs(mv) / 0.2)); let bump = 0;
     for (let k = 0; k < n; k++) { const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; v.x += f[0] * mv / n; v.z += f[1] * mv / n; let dx = 0, dz = 0;
       for (const o of T.moto ? [0.55, -0.55] : [T.L * 0.3, 0, -T.L * 0.3]) { const pt = [v.x + f[0] * o, v.y + 0.3, v.z + f[1] * o]; const b = [pt[0], pt[2]]; ph.resolve(pt, T.W / 2 + 0.05, 1.2, 0.55); dx += pt[0] - b[0]; dz += pt[2] - b[1]; }
       if (dx || dz) { v.x += dx; v.z += dz; bump = Math.max(bump, Math.hypot(dx, dz)); } }
-    if (bump > 0.03) { if (Math.abs(v.speed) > 7) { g.audio.play('metalHit', { at: [v.x, v.y + 0.5, v.z] }); g.cam.shake = Math.min(0.8, Math.abs(v.speed) / 30); if (Math.abs(v.speed) > 14) g.damage(Math.abs(v.speed) * 0.6, 'acidente de carro'); } v.speed *= -0.25; }
+    if (bump > 0.03) { if (Math.abs(v.speed) > 7) { g.audio.play('metalHit', { at: [v.x, v.y + 0.5, v.z] }); g.cam.shake = Math.min(0.8, Math.abs(v.speed) / 30); if (Math.abs(v.speed) > 14) g.damage(Math.abs(v.speed) * 0.6, 'acidente de carro'); this.damage(v, Math.max(0, Math.abs(v.speed) - 7) * 9); } v.speed *= -0.25; }
     // chão: altura das 4 rodas → inclinação e rolagem
     const f = [Math.sin(v.yaw), Math.cos(v.yaw)], rr = [Math.cos(v.yaw), -Math.sin(v.yaw)]; const gy = (x, z) => ph.ground(x, z, 0.3, v.y + 0.7, 0.9)[0];
     const hf = gy(v.x + f[0] * T.wf, v.z + f[1] * T.wf), hb = gy(v.x + f[0] * T.wb, v.z + f[1] * T.wb); let hl = hf, hr = hb;
     if (!T.moto) { hl = gy(v.x - rr[0] * T.W / 2, v.z - rr[1] * T.W / 2); hr = gy(v.x + rr[0] * T.W / 2, v.z + rr[1] * T.W / 2); }
-    const ty = (hf + hb) / 2; v.y = v.y > ty + 0.05 ? Math.max(ty, v.y - 9 * dt) : ty; v.pitch = damp(v.pitch, -Math.atan2(hf - hb, wb), 10, dt);
+    const ty = (hf + hb) / 2;
+    // gravidade de verdade: no ar o carro cai acelerando (nada de flutuar); ao bater no chão amassa e machuca quem está dentro
+    if (v.y > ty + 0.08 || (v.vy || 0) > 0.5) { v.vy = (v.vy || 0) - 9.8 * dt; v.y += v.vy * dt; v.air = (v.air || 0) + dt; if (v.y <= ty) { const imp = -v.vy; v.y = ty; v.vy = 0; v.air = 0; if (imp > 6) { g.audio.play('metalHit', { at: [v.x, v.y, v.z] }); g.cam.shake = Math.min(1, imp / 14); this.damage(v, (imp - 6) * 60); if (imp > 9) g.damage((imp - 9) * 7, 'queda de carro'); v.speed *= 0.6; } } else v.pitch = damp(v.pitch, Math.max(-0.5, Math.min(0.5, -Math.atan2(v.vy, Math.max(2, Math.abs(v.speed))) * 0.4)), 2, dt); }
+    else { v.vy = Math.max(0, (ty - v.y) / Math.max(dt, 1e-3) * 0.0); v.y = ty; v.air = 0; }
+    if (!v.air) v.pitch = damp(v.pitch, -Math.atan2(hf - hb, wb), 10, dt);
     v.roll = T.moto ? damp(v.roll, -v.steer * Math.min(1, Math.abs(v.speed) / 12) * 0.9, 5, dt) : damp(v.roll, Math.atan2(hr - hl, T.W), 10, dt);
     v.col.ghost = false; // (o próprio colisor fica fantasma enquanto mede o chão: senão o carro "sobe em si mesmo")
     if (w.height(v.x, v.z) < WATER - 0.7) { v.speed *= 0.6; if (!this._waterTip) { this._waterTip = true; g.ui.toast('🌊 Água demais — o veículo atolou', 'warn'); } } else this._waterTip = false;
@@ -234,35 +277,50 @@ export class VehicleSystem {
         g.creatures.damage(c, Math.abs(v.speed) * (c.def.heavyArmor ? 0 : 6), v.yaw); v.speed *= c.def.scale > 1.5 ? 0.2 : 0.75; g.audio.play('metalHit', { at: c.pos }); } }
     v.fuel = Math.max(0, v.fuel - Math.abs(v.speed) * dt / T.km - (thr ? 0.004 * dt : 0.0015 * dt)); v.spin += v.speed * dt / T.wr; this._syncCol(v);
     // o motorista acompanha o banco; câmera segue atrás quando o mouse fica parado
-    { const sp = this.seatPos(v); if (ent) { const k = Math.max(0, Math.min(1, (ent.t - ent.dur * 0.3) / (ent.dur * 0.55))); const e2 = k * k * (3 - 2 * k); P.pos = [ent.from[0] + (sp[0] - ent.from[0]) * e2, ent.from[1] + (sp[1] - ent.from[1]) * e2 + Math.sin(Math.PI * k) * 0.12, ent.from[2] + (sp[2] - ent.from[2]) * e2]; } else P.pos = sp; P.yaw = v.yaw; P.vel = [0, 0, 0]; }
+    { const sp = this.seatPos(v); if (ent) { const k = Math.max(0, Math.min(1, (ent.t - ent.dur * 0.3) / (ent.dur * 0.55))); const e2 = k * k * (3 - 2 * k); P.pos = [ent.from[0] + (sp[0] - ent.from[0]) * e2, ent.from[1] + (sp[1] - ent.from[1]) * e2 + Math.sin(Math.PI * k) * 0.12, ent.from[2] + (sp[2] - ent.from[2]) * e2]; } else P.pos = sp; P.yaw = v.yaw; P.vel = [0, 0, 0]; P.seatPitch = v.pitch || 0; P.seatRoll = v.roll || 0;
+      if (T.moto) { const bm = mat4.mul(mat4.create(), mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0), mat4.compose(MOTO_PIVOT, 0, 1, -MOTO_RAKE)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], v.steer || 0)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], 0, 1, MOTO_RAKE)); const Q = (x, y, z) => mat4.transformPoint(bm, [x - MOTO_PIVOT[0], y - MOTO_PIVOT[1], z - MOTO_PIVOT[2]]); P.rideGrips = [Q(0.37, 1.2, 0.5), Q(-0.37, 1.2, 0.5)]; } else P.rideGrips = null; }
     // moto: parado ou em curva fechada põe o pé no chão (do lado de dentro da curva); fora disso, pés nas pedaleiras
     if (T.moto && P.seat) { const sl = Math.abs(v.speed) < 1.3, sharp = Math.abs(v.steer) > 0.32 && Math.abs(v.speed) < 9; P.seat.clip = ent ? 'rideFootL' : sl ? 'rideFootL' : sharp ? (v.steer > 0 ? 'rideFootL' : 'rideFootR') : 'ride'; }
     if (Math.abs(inp.mouse.dx) > 1) this._camHold = 1.5; this._camHold = (this._camHold || 0) - dt; if (this._camHold <= 0 && Math.abs(v.speed) > 1) g.cam.yaw += angleDiff(g.cam.yaw, v.yaw + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.2);
-    g.audio.engineSet(Math.abs(v.speed) / T.max, thr !== 0 ? 1 : 0.3); g.ui.driveHud && g.ui.driveHud(v, T); }
+    g.audio.engineSet(Math.abs(v.speed) / T.max, thr > 0 ? 1 : thr < 0 ? 0.5 : 0.2, !!T.moto); g.ui.driveHud && g.ui.driveHud(v, T); }
   // ---------- desenho ----------
   // fumacinha saindo do capô: sinal de que o carro pode ser montado/consertado
   _smoke(v, T) { const r = this.g.renderer, t = (this.g.env.elapsed || 0); const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; const hz = T.moto ? 0.1 : (T.hood ? (T.hood[0] + T.hood[1]) / 2 : 1.4); const by = v.y + (T.moto ? 0.7 : T.belt || 1);
     for (let k = 0; k < 6; k++) { const ph = (t * 0.32 + k / 6 + (v.id % 7) * 0.13) % 1; const sz = 0.18 + ph * 0.9, a = 0.32 * Math.sin(Math.PI * ph) * (v.bad && v.bad.engine ? 1.4 : 1); const dr = ph * 1.4, sw = Math.sin(k * 2.1 + t * 0.7) * 0.25 * ph;
       r.particle(v.x + f[0] * hz + f[1] * sw + dr * 0.4, by + ph * 2.4, v.z + f[1] * hz - f[0] * sw + dr * 0.2, sz, 0.42, 0.42, 0.44, Math.min(0.5, a)); } }
+  // efeitos do dano: marcas de tiro, peças tortas ou caídas, fumaça (cinza → preta) e fogo
+  _dmgFx(v, T, m, hpF, items, sph) { const g = this.g, r = g.renderer, t = g.env.elapsed || 0;
+    if (v.marks && v.marks.length) { const mk = this._mesh('mark', () => { const mb = new MeshBuilder(); mb.setColor(hex(0x1a1a1a), 0.9); mb.box(M(0, 0, 0), 0.07, 0.07, 0.07, hex(0x1a1a1a)); return mb.build(); }); for (const q of v.marks) items.push({ mesh: mk, model: mat4.mul(mat4.create(), m, mat4.compose(q, 0)), sphere: sph, shadow: false }); }
+    if (!T.moto && v.fallen) { const hole = this._mesh('hole' + v.type, () => { const mb = new MeshBuilder(); mb.setColor(hex(0x0c0c0d), 0.95); mb.box(M(0, 0, 0), 1, 1, 1, hex(0x0c0c0d)); return mb.build(); });
+      if (v.fallen.hood && T.hood) { items.push({ mesh: hole, model: mat4.mul(mat4.create(), m, mat4.compose([0, T.belt - 0.02, (T.hood[0] + T.hood[1]) / 2], 0, [T.W - 0.3, 0.05, T.hood[1] - T.hood[0] - 0.1])), sphere: sph });
+        if (v.engine || v.wrecked) items.push({ mesh: this._mesh('hood' + v.type + v.color, () => carHoodMesh(v.type, v.color)), model: mat4.compose(this.toW(v, T.W / 2 + 1.1, -T.belt + 0.08, T.hood[0]), v.yaw + 0.5, 1, 0, 1.45), sphere: sph, tint: v.wrecked ? [0.2, 0.18, 0.17, 1] : null }); }
+      for (const [k, sd] of [['doorL', -1], ['doorR', 1]]) if (v.fallen[k]) { items.push({ mesh: hole, model: mat4.mul(mat4.create(), m, mat4.compose([sd * (T.W / 2 - 0.02), (T.clear + T.belt) / 2 + 0.1, (T.cab[0] + T.cab[1]) / 2 + 0.25], 0, [0.05, T.belt - T.clear - 0.1, 1.0])), sphere: sph });
+        items.push({ mesh: this._mesh('door' + v.type + v.color, () => doorMesh(v.type, v.color)), model: mat4.compose(this.toW(v, sd * (T.W / 2 + 0.9), -(T.clear + 0.1), T.cab[1] - 0.9), v.yaw + sd * 0.3, 1, 0, sd * 1.5), sphere: sph }); } }
+    if (!T.moto && v.ph && !v.wrecked) for (const [k, sd] of [['doorL', -1], ['doorR', 1]]) if (!(v.fallen && v.fallen[k]) && v.ph[k] < 55) items.push({ mesh: this._mesh('door' + v.type + v.color, () => doorMesh(v.type, v.color)), model: mat4.mul(mat4.create(), m, mat4.compose(this.doorHinge(v).map((q, i) => i === 0 ? q * sd : q), -sd * 0.12 * (1 - v.ph[k] / 55), 1, 0.04 * (1 - v.ph[k] / 55))), sphere: sph }); // porta retorcida/entreaberta
+    if (Math.abs(v.x - g.player.pos[0]) > 90 || Math.abs(v.z - g.player.pos[2]) > 90) return;
+    const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; const hz = T.moto ? 0.1 : (T.hood ? (T.hood[0] + T.hood[1]) / 2 : 1.4); const by = v.y + (T.moto ? 0.7 : T.belt || 1);
+    if (hpF < 0.6 || v.wrecked) { const black = v.wrecked || hpF < 0.3; const n = black ? 7 : 4; for (let k = 0; k < n; k++) { const ph = (t * 0.4 + k / n + (v.id % 7) * 0.13) % 1; const c = black ? 0.1 : 0.45; r.particle(v.x + f[0] * hz + Math.sin(k * 2.1 + t) * 0.3 * ph, by + ph * 3.2, v.z + f[1] * hz + Math.cos(k * 1.7 + t) * 0.3 * ph, 0.25 + ph * 1.3, c, c, c + 0.02, 0.45 * Math.sin(Math.PI * ph)); } }
+    if ((v.wrecked && v.burnT > 0) || (!v.wrecked && hpF < 0.2)) { g.fx.fire && g.fx.fire([v.x + f[0] * hz * 0.6, by - 0.2, v.z + f[1] * hz * 0.6], 1.3, 0.5); } }
   _mesh(key, fn) { if (!this.meshes[key]) this.meshes[key] = this.g.renderer.createMesh(fn()); return this.meshes[key]; }
   render(items, eye) { for (const v of this.list) { if (Math.abs(v.x - eye[0]) > 160 || Math.abs(v.z - eye[2]) > 160) continue; const T = VTYPES[v.type];
       v.lift = (v.lift || 0) + ((v.jack ? 1 : 0) - (v.lift || 0)) * Math.min(1, (this._dt || 1 / 60) * 3); const lift = v.lift * (T.moto ? 0.12 : 0.3);
-      const sink = (v.wheels < T.wheels && !T.moto ? -0.18 : 0) * (1 - v.lift) + lift; const m = mat4.compose([v.x, v.y + sink, v.z], v.yaw, 1, v.pitch, v.roll); const sph = [v.x, v.y + 1, v.z, T.L / 2 + 0.6];
+      const sink = (v.wheels < T.wheels && !T.moto ? -0.18 : 0) * (1 - v.lift) + lift - (v.wrecked ? 0.22 : 0); const m = mat4.compose([v.x, v.y + sink, v.z], v.yaw, 1, v.pitch, v.roll); const sph = [v.x, v.y + 1, v.z, T.L / 2 + 0.6];
+      const hpF = this.hp(v) / this.hpMax(v), burnt = v.wrecked ? [0.2, 0.18, 0.17, 1] : null; this._dmgFx(v, T, m, hpF, items, sph);
       if (v.lift > 0.02) { // macaco embaixo da lateral + brilho azulado em volta do carro enquanto está no serviço
         const jh = 0.14 + lift + (T.moto ? 0.12 : 0.18); const side = T.moto ? 0.25 : T.W / 2 - 0.25; const jm = mat4.mul(mat4.create(), mat4.compose([v.x, v.y - 0.02, v.z], v.yaw), mat4.compose([side, 0, 0], Math.PI / 2));
         items.push({ mesh: this._mesh('jack' + jh.toFixed(2), () => jackMesh(jh)), model: jm, sphere: sph });
-        const pulse = 0.26 + 0.08 * Math.sin((this.g.env.elapsed || 0) * 3); const gm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, -0.02, 0], [0, 0, 0, 1], [1.05, 1.04, 1.03]));
-        items.push({ mesh: T.moto ? this._mesh('moto' + v.color, () => motoBodyMesh(v.color)) : this._mesh(v.type + v.color, () => carBodyMesh(v.type, v.color)), model: gm, sphere: sph, alpha: pulse * v.lift, tint: [0.3, 0.75, 1.9, 1], emissive: 2.2, fogMul: 0.5, shadow: false, cull: false }); }
+        const pulse = 0.26 + 0.08 * Math.sin((this.g.env.elapsed || 0) * 3); const dk = Math.max(0, Math.min(1, (0.85 - hpF) / 0.6)); const gt = [0.3 + 1.9 * dk, 0.75 - 0.5 * dk, 1.9 - 1.7 * dk, 1]; /* muito dano: o brilho fica vermelho */ const gm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, -0.02, 0], [0, 0, 0, 1], [1.05, 1.04, 1.03]));
+        items.push({ mesh: T.moto ? this._mesh('moto' + v.color, () => motoBodyMesh(v.color)) : this._mesh(v.type + v.color, () => carBodyMesh(v.type, v.color)), model: gm, sphere: sph, alpha: pulse * v.lift, tint: gt, emissive: 2.2, fogMul: 0.5, shadow: false, cull: false }); }
       { const tgt = v.trunkOpen ? 1 : 0; v.trunkAng = (v.trunkAng || 0) + (tgt - (v.trunkAng || 0)) * Math.min(1, (this._dt || 1 / 60) * 4); }
       if (!T.moto && v.trunkAng > 0.01) { const a = v.trunkAng; let hz, hy, rx; if (v.type === 'sedan') { hz = T.cab[0] - 0.02; hy = T.belt + 0.02; rx = a * 1.25; } else if (v.type === 'pickup') { hz = -T.L / 2 + 0.06; hy = T.clear + 0.2; rx = -a * 1.45; } else { hz = T.cab[0] - 0.02; hy = T.roof - 0.02; rx = a * 1.45; }
         const lm = mat4.mul(mat4.create(), m, mat4.compose([0, hy, hz], 0, 1, rx)); items.push({ mesh: this._mesh('lid' + v.type + v.color, () => trunkLidMesh(v.type, v.color)), model: lm, sphere: sph }); }
       if (!this.usable(v) && !this.driving && Math.abs(v.x - eye[0]) < 70 && Math.abs(v.z - eye[2]) < 70) this._smoke(v, T);
-      if (T.moto) { items.push({ mesh: this._mesh('moto' + v.color, () => motoBodyMesh(v.color)), model: m, sphere: sph }); { const bm = mat4.mul(mat4.create(), m, mat4.compose(MOTO_PIVOT, 0, 1, -MOTO_RAKE)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], v.steer || 0)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], 0, 1, MOTO_RAKE)); items.push({ mesh: this._mesh('motobars' + v.color, () => motoBarsMesh(v.color)), model: bm, sphere: sph }); } if (v.engine) items.push({ mesh: this._mesh('motoeng', motoEngineMesh), model: m, sphere: sph }); if (v.bag) items.push({ mesh: this._mesh('motobag', motoBagMesh), model: m, sphere: sph }); }
-      else { items.push({ mesh: this._mesh(v.type + v.color, () => carBodyMesh(v.type, v.color)), model: m, sphere: sph }); items.push({ mesh: this._mesh('glass' + v.type, () => carBodyMesh(v.type, 0, 'glass')), model: m, sphere: sph, alpha: 0.42, shadow: false });
+      if (T.moto) { items.push({ mesh: this._mesh('moto' + v.color, () => motoBodyMesh(v.color)), model: m, sphere: sph, tint: burnt }); { const bm = mat4.mul(mat4.create(), m, mat4.compose(MOTO_PIVOT, 0, 1, -MOTO_RAKE)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], v.steer || 0)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], 0, 1, MOTO_RAKE)); items.push({ mesh: this._mesh('motobars' + v.color, () => motoBarsMesh(v.color)), model: bm, sphere: sph }); } if (v.engine) items.push({ mesh: this._mesh('motoeng', motoEngineMesh), model: m, sphere: sph }); if (v.bag) items.push({ mesh: this._mesh('motobag', motoBagMesh), model: m, sphere: sph }); }
+      else { items.push({ mesh: this._mesh(v.type + v.color, () => carBodyMesh(v.type, v.color)), model: m, sphere: sph, tint: burnt }); if (!v.wrecked) items.push({ mesh: this._mesh('glass' + v.type, () => carBodyMesh(v.type, 0, 'glass')), model: m, sphere: sph, alpha: 0.42 * (hpF < 0.5 ? 0.6 : 1), shadow: false });
         if (v.doorT !== undefined) { const dur = v.doorOut ? 0.9 : 1.4; v.doorT += this._dt || 1 / 60; const u = v.doorT / dur; const a = u < 0.25 ? u / 0.25 : u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3); if (u >= 1) { v.doorT = undefined; v.doorOut = false; }
           else if (a > 0.01) { const dm = mat4.mul(mat4.create(), m, mat4.compose(this.doorHinge(v), -1.05 * a)); items.push({ mesh: this._mesh('door' + v.type + v.color, () => doorMesh(v.type, v.color)), model: dm, sphere: sph }); } } if (v.engine) items.push({ mesh: this._mesh('hood' + v.type + v.color, () => carHoodMesh(v.type, v.color)), model: m, sphere: sph }); }
       const wm = this._mesh('wheel' + T.wr, () => wheelMesh(T.wr, T.moto ? 0.12 : 0.24)); const pos = T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]];
-      for (let i = 0; i < Math.min(v.wheels, pos.length); i++) { const [x, z] = pos[i]; const steerA = z > 0 ? v.steer : 0; const loc = mat4.fromTRS(mat4.create(), [x, T.wr - sink, z], quat.fromEuler(x < 0 ? -v.spin : v.spin, steerA + (x < 0 ? Math.PI : 0), 0), [1, 1, 1]);
+      for (let i = 0; i < Math.min(v.wheels, pos.length); i++) { const [x, z] = pos[i]; const steerA = z > 0 ? v.steer : 0; const flat = v.flats && v.flats.includes(i); const loc = mat4.fromTRS(mat4.create(), [x, T.wr - sink - (flat ? T.wr * 0.22 : 0), z], quat.fromEuler(x < 0 ? -v.spin : v.spin, steerA + (x < 0 ? Math.PI : 0), 0), flat ? [1.08, 0.78, 1] : [1, 1, 1]);
         items.push({ mesh: wm, model: mat4.mul(mat4.create(), m, loc), sphere: sph }); } }
     // galão na mão durante o abastecimento/enchimento já vem do sistema de ferramentas
   }

@@ -31,11 +31,13 @@ export class Voice {
     if (!this.available()) { g.ui.toast('🎤 O navegador bloqueou o microfone: ele só funciona com o jogo aberto em https (site) ou no próprio PC (localhost). No Chrome dá para liberar o IP em chrome://flags → "Insecure origins treated as secure".', 'warn'); return; }
     // permissão já negada antes: o navegador não pergunta de novo sozinho — mostra como liberar
     let st = null; try { if (navigator.permissions && navigator.permissions.query) st = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) {}
-    if (st === 'denied') { this.permPanel('denied'); return; }
-    if (st !== 'granted' && !opts.fromPanel) { this.permPanel('ask'); return; } // pede com um botão (toque do jogador = o navegador abre a janelinha de permitir)
+    const live = this._keep && this._keep.getTracks().some((t) => t.readyState === 'live'); let okBefore = false; try { okBefore = localStorage.getItem('micOk') === '1'; } catch (e) {}
+    if (!live && st === 'denied') { this.permPanel('denied'); return; }
+    // só pede com a janela na primeira vez; depois de permitido (ou com o microfone já aberto nesta sessão) liga direto
+    if (!live && st !== 'granted' && !okBefore && !opts.fromPanel) { this.permPanel('ask'); return; } // pede com um botão (toque do jogador = o navegador abre a janelinha de permitir)
     this.busy = true;
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { this.busy = false; this.permPanel(e && (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') ? 'nodev' : 'denied'); return; }
+    try { if (live) { this.stream = this._keep; for (const t of this.stream.getAudioTracks()) t.enabled = true; } else { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); this._keep = this.stream; } try { localStorage.setItem('micOk', '1'); } catch (e) {} }
+    catch (e) { this.busy = false; try { localStorage.removeItem('micOk'); } catch (e2) {} this.permPanel(e && (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') ? 'nodev' : 'denied'); return; }
     this._closePerm();
     this.busy = false; this.on = true; this.src = c.createMediaStreamSource(this.stream); this.an = c.createAnalyser(); this.an.fftSize = 1024; this.td = new Float32Array(this.an.fftSize); this.src.connect(this.an);
     const ratio = c.sampleRate / RATE; let acc = 0;
@@ -46,7 +48,7 @@ export class Voice {
     this.ui(true); g.ui.toast('🎤 Microfone ligado (CAPS LOCK desliga). Quem estiver perto ouve você — e os inimigos também!', 'info');
   }
   stop() { this.on = false; this.talking = false; this.level = 0; try { this.proc && (this.proc.onaudioprocess = null, this.proc.disconnect()); this.src && this.src.disconnect(); this.mute && this.mute.disconnect(); } catch (e) { /* já parado */ }
-    if (this.stream) for (const t of this.stream.getTracks()) t.stop(); this.stream = null; this.buf = []; document.body.classList.remove('micTalk'); this.ui(false); this.g.ui.toast('🎤 Microfone desligado', 'info'); }
+    if (this.stream) for (const t of this.stream.getTracks()) t.enabled = false; this.stream = null; /* o microfone fica aberto (mudo) para não pedir permissão de novo */ this.buf = []; document.body.classList.remove('micTalk'); this.ui(false); this.g.ui.toast('🎤 Microfone desligado', 'info'); }
   _send(part) { const net = this.g.net; if (!net || !net.active) return; const u = new Uint8Array(part.length); for (let i = 0; i < part.length; i++) u[i] = muEnc(part[i] * 1.6);
     const P = this.g.player; net.send({ to: 'all', t: 'vc', p: [+P.pos[0].toFixed(1), +P.pos[1].toFixed(1), +P.pos[2].toFixed(1)], a: b64(u) }); }
   // a cada quadro: nível da voz, ícone piscando e barulho para NPCs/robôs

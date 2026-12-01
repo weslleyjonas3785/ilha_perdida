@@ -20,8 +20,9 @@ export function meshIcon(m, o = {}) {
   const toView = (x, y, z) => { const p = ax[1] ? [y, -x, z] : ax[0] ? [x, y, z] : [z, y, -x]; let [a, b, c] = p; [a, b] = [a * Math.cos(tilt) - b * Math.sin(tilt), a * Math.sin(tilt) + b * Math.cos(tilt)];
     [a, c] = [a * Math.cos(yaw) - c * Math.sin(yaw), a * Math.sin(yaw) + c * Math.cos(yaw)]; [b, c] = [b * Math.cos(pitch) - c * Math.sin(pitch), b * Math.sin(pitch) + c * Math.cos(pitch)]; return [a, b, c]; };
   const V = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < nv; i++) { const v = toView(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); V.push(v); x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
-  if (o.frame) { [x0, x1, y0, y1] = o.frame; } // enquadramento fixo (mesma escala entre variantes)
-  const sc = Math.min((W * fit) / (x1 - x0), (H * fit) / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; const scr = (v) => [W / 2 + (v[0] - cx) * sc, H / 2 - (v[1] - cy) * sc];
+  const own = [x0, x1, y0, y1]; if (o.frame) { [x0, x1, y0, y1] = o.frame; } // enquadramento fixo (mesma escala entre variantes)
+  // escala do enquadramento comum, mas sempre centrada na própria arma (e sem passar da borda)
+  const sc = Math.min((W * fit) / (x1 - x0), (H * fit) / (y1 - y0), (W * fit) / Math.max(1e-6, own[1] - own[0]), (H * fit) / Math.max(1e-6, own[3] - own[2])), cx = (own[0] + own[1]) / 2, cy = (own[2] + own[3]) / 2; const scr = (v) => [W / 2 + (v[0] - cx) * sc, H / 2 - (v[1] - cy) * sc];
   const tris = []; const L = (() => { const l = [0.35, 0.8, 0.55]; const n = Math.hypot(...l); return l.map((q) => q / n); })();
   for (let t = 0; t < idx.length; t += 3) { const a = V[idx[t]], b = V[idx[t + 1]], c = V[idx[t + 2]];
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const nl = Math.hypot(...n) || 1; n = n.map((q) => q / nl);

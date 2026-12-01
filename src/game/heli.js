@@ -102,6 +102,9 @@ export class Helis {
     const g = this.g, P = g.player; if (P.dead || P.hidden || (g.admin && g.admin.on.invis)) return false; const eye = [P.pos[0], P.pos[1] + (P.crouch ? 1.0 : 1.5), P.pos[2]];
     const d = Math.hypot(h.pos[0] - eye[0], h.pos[1] - eye[1], h.pos[2] - eye[2]); if (d > maxD) return false; if (P.inCave) return false;
     const from = [h.pos[0], h.pos[1] + 0.5, h.pos[2]]; const L = d; if (g.physics.rayFree(eye, from, 0.05) * L < L - 2) return false;
+    // debaixo da copa cheia de uma árvore e escondido (abaixado ou parado): do alto o helicóptero não enxerga
+    { const still = P.crouch || Math.hypot(P.vel[0], P.vel[2]) < 0.6; const elev = (h.pos[1] - eye[1]) / Math.max(1, Math.hypot(h.pos[0] - eye[0], h.pos[2] - eye[2]));
+      if (still && elev > 0.35) for (const c of g.physics.query(P.pos[0], P.pos[2], 5)) { const t = c.tree; if (!t || t.felled || t.type === 'cactus' || t.type === 'dead') continue; if (Math.hypot(t.x - P.pos[0], t.z - P.pos[2]) < (t.type === 'pine' ? 2.2 : 3.4) * t.s) return false; } }
     if (g.smokeBlocks && g.smokeBlocks(from, eye)) return false;
     return true;
   }
@@ -128,12 +131,16 @@ export class Helis {
       if (h.state === 'pass') { const night = g.env && g.env.isNight; const range = (night ? 75 : 170) * (P.crouch ? 0.8 : 1) * (g.equip && g.equip.hand === 'torch' && night ? 2 : 1);
         if (this.canSee(h, range)) { h.seen += dt * (dP < 60 ? 1.6 : 1); if (h.seen > 1.4) this.engage(h); } else h.seen = Math.max(0, h.seen - dt * 0.5); }
       for (const c of this.gunners(h)) c.target = null;
+      if (h.state === 'pass' && !h.didHover && dP < 260 && Math.random() < dt * 0.12) { h.didHover = true; h.hoverT = 5 + Math.random() * 5; } if (h.hoverT > 0) { h.hoverT -= dt; speed = 0; want = h.yaw; } // às vezes para no ar olhando em volta
       if (Math.hypot(h.pos[0] - h.exit[0], h.pos[2] - h.exit[1]) < 60 || (h.passed && dP > SPAWN_R + 100)) return this.remove(h);
     } else if (h.state === 'circle') {
       h.circT += dt; const vis = this.canSee(h, 160); if (vis) { h.last = pp.slice(); h.lost = 0; } else h.lost += dt;
       const c = h.last; const dx = c[0] - h.pos[0], dz = c[1] - h.pos[2], dc = Math.hypot(dx, dz) || 1; const ux = dx / dc, uz = dz / dc;
       // tangente com o lado esquerdo (porta aberta) virado para o centro; corrige o raio
       const tx = -uz, tz = ux, k = clamp((dc - CIRCLE_R) / 15, -1, 1); want = Math.atan2(tx + ux * k * 1.2, tz + uz * k * 1.2); alt = CIRCLE_ALT; speed = dc > CIRCLE_R + 30 ? 32 : 17;
+      // não fica só rodando: de tempos em tempos para no ar (paira) uns segundos e depois segue
+      h.nextHover = (h.nextHover ?? 8 + Math.random() * 8) - dt; if (h.nextHover <= 0 && !(h.hoverT > 0)) { h.hoverT = 4 + Math.random() * 5; h.nextHover = 14 + Math.random() * 12; }
+      if (h.hoverT > 0) { h.hoverT -= dt; speed = 0; want = Math.atan2(-uz, ux) + Math.PI / 2 - Math.PI / 2; want = Math.atan2(tx, tz); }
       h.door = Math.min(1, h.door + dt * 0.6); const G = this.gunners(h);
       for (const q of G) q.target = vis && h.door > 0.9 ? 'player' : null;
       if (vis && h.door > 0.9) this._shoot(h, dt, G);

@@ -91,6 +91,8 @@ export class WorldMap {
     c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 1; for (let k = -5; k <= 5; k++) { const [a, b] = this.toScreen(k * 1000, -HALF), [d, e] = this.toScreen(-HALF, k * 1000); c.beginPath(); c.moveTo(a, b); c.lineTo(a, b + SIZE * v.s); c.moveTo(d, e); c.lineTo(d + SIZE * v.s, e); c.stroke(); }
     c.font = '600 12px Barlow, sans-serif'; c.textAlign = 'center';
     for (const cv of w.caves) { const [a, b] = this.toScreen(cv.x, cv.z); c.fillStyle = '#b07cff'; c.beginPath(); c.arc(a, b, 3.5, 0, 6.29); c.fill(); }
+    { const V = this.g && this.g.storms && this.g.storms.volc; if (V) { const [a, b] = this.toScreen(V.x, V.z); c.font = '16px sans-serif'; c.textAlign = 'center'; c.fillText('🌋', a, b + 6); } }
+    for (const q of w.bunkers || []) { const [a, b] = this.toScreen(q.x, q.z); c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('🛖', a, b + 5); }
     for (const s of w.sites) { const [a, b] = this.toScreen(s.x, s.z); const col = { city: '#ff5a4a', village: '#ffb347', industry: '#c8c8c8', military: '#9bc06a' }[s.kind]; let r0 = 0; const r = Math.max(s.kind === 'city' ? 6 : 4, s.r * v.s);
       if (s.kind === 'city') { // ícone de cidade: casinhas e prédio
         const z = Math.max(7, Math.min(22, s.r * v.s * 0.55)) * (s.toxic ? 1.25 : 1); const big = s.r >= 100 || s.toxic; c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.8)';

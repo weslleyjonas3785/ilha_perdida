@@ -641,3 +641,46 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #micPerm h3{margin:0 0 8px;font-size:19px;color:#ffe9b0} #micPerm ol{padding-left:20px;margin:6px 0} #micPerm li{margin:4px 0} #micPerm .mut{color:#aab;font-size:13px}
 #micPerm .mpBtns{display:flex;gap:10px;justify-content:flex-end;margin-top:12px} #micPerm button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:#2c323a;color:#eee;cursor:pointer}
 #micPerm .mpOk{background:#d9a93a;color:#1a1a1a;border-color:#d9a93a;font-weight:700}
+/* fôlego ao prender a respiração mirando */
+#breathBar{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:90px;height:5px;border-radius:3px;background:rgba(0,0,0,.45);display:none;z-index:30;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+#breathBar i{display:block;height:100%;width:100%;background:#9fd8ff;transition:width .1s} #breathBar.lock i{background:#ff6a5a}
+/* fôlego no mergulho */
+#airBar{position:fixed;left:50%;top:18%;transform:translateX(-50%);display:none;align-items:center;gap:6px;z-index:30}
+#airBar span{font-size:18px} #airBar b{display:block;width:140px;height:8px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(255,255,255,.3)}
+#airBar i{display:block;height:100%;background:#7fd3ff} #airBar.low i{background:#ff5a4a}
+
+/* ícones sempre centralizados na célula (inclusive girados) */
+.gitem .gimg { position: relative; } .gitem .gimg img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90%; max-height: 90%; object-fit: contain; }
+.gitem .gimg.rot img { transform: translate(-50%, -50%) rotate(90deg); max-width: calc(var(--h) * 0.9); max-height: calc(var(--w) * 0.9); }
+/* escolha de munição do lança-granadas (segurar R) */
+#ammoPick{position:fixed;left:50%;top:58%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:8px;z-index:60;pointer-events:auto}
+#ammoPick .apT{color:#ffe9b0;font-size:13px;text-shadow:0 0 4px #000} #ammoPick .apL{display:flex;gap:10px}
+#ammoPick .apO{position:relative;width:104px;padding:8px 6px;border-radius:12px;background:rgba(12,16,22,.82);border:2px solid rgba(255,255,255,.2);display:flex;flex-direction:column;align-items:center;gap:3px;color:#ddd;font-size:11px;text-align:center}
+#ammoPick .apO img{width:54px;height:54px;object-fit:contain} #ammoPick .apO b{position:absolute;left:7px;top:4px;color:#ffd66e} #ammoPick .apO i{font-style:normal;font-weight:700;color:#fff}
+#ammoPick .apO.on{border-color:#ffd66e;background:rgba(60,50,20,.9)} #ammoPick .apO.none{opacity:.45}
+/* arpão: espera entre disparos / bloqueado (X vermelho na mira) */
+#harpCd{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);display:none;align-items:center;gap:6px;z-index:31;color:#ffd0c8;font-size:13px;font-weight:700;text-shadow:0 0 4px #000;pointer-events:none}
+#harpCd b{color:#ff3b30;font-size:18px}
+#crosshair.noGrab::after{content:'✖';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ff2a20;font-size:26px;font-weight:900;text-shadow:0 0 4px #000}
+/* tarefas do laboratório (estilo Among Us) */
+#labTask{position:fixed;inset:0;z-index:9400;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
+#labTask .ltBox{background:#1a2026;border:2px solid #40c8ff;border-radius:14px;padding:16px 18px;color:#e8f4ff;min-width:320px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#labTask h3{margin:0 0 12px;font-size:17px} #labTask .ltW{display:flex;justify-content:space-between;gap:120px;margin:10px 20px}
+#labTask .ltC{display:flex;flex-direction:column;gap:14px} #labTask .ltC b{display:block;width:56px;height:20px;border-radius:5px;cursor:pointer;border:3px solid #111}
+#labTask .ltC b.sel{border-color:#fff} #labTask .ltC b.ok{opacity:.45;border-color:#3f3}
+#labTask .ltCode{font-size:15px;margin-bottom:6px} #labTask .ltCode b{font-size:22px;color:#ffd66e;letter-spacing:3px}
+#labTask .ltDisp{font:700 30px monospace;letter-spacing:10px;background:#0b0f12;border-radius:8px;padding:6px;margin:6px auto;width:180px} #labTask .ltDisp.bad{color:#f44}
+#labTask .ltPad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:8px 0}
+#labTask button{font:inherit;padding:10px;border-radius:10px;border:1px solid #3a4a58;background:#24303a;color:#fff;cursor:pointer}
+#labTask .ltX{margin-top:10px;background:#3a2626} #labTask .ltGo{background:#2a6a3a;margin-right:8px}
+#labTask .ltBar{position:relative;height:26px;background:#0b0f12;border-radius:13px;margin:16px 6px;overflow:hidden}
+#labTask .ltZ{position:absolute;top:0;bottom:0;width:14%;background:#2ec95a} #labTask .ltN{position:absolute;top:-2px;bottom:-2px;width:4px;background:#fff;margin-left:-2px}
+#labTask .ltHits{margin-bottom:8px}
+/* aviso "X entrou / saiu da partida" */
+#mpEvent { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; padding: 10px 22px; border-radius: 10px; background: rgba(10, 14, 20, 0.78); color: #fff; font-weight: 700; font-size: 20px; letter-spacing: .3px; border: 1px solid rgba(255,255,255,.18); text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+#mpEvent.show { animation: mpEv 4.2s ease forwards; }
+@keyframes mpEv { 0% { opacity: 0; transform: translate(-50%, -10px); } 8% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.box.mp label { display: block; margin: 8px 0; }
+.wlock { display: flex; gap: 8px; margin: 10px 0; }
+.wlock button { flex: 1; opacity: .55; }
+.wlock button.on { opacity: 1; outline: 2px solid #7fd17f; }
