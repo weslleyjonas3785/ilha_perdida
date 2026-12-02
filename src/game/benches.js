@@ -273,6 +273,6 @@ export const BENCH_RECIPES = {
     ['pack_small', 1, 'fabric:4 cord:2 thread:3', 1], ['pack_medium', 1, 'fabric:6 leather:2 cord:2 thread:4', 2], ['pack_large', 1, 'fabric:8 leather:4 cord:4 thread:6', 3], ['milbag', 1, 'fabric:6 leather:2 thread:4', 3],
     ['belt_c', 1, 'leather:2', 0], ['tbelt', 1, 'leather:2 fabric:1 thread:2', 2], ['clothvest', 1, '', 1], ['sleepbag', 1, 'fabric:4 leaf:6 thread:3', 1], ['hat', 1, '', 0],
     ['fibergloves', 1, '', 0], ['fibershoes', 1, '', 0], ['leathergloves', 1, '', 2], ['leatherboots', 1, '', 2], ['barkarmor', 1, '', 2], ['pack_impro', 1, '', 0], ['cord', 1, 'fiber:4', 0], ['milgloves', 1, 'leather:2 fabric:1 thread:2', 2], ['milboots', 1, 'leather:3 fabric:1 thread:2', 2],
-    ['ratsuit', 1, 'fabric:6 leather:3 crystal:2 thread:6 rbat:1', 3], ['pack_climb', 1, 'fabric:6 leather:4 cord:4 thread:4', 3], ['tenis', 1, 'fabric:2 leather:1 thread:2', 1],
+    ['pack_climb', 1, 'fabric:6 leather:4 cord:4 thread:4', 3], ['tenis', 1, 'fabric:2 leather:1 thread:2', 1],
   ],
 };
