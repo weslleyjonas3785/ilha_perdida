@@ -29,7 +29,12 @@ export function genBunker(world, r, ex, ez, yE, rot) {
   const ctr = (q) => [Math.round((q.i0 + q.i1) / 2), Math.round((q.j0 + q.j1) / 2)]; const by = (k) => rooms.find((q) => q.kind === k);
   const corridor = (a, b) => { const [ai, aj] = ctr(a), [bi, bj] = ctr(b); const hFirst = r() < 0.5; let i = ai, j = aj; const step = () => { if (!cells.has(key(i, j))) put(i, j, 'cor'); };
     if (hFirst) { while (i !== bi) { i += Math.sign(bi - i); step(); } while (j !== bj) { j += Math.sign(bj - j); step(); } } else { while (j !== bj) { j += Math.sign(bj - j); step(); } while (i !== bi) { i += Math.sign(bi - i); step(); } } };
-  corridor(E, by('dorm')); corridor(E, by('lab')); corridor(by('dorm'), by('mil')); corridor(by('mil'), by('exit')); if (r() < 0.5) corridor(by('dorm'), by('exit'));
+  // corredores em LABIRINTO: grade de nós a cada 2 células, árvore sorteada (com becos sem saída) ligando todas as salas;
+  // cada sala tem uma só porta para o labirinto. Se não couber enterrado, volta para os corredores em L.
+  const buried = (i, j) => { for (const [u, v] of [[0, 0], [-1.4, -1.4], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4]]) { const [x, z] = W(i * BC + u, j * BC + v); if (world.baseHeight(x, z) < y0 + BH + 1.4 && !(j <= 5 && Math.abs(i) <= 2)) return false; } return true; };
+  const mz = mazeCells(r, rooms, (i, j) => cells.has(key(i, j)), buried); /* o labirinto se adapta à montanha: só passa onde fica enterrado */
+  if (mz) { for (const [i, j] of mz) put(i, j, 'cor'); }
+  else { corridor(E, by('dorm')); corridor(E, by('lab')); corridor(by('dorm'), by('mil')); corridor(by('mil'), by('exit')); }
   // tudo enterrado: o terreno precisa ficar pelo menos 5 m acima do piso (menos no poço da entrada)
   const ij = (k) => { const j = ((k % 1000) + 1000) % 1000; const jj = j > 500 ? j - 1000 : j; return [Math.round((k - jj) / 1000), jj]; };
   for (const [k, kind] of cells) { if (kind === 'shaft') continue; const [i, j] = ij(k); for (const [u, v] of [[0, 0], [-1.4, -1.4], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4]]) { const [x, z] = W(i * BC + u, j * BC + v); if (world.baseHeight(x, z) < y0 + BH + 1.4 && !(j <= 5 && Math.abs(i) <= 2)) return null; } }
@@ -43,6 +48,32 @@ export function genBunker(world, r, ex, ez, yE, rot) {
   if (!best) return null; put(best.i, best.j, 'shaft2');
   return { x: ex, z: ez, rot, y0, yE, yX: best.h, cells, rooms, exit: best, cos: c, sin: s };
 }
+// labirinto: devolve as células de corredor [[i,j],…] ou null
+function mazeCells(r, rooms, isCell0, okCell) { const isCell = (i, j) => isCell0(i, j) || !okCell(i, j); /* célula fora da montanha conta como ocupada */
+  let I0 = 1e9, I1 = -1e9, J0 = 1e9, J1 = -1e9; for (const q of rooms) { I0 = Math.min(I0, q.i0); I1 = Math.max(I1, q.i1); J0 = Math.min(J0, q.j0); J1 = Math.max(J1, q.j1); } I0 -= 3; I1 += 3; J0 -= 1; J1 += 3;
+  const ring = (i, j) => (i >= -1 && i <= 1 && j <= 2) || rooms.some((q) => i >= q.i0 - 1 && i <= q.i1 + 1 && j >= q.j0 - 1 && j <= q.j1 + 1); /* sala + 1 de parede (e o poço) */
+  const NK = (a, b) => a * 1000 + b; const nodes = new Map(); /* nó (a,b) → célula (I0+2a, J0+2b) */
+  for (let a = 0; I0 + 2 * a <= I1; a++) for (let b = 0; J0 + 2 * b <= J1; b++) { const i = I0 + 2 * a, j = J0 + 2 * b; if (!ring(i, j) && !isCell(i, j)) nodes.set(NK(a, b), [a, b, i, j]); }
+  const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // porta de cada sala: nó a 2–3 células da parede, alinhado com o meio da sala, caminho reto só pela faixa de parede
+  const doors = []; for (const q of rooms) { const cand = [];
+    for (const n of nodes.values()) { const [, , i, j] = n; let path = null;
+      if (i >= q.i0 && i <= q.i1) { if (j < q.j0 && q.j0 - j <= 3) path = []; else if (j > q.j1 && j - q.j1 <= 3) path = []; if (path) { const sg = j < q.j0 ? 1 : -1; for (let jj = j + sg; jj !== (sg > 0 ? q.j0 : q.j1); jj += sg) path.push([i, jj]); } }
+      else if (j >= q.j0 && j <= q.j1) { if (i < q.i0 && q.i0 - i <= 3) path = []; else if (i > q.i1 && i - q.i1 <= 3) path = []; if (path) { const sg = i < q.i0 ? 1 : -1; for (let ii = i + sg; ii !== (sg > 0 ? q.i0 : q.i1); ii += sg) path.push([ii, j]); } }
+      if (path && path.every(([a, b]) => !isCell(a, b) && !rooms.some((o) => o !== q && a >= o.i0 - 1 && a <= o.i1 + 1 && b >= o.j0 - 1 && b <= o.j1 + 1))) cand.push({ n, path }); }
+    if (!cand.length) return null; doors.push(cand[Math.floor(r() * cand.length)]); }
+  // árvore do labirinto (busca em profundidade com sorteio) a partir da porta da entrada
+  const seen = new Set(), edges = new Map(), st = [doors[0].n]; seen.add(NK(doors[0].n[0], doors[0].n[1]));
+  const link = (x, y) => { const kx = NK(x[0], x[1]), ky = NK(y[0], y[1]); (edges.get(kx) || edges.set(kx, []).get(kx)).push(ky); (edges.get(ky) || edges.set(ky, []).get(ky)).push(kx); };
+  while (st.length) { const cur = st[st.length - 1]; const nb = []; for (const [da, db] of D4) { const k = NK(cur[0] + da, cur[1] + db), n = nodes.get(k); if (!n || seen.has(k)) continue; const mi = cur[2] + da, mj = cur[3] + db; if (ring(mi, mj) || isCell(mi, mj)) continue; nb.push(n); }
+    if (!nb.length) { st.pop(); continue; } const nx = nb[Math.floor(r() * nb.length)]; seen.add(NK(nx[0], nx[1])); link(cur, nx); st.push(nx); }
+  const doorK = new Set(doors.map((d) => NK(d.n[0], d.n[1]))); for (const k of doorK) if (!seen.has(k)) return null;
+  // apara os becos curtos (mantém os compridos: ainda é labirinto, mas não enche a montanha toda)
+  for (let pass = 0; pass < 6; pass++) { const leaves = [...edges.keys()].filter((k) => !doorK.has(k) && edges.get(k).length === 1); for (const k of leaves) { const o = edges.get(k)[0]; edges.set(o, edges.get(o).filter((x) => x !== k)); edges.delete(k); } }
+  const out = new Map(); const add = (i, j) => out.set(i * 1000 + j, [i, j]);
+  for (const [k, list] of edges) { const n = nodes.get(k); add(n[2], n[3]); for (const k2 of list) { const m = nodes.get(k2); add((n[2] + m[2]) / 2, (n[3] + m[3]) / 2); } }
+  for (const d of doors) { add(d.n[2], d.n[3]); for (const [i, j] of d.path) add(i, j); }
+  return [...out.values()]; }
 // mundo → célula local
 export function cellOf(b, x, z) { const dx = x - b.x, dz = z - b.z; const lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos; return [Math.round(lx / BC), Math.round(lz / BC)]; }
 export function toWorld(b, lx, lz) { return [b.x + lx * b.cos + lz * b.sin, b.z - lx * b.sin + lz * b.cos]; }
@@ -109,7 +140,8 @@ export function bunkerBuild(b, world) {
     else { for (const su of [-1, 1]) { const [lx, lz] = L2(su * 2.2, -Dp / 2 - 2.6); mb.setColor(conc, 0.93); mb.box(M(lx, yS + 0.6, lz, ang, 1, 0, 0), 0.8, 1.6, 5, conc); const [x, z] = toWorld(b, lx, lz); cols.push({ type: 'box', x, z, hx: 0.4, hz: 2.5, rot: b.rot + ang, y0: yS - 1, y1: yS + 1.4, noClimb: true }); } // muretas da saída
       const grass = hex(0x6a7a3a); mb.setColor(grass, 0.95); mb.rock(M(sx, yS + H + 0.2, sz), 5.2, 1.3, 0.15, grass, r); } // morrinho de terra por cima
     // porta de aço (articulada) no vão
-    { const [hl, hz] = L2(-1.4, -Dp / 2 + 0.3); const [wx, wz] = toWorld(b, hl, hz); const ent = style === 'entry' && BK_COLORS[b.idx] !== undefined; doors.push({ x: wx, z: wz, y: yS, w: 1.4 * 2, h: 2.2, yawC: b.rot + ang, yawO: b.rot + ang - Math.PI / 2 * 0.95, color: hex(ent ? BK_COLORS[b.idx] : 0x6a6e74), bunker: true, bkIdx: ent ? b.idx : undefined }); }
+    { const [hl, hz] = L2(-1.4, -Dp / 2 + 0.3); const [wx, wz] = toWorld(b, hl, hz); const ent = style === 'entry' && BK_COLORS[b.idx] !== undefined; const yc = b.rot + ang; /* abre PRA FORA: escolhe o lado em que a folha gira para o lado da rampa */ const [ox, oz] = toWorld(b, ...L2(-1.4, -Dp / 2 - 4)); const ux = ox - wx, uz = oz - wz; let yo = yc - Math.PI / 2 * 0.95; const yo2 = yc + Math.PI / 2 * 0.95; if (Math.cos(yo2) * ux - Math.sin(yo2) * uz > Math.cos(yo) * ux - Math.sin(yo) * uz) yo = yo2;
+      doors.push({ x: wx, z: wz, y: yS, w: 1.4 * 2, h: 2.2, yawC: yc, yawO: yo, color: hex(ent ? BK_COLORS[b.idx] : 0x6a6e74), bunker: true, bkIdx: ent ? b.idx : undefined }); }
     // leitor de cartão na parede, do lado direito da porta de entrada (faixa na cor do cartão)
     if (style === 'entry') { const kc = hex(BK_COLORS[b.idx] ?? 0x888888); const [lx, lz] = L2(2.15, -Dp / 2 - 0.06); mb.setColor(hex(0x2a2c30), 0.6); mb.box(M(lx, yS + 1.35, lz, ang), 0.34, 0.5, 0.1, hex(0x2a2c30)); const [l2, z2] = L2(2.15, -Dp / 2 - 0.12);
       mb.setColor(kc, 0.3); mb.box(M(l2, yS + 1.5, z2, ang), 0.26, 0.06, 0.03, kc); mb.setColor(hex(0x101418), 0.3); mb.box(M(l2, yS + 1.3, z2, ang), 0.08, 0.2, 0.03, hex(0x101418)); mb.setColor(hex(0x40ff70), 0.0); mb.box(M(l2 , yS + 1.62, z2, ang), 0.05, 0.03, 0.03, hex(0x40ff70));

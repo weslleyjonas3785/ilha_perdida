@@ -445,10 +445,10 @@ export class GridInventory {
   get slots() { return this.items; }
   get size() { return this.conts.reduce((a, c) => a + c.w * c.h, 0); }
   used() { return this.items.reduce((a, e) => { const [w, h] = this.dims(e); return a + w * h; }, 0); }
-  dims(e) { const [w, h] = itemSize(e.id); return e.rot ? [h, w] : [w, h]; }
+  dims(e) { const c = this.conts[e.c]; if (c && c.belt) return [1, 1]; /* barra rápida: 1 espaço por item */ const [w, h] = itemSize(e.id); return e.rot ? [h, w] : [w, h]; }
   _occ(skip) { const g = this.conts.map((c) => new Uint8Array(c.w * c.h)); for (const e of this.items) { if (e === skip) continue; const [w, h] = this.dims(e), c = this.conts[e.c], o = g[e.c]; if (!c) continue; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[(e.y + y) * c.w + e.x + x] = 1; } return g; }
   fits(ci, x, y, w, h, occ) { const c = this.conts[ci]; if (!c || x < 0 || y < 0 || x + w > c.w || y + h > c.h) return false; const o = occ[ci]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (o[(y + j) * c.w + x + i]) return false; return true; }
-  _spot(id, occ) { const [w, h] = itemSize(id); for (let ci = this.conts.length - 1; ci >= 0; ci--) for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) return { c: ci, x, y, rot }; } return null; }
+  _spot(id, occ) { const [w, h] = itemSize(id); for (let ci = this.conts.length - 1; ci >= 0; ci--) for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; if (c.belt) continue; /* a barra rápida só recebe item arrastado */ for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) return { c: ci, x, y, rot }; } return null; }
   _mark(occ, e) { const [w, h] = this.dims(e), c = this.conts[e.c], o = occ[e.c]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[(e.y + y) * c.w + e.x + x] = 1; }
   count(id) { let n = 0; for (const e of this.items) if (e.id === id) n += e.qty; return n; }
   has(cost) { if (FREE.on && this.main !== false) return true; for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
@@ -466,7 +466,7 @@ export class GridInventory {
   moveTo(i, ci, x, y, rot) {
     const e = this.items[i]; if (!e) return false; const tgt = this.items.find((o) => o !== e && o.c === ci && x >= o.x && y >= o.y && x < o.x + this.dims(o)[0] && y < o.y + this.dims(o)[1]);
     if (tgt && tgt.id === e.id && !!tgt.rad === !!e.rad) { const st = ITEMS[e.id].stack, k = Math.min(st - tgt.qty, e.qty); if (k <= 0) return false; tgt.qty += k; e.qty -= k; if (e.qty <= 0) this.items.splice(i, 1); this._changed(); return true; }
-    const r = rot ?? e.rot ?? 0; const [w, h] = itemSize(e.id); const [ww, hh] = r ? [h, w] : [w, h]; if (!this.fits(ci, x, y, ww, hh, this._occ(e))) return false; e.c = ci; e.x = x; e.y = y; e.rot = r ? 1 : 0; this._changed(); return true;
+    const r = rot ?? e.rot ?? 0; const [w, h] = this.conts[ci] && this.conts[ci].belt ? [1, 1] : itemSize(e.id); const [ww, hh] = r ? [h, w] : [w, h]; if (!this.fits(ci, x, y, ww, hh, this._occ(e))) return false; e.c = ci; e.x = x; e.y = y; e.rot = r ? 1 : 0; this._changed(); return true;
   }
   split(i) { const e = this.items[i]; if (!e || e.qty < 2) return false; const occ = this._occ(); const sp = this._spot(e.id, occ); if (!sp) return false; const h = Math.floor(e.qty / 2); e.qty -= h; const n = { id: e.id, qty: h, ...sp }; if (e.rad) n.rad = true; this.items.push(n); this._changed(); return true; }
   // troca os contêineres (ex.: nova mochila); devolve o que não couber
@@ -487,9 +487,9 @@ export class GridInventory {
   clearContainer(key) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0) return []; const out = this.items.filter((e) => e.c === ci).map((e) => ({ id: e.id, qty: e.qty, rad: !!e.rad })); this.items = this.items.filter((e) => e.c !== ci); this._changed(); return out; }
   kg() { let t = 0; for (const e of this.items) t += itemKg(e.id) * e.qty; return t; }
   // organiza: junta pilhas e reempacota tudo do maior para o menor
-  organize() { const m = []; for (const e of this.items) { const st = ITEMS[e.id].stack; let left = e.qty; for (const o of m) { if (left <= 0) break; if (o.id === e.id && !!o.rad === !!e.rad && o.qty < st) { const k = Math.min(st - o.qty, left); o.qty += k; left -= k; } } if (left > 0) m.push({ ...e, qty: left }); }
+  organize() { const bi = this.conts.findIndex((c) => c.belt), belt = this.items.filter((e) => e.c === bi); this.items = this.items.filter((e) => e.c !== bi); const m = []; for (const e of this.items) { const st = ITEMS[e.id].stack; let left = e.qty; for (const o of m) { if (left <= 0) break; if (o.id === e.id && !!o.rad === !!e.rad && o.qty < st) { const k = Math.min(st - o.qty, left); o.qty += k; left -= k; } } if (left > 0) m.push({ ...e, qty: left }); }
     m.sort((a, b) => { const [aw, ah] = itemSize(a.id), [bw, bh] = itemSize(b.id); return bw * bh - aw * ah || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
-    this.items = []; const occ = this._occ(); const out = []; for (const e of m) { const sp = this._spot(e.id, occ); if (sp) { Object.assign(e, sp); this.items.push(e); this._mark(occ, e); } else out.push(e); } this._changed(); return out; }
+    this.items = belt.slice(); const occ = this._occ(); const out = []; for (const e of m) { const sp = this._spot(e.id, occ); if (sp) { Object.assign(e, sp); this.items.push(e); this._mark(occ, e); } else out.push(e); } this._changed(); return out; }
   decontaminate() { let n = 0; for (const e of this.items) if (e.rad) { delete e.rad; n++; } const merged = []; for (const e of this.items) { const m = merged.find((o) => o.id === e.id && !o.rad && o.qty < ITEMS[e.id].stack && itemSize(e.id)[0] * itemSize(e.id)[1] === 1); if (m && m !== e) { const k = Math.min(ITEMS[e.id].stack - m.qty, e.qty); m.qty += k; e.qty -= k; if (e.qty > 0) merged.push(e); } else merged.push(e); } this.items = merged; if (n) this._changed(); return n; }
   contaminated() { return this.items.filter((e) => e.rad).length; }
   _changed() { this.onChange && this.onChange(); }

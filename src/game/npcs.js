@@ -72,7 +72,7 @@ export class NPCManager {
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
       const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = Math.max(0, Math.round(G.n * ((g.wcfg && g.wcfg.npcs) || 1)) - (H.npcDead || 0)); if (alive >= want) continue;
       let route = null, lead = null; if (G.patrol) { route = this.cityRoute(H); lead = CM.list.find((c) => c.group === G.key && !c.dead && c.patrolLead) || null; }
-      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
+      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); if (G.key.startsWith('bk')) this.vestirNVG(c); } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
         if (route) { c.patrol = route; c.pi = 0; if (!lead) { lead = c; c.patrolLead = true; } else { c.leader = lead; c.slot = [[-1.6, -2], [1.6, -2], [0, -4]][(k - 1) % 3]; } c.homeR = 0; } } }
   }
   // rota de patrulha numa cidade: volta pela 2ª rua de dentro da grade (quadrado), no sentido horário
@@ -89,6 +89,8 @@ export class NPCManager {
   }
   // NPC vestindo a roupa R.A.T: é o único jeito de um humano entrar na zona tóxica
   vestirRAT(c) { if (!c || c.suit) return; c.suit = true; const m = this.g.creatures.assets.meshes.npcRat; if (m) c.mesh = m; if (c.loadout && !(c.loadout.clothes || []).some((q) => q[0] === 'ratsuit')) c.loadout.clothes.push(['ratsuit', 1]); }
+  /* NPC do bunker: óculos de visão noturna (enxerga no breu; o óculos cai no loot) */
+  vestirNVG(c) { if (!c || c.nvg) return; c.nvg = true; const mv = this.g.creatures.assets.meshes.milsoldierNVG; if (mv) c.mesh = mv[(c.variant || 0) % mv.length]; if (c.loadout) { c.loadout.clothes = (c.loadout.clothes || []).filter((q) => q[0] !== 'milhelmet'); c.loadout.clothes.push(['nvg', 1]); } }
   _loadout(c, kind) { // o que fica no chão quando o corpo é picotado (ou revistado)
     const out = { weapon: [], pack: null, clothes: [], misc: [] }; const it = ITEM_OF[c.weapon]; if (it) out.weapon.push([it, 1]); const w = W[c.weapon]; if (w.ammo) out.weapon.push([w.ammo, 6 + Math.floor(Math.random() * 14)]);
     if (kind === 'milsoldier' || kind === 'porter') { out.clothes.push(['milshirt', 1], ['milpants', 1]); if (Math.random() < 0.5) out.clothes.push(['milboots', 1]); if (Math.random() < 0.4) out.clothes.push(['milhelmet', 1]); if (Math.random() < 0.3) out.clothes.push(['vest', 1]); }
@@ -117,7 +119,7 @@ export class NPCManager {
     // cego pela granada de luz: braço no rosto, parado
     if ((c.blindT || 0) > 0) { c.blindT -= dt; if (!c.anim.action || c.anim.action.clip !== C.block) c.anim.playAction(C.block, { mask: C.masks.upper, fadeIn: 0.08, fadeOut: 0.2 }); this._move(c, dt, 0, null, dist); return; }
     // alvos: jogador e robôs à vista
-    const detect = def.detect * (P.crouch ? 0.55 : 1) * (g.env.isNight ? 0.6 : 1);
+    const detect = def.detect * (P.crouch ? 0.55 : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
     if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target;
       const pv = !P.dead && !P.sleeping && !P.invis && !(P.seat && P.seat.hidden && dist > 6) && this._visible(c, P.pos, engaged ? detect * 1.3 : detect, engaged ? null : c.yaw);
       let best = pv ? { t: 'player', d: dist } : null;

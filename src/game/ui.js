@@ -183,7 +183,7 @@ export class UI {
     const deg = ((-g.cam.yaw * 180 / Math.PI) % 360 + 360 + 180) % 360; // 0 = norte (−Z)
     this.strip.style.transform = `translateX(${(this.strip.parentElement.clientWidth / 2) - (deg + 360) * this.pxPerDeg}px)`;
     const hm = $('homeMark'); if (g.home) { const a = Math.atan2(g.home[0] - P.pos[0], -(g.home[2] - P.pos[2])) * 180 / Math.PI; const hd = ((a % 360) + 360) % 360; hm.style.display = ''; hm.style.left = (hd + 360) * this.pxPerDeg + 'px'; } else hm.style.display = 'none';
-    for (let i = 0; i < 8; i++) { let id = g.quick[i]; if (id && g.countAll(id) <= 0 && g.state === 'playing') { g.quick[i] = null; id = null; } const n = id ? g.countAll(id) : 0, stk = id && ITEMS[id] ? (ITEMS[id].stack || 1) > 1 : false, s = id ? { id, qty: n } : null, el = this.hslots[i]; const ic = el.querySelector('.ic'); const key = id ? id + (n ? '' : '0') : ''; if (ic.dataset.k !== key) { ic.innerHTML = id ? this._icon(id) : ''; ic.dataset.k = key; } el.classList.toggle('empty', !!id && !n); el.querySelector('.q').textContent = id && (stk || n > 1) ? n : ''; el.classList.toggle('eq', !!id && g.equip.hand === id); el.title = s ? ITEMS[s.id].name : ''; }
+    g.syncQuick && g.state === 'playing' && g.syncQuick(); for (let i = 0; i < 8; i++) { let id = g.quick[i]; if (id && g.countAll(id) <= 0 && g.state === 'playing') { g.quick[i] = null; id = null; } const n = id ? g.countAll(id) : 0, stk = id && ITEMS[id] ? (ITEMS[id].stack || 1) > 1 : false, s = id ? { id, qty: n } : null, el = this.hslots[i]; const ic = el.querySelector('.ic'); const key = id ? id + (n ? '' : '0') : ''; if (ic.dataset.k !== key) { ic.innerHTML = id ? this._icon(id) : ''; ic.dataset.k = key; } el.classList.toggle('empty', !!id && !n); el.querySelector('.q').textContent = id && (stk || n > 1) ? n : ''; el.classList.toggle('eq', !!id && g.equip.hand === id); el.title = s ? ITEMS[s.id].name : ''; }
     const hand = g.equip.hand; if (this._handK !== hand) { this._handK = hand; $('handIcon').innerHTML = hand ? this._icon(hand) : '✊'; } $('handName').textContent = hand ? (hand === 'jerrycan' ? `${ITEMS[hand].name} (${g.jerryFuel.toFixed(1)}/${g.vehicles.jerryCap()} L)` : ITEMS[hand].name) : 'Mãos';
     if (!g.vehicles.driving && !$('driveHud').classList.contains('hidden')) $('driveHud').classList.add('hidden');
     // munição, retícula (abre com a dispersão) e marcador de acerto
@@ -313,9 +313,9 @@ export class UI {
     { const av = g.armorVal(), wv = g.warmVal(); const p2 = document.createElement('div'); p2.className = 'muted dollinfo'; p2.textContent = `Proteção ${Math.round(av * 100)}% · Aquecimento ${wv.toFixed(1)}`; ec.appendChild(p2); }
     // barra rápida
     const hb = $('invHotbar'); hb.innerHTML = '';
-    g.quick.forEach((id, k) => { const d = document.createElement('div'); d.className = 'slot qs' + (id && g.equip.hand === id ? ' eq' : '') + (k === 2 || k === 3 ? ' gapL' : ''); d.dataset.quick = k; const n = id ? g.inv.count(id) : 0;
+    g.syncQuick && g.syncQuick(); g.quick.forEach((id, k) => { const d = document.createElement('div'); d.className = 'slot qs' + (id && g.equip.hand === id ? ' eq' : '') + (k === 2 || k === 3 ? ' gapL' : ''); d.dataset.quick = k; const n = id ? g.countAll(id) : 0;
       d.innerHTML = `<span class="k">${k + 1}</span>` + (id ? `${this._icon(id)}<span class="q">${n > 1 ? n : n === 0 ? '0' : ''}</span>` : ''); if (id && !n) d.classList.add('empty'); d.title = id ? ITEMS[id].name + ' (clique para desassociar)' : (k < 2 ? 'Arma grande (fuzil, escopeta, machado, picareta…)' : k === 2 ? 'Pistola ou faca' : 'Outros itens');
-      d.onclick = () => { if (id) { g.quick[k] = null; this.renderInv(); } }; hb.appendChild(d); });
+      d.onclick = () => { if (id) { g.unquick(k); g.audio.play('ui'); this.renderInv(); } }; if (id) d.title = `${ITEMS[id].name} — clique para devolver ao inventário`; hb.appendChild(d); });
     // grades
     const box = $('invGrids'); box.innerHTML = ''; this.multi = this.multi || new Set();
     { const tb = document.createElement('div'); tb.className = 'invtools'; const nSel = this.multi.size;
@@ -323,7 +323,7 @@ export class UI {
       tb.querySelector('[data-a=org]').onclick = () => { const o = g.inv.organize(); if (o.length) g.dropNear(o.map((e) => [e.id, e.qty])); this.multi.clear(); g.audio.play('ui'); this.renderInv(); };
       tb.querySelector('[data-a=drop]').onclick = (ev) => { const btn = ev.currentTarget; if (!btn.classList.contains('arm')) { btn.classList.add('arm'); btn.textContent = 'Confirmar ⬇'; setTimeout(() => { btn.classList.remove('arm'); btn.textContent = '⬇'; }, 2500); return; } this.dropMany(); };
       box.appendChild(tb); }
-    inv.conts.forEach((c, ci) => { const wrap = document.createElement('div'); wrap.className = 'gwrap'; wrap.innerHTML = `<h3 class="hbtitle">${c.name} <span class="muted">${c.w}×${c.h}</span></h3>`;
+    inv.conts.forEach((c, ci) => { if (c.belt) return; const wrap = document.createElement('div'); wrap.className = 'gwrap'; wrap.innerHTML = `<h3 class="hbtitle">${c.name} <span class="muted">${c.w}×${c.h}</span></h3>`;
       const gr = document.createElement('div'); gr.className = 'igrid'; gr.style.width = c.w * C + 'px'; gr.style.height = c.h * C + 'px'; gr.dataset.cont = ci; gr.style.setProperty('--c', C + 'px');
       for (const [i, e] of inv.items.entries()) { if (e.c !== ci) continue; const [w, h] = inv.dims(e); const el = document.createElement('div'); el.className = 'gitem' + (this.sel === i ? ' sel' : '') + (e.rad ? ' rad' : '') + (g.equip.hand === e.id ? ' eq' : '');
         el.style.left = e.x * C + 'px'; el.style.top = e.y * C + 'px'; el.style.width = w * C - 2 + 'px'; el.style.height = h * C - 2 + 'px'; el.dataset.idx = i;
@@ -372,9 +372,9 @@ export class UI {
         if (!ghost) return; ghost.remove(); el.classList.remove('dragging'); this._justDragged = true; setTimeout(() => (this._justDragged = false), 0);
         const t = document.elementFromPoint(ev.clientX, ev.clientY); const q = t && t.closest && t.closest('[data-quick]'), gr = t && t.closest && t.closest('[data-cont]'), eq = t && t.closest && t.closest('[data-eq]');
         const inPanel = t && t.closest && t.closest('#invPanel, #chestPanel');
-        if (q) { g.bindQuick(e0.id, +q.dataset.quick); g.audio.play('ui'); }
+        if (q) { if (g.bindQuick(e0.id, +q.dataset.quick, i)) g.audio.play('ui'); }
         else if (BATT[e0.id] && ((eq && eq.dataset.eq === 'hat' && g.equip.hat === 'nvg') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'nvg'))) this.askAttachCell(i);
-        else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') g.invToBack(i, k); else if ((k === 'hand' && ty === 'tool') || (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
+        else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') { g.invToBack(i, k); g.syncQuick(); } else if (k === 'hand') g.takeToHand(i); else if ( (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
         else if (!inPanel) { if (this.multi.has(i) && this.multi.size > 1) this.dropMany(); else { g.dropFromSlot(i, e0.qty); this.multi.clear(); } this.sel = null; }
         else if (gr) { const rc = gr.getBoundingClientRect(); const x = Math.floor((ev.clientX - Math.min(off[0], 20) - rc.left + C / 2) / C), y = Math.floor((ev.clientY - Math.min(off[1], 20) - rc.top + C / 2) / C);
           if (inv.moveTo(i, +gr.dataset.cont, x, y, rot)) { g.audio.play('ui'); this.sel = null; } else this.toast('Não cabe aí', 'warn'); }
