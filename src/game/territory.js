@@ -92,7 +92,7 @@ export class Territory {
   _take(cab, k, n) { for (const id of k === 'scrap' ? ['scrap', 'iron'] : [k]) for (const s of cab.items || []) { if (!s || s[0] !== id || n <= 0) continue; const per = id === 'iron' && k === 'scrap' ? 2 : 1; const q = Math.min(s[1], Math.ceil(n / per)); s[1] -= q; n -= q * per; } cab.items = (cab.items || []).filter((s) => s && s[1] > 0); return n <= 0; }
   daysLeft(f) { const cab = this.cabinetFor(f); const need = this.upkeep(f); let days = Infinity; for (const [k, n] of Object.entries(need)) days = Math.min(days, cab ? this.stock(cab, k) / n : 0); return { need, days, cab }; }
   _upkeepTick(dt) { const g = this.g; const dayLen = g.env.dayLength; let warn = null;
-    for (const f of g.build.pieces) { if (f.type !== 'flag' || !this.deployed(f)) continue; const d = f.data = f.data || {}; if (d.grace === undefined) d.grace = g.env.elapsed + dayLen * 0.5;
+    for (const f of g.build.pieces) { if (f.type !== 'flag' || !this.deployed(f) || (f.data && f.data.ai !== undefined)) continue; /* base de Andarilho: o clã cuida da manutenção */ const d = f.data = f.data || {}; if (d.grace === undefined) d.grace = g.env.elapsed + dayLen * 0.5;
       const cab = this.cabinetFor(f); const need = this.upkeep(f); d.debt = d.debt || {}; const lacking = new Set();
       for (const [k, n] of Object.entries(need)) { d.debt[k] = (d.debt[k] || 0) + n * dt / dayLen; if (d.debt[k] >= 1) { const q = Math.floor(d.debt[k]); if (cab && this.stock(cab, k) >= q) { this._take(cab, k, q); d.debt[k] -= q; } else { lacking.add(k); d.debt[k] = Math.min(d.debt[k], 2); } } }
       if (!lacking.size || g.env.elapsed < d.grace) continue;

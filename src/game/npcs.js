@@ -223,8 +223,8 @@ export class NPCManager {
   // arma na mão dos NPCs (malha da arma presa à mão direita, apontando para frente)
   render(items, eye, meshFor) {
     for (const c of this.g.creatures.list) { if (!c.npc || c.dead || !c.weapon) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue;
-      const mesh = meshFor(c.weapon); if (!mesh) continue; const I = c.skel.index; const hm = mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]); const hp = mat4.transformPoint(hm, [0, -0.08, 0]);
-      let model; if (c._rigOn && c._rigP) model = c._rigP.toolModel; else if (c.W.gun) { const aiming = !!c.target; model = mat4.compose(hp, c.yaw, 1, aiming ? 0 : 0.9); } else model = mat4.mul(mat4.create(), hm, mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1]));
+      const wid = c.holdTool && !c.target ? c.holdTool : c.weapon; const mesh = meshFor(wid) || (wid === 'hammer' ? meshFor('axe') : null); if (!mesh) continue; const I = c.skel.index; const hm = mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]); const hp = mat4.transformPoint(hm, [0, -0.08, 0]);
+      let model; if (wid !== c.weapon) model = mat4.mul(mat4.create(), hm, mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1])); else if (c._rigOn && c._rigP) model = c._rigP.toolModel; else if (c.W.gun) { const aiming = !!c.target; model = mat4.compose(hp, c.yaw, 1, aiming ? 0 : 0.9); } else model = mat4.mul(mat4.create(), hm, mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1]));
       items.push({ mesh, model, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2] }); }
   }
 }

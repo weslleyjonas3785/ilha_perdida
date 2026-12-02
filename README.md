@@ -629,6 +629,17 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
   - Entram **agachados** nas bases militares e trocam tiro com os soldados se forem vistos.
   - Invadem a sua base e as bases dos clãs rivais. Nas missões grandes (invasão, base militar), o clã vai junto. Andarilhos de clãs diferentes trocam tiro quando se encontram.
   - Quando um Andarilho morre, ele volta **3 horas depois (tempo real)**, num lugar diferente, e caminha de volta para a base do clã.
+  - **Bases de verdade, feitas como um jogador.** Os Andarilhos coletam o material da base:
+    - cortam árvores com o machado na mão;
+    - mineram pedra com a picareta;
+    - saqueiam caixas para conseguir sucata.
+  - Com esse material, constroem a base peça por peça (com o martelo na mão):
+    - a casa: fundações, paredes, parede com porta trancada e telhado;
+    - dentro da casa: um baú trancado e um armário trancado, que guarda o estoque de madeira, pedra e sucata do clã;
+    - em volta: um muro de fundações e paredes, com um portão que abre para os membros do clã.
+  - Depois **upam a base em tempo real**: galhos → madeira → pedra → metal. Quando a base fica de pedra, as trancas viram de ferro.
+  - Perto de você, dá para ver tudo acontecendo: a árvore caindo, a pedra quebrando, as peças subindo e mudando de nível. Longe, o progresso continua "no papel".
+  - **Raidar a base de um Andarilho funciona igual à base de um jogador.** As peças têm a mesma vida por nível e aguentam C4, granadas, foguetes e tiros do mesmo jeito. Para pegar o loot, é preciso quebrar a tranca do baú, do armário e da porta. O que você tirar do armário sai do estoque do clã.
 - **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
 
 ## 4 bunkers com cartões coloridos

@@ -5,7 +5,8 @@
 // pesca, guarda o que achou no baú da base, pega veículos prontos para ir longe e, de vez em quando, invade a
 // base do jogador (quebra paredes/portas e rouba dos baús). São hostis: se te virem, atacam (usam a IA de combate dos NPCs).
 // Só o dono do mundo roda a IA (no multiplayer os amigos recebem as criaturas sincronizadas).
-import { ITEMS } from './items.js';
+import { ITEMS, PIECES } from './items.js';
+import { STYPES, costOf, maxHp, edges, WALL_H } from './struct.js';
 import { WATER } from './world.js';
 
 const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia_Sobrevive', 'Dudu_PvP', 'Sombra_13', 'Tonhao', 'Mari_Raid', 'Caveira_BR', 'Juninho2k', 'Ruivo.SP', 'Gaviao_X', 'Neguinho_RJ', 'Pantera22', 'Tati_Bala', 'Marreta', 'Biel_Snipe', 'Duda.Zika', 'Cabral_01', 'Viking_BR', 'Lia_Rush', 'Fumaça', 'Tiao_Faca'];
@@ -24,7 +25,7 @@ export class Survivors {
     const P = g.player.pos; this.clans = this.clans || []; const used = new Set(this.clans.map((c) => c.tag)); const tags = CLAN_TAGS.filter((t) => !used.has(t)).map((t) => [R(), t]).sort((p, q) => p[0] - q[0]).map((q) => q[1]);
     // um clã por região: o mapa é dividido em faixas e cada clã sorteia um lugar dentro da sua
     for (let k = 0; k < 6000 && this.clans.length < N_CLANS; k++) { const reg = this.clans.length; const a0 = (reg / N_CLANS) * 6.283 + R() * 0.8, rr = 900 + R() * 3300; const x = Math.cos(a0) * rr, z = Math.sin(a0) * rr; if (!this._okSpot(x, z)) continue; if (Math.hypot(x - P[0], z - P[2]) < 300) continue; if (this.clans.some((c) => Math.hypot(c.base[0] - x, c.base[1] - z) < 900)) continue;
-      this.clans.push({ id: this._clanId(), tag: tags.shift() || ('CLÃ' + this.clans.length), base: [x, z], built: false, kuru: R() < 0.3 }); }
+      this.clans.push({ id: this._clanId(), tag: tags.shift() || ('CLÃ' + this.clans.length), base: [x, z], built: false, kuru: R() < 0.3, rot: Math.floor(R() * 8) * Math.PI / 4, res: { wood: 10, stone: 0 } }); }
     this._fill(); }
   _clanId() { let i = 0; while ((this.clans || []).some((c) => c.id === i)) i++; return i; }
   // completa os clãs: 2 ou 3 membros cada (aleatório)
@@ -39,8 +40,9 @@ export class Survivors {
     if ((w.cityAt && w.cityAt(x, z, 40)) || (w.onRoad && w.onRoad(x, z, 8)) || (w.bldAt && w.bldAt(x, z)) || (w.caveAt && w.caveAt(x, z)) || (w.toxicAt && w.toxicAt(x, z) > 0)) return false; return true; }
   _buildBase(a) { const g = this.g; if (a.built) return; const [x, z] = a.base; const own = 'ai:' + a.id; /* a = clã */ const put = (type, dx, dz, rot, data) => { const px = x + dx, pz = z + dz; const [y] = g.physics.ground(px, pz, 0.3, g.world.height(px, pz) + 1, 0.6); const p = g.build.add({ type, x: px, y, z: pz, rot: rot || 0, data }); if (type === 'flag' && g.territory) g.territory.onPlaced(p); return p; };
     put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }
-  chestOf(a) { const id = a.clan !== undefined ? a.clan : a.id; return this.g.build.pieces.find((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + id); }
-  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru })) }; }
+  chestOf(a) { const id = a.clan !== undefined ? a.clan : a.id; const L = this.g.build.pieces.filter((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + id); return L.find((p) => p.data.inner) || L[0]; }
+  cabinetOf(cl) { return this.g.build.pieces.find((p) => p.type === 'cabinet' && p.data && p.data.owner === 'ai:' + cl.id); }
+  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size, rot: c.rot || 0, res: c.res || { wood: 0, stone: 0 } })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru })) }; }
   load(st) { const fix = (a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' || a.act === 'raidai' || a.act === 'military' ? 'roam' : a.act, code: a.code || andCode(a, this.g.world.seed) });
     this.clans = []; this.agents = [];
     if (Array.isArray(st)) { // save antigo (3 Andarilhos soltos): cada um vira um clã com a base que já tinha; o resto é criado no init
@@ -62,6 +64,7 @@ export class Survivors {
       if (!a.c) this._sim(a, sdt);
       // Andarilho com kuru (come carne humana): solta a risada de vez em quando — quem estiver perto ouve e fica alerta
       if (a.kuru && !a.dead) { a.lt = (a.lt ?? 30 + Math.random() * 90) - sdt; if (a.lt <= 0) { const r = Math.random(); a.lt = r < 0.3 ? 25 + Math.random() * 60 : r < 0.75 ? 200 + Math.random() * 300 : 700 + Math.random() * 1200; const at = a.c ? a.c.pos : [a.pos[0], g.world.height(a.pos[0], a.pos[1]), a.pos[1]]; if (Math.hypot(at[0] - P[0], at[2] - P[2]) < 90) g.kuruLaughAt(at, false); if (g.net && g.net.active) g.net.send({ to: 'all', t: 'sfx', n: 'risada', p: at.map((v) => +v.toFixed(1)) }); } } }
+    for (const cl of this.clans || []) this._clanTick(cl);
     this._tags(); }
   // volta da morte num lugar diferente (longe do jogador) e vai para a base do clã
   _respawn(a) { a.dead = 0; a.bag = []; const P = this.g.player.pos; let spot = null; for (let k = 0; k < 400 && !spot; k++) { const ang = Math.random() * 6.283, r = 400 + Math.random() * 1600; const x = a.base[0] + Math.cos(ang) * r, z = a.base[1] + Math.sin(ang) * r; if (Math.abs(x) > 4400 || Math.abs(z) > 4400 || Math.hypot(x - P[0], z - P[2]) < 260) continue; if (this._okSpot(x, z)) spot = [x, z]; } a.pos = spot || [a.base[0] + 2, a.base[1] + 2]; a.act = 'stash'; a.goal = [a.base[0] + 1.2, a.base[1]]; a.tgt = null; }
@@ -74,7 +77,7 @@ export class Survivors {
   // escolhe a próxima atividade, como um jogador
   // o clã anda junto nas missões grandes: invasão e base militar (quem está livre e longe do jogador vai junto)
   _pick(a) { this._pick0(a); if (!['raid', 'raidai', 'military'].includes(a.act) || !a.goal) return; for (const m of this.agents) if (m !== a && m.clan === a.clan && !m.dead && !m.c && !m.veh && !['raid', 'raidai', 'military'].includes(m.act)) { m.act = a.act; m.goal = [a.goal[0] + (Math.random() - 0.5) * 4, a.goal[1] + (Math.random() - 0.5) * 4]; m.tgt = a.tgt; m.site = a.site; m.rival = a.rival; m.wait = 0; } }
-  _pick0(a) { const g = this.g; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
+  _pick0(a) { const g = this.g; if (Math.random() < 0.5 && this._baseJob(a)) return; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
     a.act = act; a.wait = 0; a.goal = null; const w = g.world; const near = (list, maxD) => { let b = null, bd = maxD; for (const o of list) { const d = Math.hypot(o.x - a.pos[0], o.z - a.pos[1]); if (d < bd) { bd = d; b = o; } } return b; };
     if (act === 'loot') { const cr = near(w.crates.filter((c) => !c.looted), 400); if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } }
     else if (act === 'fish') { for (let k = 0; k < 60 && !a.goal; k++) { const ang = Math.random() * 6.28, r = 30 + Math.random() * 300; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = w.height(x, z); const shore = h > WATER + 0.3 && h < WATER + 1.8; const wet = [[6, 0], [-6, 0], [0, 6], [0, -6]].some(([u, q]) => w.height(x + u, z + q) < WATER); if (shore && wet) a.goal = [x, z]; } }
@@ -83,12 +86,66 @@ export class Survivors {
     else if (act === 'raidai' && g.env.day >= 2) { const others = (this.clans || []).filter((q) => q.id !== a.clan).sort((p, q) => Math.hypot(p.base[0] - a.pos[0], p.base[1] - a.pos[1]) - Math.hypot(q.base[0] - a.pos[0], q.base[1] - a.pos[1])).slice(0, 3); const riv = others[Math.floor(Math.random() * others.length)]; const ps = riv ? this._aiPieces(riv.id) : []; const t = ps.find((p) => p.type === 'chest') || ps[0]; if (t) { a.goal = [t.x, t.z]; a.tgt = t; a.rival = riv.id; a.raids++; } }
     else if (act === 'military') { const sites = (w.sites || []).filter((s) => s.kind === 'military' && !s.toxic); const st = near(sites, 2600); if (st) { const cr = near(w.crates.filter((c) => !c.looted && (c.kind === 'milcrate' || c.mil) && Math.hypot(c.x - st.x, c.z - st.z) < (st.r || 115) + 20), 1e9); a.site = st; if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } else a.goal = [st.x, st.z]; } }
     if (!a.goal) { a.act = act === 'hunt' ? 'hunt' : 'roam'; const ang = Math.random() * 6.28, r = 40 + Math.random() * 160; a.goal = [a.base[0] + Math.cos(ang) * r, a.base[1] + Math.sin(ang) * r]; } }
+  // ---------- a base do clã, construída como um jogador: casa (fundações, paredes, porta, telhado) e muro com portão ----------
+  _W(cl) { const R = cl.rot || 0, [bx, bz] = cl.base, c = Math.cos(R), s = Math.sin(R); return (lx, lz) => [bx + lx * c + lz * s, bz - lx * s + lz * c]; }
+  // planta da base (igual um jogador faria): casa de fundações com paredes, porta trancada e telhado; dentro um baú e o
+  // armário (com o estoque do clã), os dois trancados; em volta um muro de fundações + paredes com uma porta-portão.
+  plan(cl) { if (cl._plan) return cl._plan; const w = this.g.world, R = cl.rot || 0, W = this._W(cl); const steps = [];
+    const big = (cl.size || 3) >= 3; const cells = big ? [[-3, 4.5], [0, 4.5], [3, 4.5], [-3, 7.5], [0, 7.5], [3, 7.5]] : [[-1.5, 4.5], [1.5, 4.5], [-1.5, 7.5], [1.5, 7.5]];
+    const yOf = (list) => { let h = -1e9; for (const [lx, lz] of list) for (const [u, v] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 0]]) { const [x, z] = W(lx + u, lz + v); h = Math.max(h, w.height(x, z)); } return h + 0.25; };
+    const fy = yOf(cells); const found = cells.map(([lx, lz]) => { const [x, z] = W(lx, lz); return { type: 's_found', x, z, y: fy, rot: R }; }); steps.push(...found);
+    const outer = (fs, F) => { const o = []; for (const f of F) for (const e of edges(f)) if (!fs.some((q) => q !== f && Math.hypot(q.x - (e.mx + e.nx * 1.5), q.z - (e.mz + e.nz * 1.5)) < 0.5)) o.push([f, e]); return o; };
+    const out = outer(found, found); const ref = W(0, 2); let di = 0, bs = -1e9; out.forEach(([, e], i) => { const sc = (e.nx * -Math.sin(R) + e.nz * -Math.cos(R)) * 10 - Math.hypot(e.mx - ref[0], e.mz - ref[1]); if (sc > bs) { bs = sc; di = i; } });
+    out.forEach(([, e], i) => steps.push({ type: i === di ? 's_doorway' : 's_wall', x: e.mx, z: e.mz, y: fy, rot: e.ang, lock: i === di }));
+    for (const f of found) steps.push({ type: 's_roof', x: f.x, z: f.z, y: fy + WALL_H, rot: R });
+    { const hx = big ? 3.7 : 2.1; const [cx, cz] = W(-hx, 8.4), [kx, kz] = W(hx, 8.4); steps.push({ type: 'chest', x: cx, z: cz, y: fy, rot: R + Math.PI, inner: true, lock: true }); steps.push({ type: 'cabinet', x: kx, z: kz, y: fy, rot: R + Math.PI, lock: true }); }
+    // muro: anel de fundações (cada uma no nível do chão dela) com parede do lado de fora; o portão é uma parede com porta
+    const ring = []; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.abs(i) === 4 || Math.abs(j) === 4) ring.push([i * 3, j * 3]);
+    ring.sort((a, b) => Math.hypot(a[0], a[1] + 12) - Math.hypot(b[0], b[1] + 12)); // começa pelo lado do portão
+    for (const [lx, lz] of ring) { const [x, z] = W(lx, lz); const y = yOf([[lx, lz]]); if (w.height(x, z) < WATER + 0.3 || y - w.height(x, z) > 2.6) continue; const f = { type: 's_found', x, z, y, rot: R, muro: true }; steps.push(f);
+      for (const e of edges(f)) { const [ex, ez] = [e.mx - cl.base[0], e.mz - cl.base[1]]; const c = Math.cos(R), sn = Math.sin(R); const u = ex * c - ez * sn, v = ex * sn + ez * c; if (Math.max(Math.abs(u), Math.abs(v)) < 13) continue; const gate = Math.abs(u) < 0.5 && v < -13;
+        steps.push({ type: gate ? 's_doorway' : 's_wall', x: e.mx, z: e.mz, y, rot: e.ang, muro: true, gate }); } }
+    return (cl._plan = steps); }
+  _has(st) { return this.g.build.pieces.find((p) => p.type === st.type && Math.abs(p.x - st.x) < 0.4 && Math.abs(p.z - st.z) < 0.4 && Math.abs(p.y - st.y) < 0.6) || null; }
+  _cost(type, tier) { const c = STYPES[type] ? costOf(type, tier) : { ...(PIECES[type].cost || {}) }; const o = {}; for (const k of ['wood', 'stone', 'scrap']) if (c[k]) o[k] = c[k]; return o; } // a IA só gasta madeira e pedra
+  nextStep(cl) { for (const st of this.plan(cl)) if (!this._has(st)) return st; return null; }
+  nextUpgrade(cl) { let best = null; for (const p of this._aiPieces(cl.id)) { const d = STYPES[p.type]; if (!d || d.fixed || !p.data || p.data.tier >= 3) continue; if (!best || p.data.tier < best.data.tier) best = p; } return best; }
+  // o que falta: construir (tem material) ou coletar (madeira ou pedra)
+  need(cl) { cl.res = cl.res || { wood: 0, stone: 0 }; const st = this.nextStep(cl); if (st) { const c = this._cost(st.type, 0); return { build: (c.wood || 0) <= cl.res.wood, res: 'wood' }; }
+    const up = this.nextUpgrade(cl); if (!up) return null; const c = this._cost(up.type, up.data.tier + 1); const r = c.scrap ? 'scrap' : c.stone ? 'stone' : 'wood'; return { build: (c[r] || 0) <= (cl.res[r] || 0), res: r }; }
+  _baseJob(a) { const g = this.g, cl = this.clanOf(a); if (!cl || a.dead) return false; const n = this.need(cl); if (!n) return false; const W = this._W(cl);
+    if (n.build) { a.act = 'build'; a.goal = W(0, 3.2); a.tgt = null; a.wait = 0; return true; }
+    if (n.res === 'scrap') { const cr = g.world.crates.filter((c) => !c.looted).reduce((b, c) => { const d = Math.hypot(c.x - a.pos[0], c.z - a.pos[1]); return d < (b ? b.d : 900) ? { c, d } : b; }, null); if (!cr) { cl.res.scrap = (cl.res.scrap || 0) + 3; return false; } a.act = 'loot'; a.tgt = cr.c; a.goal = [cr.c.x, cr.c.z]; a.wait = 0; return true; } // sucata: saqueando
+    const w = g.world, list = n.res === 'stone' ? w.rocks.filter((o) => !o.mined) : w.trees.filter((t) => !t.felled && t.collider); let best = null, bd = 320; for (const o of list) { if (Math.abs(o.x - cl.base[0]) > bd || Math.abs(o.z - cl.base[1]) > bd) continue; const d = Math.hypot(o.x - cl.base[0], o.z - cl.base[1]); if (d > 15 && d < bd) { bd = d; best = o; } }
+    if (!best) { cl.res[n.res] += 4; return false; } const dx = a.pos[0] - best.x, dz = a.pos[1] - best.z, L = Math.hypot(dx, dz) || 1; const r = (best.s || 1) * 0.6 + 1.2; a.act = 'gather'; a.res = n.res; a.tgt = best; a.goal = [best.x + dx / L * r, best.z + dz / L * r]; a.wait = 0; return true; }
+  // corte de verdade só perto do jogador (lá longe é tudo "no papel")
+  _harvest(a, o) { const g = this.g, P = g.player.pos; if (Math.hypot(o.x - P[0], o.z - P[2]) > 140) return; try { if (o.collider && !o.felled && o.type && g.groups && g.groups[o.type] && a.res !== 'stone') g._fellTree(o, Math.atan2(o.x - a.c.pos[0], o.z - a.c.pos[2])); else if (a.res === 'stone' && !o.mined && o._grp) { o.mined = true; o.regrowAt = g.env.day + 3; if (o.collider) o.collider.ghost = true; o._grp.dirty(o); g.audio.play('rockbreak', { at: [o.x, o.y, o.z] }); } } catch (e) { /* peça fora da área carregada */ } }
+  // ergue a próxima peça (ou upa uma) gastando o estoque do clã; devolve a peça (ou null se não deu)
+  _work(cl, a) { const g = this.g, own = 'ai:' + cl.id; cl.res = cl.res || { wood: 0, stone: 0 }; const pay = (c) => { for (const k in c) if ((cl.res[k] || 0) < c[k]) return false; for (const k in c) cl.res[k] -= c[k]; return true; };
+    const near = Math.hypot(cl.base[0] - g.player.pos[0], cl.base[1] - g.player.pos[2]) < 120; const st = this.nextStep(cl);
+    if (st) { if (!pay(this._cost(st.type, 0))) return null; const S = !!STYPES[st.type]; const p = g.build.add({ type: st.type, x: st.x, y: st.y, z: st.z, rot: st.rot, data: S ? { tier: 0, hp: maxHp(st.type, 0), owner: own, spent: this._cost(st.type, 0) } : { owner: own, ai: cl.id, inner: !!st.inner } }); if (st.lock) { p.data.lock = { id: 'lock_wood', kind: 'wood', hp: 150, owner: own, code: null, auth: [] }; } if (st.type === 'cabinet') p.items = p.items || [];
+      if (S && g.struct) { g.struct.onAdded(p); g.struct.grow.set(p, 0); } if (near) { g.audio.play('build', { at: [st.x, st.y + 1, st.z], max: 60 }); g.fx.burst([st.x, st.y + 0.3, st.z], 14, [0.55, 0.45, 0.32], 2.2, 0.7, 0.08); } g.net && g.net.onBuild && g.net.onBuild('add', p); return p; }
+    const up = this.nextUpgrade(cl); if (!up) return null; const nt = up.data.tier + 1; const c = this._cost(up.type, nt); if (!pay(c)) return null; up.data.tier = nt; up.data.hp = maxHp(up.type, nt); up.data.spent = c; if (g.struct) g.struct.grow.set(up, 0.35);
+    if (near) { g.audio.play('build', { at: [up.x, up.y + 1, up.z], max: 60 }); g.fx.burst([up.x, up.y + 1.2, up.z], 18, nt === 2 ? [0.6, 0.6, 0.6] : [0.55, 0.42, 0.28], 2.5, 0.8, 0.08); } g.net && g.net.onBuild && g.net.onBuild('data', up); return up; }
+  // muro: para entrar ou sair o Andarilho passa pelo portão
+  _via(a, pos, gx, gz) { const cl = this.clanOf(a); if (!cl || !cl._plan) return null; const R = cl.rot || 0, c = Math.cos(R), s = Math.sin(R); const loc = (x, z) => { const dx = x - cl.base[0], dz = z - cl.base[1]; return [dx * c - dz * s, dx * s + dz * c]; };
+    const inside = (x, z) => { const [u, v] = loc(x, z); return Math.abs(u) < 10.4 && Math.abs(v) < 10.4; }; const A = inside(pos[0], pos[2]), B = inside(gx, gz); if (A === B) return null; if (!cl._plan.some((st) => st.muro && this._has(st))) return null;
+    const W = this._W(cl), gIn = W(0, -8.6), gOut = W(0, -15.6); if (A) return Math.hypot(pos[0] - gIn[0], pos[2] - gIn[1]) < 2.2 ? gOut : gIn; return Math.hypot(pos[0] - gOut[0], pos[2] - gOut[1]) < 2.2 ? gIn : gOut; }
+  _clanTick(cl) { this._gateTick(cl); const cab = this.cabinetOf(cl); cl.res = cl.res || { wood: 0, stone: 0, scrap: 0 };
+    if (cab) { const cnt = (id) => (cab.items || []).reduce((n, q) => n + (q && q[0] === id ? q[1] : 0), 0); if (cab._snap) for (const k of ['wood', 'stone', 'scrap']) { const now = cnt(k); if (now < cab._snap[k]) cl.res[k] = Math.max(0, (cl.res[k] || 0) - (cab._snap[k] - now)); } // jogador roubou do armário
+      cab.items = ['wood', 'stone', 'scrap'].map((k) => [k, Math.floor(cl.res[k] || 0)]).filter((q) => q[1] > 0); cab._snap = { wood: cnt('wood'), stone: cnt('stone'), scrap: cnt('scrap') }; }
+    if (!cl._lkT || this.g.env.elapsed - cl._lkT > 20) { cl._lkT = this.g.env.elapsed; const mine = this._aiPieces(cl.id); const minT = Math.min(3, ...mine.filter((p) => STYPES[p.type] && p.data && p.data.tier !== undefined).map((p) => p.data.tier)); if (minT >= 2) for (const p of mine) { const L = p.data && p.data.lock; if (L && L.kind === 'wood') Object.assign(L, { id: 'lock_iron', kind: 'iron', hp: 450 }); } } }
+  _gateTick(cl) { const st = cl._plan && cl._plan.find((q) => q.gate); if (!st) return; const p = this._has(st); if (!p || (p.data && p.data.blown)) return; const g = this.g;
+    const near = (r) => this.agents.some((a) => a.clan === cl.id && a.c && !a.c.dead && Math.hypot(a.c.pos[0] - p.x, a.c.pos[2] - p.z) < r); const want = near(7) ? true : near(12) ? p.open : false;
+    if (!!p.open !== want) { p.open = want; for (const c of p.colliders) if (c.leaf) c.ghost = want; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 50) g.audio.play('door', { at: [p.x, p.y + 1, p.z] }); } }
   _aiPieces(clanId) { return this.g.build.pieces.filter((p) => p.data && p.data.owner === 'ai:' + clanId); }
   inMilSite(a, x, z) { const st = a.site; return !!st && Math.hypot(x - st.x, z - st.z) < (st.r || 115) + 25; }
   _playerPieces() { const g = this.g, me = g.struct ? g.struct.myId() : 'me'; return g.build.pieces.filter((p) => { const o = p.data && p.data.owner; if ((this.clans || []).some((q) => Math.hypot(q.base[0] - p.x, q.base[1] - p.z) < 14)) return false; return !(o && String(o).startsWith('ai:')) && (!o || o === me || (g.net && g.net.peers && [...g.net.peers.values()].some((q) => q.pid === o))); }); }
   // chegou no objetivo (simulado ou com corpo)
   _arrive(a) { const g = this.g;
-    if (a.act === 'loot' && a.tgt && !a.tgt.looted) { a.tgt.looted = true; const pool = ['canned', 'water', 'bandage', 'scrap', 'cloth', 'ammo42', 'pistol', 'wood', 'iron']; for (let i = 0; i < 2; i++) { const id = pool[Math.floor(Math.random() * pool.length)]; if (ITEMS[id]) a.bag.push([id, ITEMS[id].stack > 1 ? 1 + Math.floor(Math.random() * 4) : 1]); } if (g._dirtyAll) g._dirtyAll(); }
+    if (a.act === 'gather') { const cl = this.clanOf(a); if (cl) { cl.res = cl.res || { wood: 0, stone: 0 }; const n = a.res === 'stone' ? 5 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 5); cl.res[a.res || 'wood'] += n; } if (a.c && a.tgt) this._harvest(a, a.tgt); a.tgt = null; a.goal = null; this._pick(a); return; }
+    if (a.act === 'build') { const cl = this.clanOf(a); if (cl) for (let k = 0; k < (a.c ? 1 : 3); k++) if (!this._work(cl, a)) break; a.goal = null; this._pick(a); return; }
+    if (a.act === 'loot' && a.tgt && !a.tgt.looted) { const cl0 = this.clanOf(a); if (cl0) { cl0.res = cl0.res || {}; cl0.res.scrap = (cl0.res.scrap || 0) + 3 + Math.floor(Math.random() * 4); } a.tgt.looted = true; const pool = ['canned', 'water', 'bandage', 'scrap', 'cloth', 'ammo42', 'pistol', 'wood', 'iron']; for (let i = 0; i < 2; i++) { const id = pool[Math.floor(Math.random() * pool.length)]; if (ITEMS[id]) a.bag.push([id, ITEMS[id].stack > 1 ? 1 + Math.floor(Math.random() * 4) : 1]); } if (g._dirtyAll) g._dirtyAll(); }
     else if (a.act === 'fish') a.bag.push([['fish_bass', 'fish_koi', 'fish_angel'][Math.floor(Math.random() * 3)], 1 + Math.floor(Math.random() * 2)]);
     else if (a.act === 'stash') { const ch = this.chestOf(a); if (ch) { ch.items = ch.items || []; for (const s of a.bag) if (ITEMS[s[0]] && ch.items.length < 16) ch.items.push([s[0], s[1]]); } a.bag = []; }
     else if ((a.act === 'raid' || a.act === 'raidai') && a.tgt) { if (!a.c) this._raidHit(a, a.tgt, 400); }
@@ -117,12 +174,18 @@ export class Survivors {
         else speed = def.run;
         if (prey.dead) { a.bag.push(['meat', 2]); a.prey = null; this._pick(a); }
         NP._move(c, dt, speed, face, dist); return true; } }
+    c.holdTool = a.act === 'gather' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 6 ? (a.res === 'stone' ? 'pickaxe' : 'axe') : a.act === 'build' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 6 ? 'hammer' : null;
+    // coleta: golpes de machado na árvore / picareta na pedra por uns segundos
+    if (a.act === 'gather' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 2.2) { const t = a.tgt; if (t) face = Math.atan2(t.x - c.pos[0], t.z - c.pos[2]); a.wait = (a.wait || 0) + dt; c.raidCd = (c.raidCd || 0) - dt; if (c.raidCd <= 0) { c.raidCd = 1.1; c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); if (dist < 60) g.audio.play(a.res === 'stone' ? 'mine' : 'chop', { at: c.pos, max: 50 }); } if (a.wait > 6.5) { a.wait = 0; this._arrive(a); } NP._move(c, dt, 0, face, dist); return true; }
+    // construção: vai erguendo as peças da base, uma de cada vez
+    if (a.act === 'build' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 3) { const cl = this.clanOf(a); a.wait = (a.wait || 0) + dt; if (a.wait > 2.2) { a.wait = 0; const st = cl && this._work(cl, a); if (!st) { this._arrive(a); return true; } c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); face = Math.atan2(st.x - c.pos[0], st.z - c.pos[2]); } NP._move(c, dt, 0, face, dist); return true; }
     // pesca: para na beira d'água um tempo
     if (a.act === 'fish' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 3) { a.wait = (a.wait || 0) + dt; if (a.wait > 20) this._arrive(a); NP._move(c, dt, 0, c.yaw, dist); return true; }
     // invasão: bate na peça da sua base até cair
     if ((a.act === 'raid' || a.act === 'raidai') && a.tgt) { const p = a.tgt; if (!g.build.pieces.includes(p)) { const nx = (a.act === 'raidai' ? this._aiPieces(a.rival) : this._playerPieces()).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 25)[0]; if (nx) { a.tgt = nx; a.goal = [nx.x, nx.z]; } else { a.tgt = null; this._pick(a); } NP._move(c, dt, 0, null, dist); return true; }
       const d = Math.hypot(p.x - c.pos[0], p.z - c.pos[2]); if (d < 2.4) { face = Math.atan2(p.x - c.pos[0], p.z - c.pos[2]); c.raidCd = (c.raidCd || 0) - dt; if (c.raidCd <= 0) { c.raidCd = 1.3; c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); g.audio.play('hit', { at: c.pos }); if (g.noise) g.noise(c.pos, 35, 'pancada', c); this._raidHit(a, p, 45); } NP._move(c, dt, 0, face, dist); return true; } }
     // longe do objetivo: se tiver um veículo pronto perto, vai de carro
+    { const via = this._via(a, c.pos, gx, gz); if (via) { gx = via[0]; gz = via[1]; } }
     const far = Math.hypot(gx - c.pos[0], gz - c.pos[2]); if (far > 140 && !a.noVeh && !c.sneak) { const v = this._freeVeh(c.pos, 45); if (v) { const dv = Math.hypot(v.x - c.pos[0], v.z - c.pos[2]); if (dv < 2.8) { this._enterVeh(a, c, v); return true; } gx = v.x; gz = v.z; speed = def.run * 0.8; } }
     if (Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 2.2) { a.wait = (a.wait || 0) + dt; NP._move(c, dt, 0, c.yaw, dist); if (a.wait > (a.act === 'loot' ? 3 : 1.5)) { a.wait = 0; this._arrive(a); } return true; }
     face = Math.atan2(gx - c.pos[0], gz - c.pos[2]); c.stuckT = (c.stuckT || 0) + dt; if (c.stuckT > 25) { c.stuckT = 0; a.goal = null; }
