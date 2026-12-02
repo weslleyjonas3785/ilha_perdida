@@ -541,6 +541,13 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Mochila na mão, animação do TAB e entrar pelo IP
+
+- **Mochila na mão**: no inventário, clique com o botão direito numa mochila e escolha **✋ Carregar na mão**. Com ela na mão, o TAB mostra o seu inventário e também o espaço da mochila da mão; dá para arrastar loot para ela. Se a mochila no chão estiver cheia de coisas (ou não couber no inventário), E pega ela direto na mão.
+- **Mochila cheia** não entra em outro inventário (bolsos, outra mochila, baú). Ela só vai para o chão (com tudo dentro), para as costas (Vestir nas costas: o que tem dentro vai junto) ou para o porta-malas de um carro (no painel do porta-malas). Vazia, pode ser guardada no inventário normalmente. Se você pegar outra coisa na mão, a mochila fica no chão com as coisas dentro.
+- **Animação do TAB**: ao abrir o inventário, o personagem tira a mochila das costas pelas alças, agacha e abre a mochila no chão. Ao fechar, levanta e coloca a mochila nas costas de novo. Sem mochila, ele só agacha.
+- **Entrar pelo IP**: o servidor ("Hospedar mundo.bat") agora também atende na porta 80. O amigo pode digitar só `http://SEU-IP` no navegador, sem precisar do `:8790`. O .bat libera a porta 80 no Firewall na primeira vez.
+
 ## Arremesso (G), itens no chão, baús, fumaça e sobreviventes
 
 - **G arremessa** o item da mão, se for uma coisa pequena (até 2 espaços: pedra, lata, cartão…) ou uma arma (faca, machado, lança, picareta, pistola, fuzil…). G ergue o item. Segurando o botão esquerdo, a barra de força vai e volta (Perto, Médio, Longe), e soltando o item é arremessado. Ele voa com gravidade, machuca quem acertar (faca, lança e machado machucam mais) e fica no chão onde parar (pega com E). G de novo abaixa o item sem jogar. Granada continua no F.

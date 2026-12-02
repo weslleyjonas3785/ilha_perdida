@@ -345,7 +345,7 @@ export class Player {
     if (this.anim.busy || this.attackCd > 0 || this.dead || this.swimming || this.climb) return false;
     const C = this.clips; let clip = C[type];
     if (type === 'punch') { clip = this.punchAlt ? C.punchL : C.punch; this.punchAlt = !this.punchAlt; }
-    const calm = ['pickup', 'use', 'eat', 'drink', 'pillBottle', 'blister', 'cough', 'read', 'pour'].includes(type);
+    const calm = ['pickup', 'use', 'eat', 'drink', 'pillBottle', 'blister', 'cough', 'read', 'pour', 'packOff', 'packOn'].includes(type);
     const st = this.stats; if (st.stamina < 5 && !calm) { this.game.ui.toast('Sem fôlego!', 'warn'); return false; }
     if (!calm) { st.stamina -= opts.cost ?? 7; this.staminaDelay = 0.9; }
     const full = type === 'pickup';

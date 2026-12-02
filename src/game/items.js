@@ -446,6 +446,11 @@ export class GridInventory {
       const sp = this._spot(e.id, occ); if (sp) { Object.assign(e, sp); this.items.push(e); this._mark(occ, e); } else out.push({ id: e.id, qty: e.qty, rad: !!e.rad }); }
     this._changed(); return out;
   }
+  // põe itens só no contêiner pedido (ex.: a mochila que está na mão)
+  addIn(key, id, qty = 1, opt = {}) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0 || !ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, rad = !!opt.rad; let left = qty;
+    for (const e of this.items) { if (left <= 0) break; if (e.c === ci && e.id === id && !!e.rad === rad && e.qty < st) { const k = Math.min(st - e.qty, left); e.qty += k; left -= k; } }
+    const occ = this._occ(); const [w, h] = itemSize(id); outer: while (left > 0) { for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) { const k = Math.min(st, left); const e = { id, qty: k, c: ci, x, y, rot }; if (rad) e.rad = true; this.items.push(e); this._mark(occ, e); left -= k; continue outer; } } break; }
+    if (left !== qty) this._changed(); return qty - left; }
   itemsIn(key) { const ci = this.conts.findIndex((c) => c.key === key); return ci < 0 ? [] : this.items.filter((e) => e.c === ci); }
   clearContainer(key) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0) return []; const out = this.items.filter((e) => e.c === ci).map((e) => ({ id: e.id, qty: e.qty, rad: !!e.rad })); this.items = this.items.filter((e) => e.c !== ci); this._changed(); return out; }
   kg() { let t = 0; for (const e of this.items) t += itemKg(e.id) * e.qty; return t; }

@@ -694,3 +694,8 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #ccSex.sexSym button { font-size: 26px; line-height: 1; width: 52px; height: 44px; padding: 0; font-weight: 700; }
 #ccSex.sexSym button[data-v="m"].on { background: #2f6fd0; color: #fff; }
 #ccSex.sexSym button[data-v="f"].on { background: #d0478a; color: #fff; }
+
+/* mochila carregada na mão (TAB) */
+.handpack { margin-top: 8px; padding: 8px; border: 1px solid rgba(255,210,120,.35); border-radius: 8px; background: rgba(255,200,90,.08); display: flex; flex-wrap: wrap; gap: 6px; }
+.handpack .hpt { width: 100%; font-size: 13px; }
+.handpack button:disabled { opacity: .45; }

@@ -206,6 +206,14 @@ export function buildHumanClips(skel, variant = 'player') {
     return { root: [0, -0.3 * d, 0], bones: { spine: [0.6 * d, 0, 0], chest: [0.25 * d, 0, 0], head: [-0.3 * d, 0, 0],
       thighL: [-0.9 * d, 0, 0.1], shinL: [1.4 * d, 0, 0], footL: [-0.5 * d, 0, 0], thighR: [-0.4 * d, 0, -0.1], shinR: [0.9 * d, 0, 0], footR: [-0.5 * d, 0, 0],
       upperArmR: [-1.0 * d, 0, -0.15], foreArmR: [-0.3 * d, 0, 0], upperArmL: [-0.3 * d, 0, 0.2], foreArmL: [-0.4 * d, 0, 0] } }; }, { loop: false, events: [{ t: 0.5, name: 'grab' }] });
+  // TAB: tira a mochila das costas (mãos nas alças por cima dos ombros), agacha e abre a mochila no chão
+  const packPose = (c, reach, rum) => ({ root: [0, -0.42 * c, 0], bones: { hips: [0.15 * c, 0, 0], spine: [0.42 * c, 0, 0], chest: [0.12 * c, 0, 0], head: [-0.25 * c - 0.15 * reach, 0, 0],
+    thighL: [-1.25 * c, 0, 0.12], shinL: [2.05 * c, 0, 0], footL: [-0.85 * c, 0, 0], thighR: [-1.0 * c, 0, -0.12], shinR: [1.85 * c, 0, 0], footR: [-0.95 * c, 0, 0],
+    upperArmL: [-2.55 * reach - (0.75 + rum) * c * (1 - reach), 0, 0.25 * reach + 0.1], foreArmL: [-1.75 * reach - (0.55 - rum * 0.6) * c * (1 - reach), 0, 0], handL: [0.2 * c, 0, 0],
+    upperArmR: [-2.55 * reach - (0.75 - rum) * c * (1 - reach), 0, -0.25 * reach - 0.1], foreArmR: [-1.75 * reach - (0.55 + rum * 0.6) * c * (1 - reach), 0, 0], handR: [0.2 * c, 0, 0] } });
+  mk('packOff', 1.2, (ph) => packPose(kf(ph, [[0, 0], [0.42, 0], [0.85, 1], [1, 1]]), kf(ph, [[0, 0], [0.22, 1], [0.42, 1], [0.62, 0], [1, 0]]), 0), { loop: false, events: [{ t: 0.45, name: 'packDown' }] });
+  mk('packIdle', 2.2, (ph) => packPose(1, 0, Math.sin(ph * TAU) * 0.12));
+  mk('packOn', 1.1, (ph) => packPose(kf(ph, [[0, 1], [0.42, 0], [1, 0]]), kf(ph, [[0, 0], [0.38, 0], [0.58, 1], [0.8, 1], [1, 0]]), 0), { loop: false, events: [{ t: 0.66, name: 'packUp' }] });
   mk('use', 1.0, (ph) => { const d = kf(ph, [[0, 0], [0.35, 1], [0.75, 1], [1, 0]]);
     return { bones: { upperArmR: [-1.2 * d, 0.4 * d, -0.1], foreArmR: [-1.8 * d, 0, 0], head: [0.15 * d, 0, 0], upperArmL: [-0.2 * d, 0, 0.12], foreArmL: [-0.3 * d, 0, 0] } }; }, { loop: false, events: [{ t: 0.55, name: 'apply' }] });
   // consumir: comer (mordidas), beber (inclina a cabeça), frasco de remédio (desrosqueia, despeja na mão, leva à boca, rosqueia) e cartela (destaca e joga na boca)
