@@ -5,13 +5,14 @@
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { parseGLB, readAccessor } from '../engine/gltf.js';
+import { TREM_GLB } from './trem_glb.js';
 
 const CRUISE = 17, ACC = 0.85, DWELL = 30, LOCO = 17, CAR = 15, GAP = 0.8;
 // modelo do trem (assets/models/trem.glb: locomotiva + 6 vagões, Z para cima, frente da locomotiva em -X)
 const GLB_URL = 'assets/models/trem.glb', GS = 1.6, GGAP = 0.72;
 let GLB = null, glbP = null;
 function loadTrainGLB() { if (glbP) return glbP;
-  glbP = fetch(GLB_URL).then((r) => { if (!r.ok) throw new Error('trem.glb ' + r.status); return r.arrayBuffer(); }).then((buf) => { GLB = splitTrain(buf); return GLB; }).catch((e) => { console.warn('trem GLB:', e.message); GLB = false; return null; });
+  glbP = Promise.resolve(TREM_GLB).then((b64) => { const bs = atob(b64), u = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) u[i] = bs.charCodeAt(i); return u.buffer; }).then((buf) => { GLB = splitTrain(buf); return GLB; }).catch((e) => { console.warn('trem GLB:', e.message); GLB = false; return null; });
   return glbP; }
 // separa o GLB em unidades (locomotiva, vagão 1..6), cada uma centrada no próprio chassi, já na escala e eixos do jogo
 function splitTrain(buf) { const { json: g, bin } = parseGLB(buf); const parts = new Map();
