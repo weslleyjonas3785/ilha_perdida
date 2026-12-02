@@ -8,7 +8,7 @@ import * as MX from './machines.js';
 import { structShapes, STYPES, FLAG_GAP } from './struct.js';
 import * as BM from './basemeshes.js';
 import { isContainer, CHESTS } from './territory.js';
-const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh };
+const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh, charger: MX.chargerMesh, elamp: MX.elampMesh };
 
 const G = 3;
 let PID = 1;
@@ -60,10 +60,10 @@ export class BuildSystem {
       const c = Math.cos(rot), s = Math.sin(rot); let hmin = 1e9, hmax = -1e9;
       for (const [lx, lz] of ext) { const px = x + lx * c + lz * s, pz = z - lx * s + lz * c; const [h] = g.physics.ground(px, pz, 0.1, y + 0.6, 0.8); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
       if (hmax - hmin > 0.95) reason = 'Terreno muito inclinado';
-      if (w.height(x, z) < WATER + 0.15 && y < WATER + 0.2) reason = 'Não pode construir na água';
+      if (w.height(x, z) < WATER + 0.15 && y < WATER + 0.2 && type !== 'waterwheel') reason = 'Não pode construir na água';
       if (w.caveAt(x, z) && type !== 'campfire' && !isContainer(type)) reason = 'Pouco espaço na caverna';
     }
-    let water = false; if (type === 'waterwheel' && !reason) { for (let a = 0; a < 16 && !water; a++) for (const d of [1.6, 2.4, 3.4]) { const xx = x + Math.cos(a * 0.39) * d, zz = z + Math.sin(a * 0.39) * d; if (w.height(xx, zz) < WATER - 0.2 && !w.isSalt(xx, zz)) { water = true; break; } } if (!water) reason = 'A roda d’água precisa ficar na beira de um rio ou lago de água doce'; }
+    let water = false; if (type === 'waterwheel') { reason = reason === 'Terreno muito inclinado' || reason === 'Água profunda' ? '' : reason; const hc = w.height(x, z); water = hc < WATER - 0.25 && hc > WATER - 4 && !w.isSalt(x, z); if (!water && !reason) reason = hc <= WATER - 4 ? 'Água funda demais para a roda d’água' : 'A roda d’água só pode ser colocada dentro da água (rio ou lago de água doce)'; if (water) y = WATER - 1.0; }
     const shapes = this._shapes(type, x, y, z, rot);
     if (!reason) for (const s of shapes) {
       const hit = g.physics.overlaps(s, (c) => c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
@@ -116,6 +116,8 @@ export class BuildSystem {
       case 'wind': return [{ type: 'cyl', x, z, r: 0.35, y0: y - 0.1, y1: y + 6.2 }];
       case 'waterwheel': return [box(0, 0, 0.85, 1.45, -0.05, 2.9)];
       case 'battery': return [box(0, 0, 0.3, 0.22, -0.05, 0.6)];
+      case 'charger': return [box(0, 0, 0.45, 0.3, -0.05, 0.6)];
+      case 'elamp': return [{ type: 'cyl', x, z, r: 0.2, y0: y - 0.05, y1: y + 2.6 }];
       case 'rod': return [box(0, 0, 0.35, 0.35, -0.05, 0.3), { type: 'cyl', x, z, r: 0.08, y0: y, y1: y + 6.8 }];
     }
     return [];

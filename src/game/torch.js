@@ -9,7 +9,7 @@ import { mat4 } from '../engine/math.js';
 import { STYPES } from './struct.js';
 import { cargoDoorMesh } from './bigprops.js';
 
-const BURN = 1.6, CARGO_T = 6, CUT_TYPES = new Set(['s_bars', 's_gate']);
+const BURN = 1.6, CARGO_T = 6, CUT_TYPES = new Set(['s_bars', 's_gate']), CAR_T = 9; /* segundos para desmontar um carro velho */
 const CCOL = [0x8a3a2a, 0x2a5a8a, 0x3a7a4a, 0xa07a2a, 0x6a6e72];
 
 export function blowtorchMesh() { const mb = new MeshBuilder(); const red = hex(0xb02a22), st = hex(0x9aa0a6), dk = hex(0x2a2c30), br = hex(0xc8a040);
@@ -34,6 +34,11 @@ export class Torch {
     this._debUpdate(dt);
     if (!on) { this.active = false; this.auto = null; return; }
     if (act.reload || (g.input.keys && g.input.keys.has && g.input.keys.has('KeyR') && this.fuel <= 0)) this.refill();
+    // desmontando um carro velho (automático, depois do E)
+    if (this.carJob) { const a = this.carJob, car = a.car; const d = Math.hypot(car.x - P.pos[0], car.z - P.pos[2]); if (d > 6 || this.fuel <= 0) { this.carJob = null; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Desmonte interrompido', 'warn'); return; }
+      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * 0.8 * dt); this.active = true; const k = a.t * 1.7; const at = [car.x + Math.sin(k) * 1.2, car.y + 0.7 + Math.sin(k * 1.9) * 0.25, car.z + Math.cos(k * 0.8) * 0.9]; this._flame(dt, at, true); P.yaw = Math.atan2(at[0] - P.pos[0], at[2] - P.pos[2]);
+      if (bar) bar.querySelector('b').textContent = `🔥 Desmontando o carro… ${Math.round(Math.min(1, a.t / CAR_T) * 100)}% · gás ${this.fuel.toFixed(0)}%`; if ((a.clank = (a.clank || 0) - dt) <= 0) { a.clank = 1.2 + Math.random(); g.audio.play('metalHit', { at, vol: 0.5 }); }
+      if (a.t >= CAR_T) { this.carJob = null; g.dismantleCar(car); } return; }
     // cortando a trava do contêiner (automático, depois do E)
     if (this.auto) { const a = this.auto; const p = a.p; const d = Math.hypot(p.x - P.pos[0], p.z - P.pos[2]); if (d > 5 || this.fuel <= 0) { this.auto = null; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Corte interrompido', 'warn'); return; }
       a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * dt); this.active = true; this._flame(dt, a.at); P.yaw = Math.atan2(a.at[0] - P.pos[0], a.at[2] - P.pos[2]); const st = this.stateOf(p); st.cut = Math.min(1, a.t / CARGO_T); this.cargo.set(p.cid, st);
@@ -47,6 +52,8 @@ export class Torch {
     if (hit) this._cutAt(hit, dt); else { const ch = this._hitCargo(ray); if (ch) { const st = this.stateOf(ch.p); if (!ch.p.torch) { if (!this._hardMsg) { this._hardMsg = true; g.ui.toast('Esse contêiner é reforçado — o maçarico não corta', 'warn'); } } else if (!st.cut || st.cut < 1) { st.cut = Math.min(1, (st.cut || 0) + dt / CARGO_T); this.cargo.set(ch.p.cid, st); if (st.cut >= 1) { this.setCargo(ch.p.cid, st); g.ui.toast('🔓 Trava cortada — aperte E para abrir o contêiner', 'ok'); } } } }
   }
   refill() { const g = this.g; if (this.fuel >= 99) return; if (!g.inv.count('gascyl')) { g.ui.toast('Precisa de um cilindro de gás para trocar', 'warn'); return; } g.inv.remove('gascyl', 1); this.fuel = 100; g.audio.play('click'); g.ui.toast('🔥 Cilindro de gás trocado (100%)', 'ok'); }
+  // E num carro velho do cenário com o maçarico na mão: desmonta (sucata, ferro e às vezes uma peça de veículo)
+  carCut(car) { const g = this.g; if (!this.holding()) return g.ui.toast('Precisa do maçarico na mão para desmontar o carro', 'warn'); if (this.fuel <= 0) return g.ui.toast('Sem gás no maçarico', 'warn'); if (car.cut) return; this.carJob = { car, t: 0 }; g.ui.toast('🔥 Desmontando o carro com o maçarico… fique perto', 'info'); }
   // E na porta do contêiner
   interact(p) { const g = this.g; const st = this.stateOf(p);
     if (st.open) return; if (st.cut >= 1) { st.open = true; this.setCargo(p.cid, st); g.audio.play('metalHit', { at: [p.x, p.y + 1, p.z] }); g.ui.toast('Contêiner aberto', 'ok'); return; }

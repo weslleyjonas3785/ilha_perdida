@@ -611,6 +611,15 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Kuru (sem cura)**: depois de comer carne humana fica incubado; 5 min depois começam gemidos e risadas involuntárias a cada 5 min (fazem barulho); com **30 min reais** aparece o símbolo 🧠 e vêm os tremores (a mira treme). Vantagens: aguenta mais dano (−25%) e enxerga um pouco melhor no escuro. Desvantagem: só carne humana para no estômago — outra comida faz vomitar e tira 10% de fome e sede.
 - **Sobreviventes de IA** (`src/game/survivors.js`): 8 “jogadores” do computador com nome (Lobo_77, Nanda.BR…), cada um com base própria (Territoritek, baú, fogueira e barraca). Saqueiam caixas, caçam, pescam, guardam o que acham no baú, pegam veículos prontos para ir longe e, a partir do dia 3, **invadem a sua base** (quebram paredes/portas e roubam dos baús). São hostis: se te virem, atacam. Quando morrem, deixam o que carregavam no corpo.
 
+## Sons, desmanche de carros e rede elétrica nova
+- Sons próprios: abelha (vespas), colmeia (perto do ninho), formiga, escorpião, aranha, rinoceronte, tigre, drone, fogueira acesa, carro e moto (o motor acompanha a rotação) e os passos do sentinela.
+- Com o **maçarico** na mão, E num carro velho de cenário desmonta ele (9 s): sucata, ferro, às vezes fio de cobre, circuito e uma peça de veículo aleatória (pneu, motor, câmbio, bateria de carro, peças de moto).
+- **Bateria de carro**: carros e motos só ligam com ela instalada e carregada (encaixe "Bateria" no menu do veículo). Descarregada vira `bateria de carro descarregada`.
+- **Carregador de baterias** (bancada mecânica): aparelho de 40 W que carrega até 4 baterias, de carro e pequenas.
+- **Lâmpada elétrica**: aparelho de 12 W que ilumina em volta.
+- Rede: FONTE → ENTRADA da bateria de energia (polo vermelho, até 3 fontes) → SAÍDA (polo verde) → 1 aparelho ou 1 painel elétrico com até 3 aparelhos. O painel mostra quanto % da bateria cada aparelho gasta por minuto.
+- Placa solar só carrega com sol batendo (sombra de telhado, prédio, árvore ou morro corta). Roda d'água só dentro da água doce e gira devagar. Turbina só gira com vento. Para-raios ligado na bateria: cada raio carrega 25%, faz clarão e faíscas na ponta, e nada perto dele é atingido.
+
 ## Testes
 
 Com o servidor rodando em `localhost:8765`:

@@ -81,6 +81,7 @@ const STYLES = {
   boar: { body: hex(0x4a3a2c), dark: hex(0x2a2018), belly: hex(0x5a4a3a), mane: hex(0x3a2c20), bulk: 1.3, neck: 0.6, snout: 0.15, snoutTip: 0.06, ear: 0.04, earH: 0.08, tail: 0.18, tailR: 0.025, tusks: true, hoof: hex(0x1a1a1a) },
 };
 const R_LOOT = (a) => a; // legibilidade
+let SND_ID = 0;
 export const DEFS = {
   // fauna (fonte de carne)
   deer: { name: 'Cervo', hp: 30, dmg: 0, walk: 1.3, run: 7.6, detect: 15, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.5, loot: [['meat_deer', 2, 3], ['leather', 1, 2]] },
@@ -443,7 +444,14 @@ export class CreatureManager {
     let clip = C.idle, sp = 1;
     const rigH = def.rig === 'human';
     // passos robóticos (som posicional/estéreo)
-    if (c.kind === 'mecha' && moveSpeed > 0.3 && dist < 90) { c.stepT = (c.stepT || 0) - dt * (moveSpeed / 1.5); if (c.stepT <= 0) { c.stepT = 0.85; g.audio.play('mechastep', { at: [c.pos[0], c.pos[1], c.pos[2]], max: 90, vol: 1 }); if (dist < 25) g.cam.shake = Math.max(g.cam.shake, 0.18 * (1 - dist / 25)); } }
+    // sons gravados dos bichos-robô: abelha e drone em laço enquanto voam; formiga, escorpião e aranha andando; a sentinela (mecha) com o som dos passos dela
+    { const A = g.audio, at = [c.pos[0], c.pos[1] + 0.5, c.pos[2]], S = A.samples || {}; c._sid = c._sid || ++SND_ID;
+      if (c.kind === 'wasp' && dist < 25) A.loopAt('c' + c._sid, 'abelha', at, { max: 22, rate: c.state === 'dive' || c.state === 'chase' ? 1.15 : 1 });
+      else if (c.kind === 'drone' && dist < 50) A.loopAt('c' + c._sid, 'drone', at, { max: 48 });
+      else { const nm = c.kind === 'ant' ? 'formiga' : c.kind === 'scorpion' ? 'escorpiao' : (c.kind === 'spider' || c.kind === 'tick' || c.kind === 'spidertank') ? 'aranha' : null;
+        if (nm && S[nm] && dist < 32 && (moveSpeed > 0.3 || c.state === 'attack')) { c.voxT = (c.voxT || Math.random()) - dt; if (c.voxT <= 0) { c.voxT = (nm === 'formiga' ? 0.9 : nm === 'aranha' ? 1.1 : 1.6) + Math.random() * 0.8; A.play(nm, { at, max: 32, vol: 0.9, rate: c.kind === 'spidertank' ? 0.7 : 1 }); } } } }
+    if (c.kind === 'mecha' && moveSpeed > 0.3 && dist < 90 && g.audio.samples && g.audio.samples.sentinela) { c.stepT = (c.stepT || 0) - dt * (moveSpeed / 1.5); if (c.stepT <= 0) { c.stepT = 2.55; g.audio.play('sentinela', { at: [c.pos[0], c.pos[1], c.pos[2]], max: 90, vol: 1 }); if (dist < 25) g.cam.shake = Math.max(g.cam.shake, 0.12 * (1 - dist / 25)); } }
+    else if (c.kind === 'mecha' && moveSpeed > 0.3 && dist < 90) { c.stepT = (c.stepT || 0) - dt * (moveSpeed / 1.5); if (c.stepT <= 0) { c.stepT = 0.85; g.audio.play('mechastep', { at: [c.pos[0], c.pos[1], c.pos[2]], max: 90, vol: 1 }); if (dist < 25) g.cam.shake = Math.max(g.cam.shake, 0.18 * (1 - dist / 25)); } }
     else if (def.robot && !c.flyer && moveSpeed > 0.3 && dist < 32) { c.stepT = (c.stepT || 0) - dt * (moveSpeed / 1.6); if (c.stepT <= 0) { c.stepT = 0.42; g.audio.play('robotStep', { at: [c.pos[0], c.pos[1], c.pos[2]], vol: Math.min(1, 0.35 + def.scale * 0.35), max: 32 }); } }
     if (c.flyer) { clip = moveSpeed > def.walk * 1.3 ? C.run : moveSpeed > 0.2 ? C.walk : C.idle; }
     else if (moveSpeed > def.walk * 1.5) { clip = C.run; sp = moveSpeed / (rigH ? 4.3 : def.rig === 'bug' ? 3.5 * def.scale : def.run * 0.85) / (rigH ? def.scale : 1); }
@@ -479,7 +487,7 @@ export class CreatureManager {
   updateHives(dt) {
     const g = this.game, P = g.player.pos, day = g.env.day;
     for (const hv of g.world.hives) {
-      const d = Math.hypot(hv.x - P[0], hv.z - P[2]);
+      const d = Math.hypot(hv.x - P[0], hv.z - P[2]); if (d < 20 && hv.honey !== undefined && !hv.destroyed) g.audio.loopAt('hive' + hv.id, 'colmeia', [hv.x, hv.y, hv.z], { max: 18 }); // zumbido em volta da colmeia
       if (hv.killedDay !== day) { hv.killedDay = day; hv.killed = 0; }
       if (d < 80) { const alive = this.list.filter((c) => c.hive === hv && !c.dead).length; const want = 4 - alive - hv.killed;
         for (let k = 0; k < want; k++) { const c = this.spawnNear('wasp', hv.x, hv.z, 0.5, 2.5); if (c) { c.hive = hv; c.state = 'guard'; c.pos[1] = hv.y; c.home = [hv.x, hv.z]; } } }

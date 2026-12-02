@@ -16,8 +16,8 @@ export class GameAudio {
     this.amb.water = this._loop(this.noise, 'bandpass', 350);
     this.applyVolumes();
     // sons de tiro gravados (arquivos): pistola, fuzil de assalto, escopeta e fuzil de precisão
-    this.samples = {}; this.sampleGain = { pistol: 1.5, rifle: 1.0, shotgun: 0.95, sniper: 1.0, tinnitus: 0.7, smokegren: 1.0, barulhenta: 1.0, helicoptero: 1.1, armando_bastao: 1.0, disparo: 1.2, dor: 1.0, vomit: 1.1, galo: 0.9, coruja: 0.7, natureza: 1.0, treefall: 1.0, toras: 1.0, pedras_caindo: 1.0, ferro: 1.0, raio: 1.25, tempestade: 1.0 };
-    for (const k of ['pistol', 'rifle', 'shotgun', 'sniper', 'skill', 'mechastep', 'spindown', 'tinnitus', 'smokegren', 'barulhenta', 'helicoptero', 'armando_bastao', 'disparo', 'dor', 'vomit', 'galo', 'coruja', 'natureza', 'treefall', 'toras', 'pedras_caindo', 'ferro', 'raio', 'tempestade']) fetch(`assets/audio/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { this.samples[k] = buf; }).catch(() => {});
+    this.samples = {}; this.sampleGain = { pistol: 1.5, rifle: 1.0, shotgun: 0.95, sniper: 1.0, tinnitus: 0.7, smokegren: 1.0, barulhenta: 1.0, helicoptero: 1.1, armando_bastao: 1.0, disparo: 1.2, dor: 1.0, vomit: 1.1, galo: 0.9, coruja: 0.7, natureza: 1.0, treefall: 1.0, toras: 1.0, pedras_caindo: 1.0, ferro: 1.0, raio: 1.25, tempestade: 1.0, abelha: 1.6, colmeia: 0.5, formiga: 0.8, escorpiao: 0.55, fogueira: 1.4, aranha: 0.8, rinoceronte: 1.1, tigre: 1.0, drone: 1.5, carro: 2.4, moto: 0.75, sentinela: 0.7 };
+    for (const k of ['pistol', 'rifle', 'shotgun', 'sniper', 'skill', 'mechastep', 'spindown', 'tinnitus', 'smokegren', 'barulhenta', 'helicoptero', 'armando_bastao', 'disparo', 'dor', 'vomit', 'galo', 'coruja', 'natureza', 'treefall', 'toras', 'pedras_caindo', 'ferro', 'raio', 'tempestade', 'abelha', 'colmeia', 'formiga', 'escorpiao', 'fogueira', 'aranha', 'rinoceronte', 'tigre', 'drone', 'carro', 'moto', 'sentinela']) fetch(`assets/audio/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { this.samples[k] = buf; }).catch(() => {});
   }
   // som longo posicional que segue a distância/direção do jogador e pode ser abaixado aos poucos (sirene da granada barulhenta)
   voice(name, o = {}) {
@@ -47,8 +47,10 @@ export class GameAudio {
   engineStart() { const c = this.ctx; if (!c || this._eng) return; const o1 = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2;
     g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.sfx); o1.frequency.value = 42; o2.frequency.value = 21; o1.start(); o2.start(); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 0.6); this._eng = { o1, o2, lp, g }; }
   // motor: acelerando o giro sobe (moto mais aguda e rasgada); soltando, cai
-  engineSet(rpm, load, moto) { const e = this._eng; if (!e) return; const t = this.ctx.currentTime, f = moto ? 62 + rpm * 230 + load * 22 : 40 + rpm * 120 + load * 14; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.05 + rpm * 0.06 + load * 0.05, t, 0.2); }
-  engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
+  engineSet(rpm, load, moto) { const e = this._eng; if (!e) return; const nm = moto ? 'moto' : 'carro'; const buf = this.samples && this.samples[nm];
+    if (buf) { const c = this.ctx, t = c.currentTime; if (!e.smp || e.smp.nm !== nm) { if (e.smp) { try { e.smp.src.stop(); } catch (x) { /* já parado */ } } const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.sfx); src.start(t, Math.random() * buf.duration * 0.8); e.smp = { nm, src, g }; e.g.gain.setTargetAtTime(0, t, 0.1); }
+      e.smp.src.playbackRate.setTargetAtTime((moto ? 0.8 : 0.75) + rpm * (moto ? 0.75 : 0.6) + load * 0.06, t, 0.12); e.smp.g.gain.setTargetAtTime((0.55 + rpm * 0.35 + load * 0.2) * (this.sampleGain[nm] || 1) * 0.5, t, 0.2); return; } const t = this.ctx.currentTime, f = moto ? 62 + rpm * 230 + load * 22 : 40 + rpm * 120 + load * 14; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.05 + rpm * 0.06 + load * 0.05, t, 0.2); }
+  engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; if (e.smp) { e.smp.g.gain.setTargetAtTime(0, t, 0.15); try { e.smp.src.stop(t + 0.8); } catch (x) { /* ok */ } } e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
   _noise(t, dur, type, freq, q, peak, dest = this.sfx, a = 0.004) {
     const c = this.ctx; const s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
     const g = c.createGain(); this._env(g, t, a, peak, dur); s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05); return f;
@@ -78,6 +80,7 @@ export class GameAudio {
     if (!this.ctx || this.ctx.state !== 'running') return;
     if (name === 'groan' && this.samples && this.samples.dor) { const now0 = this.ctx.currentTime; if (this._dorT && now0 - this._dorT < 0.9) return; this._dorT = now0; return this._sample('dor', { ...o, rate: (o.big ? 0.95 : 1.02) * ((o.f0 || 150) > 180 ? 1.12 : 1), vol: (o.vol ?? 1) * (o.big ? 1.15 : 0.95) }); }
     if (this.samples && this.samples[name] && this._sample(name, o)) return;
+    { const alias = { tigerRoar: 'tigre', rhinoRoar: 'rinoceronte' }[name]; if (alias && this.samples && this.samples[alias] && this._sample(alias, o)) return; } // rugidos gravados
     const now = this.ctx.currentTime; if (this.lastPlay[name] && now - this.lastPlay[name] < 0.04) return; this.lastPlay[name] = now;
     const t = now + 0.005, v = o.vol ?? 1, R = Math.random;
     switch (name) {
@@ -227,8 +230,15 @@ export class GameAudio {
     }
   }
   // Atualiza camadas ambientais contínuas
+  // som em laço preso a um lugar (fogueira acesa, colmeia, drone voando): chamado todo quadro enquanto deve tocar; some sozinho quando para de ser chamado
+  loopAt(key, name, at, o = {}) { const c = this.ctx; if (!c || c.state !== 'running' || !this.samples || !this.samples[name] || !this.listener) return; const L = this.listener(); if (!L) return;
+    const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], d = Math.hypot(dx, dz, (at[1] || 0) - (L.eye[1] || 0)), max = o.max || 40; const vol = d >= max ? 0 : Math.pow(1 - d / max, 1.4) * (o.vol ?? 1) * (this.sampleGain[name] || 1);
+    const t = c.currentTime; let s = (this._loops || (this._loops = new Map())).get(key);
+    if (!s) { if (vol <= 0.001) return; const src = c.createBufferSource(); src.buffer = this.samples[name]; src.loop = true; const g = c.createGain(); g.gain.value = 0; const pan = c.createStereoPanner(); src.connect(g); g.connect(pan); pan.connect(this.sfx); src.start(t, Math.random() * src.buffer.duration); s = { src, g, pan }; this._loops.set(key, s); }
+    s.seen = t; const ang = Math.atan2(dx, dz) - L.yaw; s.g.gain.setTargetAtTime(vol, t, 0.2); s.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, -Math.sin(ang) * Math.min(1, d / 3))), t, 0.1); if (o.rate) s.src.playbackRate.setTargetAtTime(o.rate, t, 0.2); }
+  _loopsTick() { if (!this._loops) return; const t = this.ctx.currentTime; for (const [k, s] of this._loops) if (t - s.seen > 0.35) { s.g.gain.setTargetAtTime(0, t, 0.15); try { s.src.stop(t + 0.7); } catch (e) { /* ok */ } this._loops.delete(k); } }
   update(dt, e) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || this.ctx.state !== 'running') return; this._loopsTick();
     const t = this.ctx.currentTime, k = 0.15;
     const set = (n, v, f) => { const a = this.amb[n]; if (!a) return; a.g.gain.setTargetAtTime(v, t, k); if (f) a.f.frequency.setTargetAtTime(f, t, 0.5); };
     set('wind', (0.08 + e.wind * 0.12) * (e.inCave ? 0.3 : 1), 300 + e.wind * 300);

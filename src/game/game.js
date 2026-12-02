@@ -266,7 +266,7 @@ export class Game {
     if (!this.player || this.state === 'loading' || this.state === 'menu' && !manual) return;
     if (this.player.dead) return;
     const w = this.world, P = this.player;
-    const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg,
+    const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
       veh: this.vehicles.serialize(), surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
       inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, 1] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
@@ -288,7 +288,7 @@ export class Game {
     return st;
   }
   applySave(s) {
-    this.resetWorld(); const w = this.world; this.applyWorldCfg(s.wcfg || (this.ui && this.ui.worldCfg && this.ui.worldCfg().wcfg));
+    this.resetWorld(); const w = this.world; this.cutCars = new Set(Array.isArray(s.cutCars) ? s.cutCars : []); this.applyWorldCfg(s.wcfg || (this.ui && this.ui.worldCfg && this.ui.worldCfg().wcfg));
     const old = !(s.v >= 2); // salvamentos do mapa antigo (960 m): o mundo mudou, mantém só o personagem
     if (!old) { const M = w.mods; for (const k of ['trees', 'treeHp', 'rocks', 'bushes', 'pickups', 'hives']) for (const [id, v] of s.world[k] || []) M[k].set(id, v); w.loadDigs(s.world.digs); for (const k of [...this.grassCells.keys()]) { const [a, b] = k.split(',').map(Number); this._dropGrass(a * 16 + 8, b * 16 + 8, 1); } this.stream.reapply();
       this.blockedTrees = new Set(s.world.blockedTrees || []); this.graves = (s.world.graves || []).map(([x, y, z, rot, name]) => ({ x, y, z, rot, name })); this.openDoors = new Set(s.world.openDoors || []); this.brokenGlass = new Set(s.world.brokenGlass || []);
@@ -367,7 +367,7 @@ export class Game {
     if (this.vehicles && this.vehicles.idle) this.vehicles.idle(dt);
     if (this.windGust > 0) this.windGust = Math.max(0, this.windGust - dt * 1.2); // deslocamento de ar da C4: árvores e folhas sacodem e acalmam
     if (!this.fishLife) this.fishLife = new FishLife(this); this.fishLife.update(dt);
-    if (!this.storms) this.storms = new Storms(this); this.storms.update(dt); if (this.trains) this.trains.update(dt); if (this.thrower) this.thrower.update(dt);
+    if (!this.storms) this.storms = new Storms(this); this.storms.update(dt); if (this.trains) this.trains.update(dt); if (this.thrower) this.thrower.update(dt); { const E0 = this.player.pos; for (const f of this.smoke.sources()) if (Math.abs(f.x - E0[0]) < 25 && Math.abs(f.z - E0[2]) < 25) this.audio.loopAt('fire' + Math.round(f.x) + ',' + Math.round(f.z), 'fogueira', [f.x, (f.y || 0) + 0.5, f.z], { max: 20, vol: f.camp ? 1 : 0.85 }); } // fogueira acesa: estalos e chiado
     if (!this.labs) this.labs = new Labs(this); this.labs.update(dt);
     if (this.bloodPools) for (const b of this.bloodPools) b.t += dt;
     const inp = this.input, ui = this.ui, P = this.player; this.menuMode = false; this.playTime += dt; this.stream.update(P.pos, 2);
@@ -642,6 +642,12 @@ export class Game {
     this.admin.on.immortal = true; const P = this.player; P.fly = true; P.setPosition(0, 600, 0); this.audio.vol.master = 0; this.audio.applyVolumes && this.audio.applyVolumes();
     for (let k = 0; k < 40 && !this.net.active; k++) { await new Promise((r) => setTimeout(r, 1500)); if (this.net.active) break; try { await this.net.startHost('Oficial', ''); } catch (e) { /* servidor ainda subindo: tenta de novo */ } }
     setInterval(() => { if (this.player.pos[1] < 500) { this.player.fly = true; this.player.setPosition(0, 600, 0); } this.saveGame(false); }, 60000); }
+  // carro velho desmontado com o maçarico: some do cenário e larga sucata, ferro e às vezes uma peça de veículo
+  dismantleCar(car) { if (car.cut) return; car.cut = true; (this.cutCars || (this.cutCars = new Set())).add(`${Math.round(car.x)},${Math.round(car.z)}`); const R = Math.random;
+    const out = [['scrap', 4 + Math.floor(R() * 4)], ['iron', 1 + Math.floor(R() * 3)]]; if (R() < 0.35) out.push(['copperwire', 1 + Math.floor(R() * 2)]); if (R() < 0.3) out.push(['circuit', 1]);
+    const parts = ['tire', 'tire', 'engine', 'gearbox', 'carbat', 'carbat', 'mototire', 'motoengine']; let part = null; if (R() < 0.55) { part = parts[Math.floor(R() * parts.length)]; out.push([part, 1]); }
+    this.dropNear(out, null); this.audio.play('rockbreak', { at: [car.x, car.y + 0.5, car.z] }); this.fx && this.fx.burst([car.x, car.y + 0.8, car.z], 24, [3, 2.2, 1.2], 4, 0.3, 0.04);
+    this.ui.toast(`🔧 Carro desmontado: sucata e ferro${part ? ` + ${ITEMS[part].name}` : ''} no chão`, 'ok'); this.stream.reloadPropBucket(car); }
   // ---------- configuração do mundo e servidor oficial ----------
   applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
   // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
@@ -871,6 +877,7 @@ export class Game {
       if (c.crate && c.crate.cargo !== undefined && !(this.torch && this.world.cargos && this.torch.isOpen(this.world.cargos[c.crate.cargo]))) continue;
       if (c.crate && !c.crate.looted && this._facingLoot(c, f, fy)) consider(c.crate, 'crate', c.x, c.z, 2.0, c.crate.y);
       if (c.car && c.car.loot && !c.car.looted) consider(c.car, 'car', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
+      if (c.car && this.equip.hand === 'blowtorch' && !c.car.cut) consider(c.car, 'carcut', c.x, c.z, Math.max(c.hx, c.hz) + 1.6, c.car.y + 0.8);
       if (c.car && this.equip.hand === 'jerrycan' && !c.car.fuelTaken) consider(c.car, 'carfuel', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.hdoor && !c.ghost) consider(c.hdoor, 'hdoor', c.x, c.z, 1.9, c.hdoor.y);
     }
@@ -914,6 +921,7 @@ export class Game {
         case 'water': t = best.salt ? 'Beber água do mar (salgada!)' : 'Beber água contaminada'; if (!best.salt) parts.push(`<span class="sub">⚠ toda água natural é contaminada: pode dar infecção — ferva na fogueira</span>`, k('F', 'Encher garrafa', '(água suja)')); if (!best.salt && this.inv.contaminated()) t = this.inv.count('soap') > 0 ? `Lavar ${this.inv.contaminated()} item(ns) contaminado(s) (gasta 1 sabonete)` : t + ' · ☢ precisa de sabonete líquido para lavar a radiação'; break;
         case 'hdoor': t = o.open ? 'Fechar porta' : 'Abrir porta'; break;
         case 'cargo': t = this.torch.promptFor(o) || 'Contêiner'; break;
+        case 'carcut': t = this.torch.carJob ? 'Desmontando…' : 'Desmontar o carro com o maçarico (sucata e peças)'; break;
         case 'housebed': t = 'Deitar na cama'; parts.push(`<span class="sub">${this.rest.canSleepNow() ? '😴 dormir até amanhecer' : 'dormir só depois das 20:00'}</span>`); break;
         case 'ladder': t = best.top ? 'Descer a escada' : 'Subir a escada'; parts.push('<span class="sub">W/S sobe e desce · Shift rápido (escorrega na descida) · Espaço solta</span>'); break;
         case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type], nm = VEH.vName(o), pct = Math.round(o.fuel / T.tank * 100);
@@ -984,6 +992,7 @@ export class Game {
       case 'piece': this._usePiece(o); break;
       case 'hdoor': this.toggleHouseDoor(o); break;
       case 'cargo': this.torch.interact(o); break;
+      case 'carcut': this.torch.carCut(o); break;
       case 'housebed': this.rest.lie(o); break;
       case 'trunk': this.openTrunk(o); break;
       case 'ladder': if (P.anim.busy) return; if (t.top) P.setPosition(o.x, o.y1 - 1.3, o.z); P.grabLadder(o); break;
@@ -1616,7 +1625,7 @@ export class Game {
         const sm = sl && silMount(gid); if (sm) { this.silMeshes = this.silMeshes || {}; const m = this.silMeshes[sl] || (this.silMeshes[sl] = this.renderer.createMesh(silencerMesh(sl))); items.push({ smooth: true, mesh: m, model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(sm, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); } }
     }
     // luzes pontuais: fogueiras, tocha, cristais
-    const lights = []; const t = this.env.elapsed; if (!this.menuMode && this.vehicles && this.vehicles.lights) this.vehicles.lights(lights); if (!this.menuMode && this.storms) this.storms.lights(lights); if (!this.menuMode) { this.smoke.lights(lights, eye, t); this.helis.lights(lights, eye); this.territory.lights(lights, eye); this.furnace.lights(lights, eye); }
+    const lights = []; const t = this.env.elapsed; if (!this.menuMode && this.vehicles && this.vehicles.lights) this.vehicles.lights(lights); if (!this.menuMode && this.storms) this.storms.lights(lights); if (!this.menuMode) { this.smoke.lights(lights, eye, t); this.helis.lights(lights, eye); this.territory.lights(lights, eye); this.furnace.lights(lights, eye); this.power.lights(lights); }
     for (const p of this.build.pieces) if (p.type === 'campfire' && p.lit) { const d = Math.hypot(p.x - eye[0], p.z - eye[2]); if (d < 120) { lights.push({ pos: [p.x, p.y + 0.8, p.z], range: 14, col: [3.2 * (0.85 + 0.15 * Math.sin(t * 13 + p.x)), 1.5, 0.45], d }); if (d < 70) this.fx.fire([p.x, p.y, p.z], 1); } }
     if (!this.menuMode && this.lampOn && !P.sleeping) { const hp = P.handWorldPos(); const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; lights.push({ pos: [hp[0] + f[0] * 2.5, hp[1] + 0.2, hp[2] + f[1] * 2.5], range: 22, col: [3.2, 3.1, 2.8], d: 0 }); lights.push({ pos: [hp[0] + f[0] * 9, hp[1], hp[2] + f[1] * 9], range: 14, col: [2.0, 2.0, 1.8], d: 0 }); }
     if (!this.menuMode && this.equip.hand === 'solarlamp' && !P.sleeping) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 14, col: [2.2, 2.5, 2.9], d: 0 }); }

@@ -183,7 +183,7 @@ export function wheelMesh() {
 export function batteryMesh() {
   const mb = new MeshBuilder(); const C = (c, f) => mb.setColor(c, f);
   C(DARK, POLY); mb.roundBox(M(0, 0.28, 0), 0.56, 0.56, 0.4, DARK, 0.03, 1); C(hex(0xf2c018), POLY); mb.box(M(0, 0.4, 0.202), 0.57, 0.08, 0.01, hex(0xf2c018));
-  C(GRAY, MET); mb.box(M(0, 0.57, 0), 0.5, 0.02, 0.34, GRAY); C(hex(0xd03030), MET); mb.cylinder(M(-0.15, 0.58), 0.04, 0.04, 0.05, 8, hex(0xd03030)); C(DARK, MET); mb.cylinder(M(0.15, 0.58), 0.04, 0.04, 0.05, 8, DARK);
+  C(GRAY, MET); mb.box(M(0, 0.57, 0), 0.5, 0.02, 0.34, GRAY); C(hex(0xd03030), MET); mb.cylinder(M(-0.15, 0.58), 0.04, 0.04, 0.05, 8, hex(0xd03030)); C(hex(0x30c050), MET); mb.cylinder(M(0.15, 0.58), 0.04, 0.04, 0.05, 8, hex(0x30c050)); /* vermelho = ENTRADA (fontes), verde = SAÍDA (aparelhos) */
   C(BLUE, POLY); mb.box(M(0, 0.2, 0.205), 0.3, 0.14, 0.01, BLUE);
   return mb.build();
 }
@@ -294,3 +294,22 @@ export function rodMesh() { const mb = new MeshBuilder(); const cu = hex(0xb8733
   mb.setColor(cn, 0.95); mb.box(M(0, 0.15, 0), 0.7, 0.3, 0.7, cn); mb.setColor(cu, 0.45); mb.cylinder(M(0, 0.3, 0), 0.045, 0.035, 6.2, 8, cu);
   mb.cylinder(M(0, 6.5, 0), 0.06, 0.005, 0.5, 8, cu); for (const a of [0, 2.1, 4.2]) mb.cylinder(M(Math.cos(a) * 0.12, 6.3, Math.sin(a) * 0.12, 0, 1, 0.5), 0.015, 0.004, 0.35, 5, cu);
   mb.setColor(dk, 0.6); mb.box(M(0.3, 0.55, 0), 0.22, 0.4, 0.18, dk); mb.setColor(hex(0xffd040), 0.5); mb.box(M(0.3, 0.62, 0.095), 0.12, 0.08, 0.01, hex(0xffd040)); return mb.build(); }
+
+// carregador de baterias: caixa com 4 berços (pilhas pequenas e bateria de carro) e luzes de carga
+export function chargerMesh() {
+  const mb = new MeshBuilder(); const C = (c, f) => mb.setColor(c, f);
+  C(hex(0x3a3f47), MET); mb.box(M(0, 0.04, 0), 0.9, 0.08, 0.6, hex(0x3a3f47)); C(DARK, POLY); mb.roundBox(M(0, 0.3, 0), 0.86, 0.46, 0.56, DARK, 0.03, 1);
+  C(hex(0xf2c018), POLY); mb.box(M(0, 0.47, 0.282), 0.87, 0.05, 0.01, hex(0xf2c018)); C(GRAY, MET); mb.box(M(0, 0.54, 0), 0.8, 0.02, 0.5, GRAY);
+  for (let i = 0; i < 4; i++) { const x = -0.3 + i * 0.2; C(hex(0x15171a), POLY); mb.box(M(x, 0.56, 0), 0.15, 0.04, 0.34, hex(0x15171a)); }
+  C(hex(0xb9bec6), MET); mb.box(M(0.36, 0.28, 0.285), 0.1, 0.16, 0.01, hex(0xb9bec6));
+  return mb.build();
+}
+// lâmpada elétrica: poste fino com luminária (acende com energia)
+export function elampMesh() {
+  const mb = new MeshBuilder(); const C = (c, f) => mb.setColor(c, f);
+  C(GRAY, MET); mb.cylinder(M(0, 0.04), 0.22, 0.25, 0.08, 10, GRAY); C(DARK, MET); mb.cylinder(M(0, 1.25), 0.04, 0.04, 2.4, 8, DARK);
+  C(DARK, MET); mb.cylinder(M(0, 2.5), 0.06, 0.28, 0.2, 10, DARK);
+  return mb.build();
+}
+export function elampBulbMesh() { const mb = new MeshBuilder(); const c = hex(0xfff2c0); mb.setColor(c, GLOW); mb.sphere(M(0, 2.36, 0), 0.11, 10, 8, c); return mb.build(); }
+// faísca do para-raios (segmento reto, esticado em Z)

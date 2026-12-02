@@ -43,7 +43,7 @@ export class Storms {
     this.bolts.push({ top: [at[0] + (Math.random() - 0.5) * 30, at[1] + 140, at[2] + (Math.random() - 0.5) * 30], at: at.slice(), t: 0.35, seed: Math.random() * 1000 });
     g.env.flash = 1; const d = Math.hypot(P.pos[0] - at[0], P.pos[2] - at[2]); g.audio.play('thunder', { delay: Math.min(3, d / 343), vol: Math.max(0.4, 1.2 - d / 300) }); if (d < 60) g.cam.shake = Math.max(g.cam.shake, 0.6 * (1 - d / 60));
     g.fx.burst([at[0], at[1] + 0.3, at[2]], 30, [4, 4, 5], 8, 0.4, 0.05, 6);
-    if (hitRod) { let n = 0; for (const b of g.build.pieces) if (b.type === 'battery' && Math.hypot(b.x - hitRod.x, b.z - hitRod.z) < 15 && b.data) { b.data.charge = Math.min(6000, (b.data.charge || 0) + 2500); n++; } hitRod.data = hitRod.data || {}; hitRod.data.hits = (hitRod.data.hits || 0) + 1; if (d < 120) g.ui.toast(`⚡ Um raio caiu no para-raios${n ? ` — ${n} bateria(s) carregada(s)` : ''}`, 'info'); return; }
+    if (hitRod) { const n = g.power ? g.power.lightning(hitRod) : 0; hitRod.data.hits = (hitRod.data.hits || 0) + 1; g.env.flash = 1.4; g.fx.burst([at[0], at[1], at[2]], 40, [3, 3.4, 5], 10, 0.5, 0.04, 4); if (d < 120) g.ui.toast(`⚡ Um raio caiu no para-raios${n ? ` — ${n} bateria(s) +25%` : ''}`, 'info'); return; }
     // jogador atingido ou muito perto (ferro na mão ou na mesma hora): 60% da vida atual e desmaia
     if (!P.dead && d < 3.5 && !g.sheltered(P.pos)) { const S = P.stats; const loss = Math.max(1, S.hp * 0.6); g.damage(loss, 'atingido por um raio', true); if (!P.dead) g.faintPlayer(6, '⚡ Um raio caiu em você! Você desmaiou'); }
     for (const c of g.creatures.list) if (!c.dead && Math.hypot(c.pos[0] - at[0], c.pos[2] - at[2]) < 3) g.creatures.damage(c, 120, 0, 'raio');
