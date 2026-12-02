@@ -30,6 +30,7 @@ import * as FIRE from './campfire.js';
 import { Convoys, porterLoadMesh } from './convoy.js';
 import { segDist as segDistG } from './world.js';
 import { NPCManager } from './npcs.js';
+import * as NPCMOD from './npcs.js';
 import { Grenades, grenadeMesh, GREN } from './grenades.js';
 import { M as MM, hex as HX } from '../engine/mesh.js';
 import { tigerGatlingMesh as TIGERGUN } from './androids.js';
@@ -1259,7 +1260,7 @@ export class Game {
     if (o.crater) this.crater(p, o.crater[0], o.crater[1]);
     if (o.fxOnly) return;
     const pr = o.pr || 4, R = o.r || 3.5; const cover = (q) => { const e = [p[0], p[1] + 0.3, p[2]]; const L = Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]); return this.physics.rayFree(q, e, 0.02, null) * L < L - 0.8; }; if (!P.dead && d < pr && !cover([P.pos[0], P.pos[1] + 1.0, P.pos[2]])) { if (src) this.playerHit((o.playerDmg || 34) * (1 - d / pr) + 6, src, { ranged: true }); else this.damage((o.playerDmg || 34) * (1 - d / pr) + 6, o.cause || 'explosão de C4'); this.knockback(Math.atan2(P.pos[0] - p[0], P.pos[2] - p[2]), 12 * (1 - d / pr)); }
-    for (const c of this.creatures.list) { if (c === src || c.dead) continue; if (src && src.kind === 'mecha' && (c.kind === 'milsoldier' || c.garrison !== undefined)) continue; const dc = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (dc < R && (o.vis === 'c4' || !cover([c.pos[0], c.pos[1] + 0.6, c.pos[2]]))) this.creatures.damage(c, (o.dmg || 40) * (1 - dc / R * 0.7), Math.atan2(c.pos[0] - p[0], c.pos[2] - p[2]), o.kind); }
+    for (const c of this.creatures.list) { if (c === src || c.dead) continue; if (src && src !== 'player' && NPCMOD.milAlly(src, c)) continue; const dc = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (dc < R && (o.vis === 'c4' || !cover([c.pos[0], c.pos[1] + 0.6, c.pos[2]]))) this.creatures.damage(c, (o.dmg || 40) * (1 - dc / R * 0.7), Math.atan2(c.pos[0] - p[0], c.pos[2] - p[2]), o.kind); }
     if (this.struct) this.struct.blast(p, R, o.dmg || 40, o.kind);
     if (this.vehicles && o.kind !== 'c4' && !o.vehBoom) this.vehicles.blast(p, R * 0.35, (o.dmg || 40) * 1.5);
     if (this.territory) this.territory.blast(p, R, o.kind);

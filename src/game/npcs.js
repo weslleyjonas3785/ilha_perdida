@@ -46,6 +46,8 @@ export const NPC_WEAPONS = {
   knife: { melee: true, dmg: 14, cd: 0.9, reach: 1.6 }, axe: { melee: true, dmg: 20, cd: 1.3, reach: 1.9 }, club: { melee: true, dmg: 15, cd: 1.1, reach: 1.8 },
 };
 const W = NPC_WEAPONS;
+// a sentinela (mecha) da base militar é aliada dos soldados: um nunca mira, atira ou revida no outro
+export const milAlly = (a, b) => !!a && !!b && a !== 'player' && b !== 'player' && ((a.kind === 'mecha' && (b.kind === 'milsoldier' || b.garrison !== undefined)) || (b.kind === 'mecha' && (a.kind === 'milsoldier' || a.garrison !== undefined)));
 const ITEM_OF = { rifle: 'rifle', pistol: 'pistol', shotgun: 'shotgun', knife: 'knife', axe: 'axe', club: null };
 
 export class NPCManager {
@@ -119,7 +121,7 @@ export class NPCManager {
       if (best) { const first = !c.target; c.target = best.t; c.lostT = 0;
         if (first && c.shoutCd <= 0) { c.shoutCd = 6; g.audio.play('shout', { at: c.pos, f0: c.voice, vol: 1, max: 70 }); this._alertGroup(c, best.t === 'player' ? P.pos : best.t.pos); } }
       else if (c.target) { c.lostT = (c.lostT || 0) + 0.3; if (c.lostT > 1.5) { c.lastSeen = c.target === 'player' ? [P.pos[0], P.pos[2]] : [c.target.pos[0], c.target.pos[2]]; c.target = null; c.state = 'search'; c.timer = 10; } } }
-    if (c.target && c.target !== 'player' && c.target.dead) c.target = null;
+    if (c.target && c.target !== 'player' && (c.target.dead || milAlly(c, c.target))) c.target = null;
     if (c.target === 'player' && P.dead) c.target = null;
     // sobrevivente de IA sem briga (ou dirigindo): vive a rotina de jogador (saquear, caçar, pescar, base, invadir)
     if (c.surv && g.survivors && (c.inVeh || !c.target) && g.survivors.think(c, dt, dist)) return;
@@ -187,7 +189,7 @@ export class NPCManager {
     c._rigOn = c._rig.apply(dt);
   }
   muzzle(c) { if (c._rigOn && c._rigP && GUNS[c.weapon]) return mat4.transformPoint(c._rigP.toolModel, GUNS[c.weapon].muzzle); const I = c.skel.index; const m = mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]); const h = mat4.transformPoint(m, [0, -0.1, 0]); return [h[0] + Math.sin(c.yaw) * 0.6, h[1] + 0.05, h[2] + Math.cos(c.yaw) * 0.6]; }
-  hitRobot(r, dmg, src) { const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; r.npcFoe = src; if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
+  hitRobot(r, dmg, src) { if (milAlly(r, src)) return; const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; r.npcFoe = src; if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
   // movimento com desvio de obstáculos (mesma lógica das criaturas) e animação de andar/correr
   _move(c, dt, speed, face, dist) {
     const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt);
@@ -208,7 +210,7 @@ export class NPCManager {
     const g = this.g, CM = g.creatures, P = g.player; this.populate(dt); this._robT = (this._robT || 0) - dt; if (this._robT > 0) return; this._robT = 0.3;
     const npcs = CM.list.filter((c) => c.npc && !c.dead); if (!npcs.length) return;
     for (const r of CM.list) { if (r.dead || !r.def.robot || !r.def.hostile || r.kind === 'wasp' || r.kind === 'butterfly' || r.kind === 'mecha' && r.blind) continue;
-      const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; let best = r.npcFoe && !r.npcFoe.dead ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
+      const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; if (milAlly(r, r.npcFoe)) r.npcFoe = null; let best = r.npcFoe && !r.npcFoe.dead ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
       for (const n of npcs) { if (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined)) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
       if (!best || (dP < bd && ['chase', 'attack', 'firing', 'spinup'].includes(r.state))) continue;
       if (!this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) continue;

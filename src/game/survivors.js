@@ -6,6 +6,9 @@
 // base do jogador (quebra paredes/portas e rouba dos baús). São hostis: se te virem, atacam (usam a IA de combate dos NPCs).
 // Só o dono do mundo roda a IA (no multiplayer os amigos recebem as criaturas sincronizadas).
 import { ITEMS, PIECES } from './items.js';
+import { NPC_WEAPONS } from './npcs.js';
+const npcW = (id) => { const it = ITEMS[id]; if (!it) return null; if (/^(rifle|sniper|smg|ak)/.test(id)) return 'rifle'; if (/^pistol/.test(id)) return 'pistol'; if (/^shotgun/.test(id)) return 'shotgun'; if (it.tool === 'knife') return 'knife'; if (it.tool === 'axe') return 'axe'; return null; };
+const WRANK = { knife: 1, axe: 1.5, pistol: 2, shotgun: 3, rifle: 4 }; // arma que o Andarilho prefere (pega do chão se for melhor)
 import { STYPES, costOf, maxHp, edges, WALL_H } from './struct.js';
 import { COOK, fireData } from './campfire.js';
 const FOOD_S = 1500, WATER_S = 1000; // segundos reais para a fome / sede irem de 100 a 0
@@ -147,6 +150,10 @@ export class Survivors {
     if (a.water < 70) { const i = a.bag.findIndex((q) => q[0] === 'water'); if (i >= 0) { this._take(a, i); a.water = Math.min(100, a.water + 35); if (near) g.audio.play('drink', { at: a.c.pos }); } }
     if (a.food < 70) { const i = a.bag.findIndex((q) => ITEMS[q[0]] && ITEMS[q[0]].type === 'food' && !COOK[q[0]] && !(ITEMS[q[0]].risk > 0.3 && !(ITEMS[q[0]].human && a.kuru))); if (i >= 0) { const it = ITEMS[a.bag[i][0]]; this._take(a, i); a.food = Math.min(100, a.food + (it.food || 20)); if (near) g.audio.play('eat', { at: a.c.pos }); } }
     if (a.food <= 0 || a.water <= 0) { a.starve = (a.starve || 0) + dt; if (a.c && !a.c.dead && a.starve > 20) { a.starve = 0; g.creatures.damage(a.c, 12, 0, 'fome'); } else if (!a.c && a.starve > 240) { a.starve = 0; a.dead = Date.now() + RESPAWN_MS; a.bag = []; } } else a.starve = 0; }
+  // arma achada: se for melhor que a dele, passa a usar (a antiga vai para a mochila)
+  _arm(a) { const c = a.c; if (!c || c.dead) return; let best = null; for (const q of a.bag) { const w = npcW(q[0]); if (w && NPC_WEAPONS[w] && WRANK[w] > (WRANK[c.weapon] || 0) && (!best || WRANK[w] > WRANK[npcW(best)])) best = q[0]; }
+    if (!best) return; const w = npcW(best); const i = a.bag.findIndex((q) => q[0] === best); this._take(a, i); if (c.wItem || ITEMS[c.weapon]) a.bag.push([c.wItem || c.weapon, 1]); c.weapon = w; c.wItem = best; c.W = NPC_WEAPONS[w]; c.burst = 0; c.fireCd = 0.5; c._rig = null; c._rigOn = false;
+    if (c.loadout) { c.loadout.weapon = [[best, 1]]; const am = (ITEMS[best] && ITEMS[best].ammo) || NPC_WEAPONS[w].ammo; if (am && ITEMS[am]) c.loadout.weapon.push([am, 6 + Math.floor(Math.random() * 8)]); } this.g.audio.play('click', { at: c.pos }); }
   _take(a, i) { const q = a.bag[i]; q[1]--; if (q[1] <= 0) a.bag.splice(i, 1); }
   _bagHas(a, pred) { return a.bag.some((q) => pred(q[0])); }
   // escolhe o que fazer pela necessidade: água para ferver, carne para assar, ou ir buscar
@@ -162,9 +169,9 @@ export class Survivors {
   // corpo por perto (bicho, robô, NPC, jogador): vai lá e saqueia
   _scav(a, o) { a.act = 'scavenge'; a.tgt = o; const p = o.pos ? [o.pos[0], o.pos[2]] : [o.x, o.z]; a.goal = p; a.wait = 0; }
   _lootFind(a, c) { const g = this.g; for (const o of g.creatures.list) { if (!o.dead || o === c || o.looted || o.aiLooted || o.avatar) continue; if (Math.abs(o.pos[0] - c.pos[0]) > 30 || Math.abs(o.pos[2] - c.pos[2]) > 30) continue; return o; }
-    for (const d of g.drops || []) { if (!d.items || !d.items.length || d.aiSkip) continue; if (Math.abs(d.x - c.pos[0]) < 25 && Math.abs(d.z - c.pos[2]) < 25) return d; } return null; }
+    for (const d of g.drops || []) { if (!d.items || !d.items.length || d.aiSkip) continue; if (Math.abs(d.x - c.pos[0]) < 25 && Math.abs(d.z - c.pos[2]) < 25 && g.physics.rayFree([c.pos[0], c.pos[1] + 1.6, c.pos[2]], [d.x, d.y + 0.3, d.z], 0.05) > 0.95) return d; } return null; } // só o que ele vê
   _lootIt(a, o) { const g = this.g, cl = this.clanOf(a); const add = (id, n) => { if (ITEMS[id] && n > 0) a.bag.push([id, n]); };
-    if (o.items) { const i = (g.drops || []).indexOf(o); if (i < 0) return; for (const [id, n] of o.items) add(id, n); g.drops.splice(i, 1); g._dirtyAll && g._dirtyAll(); return; } // mochila de jogador morto, itens no chão
+    if (o.items) { const i = (g.drops || []).indexOf(o); if (i < 0) return; for (const [id, n] of o.items) add(id, n); g.drops.splice(i, 1); g._dirtyAll && g._dirtyAll(); this._arm(a); return; } // mochila de jogador morto, itens no chão
     if (!o.dead || o.aiLooted) return; o.aiLooted = true; const d = o.def;
     if (d.human || o.npc) { const L = o.loadout || {}; for (const [id, n] of [...(L.weapon || []), ...(L.misc || []), ...(L.clothes || [])]) add(id, n); if (L.pack) add(L.pack, 1); o.loadout = { weapon: [], clothes: [], misc: [] }; o.searched = true; if (cl && cl.kuru) { add('meat_human', 3); g.creatures.remove(o); } return; }
     for (const [id, x, y] of d.loot || []) add(id, x + Math.floor(Math.random() * (y - x + 1))); for (const [id, pr] of d.lootChance || []) if (Math.random() < pr) add(id, 1); if (!d.robot && !d.small) add('bone', 1 + Math.floor(Math.random() * 2));

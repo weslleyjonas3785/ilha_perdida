@@ -651,6 +651,9 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
     - Com sede: vão até a beira de um rio ou lago de água doce, enchem as garrafas de água suja, voltam, fervem na fogueira e bebem.
     - Sem comida ou água, perdem vida até morrer.
     - No modo deus, a lista dos Andarilhos mostra a fome (🍖) e a sede (💧) de cada um.
+  - **Pegam o que veem no chão.** Se um Andarilho vê uma arma ou outro item jogado no chão, ele vai lá e pega. Se a arma for melhor que a dele, ele passa a usar.
+- **Sentinela e soldados são aliados.** A sentinela (mecha) da base militar e os soldados nunca miram nem revidam um no outro, e os mísseis dela não ferem os soldados.
+- **Modo deus — dropar para mim.** O item vai direto para o seu inventário. O que não couber cai nos seus pés.
 - **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
 
 ## 4 bunkers com cartões coloridos
