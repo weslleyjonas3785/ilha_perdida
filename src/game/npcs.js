@@ -53,7 +53,7 @@ export class NPCManager {
   // ---------- aparecimento: acampamentos e bases militares perto do jogador ----------
   populate(dt) {
     if (this.g.netClient) return;
-    const g = this.g, w = g.world, p = g.player.pos, CM = g.creatures; this.timer -= dt; if (this.timer > 0) return; this.timer = 2;
+    const g = this.g, w = g.world, p = g.simCenter ? g.simCenter() : g.player.pos, CM = g.creatures; this.timer -= dt; if (this.timer > 0) return; this.timer = 2;
     const groups = [];
     for (const c of w.camps) groups.push({ key: 'c' + c.id, x: c.x, z: c.z, r: 14, n: c.n, kind: 'bandit', home: c });
     // bases militares: uns 30 soldados armados (mais o mecha sentinela, nas criaturas); a base da zona tóxica é só de robôs
@@ -66,7 +66,7 @@ export class NPCManager {
     for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(7, b.npc.length + 2), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
     for (const G of groups) { const d = Math.hypot(G.x - p[0], G.z - p[2]); if (d > (G.far || 175)) continue; const H = G.home;
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
-      const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = G.n - (H.npcDead || 0); if (alive >= want) continue;
+      const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = Math.max(0, Math.round(G.n * ((g.wcfg && g.wcfg.npcs) || 1)) - (H.npcDead || 0)); if (alive >= want) continue;
       let route = null, lead = null; if (G.patrol) { route = this.cityRoute(H); lead = CM.list.find((c) => c.group === G.key && !c.dead && c.patrolLead) || null; }
       for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
         if (route) { c.patrol = route; c.pi = 0; if (!lead) { lead = c; c.patrolLead = true; } else { c.leader = lead; c.slot = [[-1.6, -2], [1.6, -2], [0, -4]][(k - 1) % 3]; } c.homeR = 0; } } }

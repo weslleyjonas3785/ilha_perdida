@@ -541,6 +541,13 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Novo jogo: OFICIAL e LAN
+
+- O botão **Multiplayer** saiu do menu. **Novo jogo** abre a tela com as abas **OFICIAL** e **LAN**.
+- **OFICIAL**: 5 mundos abertos 24 horas na nuvem. Qualquer um entra sem senha (até 40/40 por mundo) e ninguém tem ADM. Como colocar no ar no Google Cloud: veja **OFICIAIS.md** (`tools/oficial.mjs` roda o servidor e os 5 mundos; o IP vai em `assets/oficiais.json`).
+- **LAN**: **Criar mundo** tem nome, aberto/trancado, senha, dificuldade, quantidade de robôs e criaturas, NPCs, loot, duração do dia e fome/sede; depois você monta o personagem. Você é o dono e tem o painel de ADM. **Colocar IP de amigo** busca o mundo do amigo; é só clicar para entrar (com a senha, se ele colocou). No mundo de outra pessoa não há ADM.
+- O servidor (`server.mjs`) agora tem salas: `lan` (o mundo de quem roda o Hospedar mundo.bat) e `oficial1`… (com `OFFICIAL=5`).
+
 ## Mochila na mão, animação do TAB e entrar pelo IP
 
 - **Mochila na mão**: no inventário, clique com o botão direito numa mochila e escolha **✋ Carregar na mão**. Com ela na mão, o TAB mostra o seu inventário e também o espaço da mochila da mão; dá para arrastar loot para ela. Se a mochila no chão estiver cheia de coisas (ou não couber no inventário), E pega ela direto na mão.

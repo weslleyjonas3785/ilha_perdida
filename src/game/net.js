@@ -17,12 +17,12 @@ export class Net {
   get host() { return this.mode === 'host'; }
   get client() { return this.mode === 'client'; }
   pid() { const s = this.g.settings; if (!s.pid) { s.pid = 'p' + Math.random().toString(36).slice(2, 10); this.g._saveJSON && this.g._saveJSON('ilha_settings', s); } return s.pid; }
-  wsURL(hostport) { return `ws://${hostport}/mp`; }
+  wsURL(hostport, room) { return `ws://${hostport}/mp${room && room !== 'lan' ? '?room=' + room : ''}`; }
   status(msg, kind = 'info') { this.g.ui.toast(msg, kind); const el = document.getElementById('mpStatus'); if (el) el.textContent = msg.replace(/<[^>]+>/g, ''); }
 
   // ---------- conexão ----------
   _open(hostport, hello) {
-    return new Promise((res, rej) => { let ws; try { ws = new WebSocket(this.wsURL(hostport)); } catch (e) { rej(e); return; } this.ws = ws; let done = false;
+    return new Promise((res, rej) => { let ws; try { ws = new WebSocket(this.wsURL(hostport, hello.room)); } catch (e) { rej(e); return; } this.ws = ws; let done = false;
       ws.onopen = () => ws.send(JSON.stringify(hello));
       ws.onmessage = (ev) => { let o; try { o = JSON.parse(ev.data); } catch (e) { return; } if (!done) { if (o.t === 'welcome') { done = true; this.id = o.id; res(o); return; } if (o.t === 'denied') { done = true; rej(new Error(o.why)); ws.close(); return; } } this.inbox.push(o); };
       ws.onclose = () => { if (!done) { done = true; rej(new Error('Não foi possível conectar. Confira o IP, se o servidor está aberto e o Firewall.')); return; } this._closed(); };
@@ -30,11 +30,11 @@ export class Net {
   }
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
   async startHost(name, pass) {
-    const g = this.g; await this._open(location.host, { t: 'hello', role: 'host', name: g.look?.name || 'Dono', pid: this.pid(), world: { name, pass } });
+    const g = this.g; const room = g.officialRoom || 'lan'; const o = await this._open(location.host, { t: 'hello', role: 'host', room, name: g.look?.name || 'Dono', pid: this.pid(), world: { name, pass } }); if (o.official) g.official = true;
     this.mode = 'host'; this.worldName = name; this._resetSync(); this.status(`🌐 Mundo "${name}" aberto para amigos — eles usam o seu IP da VPN`, 'ok'); this._badge();
   }
-  async join(hostport, pass) {
-    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look });
+  async join(hostport, pass, room) {
+    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }); g.official = !!o.official;
     this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
   leave() { if (this.ws) { try { this.ws.close(); } catch (e) { /* ok */ } } this._closed(true); }
@@ -82,6 +82,7 @@ export class Net {
 
   // ---------- jogadores (avatares) ----------
   _sendPS() {
+    if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
     const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0 };
     const lk = JSON.stringify(g.look || {}); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = g.look; this._lookSent = lk; this._lookT = 5; }

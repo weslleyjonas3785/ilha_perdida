@@ -47,7 +47,10 @@ export function rollLoot(kind, r = Math.random, ctx = {}) {
   }
   // zona tóxica: loot mais rico, mochila de escalada só aqui e em bases militares
   if (ctx.toxic) { p(0.12, 'pack_climb', 1, 1); p(0.25, 'radpills', 1, 2); p(0.2, pick(RIFLES, r), 1, 1); p(0.3, GUNS[pick(RIFLES, r)].ammo, 10, 30); p(0.1, 'scope4', 1, 1); atts(0.2, 0.08); }
+  // configuração do mundo: mais ou menos loot
+  const LM = LOOT_MUL.v; if (LM !== 1) { const o2 = []; for (const [id, q] of out) { if (LM < 1 && r() > LM) continue; const k = LM > 1 ? Math.max(1, Math.round(q * LM)) : q; o2.push([id, k]); } return o2; }
   return out;
 }
+export const LOOT_MUL = { v: 1 };
 export const FURN_NAMES = { fridge: 'Abrir geladeira', kcab: 'Revistar armário da cozinha', wardrobe: 'Revistar guarda-roupa', night: 'Abrir criado-mudo', medcab: 'Abrir armário de remédios', shelf: 'Revistar estante',
   hospital: 'Revistar armário do hospital', pharmacy: 'Revistar prateleira da farmácia', lab: 'Revistar armário do laboratório', shop: 'Revistar prateleira da loja', garage: 'Revistar peças da oficina', church: 'Revistar o altar', milcontainer: 'Abrir contêiner militar', milcrate: 'Abrir caixa militar', locker: 'Revistar armário militar', tentbox: 'Abrir baú da tenda', cargo: 'Revistar a carga do contêiner', ship: 'Revistar caixa do navio', busstation: 'Revistar guarda-volumes' };

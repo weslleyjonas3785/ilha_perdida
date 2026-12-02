@@ -9,14 +9,17 @@ import http from 'http'; import fs from 'fs'; import path from 'path'; import cr
 const PORT = +(process.env.PORT || process.argv[2] || 8790), ROOT = path.dirname(fileURLToPath(import.meta.url)), VERSION = 1;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.ico': 'image/x-icon', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 
-let world = null; // { name, pass } definido pelo dono ao abrir o mundo
-let host = null; const peers = new Map(); let nextId = 2;
+// salas: 'lan' (o mundo do dono do PC) e, no servidor oficial, 'oficial1'…'oficialN' (sem senha, até 40 jogadores, sem ADM)
+const OFFICIAL = +(process.env.OFFICIAL || 0), MAX_LAN = 15, MAX_OFFICIAL = 40;
+const rooms = new Map(); const roomOf = (name) => { const k = /^oficial[1-9]$/.test(name) && +name.slice(7) <= OFFICIAL ? name : 'lan'; if (!rooms.has(k)) rooms.set(k, { key: k, official: k !== 'lan', world: null, host: null, peers: new Map(), nextId: 2 }); return rooms.get(k); };
+for (let i = 1; i <= OFFICIAL; i++) roomOf('oficial' + i);
+const info = (R) => ({ ok: true, game: 'ilha_perdida', version: VERSION, room: R.key, official: R.official, max: R.official ? MAX_OFFICIAL : MAX_LAN + 1, open: !!R.host, name: R.world ? R.world.name : null, pass: !!(R.world && R.world.pass), players: R.host ? (R.official ? 0 : 1) + R.peers.size : 0, names: R.host ? [...(R.official ? [] : [R.host.name]), ...[...R.peers.values()].map((p) => p.name)] : [] });
 const isLocal = (s) => { const a = (s.remoteAddress || '').replace('::ffff:', ''); return a === '127.0.0.1' || a === '::1'; };
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x'); res.setHeader('Access-Control-Allow-Origin', '*');
-  if (url.pathname === '/mp/info') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, game: 'ilha_perdida', version: VERSION, open: !!host, name: world ? world.name : null, pass: !!(world && world.pass), players: host ? 1 + peers.size : 0, names: host ? [host.name, ...[...peers.values()].map((p) => p.name)] : [] })); }
+  if (url.pathname === '/mp/info') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(info(roomOf(url.searchParams.get('room') || 'lan')))); }
+  if (url.pathname === '/mp/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: true, game: 'ilha_perdida', rooms: [...rooms.values()].map(info) })); }
   let p = decodeURIComponent(url.pathname); if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p)); if (!file.startsWith(ROOT) || /server\.m?js$|\.bat$|\.sh$/.test(file)) { res.writeHead(403); return res.end('proibido'); }
   fs.stat(file, (e, st) => { if (e || !st.isFile()) { res.writeHead(404); return res.end('não encontrado'); }
@@ -28,7 +31,7 @@ function wsAccept(req, sock) {
   const key = req.headers['sec-websocket-key']; if (!key) return sock.destroy();
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`); sock.setNoDelay(true);
-  const c = { sock, buf: Buffer.alloc(0), frag: [], id: 0, name: '?', alive: true, local: isLocal(sock) };
+  const c = { sock, buf: Buffer.alloc(0), frag: [], id: 0, name: '?', alive: true, local: isLocal(sock), R: roomOf(new URL(req.url, 'http://x').searchParams.get('room') || 'lan') };
   sock.on('data', (d) => { c.buf = Buffer.concat([c.buf, d]); parse(c); }); sock.on('close', () => drop(c)); sock.on('error', () => drop(c));
 }
 function parse(c) {
@@ -48,20 +51,21 @@ function send(c, data, op = 1) {
 }
 const sendJ = (c, o) => send(c, JSON.stringify(o));
 function drop(c) {
-  if (!c.alive) return; c.alive = false; try { c.sock.destroy(); } catch (e) { /* já fechado */ }
-  if (c === host) { host = null; world = null; for (const p of peers.values()) { sendJ(p, { t: 'hostgone' }); p.sock.end(); } peers.clear(); console.log('O dono saiu — mundo fechado.'); return; }
-  if (peers.delete(c.id)) { console.log(`${c.name} saiu.`); const m = JSON.stringify({ t: 'leave', from: c.id }); if (host) send(host, m); for (const p of peers.values()) send(p, m); }
+  if (!c.alive) return; c.alive = false; try { c.sock.destroy(); } catch (e) { /* já fechado */ } const R = c.R, peers = R.peers;
+  if (c === R.host) { R.host = null; R.world = null; for (const p of peers.values()) { sendJ(p, { t: 'hostgone' }); p.sock.end(); } peers.clear(); console.log(`[${R.key}] O dono saiu — mundo fechado.`); return; }
+  if (peers.delete(c.id)) { console.log(`[${R.key}] ${c.name} saiu.`); const m = JSON.stringify({ t: 'leave', from: c.id }); if (R.host) send(R.host, m); for (const p of peers.values()) send(p, m); }
 }
 function onMsg(c, o, raw) {
+  const R = c.R, peers = R.peers; const host = R.host;
   if (!c.id) { // primeira mensagem: quem é
     if (o.t !== 'hello') return c.sock.end();
     if (o.role === 'host') { if (!c.local) { sendJ(c, { t: 'denied', why: 'Só o computador que roda o servidor pode hospedar.' }); return c.sock.end(); } if (host) { sendJ(c, { t: 'denied', why: 'Este servidor já tem um mundo aberto.' }); return c.sock.end(); }
-      c.id = 1; c.name = String(o.name || 'Dono').slice(0, 24); host = c; world = { name: String((o.world && o.world.name) || 'Mundo').slice(0, 40), pass: String((o.world && o.world.pass) || '') }; sendJ(c, { t: 'welcome', id: 1, host: true }); console.log(`Mundo "${world.name}" aberto${world.pass ? ' (com senha)' : ''}.`); return; }
+      c.id = 1; c.name = String(o.name || 'Dono').slice(0, 24); R.host = c; R.world = { name: R.official ? `Oficial #${R.key.slice(7)}` : String((o.world && o.world.name) || 'Mundo').slice(0, 40), pass: R.official ? '' : String((o.world && o.world.pass) || '') }; sendJ(c, { t: 'welcome', id: 1, host: true, official: R.official, room: R.key }); console.log(`[${R.key}] Mundo "${R.world.name}" aberto${R.world.pass ? ' (com senha)' : ''}.`); return; }
     if (!host) { sendJ(c, { t: 'denied', why: 'Nenhum mundo aberto neste IP agora. Peça para o dono abrir o mundo.' }); return c.sock.end(); }
-    if (world.pass && String(o.pass || '') !== world.pass) { sendJ(c, { t: 'denied', why: 'Senha errada.' }); return c.sock.end(); }
-    if (peers.size >= 15) { sendJ(c, { t: 'denied', why: 'O mundo está cheio.' }); return c.sock.end(); }
-    c.id = nextId++; c.name = String(o.name || 'Jogador').slice(0, 24); peers.set(c.id, c); sendJ(c, { t: 'welcome', id: c.id, host: false, world: world.name });
-    sendJ(host, { t: 'join', from: c.id, name: c.name, pid: o.pid, look: o.look }); console.log(`${c.name} entrou (${(c.sock.remoteAddress || '').replace('::ffff:', '')}).`); return; }
+    if (R.world.pass && String(o.pass || '') !== R.world.pass) { sendJ(c, { t: 'denied', why: 'Senha errada.' }); return c.sock.end(); }
+    if (peers.size >= (R.official ? MAX_OFFICIAL : MAX_LAN)) { sendJ(c, { t: 'denied', why: R.official ? 'O mundo oficial está cheio (40/40).' : 'O mundo está cheio.' }); return c.sock.end(); }
+    c.id = R.nextId++; c.name = String(o.name || 'Jogador').slice(0, 24); peers.set(c.id, c); sendJ(c, { t: 'welcome', id: c.id, host: false, world: R.world.name, official: R.official, room: R.key });
+    sendJ(host, { t: 'join', from: c.id, name: c.name, pid: o.pid, look: o.look }); console.log(`[${R.key}] ${c.name} entrou (${(c.sock.remoteAddress || '').replace('::ffff:', '')}).`); return; }
   // repasse: to = id | 'all' | (sem 'to' = para o dono)
   o.from = c.id; const m = JSON.stringify(o);
   if (o.to === 'all') { if (c !== host && host) send(host, m); for (const p of peers.values()) if (p !== c) send(p, m); }
@@ -86,4 +90,4 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('Deixe esta janela aberta enquanto jogarem. Ctrl+C fecha o servidor.');
   if (!process.env.NO_BROWSER) { const u = `http://localhost:${PORT}/?host=1`; const cmd = process.platform === 'win32' ? `start "" "${u}"` : process.platform === 'darwin' ? `open "${u}"` : `xdg-open "${u}"`; exec(cmd, () => {}); }
 });
-setInterval(() => { for (const c of [host, ...peers.values()]) if (c) send(c, null, 9); }, 20000);
+setInterval(() => { for (const R of rooms.values()) for (const c of [R.host, ...R.peers.values()]) if (c) send(c, null, 9); }, 20000);

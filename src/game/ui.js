@@ -26,7 +26,8 @@ export class UI {
     // painéis
     for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => this.closePanels();
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => this.tab(t.dataset.tab);
-    $('btnNew').onclick = () => { this.click(); game.openCreator(); };
+    $('btnNew').onclick = () => { this.click(); this.showServers('oficial'); }; // Novo jogo: OFICIAL / LAN
+    this._bindServers();
     this._bindCreator();
     $('btnContinue').onclick = () => { this.click(); game.continueGame(); };
     $('btnSettings').onclick = $('btnSettings2').onclick = () => { this.click(); this.showSettings(); };
@@ -34,7 +35,6 @@ export class UI {
     $('btnQuit').onclick = () => { this.click(); game.quit(); };
     $('btnBackFromQuit').onclick = () => this.showMain();
     $('btnResume').onclick = () => { this.click(); game.resume(); };
-    $('btnMulti').onclick = () => { this.click(); this.showMulti(); };
     $('btnOpenWorld').onclick = () => { this.click(); this.showWorld(); };
     for (const b of document.querySelectorAll('.wlock button')) b.onclick = () => { this.click(); this._wLocked = b.dataset.lock === '1'; this._wPaint(); };
     $('mpFind').onclick = () => { this.click(); this.mpFind(); };
@@ -64,7 +64,7 @@ export class UI {
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
   // ---------- Menus ----------
-  hideMenus() { for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
+  hideMenus() { for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'serverPanel', 'createWorldPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
   showMain() {
     this.hideMenus(); this.closePanels(true); $('hud').classList.add('hidden'); $('mainMenu').classList.remove('hidden'); this.prev = 'mainMenu';
     const info = this.game.saveInfo(); $('btnContinue').disabled = !info;
@@ -72,6 +72,36 @@ export class UI {
   }
   showPause() { this.hideMenus(); this.closePanels(true); $('pauseMenu').classList.remove('hidden'); this.prev = 'pauseMenu'; this.updatePauseInfo(); }
   updatePauseInfo() { const i = this.game.saveInfo(); $('pauseInfo').textContent = i ? `Último salvamento: ${new Date(i.at).toLocaleTimeString('pt-BR')} (salvamento automático a cada 60 s)` : ''; }
+  // ---------- Novo jogo: OFICIAL (5 mundos abertos na nuvem, sem senha, até 40, sem ADM) e LAN (criar mundo / IP de amigo) ----------
+  _bindServers() { for (const b of document.querySelectorAll('[data-stab]')) b.onclick = () => { this.click(); this.showServers(b.dataset.stab); };
+    const sel = { cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' };
+    $('cwOpen').onclick = () => { this._cwLocked = false; this._cwPaint(); }; $('cwLock').onclick = () => { this._cwLocked = true; this._cwPaint(); };
+    $('cwBack').onclick = () => { this.click(); this.showServers('lan'); };
+    $('cwNext').onclick = () => { this.click(); const c = this.worldCfg(), g = this.game; c.name = $('cwName').value.trim() || c.name; c.pass = $('cwPass').value; c.locked = !!this._cwLocked; c.wcfg = {}; for (const [id, k] of Object.entries(sel)) c.wcfg[k] = +$(id).value; g._saveJSON && g._saveJSON('ilhaperdida_settings_v1', g.settings); this.hideMenus(); g.openCreator(); }; }
+  _cwPaint() { $('cwOpen').classList.toggle('on', !this._cwLocked); $('cwLock').classList.toggle('on', !!this._cwLocked); }
+  showCreateWorld() { const c = this.worldCfg(), w = c.wcfg || {}; this.hideMenus(); $('createWorldPanel').classList.remove('hidden'); $('cwName').value = c.name; $('cwPass').value = c.pass || ''; this._cwLocked = !!c.locked; this._cwPaint();
+    for (const [id, k] of Object.entries({ cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' })) if (w[k] !== undefined) $(id).value = String(w[k]); }
+  async officialCfg() { if (this._ofc) return this._ofc; try { const r = await fetch('assets/oficiais.json', { cache: 'no-store' }); this._ofc = await r.json(); } catch (e) { this._ofc = { servidor: '', mundos: 5 }; } return this._ofc; }
+  async showServers(tab) { const g = this.game; this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
+    const list = $('srvList'), head = $('srvHead'); list.innerHTML = ''; $('srvNote').textContent = '';
+    if (tab === 'lan') { head.style.gridTemplateColumns = '1fr'; head.innerHTML = '<span>Jogar com amigos (mesma rede ou VPN, ex.: Radmin VPN)</span>';
+      const row = (ic, t, sub, btn, fn) => { const d = document.createElement('div'); d.className = 'srow big'; d.innerHTML = `<span class="ic">${ic}</span><span>${t}<small>${sub}</small></span>`; const b = document.createElement('button'); b.className = 'pri'; b.textContent = btn; b.onclick = (e) => { e.stopPropagation(); this.click(); fn(); }; d.onclick = () => { this.click(); fn(); }; d.appendChild(b); list.appendChild(d); };
+      row('🛠', 'Criar mundo', 'Nome, senha, dificuldade, robôs, NPCs, loot, duração do dia… depois você monta o personagem. Você tem o painel de ADM no seu mundo.', 'Criar', () => this.showCreateWorld());
+      row('🔎', 'Colocar IP de amigo', 'Busca o mundo do seu amigo pelo IP; achando, é só clicar para entrar (com senha, se ele colocou).', 'Buscar', () => this.showMulti());
+      $('srvNote').textContent = 'Para os amigos entrarem no seu mundo, abra o jogo pelo "Hospedar mundo.bat".'; return; }
+    head.style.gridTemplateColumns = ''; head.innerHTML = '<span>Mundo oficial</span><span>Jogadores</span><span>Situação</span><span></span>';
+    const cfg = await this.officialCfg(); if (this.srvTab !== 'oficial') return; const srv = ((cfg.servidor || '').trim() || (this.mpServed() ? location.host : '')).replace(/^https?:\/\//, '').replace(/\/.*$/, ''); /* sem servidor configurado: se o jogo veio de um servidor, usa ele */ const n = Math.max(1, Math.min(9, cfg.mundos || 5));
+    let rooms = null, err = '';
+    if (!srv) err = 'Servidor oficial ainda não configurado (assets/oficiais.json).';
+    else if (location.protocol === 'https:' || location.host !== srv && !this.mpServed()) err = 'open';
+    else { try { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000); const r = await fetch(`http://${srv}/mp/rooms`, { cache: 'no-store', signal: ctl.signal }); clearTimeout(tm); const j = await r.json(); rooms = new Map((j.rooms || []).map((q) => [q.room, q])); } catch (e) { err = 'O servidor oficial não respondeu agora.'; } }
+    if (this.srvTab !== 'oficial') return;
+    for (let i = 1; i <= n; i++) { const R = rooms && rooms.get('oficial' + i); const d = document.createElement('div'); d.className = 'srow'; const on = !!(R && R.open), full = on && R.players >= R.max;
+      d.innerHTML = `<span>🌐 Oficial #${i} <span class="muted small">— sem senha · sem ADM</span></span><span>${on ? `${R.players}/${R.max}` : '—/40'}</span><span class="${on ? 'on' : 'off'}">${on ? (full ? 'Cheio' : 'Online') : err === 'open' ? 'Abrir lista' : 'Offline'}</span>`;
+      const b = document.createElement('button'); b.className = 'pri'; b.textContent = 'Entrar'; b.disabled = !(on && !full) && err !== 'open';
+      b.onclick = async () => { this.click(); if (err === 'open') { location.href = `http://${srv}/?menu=oficial`; return; } $('srvNote').textContent = `Entrando no Oficial #${i}…`; try { if (g.state === 'playing' || g.state === 'paused') g.saveGameIfAny(); await g.net.join(srv, '', 'oficial' + i); this.hideMenus(); } catch (e) { $('srvNote').textContent = e.message; } };
+      d.appendChild(b); list.appendChild(d); }
+    $('srvNote').innerHTML = err === 'open' ? `Os mundos oficiais abrem pelo endereço do servidor (<b>http://${srv}</b>) — clique em Entrar.` : err || 'Mundos oficiais: qualquer um entra, sem senha, até 40 jogadores. Ninguém tem ADM.'; }
   // ---------- multiplayer ----------
   mpServed() { return location.protocol === 'http:' && !!location.port; }
   async showMulti() { const g = this.game, N = g.net; this.menuStack('multiPanel'); $('mpName').value = (g.look && g.look.name) || 'Sobrevivente';
@@ -94,7 +124,7 @@ export class UI {
   async mpJoin() { const g = this.game, addr = this._mpFoundAddr || this._mpAddr(); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; $('mpStatus').textContent = 'Conectando…';
     try { if (g.state === 'playing' || g.state === 'paused') g.saveGameIfAny(); await g.net.join(addr, $('mpPass').value); this.hideMenus(); } catch (e) { $('mpStatus').textContent = e.message; } }
   // Configurações do mundo (dono): nome, aberto/trancado e senha. Aberto = os amigos entram pelo IP; trancado = ninguém entra
-  worldCfg() { const s = this.game.settings; if (!s.world) s.world = { name: `Mundo de ${(this.game.look && this.game.look.name) || 'Sobrevivente'}`, locked: false, pass: '' }; return s.world; }
+  worldCfg() { const s = this.game.settings; if (!s.world) s.world = { name: `Mundo de ${(this.game.look && this.game.look.name) || 'Sobrevivente'}`, locked: false, pass: '' }; if (!s.world.wcfg) s.world.wcfg = {}; return s.world; }
   async showWorld() { const g = this.game, N = g.net, c = this.worldCfg(); this.menuStack('worldPanel'); $('mpWorld').value = c.name; $('mpWorldPass').value = c.pass || ''; this._wLocked = !!c.locked; this._wPaint();
     let served = false; if (this.mpServed()) { try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); served = j.game === 'ilha_perdida'; } catch (e) { served = false; } } this._served = served && ['localhost', '127.0.0.1'].includes(location.hostname);
     $('mpHostInfo').innerHTML = N.client ? 'Você está no mundo de outra pessoa — só o dono muda estas opções.' : N.host ? `✔ Mundo aberto agora — ${1 + N.peers.size} jogador(es). Os amigos usam o IP deste PC na VPN (aparece na janela preta do servidor).` : this._served ? 'Servidor ligado ✔ — com o mundo <b>aberto</b>, os amigos já podem entrar pelo seu IP.' : 'Para os amigos entrarem: baixe o jogo, dê dois cliques em <b>Hospedar mundo.bat</b> (precisa do Node.js) e jogue pela janela que ele abrir. Ele já libera o Firewall.'; }
@@ -104,7 +134,7 @@ export class UI {
       if (!c.locked && !N.active && (g.state === 'playing' || g.state === 'paused')) await g.autoHost(true); this.back(); } catch (e) { $('mpHostInfo').textContent = e.message; } }
   // aviso grande no meio da tela: "Fulano entrou / saiu da partida"
   mpEvent(msg) { const el = $('mpEvent'); if (!el) return; el.textContent = msg; el.classList.remove('hidden'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(this._mpEvT); this._mpEvT = setTimeout(() => el.classList.add('hidden'), 4200); }
-  menuStack(id) { const cur = ['mainMenu', 'pauseMenu'].find((m) => !$(m).classList.contains('hidden')); if (cur) this.prev = cur; this.hideMenus(); $(id).classList.remove('hidden'); }
+  menuStack(id) { const cur = ['mainMenu', 'pauseMenu', 'serverPanel'].find((m) => !$(m).classList.contains('hidden')); if (cur) this.prev = cur; this.hideMenus(); $(id).classList.remove('hidden'); }
   back() { this.hideMenus(); $(this.prev || 'mainMenu').classList.remove('hidden'); if (this.prev === 'mainMenu') this.showMain(); }
   showDeath(cause) { this.hideMenus(); this.closePanels(true); $('deathScreen').classList.remove('hidden'); $('deathCause').textContent = cause; $('btnLoadLast').disabled = !this.game.saveInfo(); }
   showQuit() { this.hideMenus(); $('hud').classList.add('hidden'); $('quitScreen').classList.remove('hidden'); }

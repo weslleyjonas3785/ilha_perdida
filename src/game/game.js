@@ -5,7 +5,7 @@ import { MeshBuilder } from '../engine/mesh.js';
 import { mat4, quat, clamp, rng, angleDiff } from '../engine/math.js';
 import { World, WATER, RUINS, TOXIC } from './world.js';
 import { WorldStream } from './stream.js';
-import { rollLoot, FURN_NAMES } from './loot.js';
+import { rollLoot, FURN_NAMES, LOOT_MUL } from './loot.js';
 import { PowerSystem, PRINTS } from './power.js';
 import { Grapple } from './grapple.js';
 import { FishLife, flashlightMesh } from './fishlife.js';
@@ -67,7 +67,10 @@ import { Net } from './net.js';
 import { UI } from './ui.js';
 import { loadModelOverride } from '../engine/gltf.js';
 
-const SAVE_KEY = 'ilhaperdida_save_v1', SET_KEY = 'ilhaperdida_settings_v1';
+const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(''); const OFFICIAL_ROOM = /^oficial[1-9]$/.test(URLQ.get('room') || '') && URLQ.get('oficial') === '1' ? URLQ.get('room') : null;
+const SAVE_KEY = OFFICIAL_ROOM ? 'ilhaperdida_save_' + OFFICIAL_ROOM : 'ilhaperdida_save_v1', SET_KEY = 'ilhaperdida_settings_v1';
+// configuração do mundo (Criar mundo): dificuldade, robôs, NPCs, loot, duração do dia, fome/sede
+export const WCFG_DEFAULT = { diff: 1, robots: 1, npcs: 1, loot: 1, day: 1, hunger: 1 };
 const CELL = 64;
 const PISTOLS = ['pistol35', 'pistol', 'pistol65'], RIFLES = ['rifle540', 'rifle', 'rifle577'], SNIPERS = ['sniper745', 'sniper', 'sniper790'];
 const pick3 = (a) => a[Math.floor(Math.random() * a.length)];
@@ -160,6 +163,8 @@ export class Game {
     this.resetWorld(); this.player.setPosition(w.spawn.x, w.spawn.y, w.spawn.z);
     await step(1, 'Pronto');
     this.state = 'menu'; ui.showMain(); if (typeof location !== 'undefined' && location.hash.startsWith('#mp=')) setTimeout(() => ui.showMulti(), 50);
+    if (OFFICIAL_ROOM && URLQ.get('host') === '1') this._bootDedicated(); // servidor oficial (máquina na nuvem)
+    else if (URLQ.get('menu') === 'oficial') setTimeout(() => ui.showServers('oficial'), 50);
     this.last = performance.now(); requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -228,7 +233,7 @@ export class Game {
   }
   _dirtyAll() { for (const g of Object.values(this.groups)) for (const gg of (Array.isArray(g) ? g : [g])) for (const c of gg.cells.values()) c.dirty = true; }
   newGame() {
-    this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; this.homeBed = null; this.stats = { built: 0, kills: 0 };
+    this.applyWorldCfg(this.dedicated ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; this.homeBed = null; this.stats = { built: 0, kills: 0 };
     const sp = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? { ...this.world.spawn, biome: 'forest' } : this.world.randomSpawn(); this.spawnAt = sp; this._clearSpawnArea(sp); this.player.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(this.player.stats, { hunger: 85, thirst: 80, energy: 90 });
     this.player.revive(); this.player.yaw = Math.PI * 0.9; this.cam.yaw = this.player.yaw; this.cam.pivot = null; this.cam.pitch = 0.22;
     this.env.time = 0.3; this.env.day = 1; this.env.setWeather('limpo'); this.env.cur.rain = 0; this.env.cur.fog = 0; this.env.cur.cloud = 0.05; this.env.weatherT = 300; this.playTime = 0;
@@ -240,9 +245,9 @@ export class Game {
   }
   continueGame() { this.audio.init(); const s = this._loadJSON(SAVE_KEY); if (!s) { this.ui.toast('Nenhum salvamento encontrado', 'warn'); return; } try { this.applySave(s); } catch (e) { console.error(e); this.ui.toast('Salvamento corrompido — iniciando novo jogo', 'warn'); this.newGame(); return; } this.start(); this.ui.toast('Jogo carregado', 'ok'); }
   start() { this._safeT = 120; { const S = this.player.stats; if (S) { S.temp = Math.max(S.temp ?? 37, 36.8); S.wet = 0; } } this.input.wantLock = true; this.state = 'playing'; this.ui.showHUD(); this.autoHost(); this.ui.closePanels(true); this.build.cancel(); this.input.enabled = true; this.saveT = 60; }
-  pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
+  pause() { if (this.state !== 'playing' || this.dedicated) return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
   // dono rodando pelo Hospedar mundo.bat: com o mundo aberto (Configurações do mundo), já abre para os amigos ao entrar no jogo
-  async autoHost(force) { const N = this.net, ui = this.ui; if (!N || N.active || typeof location === 'undefined' || location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return; const c = ui.worldCfg(); if (c.locked) return;
+  async autoHost(force) { const N = this.net, ui = this.ui; if (this.dedicated) return; if (!N || N.active || typeof location === 'undefined' || location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return; const c = ui.worldCfg(); if (c.locked) return;
     try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); if (j.game !== 'ilha_perdida') return; await N.startHost(c.name, c.pass || ''); } catch (e) { if (force) throw e; } }
   resume() { this.state = 'playing'; this.ui.showHUD(); }
   toMenu() { if (this.net && this.net.active) this.net.leave(); this.state = 'menu'; this.input.exitLock(); this.ui.showMain(); }
@@ -261,7 +266,7 @@ export class Game {
     if (!this.player || this.state === 'loading' || this.state === 'menu' && !manual) return;
     if (this.player.dead) return;
     const w = this.world, P = this.player;
-    const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368,
+    const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg,
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
       veh: this.vehicles.serialize(), surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
       inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, 1] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
@@ -283,7 +288,7 @@ export class Game {
     return st;
   }
   applySave(s) {
-    this.resetWorld(); const w = this.world;
+    this.resetWorld(); const w = this.world; this.applyWorldCfg(s.wcfg || (this.ui && this.ui.worldCfg && this.ui.worldCfg().wcfg));
     const old = !(s.v >= 2); // salvamentos do mapa antigo (960 m): o mundo mudou, mantém só o personagem
     if (!old) { const M = w.mods; for (const k of ['trees', 'treeHp', 'rocks', 'bushes', 'pickups', 'hives']) for (const [id, v] of s.world[k] || []) M[k].set(id, v); w.loadDigs(s.world.digs); for (const k of [...this.grassCells.keys()]) { const [a, b] = k.split(',').map(Number); this._dropGrass(a * 16 + 8, b * 16 + 8, 1); } this.stream.reapply();
       this.blockedTrees = new Set(s.world.blockedTrees || []); this.graves = (s.world.graves || []).map(([x, y, z, rot, name]) => ({ x, y, z, rot, name })); this.openDoors = new Set(s.world.openDoors || []); this.brokenGlass = new Set(s.world.brokenGlass || []);
@@ -471,8 +476,8 @@ export class Game {
     { const hs = P.onGround && !P.swimming ? Math.hypot(P.vel[0], P.vel[2]) * dt : 0; if (hs > 0) { if (this.equip.shoes) this.wear('shoes', hs * (P.sprinting ? 1.5 : 1)); else { this._bareM = (this._bareM || 0) + hs; if (this._bareM > 45) { this._bareM = 0; if (Math.random() < (this.world.biome(P.pos[0], P.pos[2]) === 'desert' ? 0.35 : 0.22)) { this.addStatus('bleed', 4); this.ui.toast('🩸 Você machucou o pé andando descalço! Faça sapatos de fibra.', 'warn'); } } } } }
     const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const desert = this.world.biome(P.pos[0], P.pos[2]) === 'desert' ? (this.equip.hat === 'hat' ? 1.3 : 1.7) : 1;
     let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; P.weightMul = kg <= CARRY_KG ? 1 : Math.max(0.45, 1 - (kg - CARRY_KG) / (MAX_KG - CARRY_KG) * 0.55);
-    s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul);
-    s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul);
+    const hk = (this.wcfg && this.wcfg.hunger) || 1; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk);
+    s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk);
     s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1));
     if (s.hunger <= 0) this.damage(0.45 * dt, 'fome', true); if (s.thirst <= 0) this.damage(0.7 * dt, 'sede', true);
     // ferimentos: sangramento e veneno
@@ -631,6 +636,16 @@ export class Game {
     if (open && A === 'off' && !P.anim.busy) { this._invAnim = 'idle'; P.seat = { clip: 'packIdle', inv: true, hidden: false }; }
     if (!open) { this._invAnim = null; if (P.seat && P.seat.inv) P.seat = null; const back = () => { if (this.packOnGround) { this.packOnGround = false; this.applyLook(); this.audio.play('cloth', { vol: 0.6 }); } };
       if (P.anim.busy || !P.doAction('packOn', (n) => { if (n === 'packUp') back(); }, { faceCam: false })) back(); else setTimeout(back, 1300); } }
+  // ---------- servidor oficial dedicado: abre o mundo sozinho, sem jogador (o "dono" é invisível, voando alto e imortal) ----------
+  async _bootDedicated() { this.dedicated = true; this.official = true; this.officialRoom = OFFICIAL_ROOM; this.look = { ...LOOK_DEFAULT, name: 'Servidor' };
+    try { const s = this._loadJSON(SAVE_KEY); if (s) { this.applySave(s); this.start(); } else this.newGame(); } catch (e) { this.newGame(); }
+    this.admin.on.immortal = true; const P = this.player; P.fly = true; P.setPosition(0, 600, 0); this.audio.vol.master = 0; this.audio.applyVolumes && this.audio.applyVolumes();
+    for (let k = 0; k < 40 && !this.net.active; k++) { await new Promise((r) => setTimeout(r, 1500)); if (this.net.active) break; try { await this.net.startHost('Oficial', ''); } catch (e) { /* servidor ainda subindo: tenta de novo */ } }
+    setInterval(() => { if (this.player.pos[1] < 500) { this.player.fly = true; this.player.setPosition(0, 600, 0); } this.saveGame(false); }, 60000); }
+  // ---------- configuração do mundo e servidor oficial ----------
+  applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
+  // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
+  simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
   freshEquip() { return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: 'rags_shirt', vest: null, gloves: null, pants: 'rags_pants', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; }
   // quantidade de um item contando as armas nas costas
   countAll(id) { return this.inv.count(id) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
@@ -1502,6 +1517,7 @@ export class Game {
     if (this.grassCells.size > 120) for (const [k, c] of this.grassCells) if (!keep.has(k)) { const gl = this.renderer.gl; for (const b of [c.g, c.f]) if (b) { gl.deleteBuffer(b.mb); gl.deleteBuffer(b.cb); gl.deleteVertexArray(b.vao); } this.grassCells.delete(k); }
   }
   render(dt) {
+    if (this.dedicated) { const c = this.simCenter(); this.stream.update(c); return; } // servidor oficial: sem desenho
     const r = this.renderer, P = this.player, cam = this.cam, items = [];
     r.beginFrame();
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;

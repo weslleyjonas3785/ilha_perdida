@@ -182,7 +182,7 @@ export class CreatureManager {
   addNet(kind, x, y, z) { if (!this.assets.rigs[kind] || !DEFS[kind]) return null; const c = new Creature(kind, x, y, z, this.assets); c.net = true; this.list.push(c); this.game.physics.dynamic.push(c.collider); return c; }
   remove(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); const j = this.game.physics.dynamic.indexOf(c.collider); if (j >= 0) this.game.physics.dynamic.splice(j, 1); }
   populate(dt) {
-    const g = this.game, p = g.player.pos; this.spawnT -= dt; if (this.spawnT > 0) return; this.spawnT = 2.5;
+    const g = this.game, p = g.simCenter ? g.simCenter() : g.player.pos; this.spawnT -= dt; if (this.spawnT > 0) return; this.spawnT = 2.5;
     const night = g.env.isNight; const counts = {}; let hostile = 0;
     for (const c of [...this.list]) { if (c.net) continue; const d = g.net && g.net.host && g.net.peers.size ? g.net.minDist(c.pos) : Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]);
       if (c.mount) continue;
@@ -190,7 +190,7 @@ export class CreatureManager {
       if (!c.dead && !c.def.robot && !c.avatar && !c.adminSpawn && !c.convoy && d > 35 && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { this.remove(c); continue; } // bicho/NPC que entrou na névoa some (longe da vista)
       if (!c.dead && d < 160 && !c.hive && !c.npc) { counts[c.kind] = (counts[c.kind] || 0) + 1; if (c.def.hostile && c.kind !== 'butterfly') hostile++; } }
     const city = g.world.cityAt(p[0], p[2], 60), ruinsNear = !!city; const caveNear = g.world.caves.find((c) => Math.hypot(c.x - p[0], c.z - p[2]) < 70);
-    const mul = g.settings.enemyMul; const target = Math.round((night ? 8 : 5) * mul + (ruinsNear ? 2 : 0) + (g.world.toxicAt(p[0], p[2]) > 0 ? 3 : 0));
+    const mul = g.settings.enemyMul * ((g.wcfg && g.wcfg.robots) || 1); const target = Math.round((night ? 8 : 5) * mul + (ruinsNear ? 2 : 0) + (g.world.toxicAt(p[0], p[2]) > 0 ? 3 : 0));
     // fauna
     if ((counts.deer || 0) < (night ? 1 : 4)) this.spawnNear('deer', p[0], p[2], 50, 130);
     if ((counts.boar || 0) < 2) this.spawnNear('boar', p[0], p[2], 50, 130);

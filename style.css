@@ -699,3 +699,24 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 .handpack { margin-top: 8px; padding: 8px; border: 1px solid rgba(255,210,120,.35); border-radius: 8px; background: rgba(255,200,90,.08); display: flex; flex-wrap: wrap; gap: 6px; }
 .handpack .hpt { width: 100%; font-size: 13px; }
 .handpack button:disabled { opacity: .45; }
+
+/* Novo jogo: OFICIAL / LAN */
+#serverPanel.srvbg { background: radial-gradient(ellipse at 50% 40%, rgba(40,44,44,.55), rgba(8,9,10,.92)), #101213; align-items: stretch; justify-content: stretch; }
+#serverPanel .srvwrap { position: absolute; inset: 22px 26px; display: flex; flex-direction: column; }
+#serverPanel .srvtabs { display: flex; gap: 2px; }
+#serverPanel .srvtabs button { width: 185px; height: 46px; font: 700 22px Barlow, sans-serif; letter-spacing: .02em; background: #1d2021; color: #e8e8e8; border: 1px solid #2c3031; border-bottom: none; border-radius: 3px 3px 0 0; }
+#serverPanel .srvtabs button.on { background: #ececec; color: #111; }
+#serverPanel .srvbox { flex: 1; border: 1px solid #3a3f40; background: rgba(12,13,14,.82); display: flex; flex-direction: column; min-height: 0; }
+#serverPanel .srvhead { height: 44px; background: #000; display: grid; grid-template-columns: 1fr 160px 160px 170px; align-items: center; padding: 0 16px; font: 700 14px Barlow, sans-serif; color: #9aa; letter-spacing: .06em; text-transform: uppercase; }
+#serverPanel .srvlist { flex: 1; overflow: auto; background: repeating-linear-gradient(to bottom, transparent 0, transparent 46px, rgba(255,255,255,.07) 46px, rgba(255,255,255,.07) 47px); }
+#serverPanel .srow { height: 47px; display: grid; grid-template-columns: 1fr 160px 160px 170px; align-items: center; padding: 0 16px; color: #e6e6e6; font: 600 17px Barlow, sans-serif; border-bottom: 1px solid rgba(255,255,255,.07); }
+#serverPanel .srow:hover { background: rgba(255,255,255,.05); }
+#serverPanel .srow .on { color: #7fdc7f; } #serverPanel .srow .off { color: #b77; }
+#serverPanel .srow button { height: 34px; font: 700 15px Barlow, sans-serif; }
+#serverPanel .srow.big { height: 94px; grid-template-columns: 70px 1fr 220px; font-size: 20px; cursor: pointer; }
+#serverPanel .srow.big .ic { font-size: 34px; } #serverPanel .srow.big small { display: block; color: #9aa; font-size: 14px; font-weight: 500; }
+#serverPanel .srvfoot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; gap: 12px; }
+#createWorldPanel .cwgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+#createWorldPanel .box.cw { max-height: calc(100vh - 40px); overflow: auto; width: min(760px, 94vw); }
+#createWorldPanel .cwgrid { grid-template-columns: 1fr 1fr 1fr; }
+#createWorldPanel .wlock { margin: 4px 0; }

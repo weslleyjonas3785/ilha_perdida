@@ -24,7 +24,7 @@ export class Environment {
   update(dt) {
     this.elapsed += dt;
     // dia de 40 min reais (6h–18h) e noite de 15 min reais (18h–6h)
-    { const isDay = this.time > 0.25 && this.time < 0.75; this.time += dt / (isDay ? 4800 : 1800); } if (this.time >= 1) { this.time -= 1; this.day++; this.game.onNewDay && this.game.onNewDay(); }
+    { const isDay = this.time > 0.25 && this.time < 0.75; this.time += dt / ((isDay ? 4800 : 1800) * ((this.game.wcfg && this.game.wcfg.day) || 1)); } if (this.time >= 1) { this.time -= 1; this.day++; this.game.onNewDay && this.game.onNewDay(); }
     this.weatherT -= dt;
     if (this.weatherT <= 0) {
       const r = Math.random(); const opts = r < 0.34 ? 'limpo' : r < 0.52 ? 'nublado' : r < 0.61 ? 'neblina' : r < 0.82 ? 'chuva' : r < 0.9 ? 'tempestade' : r < 0.95 ? 'vendaval' : 'raios';

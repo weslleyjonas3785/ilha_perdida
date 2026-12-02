@@ -55,7 +55,7 @@ export class Admin {
     window.addEventListener('keydown', (e) => { if (e.code === 'F1' && e.ctrlKey && e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.toggle(); } else if (e.code === 'F1') e.preventDefault(); }, true);
   }
   // só o dono do mundo: jogo solo ou quem hospeda (amigos conectados não têm o painel)
-  allowed() { const N = this.g.net; return this.g.state !== 'menu' && this.g.state !== 'loading' && !(N && N.client); }
+  allowed() { const N = this.g.net; return this.g.state !== 'menu' && this.g.state !== 'loading' && !(N && N.client) && !this.g.official; } // mundo de outra pessoa ou oficial: sem ADM
   get any() { return Object.values(this.on).some(Boolean); }
   toggle() { if (this.isOpen) this.close(); else this.open(); }
   open() {
