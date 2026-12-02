@@ -541,6 +541,12 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Modelo do trem
+
+- O trem usa o modelo `assets/models/trem.glb` (locomotiva + 6 vagões). Cada unidade é separada do arquivo, centrada no próprio chassi e posta na escala do jogo (×1,6). A locomotiva vai na frente, com farol e limpa-trilhos.
+- O modelo só trazia uma roda de cada lado/ponta, então as rodas e as nervuras laterais são espelhadas para o outro lado e para a outra ponta de cada vagão.
+- Para trocar o trem, basta substituir `trem.glb` mantendo os nomes dos objetos (`Locomotive_*`, `Wagon_N_*`). Se o arquivo faltar, o jogo usa o trem antigo feito em código.
+
 ## Bunkers subterrâneos
 
 - Ficam nas encostas das montanhas e **cada um tem um desenho diferente** (gerado a partir da semente do mundo): sala de entrada → corredores em arco (trilhos no chão, canos, nervuras, barris, paletes, prateleiras) → **laboratório**, **alojamento** (beliches) e **sala militar** → **sala de saída**.

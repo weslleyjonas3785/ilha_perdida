@@ -19,7 +19,7 @@ export function parseGLB(buf) {
   }
   return { json, bin };
 }
-function readAccessor(g, bin, i) {
+export function readAccessor(g, bin, i) {
   const a = g.accessors[i], bv = g.bufferViews[a.bufferView]; const T = COMP[a.componentType], n = NUM[a.type];
   const stride = bv.byteStride || 0, eb = T.BYTES_PER_ELEMENT * n; const base = (bv.byteOffset || 0) + (a.byteOffset || 0);
   let out;

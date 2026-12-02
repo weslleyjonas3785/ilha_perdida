@@ -4,8 +4,39 @@
 // Tem colisão (dá para subir em cima quando está parado) e atropela quem estiver nos trilhos.
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
+import { parseGLB, readAccessor } from '../engine/gltf.js';
 
 const CRUISE = 17, ACC = 0.85, DWELL = 30, LOCO = 17, CAR = 15, GAP = 0.8;
+// modelo do trem (assets/models/trem.glb: locomotiva + 6 vagões, Z para cima, frente da locomotiva em -X)
+const GLB_URL = 'assets/models/trem.glb', GS = 1.6, GGAP = 0.72;
+let GLB = null, glbP = null;
+function loadTrainGLB() { if (glbP) return glbP;
+  glbP = fetch(GLB_URL).then((r) => { if (!r.ok) throw new Error('trem.glb ' + r.status); return r.arrayBuffer(); }).then((buf) => { GLB = splitTrain(buf); return GLB; }).catch((e) => { console.warn('trem GLB:', e.message); GLB = false; return null; });
+  return glbP; }
+// separa o GLB em unidades (locomotiva, vagão 1..6), cada uma centrada no próprio chassi, já na escala e eixos do jogo
+function splitTrain(buf) { const { json: g, bin } = parseGLB(buf); const parts = new Map();
+  for (const n of g.nodes) { if (n.mesh === undefined || !n.name) continue; const m = /^Wagon_(\d+)_/.exec(n.name); const key = m ? 'w' + m[1] : 'loco'; const pr = g.meshes[n.mesh].primitives[0];
+    const P = readAccessor(g, bin, pr.attributes.POSITION).data, C = pr.attributes.COLOR_0 !== undefined ? readAccessor(g, bin, pr.attributes.COLOR_0) : null; const I = pr.indices !== undefined ? readAccessor(g, bin, pr.indices).data : null;
+    if (!parts.has(key)) parts.set(key, []); parts.get(key).push({ name: n.name, P, C, I }); }
+  const out = {};
+  for (const [key, list] of parts) { const fr = list.find((q) => /underframe/.test(q.name)); if (!fr) continue; let x0 = Infinity, x1 = -Infinity, zb = Infinity;
+    const scan = (q, f) => { for (let k = 0; k < q.P.length; k += 3) f(q.P[k], q.P[k + 1], q.P[k + 2]); };
+    scan(fr, (x) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }); if (key === 'loco') for (const q of list) if (/cowcatcher/.test(q.name)) scan(q, (x) => { x0 = Math.min(x0, x); });
+    for (const q of list) if (/wheel/i.test(q.name)) scan(q, (x, y, z) => { zb = Math.min(zb, z); }); if (!isFinite(zb)) zb = 0;
+    const cx = (x0 + x1) / 2; const mb = new MeshBuilder();
+    // modelo (x frente-trás, y lado, z cima) -> jogo (x lado, y cima, z frente); mx/my espelham para completar rodas e nervuras do outro lado e na outra ponta
+    const tf = (x, y, z, mx, my) => { const xx = mx ? 2 * cx - x : x, yy = my ? -y : y; return [-yy * GS, (z - zb) * GS + 0.03, -(xx - cx) * GS]; };
+    for (const q of list) { const nm = q.name; const wheel = /wheel|hub/i.test(nm), rib = /side_rib|top_rail/.test(nm);
+      const flex = /window/i.test(nm) ? 0.1 : /headlight/i.test(nm) ? 0.0 : (wheel || /underframe|coupler|roof|stack|cowcatcher|rail|rib/i.test(nm)) ? 0.5 : 0.8;
+      const copies = wheel ? [[0, 0], [0, 1], [1, 0], [1, 1]] : rib ? [[0, 0], [0, 1]] : [[0, 0]];
+      const nv = q.P.length / 3; const idx = q.I || Array.from({ length: nv }, (_, k) => k);
+      for (const [mx, my] of copies) { mb.setColor([1, 1, 1], flex);
+        for (let t = 0; t + 2 < idx.length; t += 3) { let a = idx[t], b = idx[t + 1], c = idx[t + 2]; if (mx !== my) [b, c] = [c, b]; // espelho inverte a ordem dos vértices
+          const V = (i) => tf(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2], mx, my); let col = [0.5, 0.5, 0.5]; if (q.C) { const n = q.C.n, d = q.C.data, f = d instanceof Float32Array ? 1 : 1 / 255; col = [d[a * n] * f, d[a * n + 1] * f, d[a * n + 2] * f]; }
+          mb.flatTri(V(a), V(b), V(c), col); } } }
+    out[key] = { data: mb.build(), len: (x1 - x0) * GS }; }
+  return out; }
+loadTrainGLB();
 
 export class Trains {
   constructor(g) { this.g = g; this.T = 0; this.list = []; this.built = false; this.meshes = null; this.hornT = 0; }
@@ -19,8 +50,8 @@ export class Trains {
     for (const p of P) { p.t0 = cyc; cyc += p.dwell || p.run; } return { P, cycle: cyc }; }
   _build() { const w = this.g.world; this.list = []; this.built = true; if (!w.rails || !w.rails.length) return;
     w.rails.forEach((rd, li) => { if (!rd.stations || rd.stations.length < 2) return; const sc = this._schedule(rd); const n = rd.loop ? 2 : 1;
-      for (let k = 0; k < n; k++) { const cars = rd.loop ? 5 : 6; const units = [{ kind: 'loco', len: LOCO }]; for (let c = 0; c < cars; c++) units.push({ kind: rd.loop ? 'coach' : (c % 2 ? 'tank' : 'box'), len: CAR });
-        const tr = { id: li * 10 + k, rd, sc, off: k * sc.cycle / n, units, s: 0, v: 0, dir: 1, stop: null, cols: [], name: rd.name }; for (const u of units) { u.col = { type: 'box', x: 0, z: 0, hx: 1.6, hz: u.len / 2, rot: 0, cos: 1, sin: 0, y0: -999, y1: -998, dyn: true, r: u.len / 2 + 0.5, train: tr, noClimb: true }; this.g.physics.dynamic.push(u.col); }
+      for (let k = 0; k < n; k++) { const cars = 6; const G = GLB && GLB.loco ? GLB : null; const units = [{ kind: 'loco', len: G ? G.loco.len : LOCO }]; for (let c = 0; c < cars; c++) { const wk = 'w' + (c + 1); units.push(G && G[wk] ? { kind: wk, len: G[wk].len } : { kind: rd.loop ? 'coach' : (c % 2 ? 'tank' : 'box'), len: CAR }); }
+        const tr = { id: li * 10 + k, rd, sc, off: k * sc.cycle / n, units, s: 0, v: 0, dir: 1, stop: null, cols: [], name: rd.name }; for (const u of units) { u.col = { type: 'box', x: 0, z: 0, hx: G ? 1.32 : 1.6, hz: u.len / 2, rot: 0, cos: 1, sin: 0, y0: -999, y1: -998, dyn: true, r: u.len / 2 + 0.5, train: tr, noClimb: true }; this.g.physics.dynamic.push(u.col); }
         this.list.push(tr); } }); }
   reset() { const ph = this.g.physics; if (ph) ph.dynamic = ph.dynamic.filter((c) => !c.train); this.list = []; this.built = false; }
   serialize() { return +this.T.toFixed(1); }
@@ -36,15 +67,15 @@ export class Trains {
   _pose(rd, s, dir) { const a = rd.at(this._wrap(rd, s - 1)), b = rd.at(this._wrap(rd, s + 1)); const [x, z] = rd.at(this._wrap(rd, s)); const y = rd.profAt(this._wrap(rd, s)) + 0.36;
     const yaw = Math.atan2((b[0] - a[0]) * dir, (b[1] - a[1]) * dir); const pitch = Math.atan2((rd.profAt(this._wrap(rd, s + 4)) - rd.profAt(this._wrap(rd, s - 4))) * dir, 8); return { x, y, z, yaw, pitch }; }
   update(dt) {
-    const g = this.g; if (!this.built) this._build(); if (!this.list.length) return; this.T += dt; const P = g.player.pos;
+    const g = this.g; if (GLB === null) return; if (!this.built) this._build(); if (!this.list.length) return; this.T += dt; const P = g.player.pos;
     for (const tr of this.list) { const st = this._state(tr); const was = tr.v; tr.s = st.s; tr.v = st.v; tr.dir = st.dir; tr.stop = st.stop; tr.left = st.left; let off = 0;
-      tr.units.forEach((u, i) => { const sc = tr.s - tr.dir * (off + u.len / 2); off += u.len + GAP; const q = this._pose(tr.rd, sc, tr.dir); u.pose = q; const c = u.col; c.x = q.x; c.z = q.z; c.rot = q.yaw; c.cos = Math.cos(q.yaw); c.sin = Math.sin(q.yaw); c.y0 = q.y - 0.3; c.y1 = q.y + (u.kind === 'loco' ? 4.1 : 3.9); });
+      const gap = tr.units[1] && tr.units[1].kind[0] === 'w' ? GGAP : GAP; tr.units.forEach((u, i) => { const sc = tr.s - tr.dir * (off + u.len / 2); off += u.len + gap; const q = this._pose(tr.rd, sc, tr.dir); u.pose = q; const c = u.col; c.x = q.x; c.z = q.z; c.rot = q.yaw; c.cos = Math.cos(q.yaw); c.sin = Math.sin(q.yaw); c.y0 = q.y - 0.3; c.y1 = q.y + (gap === GGAP ? (u.kind === 'loco' ? 5.9 : 4.7) : (u.kind === 'loco' ? 4.1 : 3.9)); });
       const lo = tr.units[0].pose; const d = Math.hypot(lo.x - P[0], lo.z - P[2]); tr.near = d;
       // buzina saindo da estação e chegando nela
       if (d < 600) { if (was === 0 && tr.v > 0) g.audio.play('trainHorn', { at: [lo.x, lo.y + 3, lo.z], vol: 1 }); if (!tr.stop && tr.left < 14 && tr.left > 13.5 - dt) g.audio.play('trainHorn', { at: [lo.x, lo.y + 3, lo.z], vol: 0.8 });
         tr.clackT = (tr.clackT || 0) - dt * Math.min(1, tr.v / 6); if (tr.v > 1 && tr.clackT <= 0) { tr.clackT = 0.55; g.audio.play('trainClack', { at: [lo.x, lo.y, lo.z], vol: Math.min(1, tr.v / CRUISE) }); } }
       // atropela: trem andando por cima do jogador ou de criaturas
-      if (tr.v > 1.5 && d < 200) { for (const u of tr.units) { const q = u.pose, c = Math.cos(q.yaw), s = Math.sin(q.yaw); const hit = (p) => { const dx = p[0] - q.x, dz = p[2] - q.z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 1.9 && Math.abs(lz) < u.len / 2 + 0.4 && p[1] < q.y + 4 && p[1] > q.y - 1.5; };
+      if (tr.v > 1.5 && d < 200) { for (const u of tr.units) { const q = u.pose, c = Math.cos(q.yaw), s = Math.sin(q.yaw); const hit = (p) => { const dx = p[0] - q.x, dz = p[2] - q.z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < (u.kind[0] === 'w' || gap === GGAP ? 1.6 : 1.9) && Math.abs(lz) < u.len / 2 + 0.4 && p[1] < q.y + 4 && p[1] > q.y - 1.5; };
           if (!g.player.dead && !(g.vehicles && g.vehicles.driving) && hit(P) && !(g.admin && g.admin.on.immortal)) { const dmg = tr.v * 7; const side = ((P[0] - q.x) * c - (P[2] - q.z) * s) >= 0 ? 1 : -1; P[0] += c * side * 2.4; P[2] -= s * side * 2.4; g.damage(dmg, 'atropelado pelo trem', false, { shot: false }); if (g.cam) g.cam.shake = 1; g.audio.play('hit', { vol: 1 }); }
           for (const cr of g.creatures.list) if (!cr.dead && !cr.avatar && hit(cr.pos)) g.creatures.damage(cr, 400, 0, 'npc'); } } }
   }
@@ -63,7 +94,7 @@ export class Trains {
       mb.setColor(shade(c, 0.7), 0.85); for (let k = 0; k < 9; k++) mb.box(M(0, 2.6, -L / 2 + 0.8 + k * 1.68), 2.95, 2.8, 0.1, shade(c, 0.7)); mb.setColor(hex(0x3a3c40), 0.5); for (const sx of [-1, 1]) mb.box(M(sx * 1.47, 2.4, 0), 0.05, 2.2, 3.2, hex(0x3a3c40)); out.box = r.createMesh(mb.build()); }
     { const mb = new MeshBuilder(); const L = CAR, c = hex(0xc8ccd0), dk = hex(0x2a2c30); wheels(mb, L); mb.setColor(dk, 0.5); mb.box(M(0, 1.0, 0), 2.9, 0.4, L, dk); mb.setColor(c, 0.45); mb.cylinder(M(0, 2.55, 0, 0, 1, Math.PI / 2), 1.45, 1.45, L - 1.2, 14, c);
       mb.setColor(shade(c, 0.8), 0.45); for (const z of [-L / 2 + 0.6, L / 2 - 0.6]) mb.sphere(M(0, 2.55, z), 1.42, 10, 6, shade(c, 0.8)); mb.cylinder(M(0, 4.05, 0), 0.4, 0.4, 0.3, 8, dk); out.tank = r.createMesh(mb.build()); }
-    this.meshes = out; return out; }
+    if (GLB) for (const [k, v] of Object.entries(GLB)) out[k] = r.createMesh(v.data); this.meshes = out; return out; }
   render(items, eye) { if (!this.list.length) return; const ms = this._meshes(); const lights = [];
     for (const tr of this.list) { if (tr.near > 900) continue; for (const u of tr.units) { const q = u.pose; if (!q) continue; if (Math.hypot(q.x - eye[0], q.z - eye[2]) > 700) continue;
         items.push({ mesh: ms[u.kind], model: mat4.compose([q.x, q.y, q.z], q.yaw, 1, -q.pitch, 0), sphere: [q.x, q.y + 2, q.z, u.len / 2 + 2] }); }
