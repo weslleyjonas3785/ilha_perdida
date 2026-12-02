@@ -689,6 +689,7 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
   - **Metalurgia:** barras, chapas, arame, tubos, pregos, grade, porta e portão de metal, escada metálica, armário metálico, cofre e trancas.
   - **Têxtil:** pano, tecido, linha, agulha, retalhos, roupas (camiseta, calça, bermuda, jaqueta, casaco, moletom, militar, camuflada, tênis), botas, mochilas (pequena, média, grande, de escalada), bolsa militar, cintos, colete, saco de dormir e roupa R.A.T.
 - **Livros liberam o avançado:** cada receita tem um nível (livre, Nv. 1, 2 ou 3). O livro daquele nível da habilidade da bancada libera as receitas daquele nível. O que ainda está bloqueado aparece em cinza, com o nome do livro que falta.
+- **Modo deus — cartões:** a categoria "Cartões dos bunkers" tem os 4 cartões (vermelho, azul, verde e amarelo) para dropar.
 - **Modo deus:** ao dropar uma bancada, a tela do modo deus fecha e aparece a prévia para você escolher onde colocar. Não gasta nada e não precisa de Territoritek.
 
 ## Testes
