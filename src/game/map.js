@@ -108,6 +108,7 @@ export class WorldMap {
       if (g0.trains) for (const t of g0.trains.info()) { const [a, b] = this.toScreen(t.x, t.z); c.font = '700 15px sans-serif'; c.fillText('🚆', a, b + 5); } }
     const g = this.g, P = g.player.pos;
     // bunkers cujo cartão está com o jogador: círculo vermelho em volta
+    if (g.countAll && g.countAll('gps') > 0) { const P = g.player.pos; c.font = '700 14px sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(10, this.H - 34, 250, 24); c.fillStyle = '#9fe0a0'; c.fillText(`🧭 GPS: X ${Math.round(P[0])} · Z ${Math.round(P[2])} · alt. ${Math.round(P[1])} m`, 18, this.H - 17); }
     for (const bk of w.bunk2 || []) { if (!(g.countAll('bkcard' + bk.idx) > 0)) continue; const [a, b] = this.toScreen(bk.cx, bk.cz), [a2] = this.toScreen(bk.cx + 110, bk.cz); const rr = Math.max(12, Math.abs(a2 - a));
       c.strokeStyle = '#ff2a2a'; c.lineWidth = 3; c.fillStyle = 'rgba(255,40,40,0.14)'; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.8)'; c.strokeText(bk.name, a, b - rr - 5); c.fillStyle = '#ff6a6a'; c.fillText(bk.name, a, b - rr - 5); }
     if (g.home) { const [a, b] = this.toScreen(g.home[0], g.home[2]); c.font = '700 16px sans-serif'; c.fillStyle = '#ffd36b'; c.fillText(g.homeBed ? '🛏' : '⌂', a, b + 5); }

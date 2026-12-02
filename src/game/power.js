@@ -3,6 +3,7 @@
 // e para-raios (cada raio carrega 25% da bateria). A bateria tem ENTRADA (polo vermelho, até 3 fontes) e SAÍDA
 // (polo verde, 1 ligação). Na saída vai um aparelho direto ou um painel elétrico, que liga até 3 aparelhos.
 // Aparelhos: impressora 3D, carregador de baterias e lâmpada elétrica. Energia em joules (W × s).
+import { decoLampBulb } from './decomesh.js';
 import { mat4 } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
 import * as MX from './machines.js';
@@ -33,7 +34,7 @@ export class PowerSystem {
   static isPower(p) { return !!(PIECES[p.type] && PIECES[p.type].power); }
   // dados persistentes do aparelho
   init(p) { if (!PowerSystem.isPower(p)) return; const d = p.data = p.data || {}; d.uid = d.uid || `${Date.now().toString(36)}${(UID++).toString(36)}${Math.floor(Math.random() * 1e4)}`; d.links = d.links || [];
-    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if (p.type === 'elamp' && d.on === undefined) d.on = true; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
+    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if (p.type === 'elamp' && d.on === undefined) d.on = true; if (p.type === 'generator') d.fuel = d.fuel || 0; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
   byUid(uid) { return this.g.build.pieces.find((q) => q.data && q.data.uid === uid); }
   pieces() { return this.g.build.pieces.filter((p) => PowerSystem.isPower(p)); }
   anchor(p, other) { const a = p.type === 'battery' && other ? (KIND(other) === 'gen' ? B_IN : B_OUT) : ANCHOR[p.type] || [0, 0.5, 0]; return mat4.transformPoint(p.model, a); }
@@ -52,7 +53,7 @@ export class PowerSystem {
   // ---------- fios ----------
   startWire(p) {
     const g = this.g; if (g.inv.count('copperwire') < 1) return g.ui.toast('Precisa de fio de cobre (fabrique na bancada: circuito + sucata)', 'warn');
-    if (p.data.links.length >= MAXLINK[p.type]) return g.ui.toast(`${PIECES[p.type].name} já tem o máximo de ligações`, 'warn');
+    if (p.data.links.length >= (MAXLINK[p.type] ?? 1)) return g.ui.toast(`${PIECES[p.type].name} já tem o máximo de ligações`, 'warn');
     this.wiring = { from: p }; g.ui.closePanels(true); g.onPanelClosed && g.onPanelClosed(); g.audio.play('cloth');
     g.ui.toast(`〰️ Puxando fio de ${PIECES[p.type].name}. Leve até outro aparelho e aperte E (até ${WIRE_MAX} m). X cancela.`, 'info');
   }
@@ -60,7 +61,7 @@ export class PowerSystem {
   connect(a, b) {
     const g = this.g; if (a === b) return false;
     if (a.data.links.includes(b.data.uid)) { g.ui.toast('Esses aparelhos já estão ligados', 'warn'); return false; }
-    if (b.data.links.length >= MAXLINK[b.type]) { g.ui.toast(`${PIECES[b.type].name} já tem o máximo de ligações`, 'warn'); return false; }
+    if (b.data.links.length >= (MAXLINK[b.type] ?? 1)) { g.ui.toast(`${PIECES[b.type].name} já tem o máximo de ligações`, 'warn'); return false; }
     { const why = this.rule(a, b); if (why) { g.ui.toast(why, 'warn'); return false; } }
     const d = this.dist(a, b); if (d > WIRE_MAX) { g.ui.toast(`Longe demais: ${d.toFixed(0)} m (máx ${WIRE_MAX} m)`, 'warn'); return false; }
     const n = this.wiresFor(a, b); if (g.inv.count('copperwire') < n) { g.ui.toast(`Precisa de ${n} fio(s) de cobre para ${d.toFixed(0)} m`, 'warn'); return false; }
@@ -87,6 +88,7 @@ export class PowerSystem {
     if (p.type === 'solar') { const day = Math.max(0, Math.min(1, (e.sunDir ? e.sunDir[1] : 0.5) * 2.2)); if (day <= 0) { p.shade = false; return 0; } if (this._shaded(p)) return 0; return 60 * day * (1 - (cur.cloud || 0) * 0.75) * (1 - (cur.rain || 0) * 0.3); }
     if (p.type === 'wind') { const wd = cur.wind || 0; return wd < WIND_MIN ? 0 : Math.min(120, 30 + 40 * (wd - WIND_MIN)); }
     if (p.type === 'waterwheel') return p.data.water ? 90 : 0;
+    if (p.type === 'generator') return p.data.fuel > 0 && p.data.on !== false ? 150 : 0; // gerador: 150 W enquanto tiver combustível
     return 0; // para-raios: só quando cai um raio
   }
   // placa solar na sombra (prédio, telhado, árvore grande ou morro entre ela e o sol) não carrega; confere a cada 2 s
@@ -102,7 +104,9 @@ export class PowerSystem {
   devicesOf(b) { const out = []; for (const u of b.data.links) { const o = this.byUid(u); if (!o) continue; if (KIND(o) === 'use') out.push(o); else if (KIND(o) === 'hub') for (const u2 of o.data.links) { const d = this.byUid(u2); if (d && KIND(d) === 'use' && out.length < 1 + PANEL_MAX) out.push(d); } } return out; }
   sourcesOf(b) { return b.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === 'gen'); }
   batteryOf(dev) { for (const b of this.pieces()) if (b.type === 'battery' && this.devicesOf(b).includes(dev)) return b; return null; }
-  demand(p) { if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
+  // aparelhos novos (bancada tecnológica): gasto fixo; a iluminação automática só liga à noite
+  isNight() { const h = this.g.env.hours; return h >= 18.3 || h < 5.8; }
+  demand(p) { const DD = PIECES[p.type] && PIECES[p.type].deco; if (DD && DD.power === 'use') return DD.lamp ? (this.isNight() ? DD.watts : 0) : DD.watts; if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
   // carregador: coloca as baterias descarregadas da mochila / tira as carregadas
   chargerPut(p) { const g = this.g; const sl = p.data.slots; let n = 0; for (const id of ['carbat_dead', 'nvcell_dead']) while (sl.length < 4 && g.inv.count(id) > 0) { g.inv.remove(id, 1); sl.push([id, 0]); n++; } if (!n) return g.ui.toast(sl.length >= 4 ? 'O carregador está cheio (4 baterias)' : 'Você não tem baterias descarregadas (de carro ou pequenas)', 'warn'); g.audio.play('click'); g.ui.toast(`🔌 ${n} bateria(s) no carregador`, 'ok'); }
   chargerTake(p, all) { const g = this.g; const keep = []; let n = 0; for (const q of p.data.slots) { if (!all && CHARGE_T[q[0]]) { keep.push(q); continue; } if (g.inv.add(q[0], 1) < 1) { keep.push(q); continue; } n++; } p.data.slots = keep; if (n) { g.audio.play('pickup'); g.ui.toast(`🔋 ${n} bateria(s) retirada(s)`, 'ok'); } else g.ui.toast(all ? 'Nada para tirar (ou inventário cheio)' : 'Nenhuma bateria carregada ainda', 'info'); }
@@ -115,6 +119,7 @@ export class PowerSystem {
       if (p.type === 'printer' && p.data.job && p.powered) { const j = p.data.job; j.t += dt; if (j.t >= j.time) this._finish(p); }
       if (p.type === 'charger' && p.powered) for (const q of p.data.slots) { const c = CHARGE_T[q[0]]; if (!c) continue; q[1] += dt; if (q[1] >= c[0]) { q[0] = c[1]; q[1] = 0; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 30) { g.audio.play('click'); g.ui.toast(`🔋 ${ITEMS[c[1]].name} carregada no carregador`, 'ok'); } } }
       if (p.type === 'rod' && p.data.zap > 0) p.data.zap -= dt;
+      if (p.type === 'generator' && p.data.fuel > 0 && p.data.on !== false) { p.data.fuel = Math.max(0, p.data.fuel - dt / 240); if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 30) g.audio.loopAt && g.audio.loopAt('gen' + p.data.uid, 'carro', [p.x, p.y + 0.5, p.z], { max: 30, vol: 0.35, rate: 1.4 }); }
     }
     // rotores giram conforme a geração
     for (const p of all) { if (p.type === 'wind') { const wd = g.env.cur.wind || 0; p.spin = (p.spin || 0) + ((wd >= WIND_MIN ? 0.5 + wd * 1.6 : 0) - (p.spin || 0)) * Math.min(1, dt * 0.6); p.rotA = (p.rotA || 0) + dt * p.spin; } if (p.type === 'waterwheel' && p.data.water) p.rotA = (p.rotA || 0) + dt * 0.55; } // sem vento a turbina para devagar; a roda d’água gira lenta
@@ -149,6 +154,7 @@ export class PowerSystem {
       if (p.type === 'waterwheel') items.push({ mesh: this.mesh.wheel, model: mat4.mul(mat4.create(), p.model, mat4.compose([0, 1.55, 0], 0, 1, p.rotA || 0)), sphere: [p.x, p.y + 1.5, p.z, 2.5] });
       if (p.type === 'rod' && p.data && p.data.zap > 0) this._zap(items, mat4.transformPoint(p.model, [0, 6.85, 0]), p.data.zap);
       if (p.type === 'elamp' && p.powered && p.data.on) items.push({ mesh: this.mesh.bulb, model: p.model, sphere: sph, emissive: 1.2 });
+      if (p.type === 'elamp_auto' && p.powered && this.isNight()) items.push({ mesh: this.mesh.abulb || (this.mesh.abulb = this.g.renderer.createMesh(decoLampBulb())), model: p.model, sphere: sph, emissive: 1.4 });
       if (p.type === 'charger') (p.data.slots || []).forEach((q, i) => { const c = CHARGE_T[q[0]]; const f = c ? q[1] / c[0] : 1; items.push({ mesh: this.mesh.bar, model: mat4.mul(mat4.create(), p.model, mat4.compose([-0.36 + i * 0.2, 0.585, -0.15], 0, [0.12, 0.03, 0.3 * Math.max(0.08, f)])), sphere: sph, emissive: 0.7, tint: !c ? null : p.powered ? [2.2, 1.6, 0.4, 1] : [2, 0.5, 0.4, 1] }); });
       if (p.type === 'battery') { const f = p.data.charge / BATT_CAP; if (f > 0.01) items.push({ mesh: this.mesh.bar, model: mat4.mul(mat4.create(), p.model, mat4.compose([-0.14, 0.2, 0.212], 0, [0.28 * f, 0.1, 0.01])), sphere: sph, emissive: 0.6, tint: f < 0.2 ? [2, 0.5, 0.4, 1] : null }); }
     }
@@ -162,7 +168,7 @@ export class PowerSystem {
   // feixe de energia na ponta do para-raios: raios curtos e tortos que piscam
   _zap(items, tip, k) { const t = this.g.env.elapsed; for (let i = 0; i < 6; i++) { let prev = tip; const a0 = i * 1.05 + Math.floor(t * 18) * 0.7; for (let s = 1; s <= 4; s++) { const r = s * 0.28 * Math.min(1, k + 0.3), ang = a0 + Math.sin(t * 40 + i * 3 + s) * 0.9; const q = [tip[0] + Math.cos(ang) * r, tip[1] + (Math.random() - 0.4) * 0.35 * s, tip[2] + Math.sin(ang) * r];
       const d = [q[0] - prev[0], q[1] - prev[1], q[2] - prev[2]], len = Math.hypot(...d), h = Math.hypot(d[0], d[2]); items.push({ mesh: this.mesh.wire, model: mat4.compose(prev, Math.atan2(d[0], d[2]), [0.025, 0.025, len], -Math.atan2(d[1], h)), sphere: [q[0], q[1], q[2], 2], emissive: 3, tint: [2.2, 2.6, 4, 1], shadow: false }); prev = q; } } }
-  lights(list) { for (const p of this.pieces()) { if (p.type === 'elamp' && p.powered && p.data.on) list.push({ pos: mat4.transformPoint(p.model, [0, 2.3, 0]), range: 15, col: [2.4, 2.1, 1.6], d: 20 }); if (p.type === 'rod' && p.data && p.data.zap > 0) list.push({ pos: mat4.transformPoint(p.model, [0, 6.9, 0]), range: 30, col: [1.4 * p.data.zap * 2, 1.6 * p.data.zap * 2, 3.2 * p.data.zap * 2], d: 0 }); } }
+  lights(list) { for (const p of this.pieces()) { if (p.type === 'elamp_auto' && p.powered && this.isNight()) list.push({ pos: mat4.transformPoint(p.model, [0, 2.2, 0.3]), range: 16, col: [2.4, 2.2, 1.7], d: 20 }); if (p.type === 'elamp' && p.powered && p.data.on) list.push({ pos: mat4.transformPoint(p.model, [0, 2.3, 0]), range: 15, col: [2.4, 2.1, 1.6], d: 20 }); if (p.type === 'rod' && p.data && p.data.zap > 0) list.push({ pos: mat4.transformPoint(p.model, [0, 6.9, 0]), range: 30, col: [1.4 * p.data.zap * 2, 1.6 * p.data.zap * 2, 3.2 * p.data.zap * 2], d: 0 }); } }
   _wire(items, a, b, r, sagK = 1) {
     const L = Math.hypot(b[0] - a[0], b[2] - a[2]); const sag = Math.min(1.6, L * 0.06) * sagK; const N = Math.max(2, Math.min(10, Math.ceil(L / 2)));
     let prev = a; for (let i = 1; i <= N; i++) { const t = i / N; const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];

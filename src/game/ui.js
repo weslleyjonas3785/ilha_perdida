@@ -1,7 +1,8 @@
 import { BATT } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
-import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, SLOT_NAMES as SLOT_LABEL } from './items.js';
+import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
+const HAND_PIECES_UI = ['bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
 import { PRINTS, WIRE_MAX, BATT_CAP, USE_W, CHARGE_T } from './power.js';
 import * as FIRE from './campfire.js';
 import { GUNS, gunMesh, scopeMesh, silencerMesh, SCOPE_MOUNT, silMount, attSlots, fits } from './weapons.js';
@@ -384,28 +385,26 @@ export class UI {
   }
   renderCraft() {
     const g = this.game, list = $('craftList'); list.innerHTML = '';
-    const ST = { bench: !!g.nearPiece('bench', 3.5), bench_mech: !!g.nearPiece('bench_mech', 3.5), bench_guns: !!g.nearPiece('bench_guns', 3.5) }; const fire = g.nearPiece('campfire', 3, (p) => p.lit); const bench = ST.bench;
-    $('craftStation').innerHTML = `Estações próximas: ${['bench', 'bench_mech', 'bench_guns'].map((k) => `${PIECES[k].icon} ${PIECES[k].name} ${ST[k] ? '✔' : '✘'}`).join(' · ')} · ${fire ? '🔥 Fogueira acesa ✔' : '🔥 Fogueira acesa ✘'}`;
-    const at = this.craftAt && ST[this.craftAt] ? this.craftAt : null; // aberto pela bancada: mostra primeiro as receitas dela
-    // estações de trabalho: fogueira e bancada podem ser construídas direto daqui
+    // cada bancada fabrica só a lista dela; sem bancada perto, aqui só dá para construir as estações
+    const near = this.craftAt && g.nearBench(this.craftAt) ? g.nearBench(this.craftAt) : g.nearBench(); const st = near ? near.type : null; const BD = st ? PIECES[st] : null;
     const head = (t) => { const h = document.createElement('div'); h.className = 'craftHead'; h.textContent = t; list.appendChild(h); };
-    const atBench = ST.bench || ST.bench_mech || ST.bench_guns; const HC = g.constructor.HAND_CRAFT || new Set(), HP = g.constructor.HAND_PIECES || [];
-    if (!atBench) { const n = document.createElement('div'); n.className = 'muted craftNote'; n.textContent = 'Sem bancada por perto: dá para criar só a fogueira, as bancadas, o Territoritek, a mochila improvisada, a corda e as ferramentas de pedra. O resto se fabrica numa bancada (aperte E nela).'; list.appendChild(n); }
-    head('Estações (posicionar no chão)');
-    for (const type of (atBench ? ['campfire', 'bench', 'bench_mech', 'bench_guns', 'flag', 'furnace'] : HP)) {
-      const pc = PIECES[type]; const skOk = g.hasSkillFor(type); const can = skOk && g.inv.has(pc.cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
-      el.innerHTML = `<div class="ic">${pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${type === 'campfire' ? ' Acenda-a para cozinhar.' : ''}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(pc.cost, g.inv)}</div></div>`;
-      const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el);
-    }
-    head('Itens');
-    const order = [...RECIPES].sort((a, b) => (at ? (b.station === at) - (a.station === at) : 0));
-    for (const r of order) { if (FIRE.isCookRecipe(r)) continue; // assar é na grelha da fogueira (E na fogueira)
-      if (!atBench && !HC.has(r.id)) continue; // fora da bancada: só o básico
-      const it = ITEMS[r.out]; const sk = SKILL_OF[r.id], skOk = g.hasSkillFor(r.id); const stOk = !r.station || (r.station === 'fire' ? !!fire : !!ST[r.station]); const can = skOk && stOk && g.inv.has(r.cost);
-      const d = document.createElement('div'); d.className = 'recipe' + (stOk && skOk ? '' : ' locked') + (skOk ? '' : ' noskill');
-      d.innerHTML = `<div class="ic">${this._icon(r.out)}</div><div><div class="nm">${it.name}${r.station ? ` <span class="muted">· requer ${r.station === 'fire' ? 'fogueira acesa' : PIECES[r.station].name.toLowerCase()}</span>` : ''}</div><div class="muted">${it.desc}</div>${skOk ? '' : `<div class="lk">🔒 Precisa da habilidade ${g.skillName(sk)}</div>`}<div class="cost">${costText(r.cost, g.inv)}</div></div>`;
-      const b = document.createElement('button'); b.textContent = !skOk ? '🔒' : r.station === 'fire' ? 'Cozinhar' : 'Fabricar'; b.disabled = !can; b.dataset.recipe = r.id; b.onclick = () => { g.craft(r); this.refresh(); }; d.appendChild(b); list.appendChild(d);
-    }
+    const note = (t) => { const n = document.createElement('div'); n.className = 'muted craftNote'; n.innerHTML = t; list.appendChild(n); };
+    const sk = BD ? (Object.values(BENCH_TIER).find((v) => v[0] === st) || [])[2] : null; const lvOf = (k) => (g.skills.has(k + '3') ? 3 : g.skills.has(k + '2') ? 2 : g.skills.has(k) ? 1 : 0);
+    $('craftStation').innerHTML = BD ? `${BD.icon} <b>${BD.name}</b> · livros de ${g.skillName(sk)} lidos: <b>nível ${lvOf(sk)} de 3</b> (cada nível libera mais receitas)` : 'Nenhuma bancada por perto — chegue perto de uma bancada e aperte E para fabricar';
+    if (!BD) {
+      note('Não existe mais fabricação na mão: tudo é feito nas bancadas. Construa uma bancada (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
+      head('Estações (posicionar no chão)');
+      for (const type of HAND_PIECES_UI) { const pc = PIECES[type]; if (!pc) continue; const skOk = g.hasSkillFor(type); const can = skOk && g.inv.has(pc.cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
+        el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(pc.cost, g.inv)}</div></div>`;
+        const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
+      return; }
+    const mine = RECIPES.filter((r) => r.station === st); const tierOf = (r) => (BENCH_TIER[r.id] || [0, 0])[1];
+    for (const lv of [0, 1, 2, 3]) { const rs = mine.filter((r) => tierOf(r) === lv); if (!rs.length) continue;
+      const open = lv === 0 || lvOf(sk) >= lv; head(lv === 0 ? 'Básico (livre)' : `Nível ${lv} — ${open ? '✔ liberado' : `🔒 leia o Livro de ${g.skillName(sk)} Nv. ${lv}`}`);
+      for (const r of rs) { const it = ITEMS[r.out]; const skOk = g.hasSkillFor(r.id); const can = skOk && g.inv.has(r.cost);
+        const d = document.createElement('div'); d.className = 'recipe' + (skOk ? '' : ' locked noskill');
+        d.innerHTML = `<div class="ic">${this._icon(r.out)}</div><div><div class="nm">${it.name}${r.n > 1 ? ` ×${r.n}` : ''}</div><div class="muted">${it.desc || ''}</div>${skOk ? '' : `<div class="lk">🔒 Precisa ler o Livro de ${g.skillName(SKILL_OF[r.id])}</div>`}<div class="cost">${costText(r.cost, g.inv)}</div></div>`;
+        const b = document.createElement('button'); b.textContent = skOk ? 'Fabricar' : '🔒'; b.disabled = !can; b.dataset.recipe = r.id; b.onclick = () => { g.craft(r); this.refresh(); }; d.appendChild(b); list.appendChild(d); } }
   }
   // menu do veículo: arraste as peças do inventário para os encaixes (pneus, motor, câmbio)
   renderVehicle() { const g = this.game, v = this.veh; if (!v) return; const VS = g.vehicles, VEH = VEHMOD; const T = VEH.VTYPES[v.type]; $('vehTitle').textContent = `${T.moto ? '🏍' : '🚗'} ${VEH.vName(v)}`;
@@ -494,7 +493,7 @@ export class UI {
     const W = (x) => `${Math.round(x)} W`, kj = (x) => `${(x / 1000).toFixed(1)} kJ`;
     const K = PIECES[p.type].power; const bt = p.type === 'battery' ? p : K === 'use' ? PW.batteryOf(p) : K === 'hub' ? d.links.map((u) => PW.byUid(u)).find((o) => o && o.type === 'battery') : null;
     const pctMin = (w) => { const pc = w * 60 / BATT_CAP * 100; return `${pc.toFixed(pc < 10 ? 1 : 0)}% da bateria por minuto`; };
-    const sig = JSON.stringify([d.links, d.filament, d.tray, d.slots, d.on, d.job && Math.floor(d.job.t), bt && Math.floor(bt.data.charge / 900), bt && [Math.round(bt.gen || 0), bt.use], Math.round(p.out || 0), p.shade, g.inv.count('copperwire'), g.inv.count('filament'), g.inv.count('carbat_dead') + g.inv.count('nvcell_dead'), p.powered]);
+    const sig = JSON.stringify([d.links, d.fuel && Math.floor(d.fuel * 10), d.on, g.jerryFuel && Math.floor(g.jerryFuel * 10), d.filament, d.tray, d.slots, d.on, d.job && Math.floor(d.job.t), bt && Math.floor(bt.data.charge / 900), bt && [Math.round(bt.gen || 0), bt.use], Math.round(p.out || 0), p.shade, g.inv.count('copperwire'), g.inv.count('filament'), g.inv.count('carbat_dead') + g.inv.count('nvcell_dead'), p.powered]);
     if (!force && sig === this._pwSig) return; this._pwSig = sig;
     $('powerTitle').textContent = `${PIECES[p.type].icon} ${PIECES[p.type].name}`;
     const batLine = (b) => `Bateria <b>${Math.round(b.data.charge / BATT_CAP * 100)}%</b> · entrando <b>${W(b.gen || 0)}</b> · saindo <b>${W(b.use || 0)}</b>`;
@@ -506,6 +505,7 @@ export class UI {
     let h = `<div class="pwbox"><div>${net0}</div>`;
     if (K === 'gen') { const why = p.type === 'solar' && p.shade ? ' (na sombra — tire o que está tapando o sol)' : p.type === 'solar' && (p.out || 0) < 3 ? ' (sem sol agora)' : p.type === 'wind' && (p.out || 0) <= 0 ? ' (sem vento agora)' : p.type === 'waterwheel' && !d.water ? ' (fora da água)' : p.type === 'rod' ? ' — cada raio que cair nele carrega 25% da bateria' : ''; h += `<div>Produzindo agora: <b>${W(p.out || 0)}</b>${why}</div>`; }
     if (p.type === 'battery') h += `<div>Carga: <b>${Math.round(d.charge / BATT_CAP * 100)}%</b> (${(d.charge / 3600).toFixed(1)} de ${BATT_CAP / 3600} Wh)</div><div class="pbar"><i style="width:${(d.charge / BATT_CAP * 100).toFixed(1)}%"></i></div>`;
+    if (p.type === 'generator') h += `<div>⛽ Combustível: <b>${(d.fuel || 0).toFixed(1)} L</b> (1 L a cada 4 min) ${d.on === false ? '· desligado' : ''}</div><div class="acts"><button id="pwGenFuel" ${g.inv.count('jerrycan') && g.jerryFuel > 0.1 ? '' : 'disabled'}>⛽ Abastecer com o galão (${(g.jerryFuel || 0).toFixed(1)} L)</button><button id="pwGenOn">${d.on === false ? '▶ Ligar' : '⏹ Desligar'}</button></div>`;
     if (p.type === 'elamp') h += `<div class="acts"><button id="pwLamp">${d.on ? '💡 Desligar lâmpada' : '💡 Ligar lâmpada'}</button></div>`;
     if (p.type === 'charger') { h += `<h3 class="hbtitle">Baterias no carregador (${d.slots.length}/4)</h3>`; for (const q of d.slots) { const c = CHARGE_T[q[0]]; h += `<div>${ITEMS[q[0]].icon} ${ITEMS[q[0]].name} ${c ? `· ${Math.floor(q[1] / c[0] * 100)}% ${p.powered ? '' : '(parado, sem energia)'}<div class="pbar"><i style="width:${(q[1] / c[0] * 100).toFixed(1)}%"></i></div>` : '· <span class="ok">carregada</span>'}</div>`; }
       h += `<div class="acts"><button id="pwChPut">Colocar baterias descarregadas (${g.inv.count('carbat_dead') + g.inv.count('nvcell_dead')})</button><button id="pwChTake">Tirar as carregadas</button><button id="pwChAll">Tirar todas</button></div>`; }
@@ -526,6 +526,7 @@ export class UI {
     for (const b of body.querySelectorAll('[data-unlink]')) b.onclick = () => { PW.disconnect(p, b.dataset.unlink); this.renderPower(true); };
     const wb = $('pwWire'); if (wb) wb.onclick = () => PW.startWire(p);
     for (const b of body.querySelectorAll('[data-fil]')) b.onclick = () => { PW.loadFilament(p, +b.dataset.fil); this.renderPower(true); };
+    { const f = $('pwGenFuel'), o = $('pwGenOn'); if (f) f.onclick = () => { const k = Math.min(g.jerryFuel || 0, 20 - (d.fuel || 0)); if (k <= 0) return; g.jerryFuel -= k; d.fuel = (d.fuel || 0) + k; g.audio.play('pour'); this.renderPower(true); }; if (o) o.onclick = () => { d.on = d.on === false; this.renderPower(true); }; }
     const lb = $('pwLamp'); if (lb) lb.onclick = () => { d.on = !d.on; this.renderPower(true); };
     { const a = $('pwChPut'), b = $('pwChTake'), c = $('pwChAll'); if (a) a.onclick = () => { PW.chargerPut(p); this.renderPower(true); }; if (b) b.onclick = () => { PW.chargerTake(p, false); this.renderPower(true); }; if (c) c.onclick = () => { PW.chargerTake(p, true); this.renderPower(true); }; }
     const tb = $('pwTake'); if (tb) tb.onclick = () => { PW.takeTray(p); this.renderPower(true); };

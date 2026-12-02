@@ -8,6 +8,8 @@ import * as BM from './basemeshes.js';
 
 export const LOCKS = { lock_wood: { kind: 'wood', name: 'Tranca de madeira', hp: 150 }, lock_iron: { kind: 'iron', name: 'Tranca de ferro', hp: 450 }, lock_gold: { kind: 'gold', name: 'Tranca de ouro', hp: 1000 } };
 export const CHESTS = { chest: { kind: 'wood', hp: 400, cap: 16 }, chest_wi: { kind: 'wi', hp: 1400, cap: 24 }, chest_iron: { kind: 'iron', hp: 3200, cap: 32 } };
+import { DECO } from './benches.js';
+for (const [k, d] of Object.entries(DECO)) if (d.store) CHESTS[k] = { kind: d.store.kind, hp: d.store.hp, cap: d.store.cap, deco: true }; // barril, caixas, prateleira, armário metálico
 export const isChest = (t) => !!CHESTS[t];
 export const isContainer = (t) => !!CHESTS[t] || t === 'cabinet';
 const LOCKABLE = (t) => isContainer(t) || t === 'door' || t === 's_doorway' || t === 's_hatch';
@@ -128,7 +130,7 @@ export class Territory {
           items.push({ mesh: rg.soft, model: RM, alpha: 0.09 * show, tint, shadow: false, cull: false, fogMul: 0.4, sphere: [p.x, p.y, p.z, FLAG_R + 2] }); }
         continue; }
       if (dist > 200) continue;
-      if (isChest(p.type)) items.push({ mesh: m.chest[CHESTS[p.type].kind], model: p.model, sphere: [p.x, p.y + 0.4, p.z, 1] });
+      if (isChest(p.type)) items.push({ mesh: CHESTS[p.type].deco ? g.build.meshes[p.type] : m.chest[CHESTS[p.type].kind], model: p.model, sphere: [p.x, p.y + 0.4, p.z, 1.5] });
       if (p.type === 'cabinet') items.push({ mesh: m.cab, model: p.model, sphere: [p.x, p.y + 0.9, p.z, 1.2] });
       const L = this.lockOf(p); if (L && dist < 80) { const lm = this.lockModel(p); items.push({ mesh: m.lock[L.kind], model: lm, sphere: [lm[12], lm[13], lm[14], 0.3] }); if (p.type === 's_doorway' || p.type === 'door') { const back = mat4.mul(mat4.create(), lm, T(0, 0, p.type === 'door' ? -0.18 : -0.15, Math.PI)); items.push({ mesh: m.lock[L.kind], model: back, sphere: [back[12], back[13], back[14], 0.3] }); } } }
     for (const v of g.vehicles.list) { const L = this.lockOf(v); if (!L || Math.hypot(v.x - eye[0], v.z - eye[2]) > 60) continue; const lm = this.lockModel(v); items.push({ mesh: m.lock[L.kind], model: lm, sphere: [lm[12], lm[13], lm[14], 0.3] }); }

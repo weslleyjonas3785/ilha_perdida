@@ -676,6 +676,21 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - Por dentro, a porta abre sem cartão. A porta da saída não tem tranca.
 - A granada barulhenta usa o som novo.
 
+## Bancadas de fabricação (8) e livros
+- **Não existe mais fabricação na mão.** Em Inventário → Criar só aparecem as estações para colocar no chão: as 8 bancadas, o forno e o Territoritek.
+- **Bancada comum** e **bancada de carpintaria** podem ser colocadas em qualquer lugar. As outras precisam de um Territoritek.
+- **O que cada bancada fabrica:**
+  - **Comum:** tábuas, gravetos, estacas, cordas, tecidos, sacos, baús, caixas, barril, fogueira, tocha, camas, cadeira, mesa, porta, janela, cerca, escada, martelo, ferramentas de pedra, lança, arco, flechas, armadilhas, pesca, cantil, balde e pá.
+  - **Armas:** pistolas, revólver, escopeta, arco composto, besta e todos os fuzis, inclusive os de precisão. Também munições, peças (coronha, cano, empunhadura), pentes, miras, silenciadores, kits de manutenção e limpeza, colete, capacete, coldre, bainha, caixa de munição, C4, granadas, minas, lança-granadas, lança-foguetes e foguete.
+  - **Tecnológica:** a parte de energia (placa solar, gerador, turbina eólica, roda d'água, para-raios, baterias, carregador e painel elétrico) e os eletrônicos (cabos, fusíveis, interruptores, tomadas, lâmpadas, iluminação automática, lanterna, rádio, antena, placas, microchip, sensores, câmera, alarme, monitor, computador, teclado, GPS, rastreador, fonte, torre de comunicação, sistema de segurança, impressora 3D e filamento).
+  - **Mecânica:** parafusos, porcas, arruelas, engrenagens, molas, rolamentos, pistões, cilindros, correias, correntes, eixos, tubos, chapas, motores, radiador, alternador, bomba e tanque de combustível, filtros, bateria de carro, vela, câmbio, embreagem, freios, suspensão, amortecedores, volante, portas, capô, para-choque, chassis, rodas, pneus, kit de reparo, macaco, guincho e caixa de ferramentas.
+  - **Médica:** bandagem, curativo, kits de primeiros socorros e médico, antisséptico, álcool, água oxigenada, soro, remédios (analgésico, antibiótico, anti-inflamatório, antialérgico, antídoto, contra infecção e contra febre), vitaminas, seringa, agulha, tesoura, pinça, kit de sutura, sabonete e comprimidos.
+  - **Carpintaria:** porta e janela reforçadas, portão de madeira, escada reforçada, torre de observação, plataforma elevada, cerca reforçada, estacas defensivas, barricada, armário, prateleira, caixa reforçada, ponte de madeira e kits de parede, fundação, piso e telhado.
+  - **Metalurgia:** barras, chapas, arame, tubos, pregos, grade, porta e portão de metal, escada metálica, armário metálico, cofre e trancas.
+  - **Têxtil:** pano, tecido, linha, agulha, retalhos, roupas (camiseta, calça, bermuda, jaqueta, casaco, moletom, militar, camuflada, tênis), botas, mochilas (pequena, média, grande, de escalada), bolsa militar, cintos, colete, saco de dormir e roupa R.A.T.
+- **Livros liberam o avançado:** cada receita tem um nível (livre, Nv. 1, 2 ou 3). O livro daquele nível da habilidade da bancada libera as receitas daquele nível. O que ainda está bloqueado aparece em cinza, com o nome do livro que falta.
+- **Modo deus:** ao dropar uma bancada, a tela do modo deus fecha e aparece a prévia para você escolher onde colocar. Não gasta nada e não precisa de Territoritek.
+
 ## Testes
 
 Com o servidor rodando em `localhost:8765`:

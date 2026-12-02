@@ -1,3 +1,4 @@
+import { BENCHES, BENCH_COST, NEW_ITEMS, DECO, BENCH_RECIPES } from './benches.js';
 // Itens, receitas de fabricação/construção e inventário com capacidade limitada.
 export const ITEMS = {
   wood: { img: 'wood', name: 'Madeira', icon: '🪵', stack: 40, type: 'resource', desc: 'Obtida derrubando árvores.' },
@@ -209,6 +210,8 @@ export const ITEMS = {
 for (const [k, it] of Object.entries(ITEMS)) if (!it.img && it.type === 'tool') { if (it.tool === 'gun') it.img = 'gun_' + k; else if (['axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear', 'knife', 'scrapknife', 'torch', 'hammer', 'c4'].includes(k)) it.img = 'tool_' + k; }
 
 // Fabricação (combinação de materiais). station: null | 'bench' | 'fire'
+// itens novos das bancadas
+for (const [id, [name, icon, type, ex, desc]] of Object.entries(NEW_ITEMS)) if (!ITEMS[id]) ITEMS[id] = { name, icon, stack: 1, type, ...ex, desc };
 export const RECIPES = [
   { id: 'blueprint', out: 'blueprint', n: 1, cost: { leaf: 3, fiber: 2 }, station: null },
   { id: 'hammer', out: 'hammer', n: 1, cost: { stick: 2, wood: 2, fiber: 2 }, station: null },
@@ -313,17 +316,29 @@ export const RECIPES = [
   { id: 'medkit', out: 'medkit', n: 1, cost: { bandage: 2, mushroom: 2, cloth: 1 }, station: 'bench' },
 ];
 
+// ---------- receitas por bancada (não há mais fabricação na mão) ----------
+const OLD_COST = {}; for (const r of RECIPES) if (r.station !== 'fire' && !OLD_COST[r.out]) OLD_COST[r.out] = r.cost; for (const r of RECIPES) if (!OLD_COST[r.out]) OLD_COST[r.out] = r.cost;
+const KEEP_FIRE = RECIPES.filter((r) => r.station === 'fire' && !['antidote', 'soro', 'iron'].includes(r.out));
+export const BENCH_TIER = {}; // receita → [bancada, nível, habilidade]
+{ const out = [...KEEP_FIRE]; const used = new Set(out.map((r) => r.id));
+  for (const [st, list] of Object.entries(BENCH_RECIPES)) for (const [o, n, c, tier, sk] of list) {
+    if (!ITEMS[o]) { console.warn('bancada: item não existe', o); continue; }
+    let cost = c ? Object.fromEntries(c.split(/\s+/).filter(Boolean).map((t) => { const [k, v] = t.split(':'); return [k, +v]; })) : OLD_COST[o];
+    if (!cost) { console.warn('bancada: sem custo', o); continue; } cost = { ...cost }; for (const k of Object.keys(cost)) if (!ITEMS[k] || !(cost[k] > 0)) { console.warn('bancada: ingrediente', o, k); delete cost[k]; }
+    let id = o; if (used.has(id)) id = o + '@' + st; used.add(id);
+    out.push({ id, out: o, n, cost, station: st }); BENCH_TIER[id] = [st, tier, sk || BENCHES[st].skill]; }
+  RECIPES.length = 0; RECIPES.push(...out); }
 // ---------- habilidades (liberadas lendo o livro de cada uma) ----------
 export const SKILLS = [
-  { id: 'carpintaria', name: 'Carpintaria', icon: '🔨', desc: 'Fundação de madeira, piso, paredes, portas, baús, abrigos e bancadas.', where: 'Você já começa com este livro.' },
-  { id: 'medicina', name: 'Medicina', icon: '➕', desc: 'Kits de primeiros socorros, bandagens, soro de reidratação e antídoto.', where: 'Hospitais.' },
-  { id: 'engenharia', name: 'Engenharia', icon: '⚙️', desc: 'Estruturas pesadas: roda d\'água, turbina eólica e explosivo C4 (fundações reforçadas, pontes e rampas chegam na etapa de construção).', where: 'Indústrias e bases militares.' },
-  { id: 'mecanica', name: 'Mecânica', icon: '🔧', desc: 'Engrenagens, eixos e polias (kit de roda e de turbina), pistola e recuperação de veículos.', where: 'Indústrias.' },
-  { id: 'eletrica', name: 'Elétrica', icon: '⚡', desc: 'Fio de cobre, painel elétrico, painel solar, lanterna solar e lança de choque.', where: 'Indústrias e prateleiras das casas.' },
+  { id: 'carpintaria', name: 'Carpintaria', icon: '🔨', desc: 'Bancada comum e bancada de carpintaria: tábuas, móveis, kits de parede, fundação, telhado, portas, janelas, torres, pontes e trancas.', where: 'Você já começa com este livro.' },
+  { id: 'medicina', name: 'Medicina', icon: '➕', desc: 'Bancada médica: curativos, kits de primeiros socorros, remédios (analgésico, antibiótico, antídoto…), seringas e kit de sutura.', where: 'Hospitais.' },
+  { id: 'engenharia', name: 'Engenharia', icon: '⚙️', desc: 'Bancada de armas: pistolas, escopeta, arco composto, besta, munições, peças, lunetas, silenciadores, granadas, minas, C4 e fuzis.', where: 'Indústrias e bases militares.' },
+  { id: 'mecanica', name: 'Mecânica', icon: '🔧', desc: 'Bancada mecânica: parafusos, engrenagens, pistões, motores, radiador, freios, suspensão, chassis, rodas, pneus, macaco e guincho.', where: 'Indústrias.' },
+  { id: 'eletrica', name: 'Elétrica', icon: '⚡', desc: 'Bancada tecnológica (energia): placa solar, gerador, turbina eólica, roda d’água, para-raios, baterias, cabos, fusíveis e painel elétrico.', where: 'Indústrias e prateleiras das casas.' },
   { id: 'agricultura', name: 'Agricultura', icon: '🌱', desc: 'Canteiros elevados para plantar frutas e cogumelos.', where: 'Vilarejos e cozinhas.' },
-  { id: 'metalurgia', name: 'Metalurgia', icon: '⛓️', desc: 'Fundir ferro, ferramentas e lâminas reforçadas de sucata, armadura de metal e munição.', where: 'Indústrias e bases militares.' },
-  { id: 'costura', name: 'Costura', icon: '🧵', desc: 'Roupas com bolsos, chapéu, colete, parka, luvas e botas de couro, armadura de casca.', where: 'Guarda-roupas das casas.' },
-  { id: 'eletronica', name: 'Eletrônica', icon: '💾', desc: 'Impressora 3D, painel de controle (epanel), baterias e o detonador do C4.', where: 'Laboratórios e bases militares.' },
+  { id: 'metalurgia', name: 'Metalurgia', icon: '⛓️', desc: 'Bancada de metalurgia: barras, chapas, arame, tubos, pregos, grades, portas e portões de metal, armário metálico, cofre e trancas.', where: 'Indústrias e bases militares.' },
+  { id: 'costura', name: 'Costura', icon: '🧵', desc: 'Bancada têxtil: pano, tecido, linha, roupas, casaco, moletom, roupa militar e camuflada, mochilas, bolsa militar e saco de dormir.', where: 'Guarda-roupas das casas.' },
+  { id: 'eletronica', name: 'Eletrônica', icon: '💾', desc: 'Bancada tecnológica (eletrônicos): placas, microchips, sensores, câmera, alarme, rádio, GPS, computador, torre de comunicação e impressora 3D.', where: 'Laboratórios e bases militares.' },
 ];
 // o que cada habilidade libera (receitas por id e construções por tipo); o que não está aqui é livre (sobrevivência básica)
 export const SKILL_OF = {
@@ -339,6 +354,8 @@ export const SKILL_OF = {
   medkit: 'medicina3', lock_gold: 'carpintaria3', c4: 'engenharia3', gl: 'mecanica3', shockspear: 'eletrica3', scraparmor: 'metalurgia3', parka: 'costura3', printer3d: 'eletronica3', bat_l: 'eletronica3',
 };
 // livros em 3 níveis: Nv. 1 libera o básico, Nv. 2 e Nv. 3 liberam mais fabricações; só lê o nível seguinte depois de ler o anterior
+// cada receita de bancada pede o livro do nível dela (nível 0 é livre)
+for (const [id, [, tier, sk]] of Object.entries(BENCH_TIER)) { if (tier > 0) SKILL_OF[id] = sk + (tier > 1 ? tier : ''); else delete SKILL_OF[id]; }
 export const skillBase = (k) => String(k).replace(/[23]$/, ''); export const skillLvl = (k) => { const m = /([23])$/.exec(String(k)); return m ? +m[1] : 1; };
 for (const s of SKILLS) for (const lv of [1, 2, 3]) { const key = lv === 1 ? s.id : s.id + lv; const list = Object.keys(SKILL_OF).filter((k) => SKILL_OF[k] === key).map((k) => (ITEMS[k] && ITEMS[k].name) || k);
   ITEMS['book_' + s.id + (lv > 1 ? '_' + lv : '')] = { name: `Livro de ${s.name} — Nv. ${lv}`, icon: lv === 1 ? '📕' : lv === 2 ? '📘' : '📗', img: 'book_' + s.id, stack: 1, type: 'book', skill: key, lvl: lv, kg: 0.5, desc: `Livro raro (nível ${lv}). Clique com o botão direito e escolha "Ler".${lv > 1 ? ` Precisa ter lido o Nv. ${lv - 1} antes.` : ''} Libera: ${list.length ? list.join(', ') : s.desc}` }; }
@@ -380,6 +397,12 @@ export const PIECES = {
   s_ramp: { hidden: true, name: 'Rampa', icon: '◢', cost: { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 1.5, h: 3 } }, s_hatch: { hidden: true, name: 'Telhado com alçapão', icon: '🔳', cost: { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 1.5, h: 0.25 } },
   s_troof: { hidden: true, name: 'Telhado triangular', icon: '🔻', cost: { wood: 1 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 1.3, h: 0.25 } },
 };
+// bancadas (estações) e peças novas que se colocam no chão com o kit fabricado
+for (const [k, b] of Object.entries(BENCHES)) PIECES[k] = { ...(PIECES[k] || {}), name: b.name, icon: b.icon, img: PIECES[k] && PIECES[k].img, cost: BENCH_COST[k], desc: b.desc, shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false, bench: true, noFlag: !!b.noFlag };
+for (const [k, d] of Object.entries(DECO)) PIECES[k] = { name: d.name, icon: d.icon, cost: { [d.kit]: 1 }, desc: (ITEMS[d.kit] && ITEMS[d.kit].desc) || '', shape: d.shape, snap: false, kit: true, deco: d, power: d.power };
+// o que agora sai da bancada como kit (para colocar no chão)
+for (const [k, kit] of [['campfire', 'campfirekit'], ['chest', 'chestkit'], ['bed', 'bedkit'], ['tent', 'bedrollkit'], ['cabinet', 'cabinetkit'], ['chest_wi', 'reinfboxkit'], ['chest_iron', 'safekit'], ['rod', 'rodkit']]) if (PIECES[k]) { PIECES[k].cost = { [kit]: 1 }; PIECES[k].kit = true; }
+for (const [id, it] of Object.entries(ITEMS)) if (it.kit && it.kit.type && !it.place) it.kitPiece = it.kit.type;
 
 
 // ---------- tamanho dos itens na grade (largura × altura em células) ----------
@@ -407,7 +430,7 @@ export const CARRY_KG = 25, MAX_KG = 60;
 export const CLOTH_SLOTS = ['hat', 'shirt', 'vest', 'gloves', 'pants', 'shoes'];
 export const SLOT_NAMES = { hat: 'Chapéu', shirt: 'Camisa', vest: 'Colete', gloves: 'Luvas', pants: 'Calça', shoes: 'Sapatos' };
 // armas grandes vão para as costas (2 espaços), não para o inventário
-export const LARGE = new Set(['gl', 'rpg', 'bow', 'shotgun', 'rifle', 'rifle540', 'rifle577', 'sniper', 'sniper745', 'sniper790', 'axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear']);
+export const LARGE = new Set(['gl', 'rpg', 'bow', 'bow2', 'crossbow', 'shotgun', 'rifle', 'rifle540', 'rifle577', 'sniper', 'sniper745', 'sniper790', 'axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear']);
 export const POCKETS = [5, 3];
 export const SIDEARMS = new Set(['pistol35', 'pistol', 'pistol65', 'knife', 'scrapknife']);
 export function quickClass(id) { return LARGE.has(id) ? 'big' : SIDEARMS.has(id) || id === 'harpoon' ? 'side' : 'misc'; }

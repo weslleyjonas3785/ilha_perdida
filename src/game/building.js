@@ -8,6 +8,8 @@ import * as MX from './machines.js';
 import { structShapes, STYPES, FLAG_GAP } from './struct.js';
 import * as BM from './basemeshes.js';
 import { isContainer, CHESTS } from './territory.js';
+import { benchMesh, decoMesh } from './decomesh.js';
+import { DECO } from './benches.js';
 const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh, charger: MX.chargerMesh, elamp: MX.elampMesh };
 
 const G = 3;
@@ -20,13 +22,16 @@ export class BuildSystem {
     for (const [t, k] of Object.entries(CHESTS)) this.meshes[t] = game.renderer.createMesh(BM.chestMesh(k.kind)); this.meshes.cabinet = game.renderer.createMesh(BM.cabinetMesh()); this.meshes.flag = game.renderer.createMesh(BM.tkBaseMesh()); this.meshes.bed = game.renderer.createMesh(BM.bedMesh()); this.meshes.bench = game.renderer.createMesh(BM.benchCommonMesh()); this.meshes.bench_mech = game.renderer.createMesh(BM.benchMechMesh()); this.meshes.bench_guns = game.renderer.createMesh(BM.benchGunsMesh()); this.meshes.furnace = game.renderer.createMesh(BM.furnaceMesh());
     this.doorLeaf = game.renderer.createMesh(pieceMesh('door'));
     for (const [t, fn] of Object.entries(MACHINE_MESH)) this.meshes[t] = game.renderer.createMesh(fn());
+    for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
+    for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
   }
-  start(type) { if (!PIECES[type]) return; if (!this.game.hasSkillFor(type)) { this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.game.ui.setBuildMode(type); }
-  cancel() { this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
+  start(type, free = 0) { if (!PIECES[type]) return; this.free = free; if (!free && !this.game.hasSkillFor(type)) { this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.game.ui.setBuildMode(type); }
+  cancel() { this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
   findAt(x, z, type, tol = 0.3) { return this.pieces.find((p) => (!type || p.type === type) && Math.abs(p.x - x) < tol && Math.abs(p.z - z) < tol); }
   _floorAtCell(cx, cz) { return this.pieces.find((p) => p.type === 'floor' && Math.abs(p.x - cx) < 0.2 && Math.abs(p.z - cz) < 0.2); }
 
   update(dt, act) {
+    if (this.adminDone) { this.adminDone = false; this.cancel(); return; } // modo deus: acabaram as peças grátis
     if (!this.mode) return;
     const g = this.game, P = g.player, cam = g.cam; const type = this.mode, def = PIECES[type];
     if (act.rotate) this.rotStep++;
@@ -72,9 +77,9 @@ export class BuildSystem {
     }
     if (!reason && Math.hypot(x - P.pos[0], z - P.pos[2]) > 6) reason = 'Longe demais';
     if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = 'Perto demais do território de outro jogador';
-    if (!reason && (type === 'bench' || type === 'bench_mech' || type === 'bench_guns' || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
+    if (!reason && !this.adminPlace && ((def.bench && !def.noFlag) || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
     if (!reason && type === 'cabinet' && g.territory) { const f = g.struct.ownFlagAt(x, z); if (f && g.territory.cabinetFor(f)) reason = 'Esse território já tem um armário'; }
-    const afford = g.inv.has(def.cost);
+    const afford = this.free > 0 || g.inv.has(def.cost);
     this.ghost = { type, x, y, z, rot, water, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes') };
     g.ui.buildStatus(this.ghost);
     if (act.use && this.ghost) this.place();
@@ -83,7 +88,7 @@ export class BuildSystem {
   place() {
     const gh = this.ghost, g = this.game; if (!gh) return;
     if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; }
-    const def = PIECES[gh.type]; if (!g.inv.pay(def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
+    const def = PIECES[gh.type]; const free = this.free > 0; if (free) this.free--; else if (!g.inv.pay(def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; } if (free && this.free <= 0 && this.adminPlace) this.adminDone = true;
     const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? { grow: g._clock() + 0.25 } : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } /* árvore cortada aqui não renasce */ if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
     if (def.power) g.ui.toast(def.power === 'hub' ? 'Ligue aparelhos e fontes ao painel com fio de cobre (E no aparelho → Puxar fio)' : 'Ligue com fio de cobre a um painel elétrico (E no aparelho → Puxar fio)', 'info');
     g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 18, [0.55, 0.42, 0.28], 2.5, 0.7, 0.07);
@@ -120,6 +125,13 @@ export class BuildSystem {
       case 'elamp': return [{ type: 'cyl', x, z, r: 0.2, y0: y - 0.05, y1: y + 2.6 }];
       case 'rod': return [box(0, 0, 0.35, 0.35, -0.05, 0.3), { type: 'cyl', x, z, r: 0.08, y0: y, y1: y + 6.8 }];
     }
+    const PD = PIECES[type]; if (PD && PD.bench) return [box(0, 0, 0.95, 0.48, -0.05, 1.0)];
+    const D = PD && PD.deco; if (D) { const sh = D.shape;
+      if (D.walk) return [box(0, 0, sh.hx || sh.r || 0.3, sh.hz || sh.r || 0.3, -0.05, 0.2, { ghost: true, noClimb: true })]; // armadilhas e mina: não bloqueiam
+      if (D.tower) { const h = D.tower, out = [box(0, 0, 1.5, 1.5, h - 0.2, h + 0.15, { platform: true })]; for (const [lx, lz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) out.push(box(lx, lz, 0.1, 0.1, -0.05, h)); if (type === 'd_watchtower') for (const [lx, lz, a, b] of [[0, -1.3, 1.4, 0.05], [-1.3, 0, 0.05, 1.4], [1.3, 0, 0.05, 1.4]]) out.push(box(lx, lz, a, b, h, h + 1.0, { noClimb: true })); return out; }
+      if (D.bridge) return [box(0, 0, 1.1, 5.0, 0.1, 0.3, { platform: true }), box(-1.0, 0, 0.05, 5.0, 0.3, 1.15, { noClimb: true }), box(1.0, 0, 0.05, 5.0, 0.3, 1.15, { noClimb: true })];
+      if (sh.type === 'cyl') return [{ type: 'cyl', x, z, r: sh.r, y0: y - 0.05, y1: y + sh.h }];
+      return [box(0, 0, sh.hx, sh.hz, -0.05, sh.h, type === 'd_fence' || type === 'd_fence2' || type === 'd_barricade' ? { noClimb: true } : {})]; }
     return [];
   }
   add(p) {
@@ -127,6 +139,7 @@ export class BuildSystem {
     if (isContainer(piece.type) && !piece.items) piece.items = [];
     piece.model = mat4.fromTRS(mat4.create(), [p.x, p.y, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]);
     piece.colliders = this._shapes(piece.type, p.x, p.y, p.z, p.rot, piece.data).map((s) => { s.piece = piece; if (s.leaf && (piece.open || (piece.data && piece.data.blown))) s.ghost = true; return g.physics.add(s); });
+    { const D = PIECES[piece.type] && PIECES[piece.type].deco; if (D && D.tower) { const nx = Math.sin(p.rot), nz = Math.cos(p.rot), off = piece.type === 'd_watchtower' ? 1.42 : 1.55; const L = { x: p.x + nx * (off + 0.3), z: p.z + nz * (off + 0.3), nx, nz, y0: p.y, y1: p.y + D.tower + 0.15, ex: p.x + nx * 0.4, ez: p.z + nz * 0.4, piece }; piece._ladder = L; g.world.ladders.push(L); } } // torre/plataforma: escada para subir
     this.pieces.push(piece); if (g.power) g.power.init(piece); if (g.struct) g.struct.onAdded(piece); return piece;
   }
   remove(piece, refund = true) {

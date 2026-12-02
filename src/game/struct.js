@@ -9,7 +9,7 @@
 // • Só se constrói dentro da área de uma Bandeira de território do próprio dono (raio 32 m). Peças sem apoio caem.
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat } from '../engine/math.js';
-import { PIECES } from './items.js';
+import { PIECES, ITEMS } from './items.js';
 
 export const CELL = 3, WALL_H = 3, FLAG_R = 32, FLAG_GAP = 70;
 const TRI_IN = Math.sqrt(3) / 2, TRI_CR = Math.sqrt(3);
@@ -26,6 +26,7 @@ export const STYPES = {
   s_wall: { name: 'Parede', icon: '🧱', kind: 'wall', h: 3, mul: 1 },
   s_halfwall: { name: 'Meia parede', icon: '▬', kind: 'wall', h: 1.5, mul: 0.5 },
   s_doorway: { name: 'Parede com porta', icon: '🚪', kind: 'wall', h: 3, mul: 1, door: true, extra: { fiber: 2 } },
+  s_window: { name: 'Parede com janela', icon: '🪟', kind: 'wall', h: 3, mul: 1 },
   s_stairs: { name: 'Escada', icon: '🪜', kind: 'cell', mul: 1.5 },
   s_ladder: { name: 'Escada vertical', icon: '🪜', kind: 'ladder', fixed: { wood: 3, fiber: 1 } },
   s_roof: { name: 'Telhado', icon: '⬜', kind: 'ceil', shape: 'sq', mul: 1 },
@@ -71,6 +72,7 @@ export function structShapes(type, x, y, z, rot, data) {
     case 's_tfound': return triSlices(-3, 0);
     case 's_wall': return [box(0, 0, 1.5, 0.15, 0, 3, { noClimb: true })];
     case 's_halfwall': return [box(0, 0, 1.5, 0.15, 0, 1.5)];
+    case 's_window': return [box(-1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(0, 0, 0.6, 0.15, 0, 1.0), box(0, 0, 0.6, 0.15, 2.1, 3)];
     case 's_bars': case 's_gate': return panelRects(data && data.holes).map(([u0, v0, u1, v1]) => box((u0 + u1) / 2, 0, (u1 - u0) / 2, 0.08, v0, v1, { noClimb: true, metalPanel: true }));
     case 's_doorway': return [box(-1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(0, 0, 0.6, 0.15, 2.2, 3), box(0, 0, 0.6, 0.06, 0, 2.2, { leaf: true, noClimb: true })];
     case 's_roof': return [box(0, 0, 1.5, 1.5, -0.25, 0, { platform: true })];
@@ -134,6 +136,7 @@ export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal)
     case 's_tfound': S(c); prism(mb, TRI_PTS, -0.32, 0, c); S(shade(c, 0.78)); prism(mb, TRI_PTS.map(([x, z]) => [x * 0.94, z * 0.94]), -3, -0.32, shade(c, 0.78)); floorTop(mb, tier, TRI_PTS, 0, c); break;
     case 's_wall': wallPanel(mb, tier, 0, 3, 0, 3, 0.3, c); break;
     case 's_halfwall': wallPanel(mb, tier, 0, 3, 0, 1.5, 0.3, c); break;
+    case 's_window': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 0, 1.0, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.1, 3, 0.3, c); break;
     case 's_doorway': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.2, 3, 0.3, c); break;
     case 's_roof': S(c); prism(mb, SQ_PTS, -0.25, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); S(dk); for (const z of [-0.75, 0.75]) mb.box(M(0, -0.29, z), 2.9, 0.08, 0.12, dk); break;
     case 's_troof': S(c); prism(mb, TRI_PTS, -0.25, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
@@ -183,7 +186,7 @@ export class StructSystem {
   }
   openRadial(kind) {
     const g = this.g; let opts;
-    if (kind === 'build') opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, 0)).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') }));
+    if (kind === 'build') opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, 0)).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }));
     else { const t = this.aimPiece(); if (!t) { g.ui.toast('Olhe para uma construção para ver as opções do martelo', 'info'); this.radial = null; this._needRelease = true; return; } this.target = t; const d = t.data || {}; const nt = d.tier + 1;
       if (t.type === 'flag') opts = [{ id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; else opts = [{ id: 'up', label: nt <= 3 && !STYPES[t.type].fixed ? `Upar → ${TIERS[nt].short}` : 'Nível máximo', icon: '⬆', sub: nt <= 3 && !STYPES[t.type].fixed ? this._costTxt(costOf(t.type, nt)) : '' }, { id: 'rot', label: 'Mudar posição', icon: '↻', sub: '' }, { id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; }
     if (this._needRelease) return;
@@ -245,15 +248,18 @@ export class StructSystem {
     if (!reason && !best.free && d.kind !== 'ladder') for (const s of structShapes(type, best.x, best.y, best.z, best.rot)) { if (s.leaf) continue; const sh = { ...s, hx: s.hx ? s.hx * 0.9 : s.hx, hz: s.hz ? s.hz * 0.9 : s.hz, y0: s.y0 + 0.08, y1: s.y1 - 0.08 };
       const hit = g.physics.overlaps(sh, (c) => c.dyn || c.isPlayer || (c.piece && STYPES[c.piece.type] && compat(type, c.piece.type))); if (hit) { this._lastHit = hit; reason = 'Sem espaço'; break; }
       if (sh.type === 'box' && g.physics.insideXZ({ ...sh, cos: Math.cos(sh.rot), sin: Math.sin(sh.rot) }, P.pos[0], P.pos[2], 0.36) && sh.y1 > P.pos[1] + 0.1 && sh.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; } }
-    const cost = costOf(type, 0), afford = g.inv.has(cost);
+    const cost = costOf(type, 0), kitId = this.kitFor(type), afford = !!kitId || g.inv.has(cost);
     this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free };
     g.ui.buildStatus && g.ui.buildStatus(this.ghost);
     if (act.use) this.place();
   }
+  // kit fabricado na bancada (ex.: Parede de madeira): a peça sai pronta no nível do kit, sem gastar material
+  kitFor(type) { const g = this.g; let best = null; for (const [id, it] of Object.entries(ITEMS)) if (it.kit && it.kit.type === type && g.inv.count(id) > 0 && (!best || it.kit.tier > ITEMS[best].kit.tier)) best = id; return best; }
   place() {
     const g = this.g, gh = this.ghost, P = g.player; if (!gh) return; if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; } if (P.anim.busy) return;
-    const cost = costOf(gh.type, 0); if (!g.inv.pay(cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
-    const p = g.build.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: { tier: 0, hp: maxHp(gh.type, 0), owner: this.myId(), h: gh.h, hatchLadder: !!gh.hatch, spent: cost } });
+    const kit = this.kitFor(gh.type); let cost = costOf(gh.type, 0), tier = 0; if (kit) { g.inv.remove(kit, 1); tier = Math.min(3, ITEMS[kit].kit.tier || 0); cost = costOf(gh.type, tier); } else if (!g.inv.pay(cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
+    const p = g.build.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: { tier, hp: maxHp(gh.type, tier), owner: this.myId(), h: gh.h, hatchLadder: !!gh.hatch, spent: cost } });
+    if (kit) g.ui.toast(`🧰 ${ITEMS[kit].name} usado: ${STYPES[gh.type].name} já em ${TIERS[STYPES[gh.type].fixed ? 1 : tier].name.toLowerCase()}`, 'ok');
     this.grow.set(p, 0); this.onAdded(p);
     P.doAction(P.clips.blueprint ? 'blueprint' : 'use', null, { speed: 1, faceCam: true }); g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 20, [0.55, 0.45, 0.32], 2.5, 0.8, 0.08); g.noise && g.noise(P.pos, 25, 'construção');
     g.stats.built++; g.net && g.net.onBuild && g.net.onBuild('add', p);
