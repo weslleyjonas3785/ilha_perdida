@@ -36,9 +36,9 @@ export class SmokeSignals {
     for (const s of this.sources()) {
       const d = Math.hypot(s.x - eye[0], s.z - eye[2]);
       if (!s.cov && d < SMOKE_FAR) {
-        for (let k = 0; k < PUFFS; k++) { const ph = (this.t / 18 + k / PUFFS + s.seed) % 1; const h = ph * SMOKE_H; const drift = Math.pow(ph, 1.6) * (6 + wind * 9);
+        for (let k = 0; k < PUFFS; k++) { const ph = (this.t / 18 + k / PUFFS + s.seed) % 1; const lowK = s.camp ? 0.36 : 1; const h = ph * SMOKE_H * lowK; /* acampamentos: coluna baixa (uns 20 m) */ const drift = Math.pow(ph, 1.6) * (6 + wind * 9);
           const x = s.x + wx * drift + Math.sin(ph * 9 + k) * 0.6, z = s.z + wz * drift + Math.cos(ph * 7 + k) * 0.6, y = s.y + 1 + h;
-          const sz = 0.7 + ph * 8.5; const a = 0.75 * Math.min(1, ph * 8) * Math.pow(1 - ph, 0.7) * (d < 6 ? d / 6 : 1) * (d > 300 ? 1.25 : 1);
+          const sz = 0.7 + ph * 8.5 * (s.camp ? 0.55 : 1); const a = 0.75 * Math.min(1, ph * 8) * Math.pow(1 - ph, 0.7) * (d < 6 ? d / 6 : 1) * (d > 300 ? 1.25 : 1);
           const lit = dark > 0.25 ? Math.max(0, 1 - ph * 3.2) * (dark - 0.25) * 1.3 : 0; // à noite a base da fumaça fica alaranjada pela luz do fogo
           if (a < 0.02) continue; items.push({ mesh: this.puff, model: mat4.compose([x, y, z], k, [sz, sz * 0.8, sz]), alpha: Math.min(0.85, a), tint: lit > 0 ? [tone + lit * 1.2, tone + lit * 0.5, tone + lit * 0.15, 1] : tint, emissive: 0.12 * (1 - dark) + lit * 0.9, shadow: false, fogMul: d > 200 ? 0.3 : 0.55, sphere: [x, y, z, sz] }); } }
       // brilho à noite (não aparece perto, onde a luz da fogueira já ilumina)

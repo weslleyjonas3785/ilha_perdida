@@ -541,6 +541,14 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Arremesso (G), itens no chão, baús, fumaça e sobreviventes
+
+- **G arremessa** o item da mão, se for uma coisa pequena (até 2 espaços: pedra, lata, cartão…) ou uma arma (faca, machado, lança, picareta, pistola, fuzil…). G ergue o item. Segurando o botão esquerdo, a barra de força vai e volta (Perto, Médio, Longe), e soltando o item é arremessado. Ele voa com gravidade, machuca quem acertar (faca, lança e machado machucam mais) e fica no chão onde parar (pega com E). G de novo abaixa o item sem jogar. Granada continua no F.
+- **Item no chão**: o que você larga fica parado. Pegando com E, vai para o inventário; mochila não é mais vestida sozinha (você veste quando quiser, clicando nela).
+- **Baús e armários do mundo**: não mostram mais itens em cima; o conteúdo só aparece ao abrir.
+- **Fumaça dos acampamentos**: coluna baixa (uns 20 m em vez de 55 m) e mais fina.
+- **Sobreviventes com IA** (lootear, fazer base, caçar, atacar): no máximo 3 no mundo, inclusive em saves antigos.
+
 ## Moto, bancadas, criação, estradas, trilhos, cartões de bunker e sons de tempestade
 
 - **Moto nova**: modelo `assets/models/moto_lowpoly.fbx`, convertido por `tools/fbx_moto.py` para `src/game/moto_model.js`. O chassi fica fixo, a frente (garfo, farol, para-lama, guidão) vira com a direção, o motor e o escapamento só aparecem quando o motor está instalado, e as rodas giram. A cor vermelha do modelo vira a cor da moto.

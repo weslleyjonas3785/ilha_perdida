@@ -111,7 +111,7 @@ export class Input {
       interact: h('KeyE') || this.btnHit('interact'),
       use: (this.enabled && this.mouse.leftPressed && (this.locked || this.touchActive || this.clickUse)) || this.btnHit('attack'),
       useHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'),
-      pin: h('KeyF') || this.btnHit('pin'), throwHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'), touchUse: this.touchActive && this.btnHit('attack'),
+      pin: h('KeyF') || this.btnHit('pin'), throwItem: h('KeyG') || this.btnHit('throwItem'), throwHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'), touchUse: this.touchActive && this.btnHit('attack'),
       block: (this.enabled && this.mouse.right) || this.btn('block'), shoulder: h('KeyQ') || this.btnHit('shoulder'),
       inventory: h('Tab') || this.btnHit('inventory'), map: h('KeyM') || this.btnHit('map'), equipment: h('KeyI'), nvg: h('KeyN'), build: h('KeyB') || this.btnHit('build'),
       pause: h('Escape') || h('KeyP') || this.btnHit('pause'), rotate: h('KeyR') || this.btnHit('rotate'), reload: h('KeyR') || this.btnHit('reload'), lights: h('KeyL') || this.btnHit('lights'), horn: h('KeyH') || this.btnHit('horn'), reloadHeld: k('KeyR') || (this.enabled && this.touch.buttons.has('reload')), demolish: h('KeyX'), ammoNext: h('KeyT'),

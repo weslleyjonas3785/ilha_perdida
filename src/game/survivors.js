@@ -7,7 +7,7 @@ import { ITEMS } from './items.js';
 import { WATER } from './world.js';
 
 const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia_Sobrevive', 'Dudu_PvP', 'Sombra_13', 'Tonhao', 'Mari_Raid', 'Caveira_BR', 'Juninho2k'];
-const N_AGENTS = 8, LOAD_R = 210, ACTS = ['loot', 'loot', 'hunt', 'fish', 'stash', 'raid', 'roam'];
+const N_AGENTS = 3, LOAD_R = 210, ACTS = ['loot', 'loot', 'hunt', 'fish', 'stash', 'raid', 'roam'];
 
 export class Survivors {
   constructor(game) { this.g = game; this.agents = []; this.t = 0; this.simT = 0; }
@@ -23,7 +23,7 @@ export class Survivors {
     put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }
   chestOf(a) { return this.g.build.pieces.find((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + a.id); }
   serialize() { return this.agents.map((a) => ({ id: a.id, name: a.name, base: a.base, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, built: a.built, dead: a.dead, raids: a.raids })); }
-  load(arr) { this.agents = Array.isArray(arr) ? arr.map((a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' ? 'roam' : a.act })) : []; }
+  load(arr) { this.agents = Array.isArray(arr) ? arr.slice(0, N_AGENTS).map((a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' ? 'roam' : a.act })) : []; }
   reset() { for (const a of this.agents) if (a.c) this.g.creatures.remove(a.c); this.agents = []; }
 
   // ---------- por quadro (só o dono do mundo) ----------

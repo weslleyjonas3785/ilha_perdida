@@ -41,7 +41,7 @@ export class Firearms {
     const g = this.g, P = g.player, gun = this.gun, id = this.gunId;
     this.cool = Math.max(0, this.cool - dt); this.flash = Math.max(0, this.flash - dt); this.hitMark = Math.max(0, this.hitMark - dt);
     this.bloom = Math.max(0, this.bloom - dt * 2.2);
-    const canUse = gun && !P.dead && !P.swimming && !P.climb && !P.ladder && !P.sleeping && !g.build.mode;
+    const canUse = gun && !(g.thrower && g.thrower.ready) && !P.dead && !P.swimming && !P.climb && !P.ladder && !P.sleeping && !g.build.mode;
     this.aiming = !!(canUse && !blocked && act.block && !P.sprinting);
     this.aimT = clamp(this.aimT + (this.aiming ? dt / 0.16 : -dt / 0.2), 0, 1);
     // luneta encaixada: abre a mira enquanto o botão direito está segurado; a roda ajusta a ampliação
@@ -60,7 +60,8 @@ export class Firearms {
     P.aiming = this.aiming; g.cam.aimZoom = sc ? 1 / this.magX : gun && gun.hold === 'rifle' ? 0.7 : 0.78; g.cam.scopeT = sc ? this.aimT : 0;
     // postura da arma (camada sobre a locomoção)
     const C = P.clips;
-    if (canUse && C.rifleHold && !P.grapple && !P.hang) { const rifle = gun.hold === 'rifle'; P.anim.setOverlay(this.aiming ? (rifle ? C.rifleAim : C.pistolAim) : (rifle ? C.rifleHold : C.pistolHold), C.masks.upper, 0.14); }
+    if (g.thrower && g.thrower.ready && C.throwHold && !P.dead) { P.aiming = !!g.thrower.charge; P.anim.setOverlay(C.throwHold, C.masks.upper, 0.12); } // G: item erguido para arremessar
+    else if (canUse && C.rifleHold && !P.grapple && !P.hang) { const rifle = gun.hold === 'rifle'; P.anim.setOverlay(this.aiming ? (rifle ? C.rifleAim : C.pistolAim) : (rifle ? C.rifleHold : C.pistolHold), C.masks.upper, 0.14); }
     else if (g.equip.hand === 'geiger' && C.pistolHold && !P.dead && !P.swimming && !P.climb && !P.ladder && !P.sleeping && !g.build.mode) { const pt = !!(act.block && !blocked && !P.sprinting); P.aiming = pt; P.anim.setOverlay(pt ? C.pistolAim : C.pistolHold, C.masks.upper, 0.18); } // contador Geiger apontado como uma pistola
     else if (g.grenades && g.grenades.charge && C.throwHold && !P.dead) { P.aiming = true; P.anim.setOverlay(C.throwHold, C.masks.upper, 0.12); } // granada: braço erguido enquanto segura o botão
     else { if (P.aiming && !g.grenades?.charge) P.aiming = false; P.anim.setOverlay(null, null, 0.2); }

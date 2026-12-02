@@ -55,7 +55,7 @@ export class Grenades {
   update(dt) {
     const g = this.g, w = g.world, P = g.player; this.flashT = Math.max(0, this.flashT - dt); this._hintT = Math.max(0, this._hintT - dt);
     if (this.charge && (!this.held || g.equip.hand !== this.held.id || g.ui.anyOpen || P.dead || P.fainted > 0 || g.vehicles.driving)) this.charge = null;
-    g.ui.throwBar && g.ui.throwBar(this.charge ? this.power() : null, this.held ? this.held.t : 0);
+    if (g.ui.throwBar && !(g.thrower && g.thrower.charge)) g.ui.throwBar(this.charge ? this.power() : null, this.held ? this.held.t : 0);
     if (this.held) { this.held.t -= dt; if (g.equip.hand !== this.held.id || P.dead) { if (P.dead || g.inv.count(this.held.id) <= 0) this.held = null; }
       if (this.held && this.held.t <= 0) { const id = this.held.id; this.held = null; g.inv.remove(id, 1); if (g.inv.count(id) <= 0 && g.equip.hand === id) g.equip.hand = null; const hp = P.handWorldPos(); this._activate({ id, p: hp, thrower: 'player', inHand: true }); } }
     for (const n of this.list) {
