@@ -313,7 +313,8 @@ export class Player {
   _land(impact) {
     if (this._flySafe > 0) return;
     const g = this.game;
-    if (impact > 13) { g.damage((impact - 13) * 7, 'queda'); }
+    // queda: dano a partir de uns 3 m (4 m ≈ 10, 6 m ≈ 30, 10 m ≈ 65, 15 m ≈ 90, 20 m ou mais mata); na água não machuca
+    if (impact > 11.5 && !this.swimming) { const d = Math.min(150, (impact - 11.5) * 6.5); g.damage(d, 'queda'); if (d >= 8) { g.audio.play('groan', { f0: g.look && g.look.voice ? g.look.voice : 150 }); g.ui.toast(d >= 40 ? '🦴 Queda feia!' : '🤕 Machucou na queda', d >= 40 ? 'warn' : 'info'); g.cam.shake = Math.max(g.cam.shake || 0, Math.min(1.2, d / 40)); } }
     if (impact > 8.5 && !this.anim.busy) { this.anim.playAction(this.clips.land, { fadeIn: 0.05, fadeOut: 0.2 }); this.locked = impact > 11 ? 0.35 : 0.12; this.fullBodyAction = false; }
     g.audio.play('land', { vol: Math.min(1, impact / 10) });
   }

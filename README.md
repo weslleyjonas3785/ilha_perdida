@@ -541,6 +541,13 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Dano de queda e atropelamento
+
+- **Queda**: pular ou cair de um lugar alto machuca a partir de uns 3 a 4 m (4 m ≈ 10 de vida, 6 m ≈ 30, 8 m ≈ 47, 10 m ≈ 62, 15 m ≈ 90; 20 m ou mais mata). Também vale logo depois de nascer (antes, a proteção do começo ignorava queda). Cair na água não machuca.
+- **Atropelamento**:
+  - **Trem** andando machuca quem estiver na frente ou do lado dos trilhos (antes, a colisão empurrava o jogador para fora antes do dano contar). Se você estiver dentro de um carro ou numa moto no trilho, o trem acerta o veículo, que estraga ou explode, e você se machuca.
+  - **Carro e moto** dirigidos por outra pessoa (sobrevivente com IA, outro jogador, carro descendo sozinho) machucam o jogador conforme a velocidade (carro a 50 km/h mata; moto machuca um pouco menos). Também machucam bichos, robôs e NPCs na frente. Devagar (menos de uns 15 km/h) não machuca.
+
 ## Novo jogo: OFICIAL e LAN
 
 - O botão **Multiplayer** saiu do menu. **Novo jogo** abre a tela com as abas **OFICIAL** e **LAN**.

@@ -202,7 +202,18 @@ export class VehicleSystem {
   lights(list) { for (const v of this.list) { if (!v.lights || v.wrecked) continue; const T = VTYPES[v.type]; const f = [Math.sin(v.yaw), Math.cos(v.yaw)];
       const a = this.toW(v, 0, (T.moto ? 0.9 : T.belt || 0.9) - 0.2, T.L / 2 + 3), b = this.toW(v, 0, 0.6, T.L / 2 + 12); list.push({ pos: a, range: 16, col: [3.2, 3.0, 2.6], d: 0 }); list.push({ pos: b, range: 18, col: [2.4, 2.3, 2.0], d: 0 }); } }
   // física dos veículos parados: caem se o chão sumir (buraco/cratera) ou se estiverem no ar
-  idle(dt) { const g = this.g, P = g.player, ph = g.physics; for (const v of this.list) { if (v === this.driving || Math.abs(v.x - P.pos[0]) > 140 || Math.abs(v.z - P.pos[2]) > 140) continue; if (v.burnT > 0) v.burnT -= dt;
+  // atropelamento por veículo que outra pessoa está dirigindo (sobrevivente com IA, outro jogador, carro descendo sozinho):
+  // a velocidade vem do quanto o veículo andou; machuca o jogador e as criaturas/NPCs na frente
+  runOver(dt) { const g = this.g, P = g.player; if (dt <= 0) return;
+    for (const v of this.list) { if (v === this.driving || v.wrecked) { v._lp = null; continue; } const lp = v._lp; v._lp = [v.x, v.y, v.z]; if (!lp) continue;
+      const sp = Math.hypot(v.x - lp[0], v.z - lp[2]) / dt; if (sp < 4 || sp > 80) continue; const T = VTYPES[v.type]; const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+      const inside = (p, r) => { const dx = p[0] - v.x, dz = p[2] - v.z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < T.W / 2 + r && Math.abs(lz) < T.L / 2 + r && p[1] < v.y + 1.8 && p[1] > v.y - 1.2; };
+      if (!P.dead && !this.driving && !(P.seat && P.seat.veh) && inside(P.pos, 0.5) && !((this._hitT || 0) > g.env.elapsed)) { this._hitT = g.env.elapsed + 0.7;
+        const dmg = sp * (T.moto ? 4 : 6.5); const side = ((P.pos[0] - v.x) * c - (P.pos[2] - v.z) * s) >= 0 ? 1 : -1; P.pos[0] += c * side * 1.6; P.pos[2] -= s * side * 1.6; P.vel = [c * side * 4, 3, -s * side * 4];
+        g.damage(dmg, T.moto ? 'atropelado por uma moto' : 'atropelado por um carro'); g.cam.shake = 1; g.audio.play('metalHit', { at: P.pos }); g.audio.play('hit', { vol: 1 }); }
+      for (const cr of g.creatures.list) { if (cr.dead || cr.avatar || !inside(cr.pos, (cr.def.radius || 0.5) * (cr.def.scale || 1))) continue; if ((cr._runT || 0) > g.env.elapsed) continue; cr._runT = g.env.elapsed + 0.8;
+        g.creatures.damage(cr, sp * (cr.def.heavyArmor ? 0 : (T.moto ? 4 : 6)), v.yaw); g.audio.play('metalHit', { at: cr.pos }); } } }
+  idle(dt) { this.runOver(dt); const g = this.g, P = g.player, ph = g.physics; for (const v of this.list) { if (v === this.driving || Math.abs(v.x - P.pos[0]) > 140 || Math.abs(v.z - P.pos[2]) > 140) continue; if (v.burnT > 0) v.burnT -= dt;
       v.col.ghost = true; const gy = ph.ground(v.x, v.z, 0.3, v.y + 0.5, 0.9)[0]; v.col.ghost = false;
       if (v.y > gy + 0.06 || (v.vy || 0) > 0) { v.vy = (v.vy || 0) - 9.8 * dt; v.y += v.vy * dt; if (v.y <= gy) { const imp = -v.vy; v.y = gy; v.vy = 0; if (imp > 7) { this.damage(v, (imp - 7) * 70); g.audio.play('metalHit', { at: [v.x, v.y, v.z] }); } } this._syncCol(v); }
       else if (v.y < gy - 0.02) { v.y = gy; this._syncCol(v); } } }

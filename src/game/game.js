@@ -511,7 +511,7 @@ export class Game {
     if (this.admin && this.admin.on.immortal && cause !== 'admin') return; // modo deus
     const P = this.player; if (P.dead || n <= 0) return;
     // proteção ao começar/renascer: nada do ambiente (frio, fome, sede, queda, afogamento…) tira vida nos primeiros 2 minutos
-    if (this._safeT > 0 && !(o && (o.shot || o.attack)) && /^(hipotermia|fome|sede|queda|afogamento|sangramento|veneno|radiação|febre|queimaduras|doença|choque|frio|calor)/.test(String(cause || ''))) return;
+    if (this._safeT > 0 && !(o && (o.shot || o.attack)) && /^(hipotermia|fome|sede|afogamento|sangramento|veneno|radiação|febre|queimaduras|doença|choque|frio|calor)/.test(String(cause || ''))) return;
     // desmaiado e atingido de novo: é finalizado (mexe os braços no chão e fica uma poça de sangue)
     if (P.fainted > 0 && !silent) { P.stats.hp = 0; this._lastCause = cause; this.playerDie(cause, true); return; }
     // um tiro que tira 70% da vida total (sem matar) derruba: desmaia de peito no chão
