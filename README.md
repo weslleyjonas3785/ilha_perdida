@@ -640,6 +640,17 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
   - Depois **upam a base em tempo real**: galhos → madeira → pedra → metal. Quando a base fica de pedra, as trancas viram de ferro.
   - Perto de você, dá para ver tudo acontecendo: a árvore caindo, a pedra quebrando, as peças subindo e mudando de nível. Longe, o progresso continua "no papel".
   - **Raidar a base de um Andarilho funciona igual à base de um jogador.** As peças têm a mesma vida por nível e aguentam C4, granadas, foguetes e tiros do mesmo jeito. Para pegar o loot, é preciso quebrar a tranca do baú, do armário e da porta. O que você tirar do armário sai do estoque do clã.
+  - **Saqueiam o que matam.** Fora de combate, eles vão até o corpo e saqueiam:
+    - bicho: estripam e ficam com a carne, o couro e os ossos;
+    - robô: desmontam e ficam com as peças;
+    - NPC: levam a arma, a munição, as roupas e a mochila;
+    - jogador: levam a mochila que fica no chão quando ele morre.
+    - Os clãs canibais (com kuru) também levam carne humana.
+  - **Sentem fome e sede.**
+    - Com fome: caçam, levam a carne crua para a fogueira da base, acendem o fogo, assam e comem.
+    - Com sede: vão até a beira de um rio ou lago de água doce, enchem as garrafas de água suja, voltam, fervem na fogueira e bebem.
+    - Sem comida ou água, perdem vida até morrer.
+    - No modo deus, a lista dos Andarilhos mostra a fome (🍖) e a sede (💧) de cada um.
 - **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
 
 ## 4 bunkers com cartões coloridos

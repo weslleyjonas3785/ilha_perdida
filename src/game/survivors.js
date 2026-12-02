@@ -7,6 +7,8 @@
 // Só o dono do mundo roda a IA (no multiplayer os amigos recebem as criaturas sincronizadas).
 import { ITEMS, PIECES } from './items.js';
 import { STYPES, costOf, maxHp, edges, WALL_H } from './struct.js';
+import { COOK, fireData } from './campfire.js';
+const FOOD_S = 1500, WATER_S = 1000; // segundos reais para a fome / sede irem de 100 a 0
 import { WATER } from './world.js';
 
 const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia_Sobrevive', 'Dudu_PvP', 'Sombra_13', 'Tonhao', 'Mari_Raid', 'Caveira_BR', 'Juninho2k', 'Ruivo.SP', 'Gaviao_X', 'Neguinho_RJ', 'Pantera22', 'Tati_Bala', 'Marreta', 'Biel_Snipe', 'Duda.Zika', 'Cabral_01', 'Viking_BR', 'Lia_Rush', 'Fumaça', 'Tiao_Faca'];
@@ -42,7 +44,7 @@ export class Survivors {
     put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }
   chestOf(a) { const id = a.clan !== undefined ? a.clan : a.id; const L = this.g.build.pieces.filter((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + id); return L.find((p) => p.data.inner) || L[0]; }
   cabinetOf(cl) { return this.g.build.pieces.find((p) => p.type === 'cabinet' && p.data && p.data.owner === 'ai:' + cl.id); }
-  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size, rot: c.rot || 0, res: c.res || { wood: 0, stone: 0 } })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru })) }; }
+  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size, rot: c.rot || 0, res: c.res || { wood: 0, stone: 0 } })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru, food: Math.round(a.food ?? 100), water: Math.round(a.water ?? 100) })) }; }
   load(st) { const fix = (a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' || a.act === 'raidai' || a.act === 'military' ? 'roam' : a.act, code: a.code || andCode(a, this.g.world.seed) });
     this.clans = []; this.agents = [];
     if (Array.isArray(st)) { // save antigo (3 Andarilhos soltos): cada um vira um clã com a base que já tinha; o resto é criado no init
@@ -57,6 +59,7 @@ export class Survivors {
     if (!this._inited) this.init(); const P = g.player.pos, CM = g.creatures, now = Date.now();
     this.t -= dt; if (this.t > 0) { this._tags(); return; } this.t = 0.5; const sdt = 0.5;
     for (const a of this.agents) {
+      if (!a.dead) this._vitals(a, sdt);
       if (a.c && (!CM.list.includes(a.c) || a.c.dead)) { if (a.c.dead) { a.dead = now + RESPAWN_MS; this._deathLoot(a); g.ui.toast(`☠ Andarilho ${this.tagOf(a)}${a.name} foi eliminado`, 'info'); } else a.pos = [a.c.pos[0], a.c.pos[2]]; if (a.veh) this._leaveVeh(a); a.c = null; }
       if (a.dead) { if (now < a.dead) continue; this._respawn(a); }
       const d = Math.hypot(a.pos[0] - P[0], a.pos[1] - P[2]);
@@ -77,7 +80,7 @@ export class Survivors {
   // escolhe a próxima atividade, como um jogador
   // o clã anda junto nas missões grandes: invasão e base militar (quem está livre e longe do jogador vai junto)
   _pick(a) { this._pick0(a); if (!['raid', 'raidai', 'military'].includes(a.act) || !a.goal) return; for (const m of this.agents) if (m !== a && m.clan === a.clan && !m.dead && !m.c && !m.veh && !['raid', 'raidai', 'military'].includes(m.act)) { m.act = a.act; m.goal = [a.goal[0] + (Math.random() - 0.5) * 4, a.goal[1] + (Math.random() - 0.5) * 4]; m.tgt = a.tgt; m.site = a.site; m.rival = a.rival; m.wait = 0; } }
-  _pick0(a) { const g = this.g; if (Math.random() < 0.5 && this._baseJob(a)) return; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
+  _pick0(a) { const g = this.g; if (this._needsJob(a)) return; if (Math.random() < 0.5 && this._baseJob(a)) return; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
     a.act = act; a.wait = 0; a.goal = null; const w = g.world; const near = (list, maxD) => { let b = null, bd = maxD; for (const o of list) { const d = Math.hypot(o.x - a.pos[0], o.z - a.pos[1]); if (d < bd) { bd = d; b = o; } } return b; };
     if (act === 'loot') { const cr = near(w.crates.filter((c) => !c.looted), 400); if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } }
     else if (act === 'fish') { for (let k = 0; k < 60 && !a.goal; k++) { const ang = Math.random() * 6.28, r = 30 + Math.random() * 300; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = w.height(x, z); const shore = h > WATER + 0.3 && h < WATER + 1.8; const wet = [[6, 0], [-6, 0], [0, 6], [0, -6]].some(([u, q]) => w.height(x + u, z + q) < WATER); if (shore && wet) a.goal = [x, z]; } }
@@ -138,11 +141,43 @@ export class Survivors {
   _gateTick(cl) { const st = cl._plan && cl._plan.find((q) => q.gate); if (!st) return; const p = this._has(st); if (!p || (p.data && p.data.blown)) return; const g = this.g;
     const near = (r) => this.agents.some((a) => a.clan === cl.id && a.c && !a.c.dead && Math.hypot(a.c.pos[0] - p.x, a.c.pos[2] - p.z) < r); const want = near(7) ? true : near(12) ? p.open : false;
     if (!!p.open !== want) { p.open = want; for (const c of p.colliders) if (c.leaf) c.ghost = want; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 50) g.audio.play('door', { at: [p.x, p.y + 1, p.z] }); } }
+  // ---------- fome e sede: tem que caçar, assar, buscar água e ferver, como um jogador ----------
+  _vitals(a, dt) { const g = this.g; a.food = Math.max(0, (a.food ?? 100) - dt * 100 / FOOD_S); a.water = Math.max(0, (a.water ?? 100) - dt * 100 / WATER_S);
+    const near = a.c && Math.hypot(a.c.pos[0] - g.player.pos[0], a.c.pos[2] - g.player.pos[2]) < 30;
+    if (a.water < 70) { const i = a.bag.findIndex((q) => q[0] === 'water'); if (i >= 0) { this._take(a, i); a.water = Math.min(100, a.water + 35); if (near) g.audio.play('drink', { at: a.c.pos }); } }
+    if (a.food < 70) { const i = a.bag.findIndex((q) => ITEMS[q[0]] && ITEMS[q[0]].type === 'food' && !COOK[q[0]] && !(ITEMS[q[0]].risk > 0.3 && !(ITEMS[q[0]].human && a.kuru))); if (i >= 0) { const it = ITEMS[a.bag[i][0]]; this._take(a, i); a.food = Math.min(100, a.food + (it.food || 20)); if (near) g.audio.play('eat', { at: a.c.pos }); } }
+    if (a.food <= 0 || a.water <= 0) { a.starve = (a.starve || 0) + dt; if (a.c && !a.c.dead && a.starve > 20) { a.starve = 0; g.creatures.damage(a.c, 12, 0, 'fome'); } else if (!a.c && a.starve > 240) { a.starve = 0; a.dead = Date.now() + RESPAWN_MS; a.bag = []; } } else a.starve = 0; }
+  _take(a, i) { const q = a.bag[i]; q[1]--; if (q[1] <= 0) a.bag.splice(i, 1); }
+  _bagHas(a, pred) { return a.bag.some((q) => pred(q[0])); }
+  // escolhe o que fazer pela necessidade: água para ferver, carne para assar, ou ir buscar
+  _needsJob(a) { const g = this.g, cl = this.clanOf(a); if (!cl) return false; const W = this._W(cl), fire = W(-2.4, 1.2), fireGoal = [fire[0] + 1.3, fire[1]];
+    const raw = (id) => !!COOK[id] && (id !== 'meat_human' || a.kuru);
+    if (a.water < 45) { if (this._bagHas(a, (id) => id === 'dirtywater')) { a.act = 'cook'; a.goal = fireGoal; a.wait = 0; return true; }
+      for (let k = 0; k < 80; k++) { const ang = Math.random() * 6.28, r = 20 + Math.random() * 260; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = g.world.height(x, z); if (h > WATER + 0.3 && h < WATER + 1.8 && [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([u, q]) => g.world.height(x + u, z + q) < WATER && !g.world.isSalt(x + u, z + q))) { a.act = 'water'; a.goal = [x, z]; a.wait = 0; return true; } } }
+    if (a.food < 45) { if (this._bagHas(a, raw)) { a.act = 'cook'; a.goal = fireGoal; a.wait = 0; return true; } a.act = 'hunt'; a.prey = null; const ang = Math.random() * 6.28, r = 60 + Math.random() * 140; a.goal = [a.pos[0] + Math.cos(ang) * r, a.pos[1] + Math.sin(ang) * r]; return true; }
+    return false; }
+  // fogueira da base: acende, assa a carne e ferve a água
+  _cookAt(a) { const g = this.g, cl = this.clanOf(a); let n = 0; for (const q of a.bag) { const to = COOK[q[0]]; if (to && (q[0] !== 'meat_human' || a.kuru)) { q[0] = to; n += q[1]; } }
+    if (a.c && cl) { const fp = g.build.pieces.find((p) => p.type === 'campfire' && Math.hypot(p.x - cl.base[0], p.z - cl.base[1]) < 6); if (fp) { const d = fireData(fp); if (!fp.lit) { d.burn = Math.max(d.burn || 0, 40); d.burnId = d.burnId || 'wood'; fp.lit = true; } } } return n; }
+  // corpo por perto (bicho, robô, NPC, jogador): vai lá e saqueia
+  _scav(a, o) { a.act = 'scavenge'; a.tgt = o; const p = o.pos ? [o.pos[0], o.pos[2]] : [o.x, o.z]; a.goal = p; a.wait = 0; }
+  _lootFind(a, c) { const g = this.g; for (const o of g.creatures.list) { if (!o.dead || o === c || o.looted || o.aiLooted || o.avatar) continue; if (Math.abs(o.pos[0] - c.pos[0]) > 30 || Math.abs(o.pos[2] - c.pos[2]) > 30) continue; return o; }
+    for (const d of g.drops || []) { if (!d.items || !d.items.length || d.aiSkip) continue; if (Math.abs(d.x - c.pos[0]) < 25 && Math.abs(d.z - c.pos[2]) < 25) return d; } return null; }
+  _lootIt(a, o) { const g = this.g, cl = this.clanOf(a); const add = (id, n) => { if (ITEMS[id] && n > 0) a.bag.push([id, n]); };
+    if (o.items) { const i = (g.drops || []).indexOf(o); if (i < 0) return; for (const [id, n] of o.items) add(id, n); g.drops.splice(i, 1); g._dirtyAll && g._dirtyAll(); return; } // mochila de jogador morto, itens no chão
+    if (!o.dead || o.aiLooted) return; o.aiLooted = true; const d = o.def;
+    if (d.human || o.npc) { const L = o.loadout || {}; for (const [id, n] of [...(L.weapon || []), ...(L.misc || []), ...(L.clothes || [])]) add(id, n); if (L.pack) add(L.pack, 1); o.loadout = { weapon: [], clothes: [], misc: [] }; o.searched = true; if (cl && cl.kuru) { add('meat_human', 3); g.creatures.remove(o); } return; }
+    for (const [id, x, y] of d.loot || []) add(id, x + Math.floor(Math.random() * (y - x + 1))); for (const [id, pr] of d.lootChance || []) if (Math.random() < pr) add(id, 1); if (!d.robot && !d.small) add('bone', 1 + Math.floor(Math.random() * 2));
+    o.looted = true; g.net && g.net.onLoot && g.net.onLoot(o, true); g.creatures.remove(o); if (a.c && Math.hypot(o.pos[0] - g.player.pos[0], o.pos[2] - g.player.pos[2]) < 50) { g.audio.play(d.robot ? 'metal' : 'butcher', { at: o.pos }); g.fx.burst([o.pos[0], o.pos[1] + 0.3, o.pos[2]], 14, d.robot ? [0.6, 0.6, 0.65] : [0.55, 0.04, 0.04], 2.2, 0.5, 0.05); } }
   _aiPieces(clanId) { return this.g.build.pieces.filter((p) => p.data && p.data.owner === 'ai:' + clanId); }
   inMilSite(a, x, z) { const st = a.site; return !!st && Math.hypot(x - st.x, z - st.z) < (st.r || 115) + 25; }
   _playerPieces() { const g = this.g, me = g.struct ? g.struct.myId() : 'me'; return g.build.pieces.filter((p) => { const o = p.data && p.data.owner; if ((this.clans || []).some((q) => Math.hypot(q.base[0] - p.x, q.base[1] - p.z) < 14)) return false; return !(o && String(o).startsWith('ai:')) && (!o || o === me || (g.net && g.net.peers && [...g.net.peers.values()].some((q) => q.pid === o))); }); }
   // chegou no objetivo (simulado ou com corpo)
   _arrive(a) { const g = this.g;
+    if (a.act === 'scavenge') { if (a.tgt) this._lootIt(a, a.tgt); a.tgt = null; a.goal = null; this._pick(a); return; }
+    if (a.act === 'cook') { this._cookAt(a); a.goal = null; this._pick(a); return; }
+    if (a.act === 'water') { a.bag.push(['dirtywater', 2 + Math.floor(Math.random() * 2)]); if (a.c && Math.hypot(a.c.pos[0] - g.player.pos[0], a.c.pos[2] - g.player.pos[2]) < 40) g.audio.play('splash', { at: a.c.pos }); a.goal = null; this._pick(a); return; }
+    if (a.act === 'hunt' && !a.c) { if (Math.random() < 0.7) a.bag.push([['meat_deer', 'meat_boar', 'meat_cow', 'meat_chicken'][Math.floor(Math.random() * 4)], 2]); a.goal = null; this._pick(a); return; }
     if (a.act === 'gather') { const cl = this.clanOf(a); if (cl) { cl.res = cl.res || { wood: 0, stone: 0 }; const n = a.res === 'stone' ? 5 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 5); cl.res[a.res || 'wood'] += n; } if (a.c && a.tgt) this._harvest(a, a.tgt); a.tgt = null; a.goal = null; this._pick(a); return; }
     if (a.act === 'build') { const cl = this.clanOf(a); if (cl) for (let k = 0; k < (a.c ? 1 : 3); k++) if (!this._work(cl, a)) break; a.goal = null; this._pick(a); return; }
     if (a.act === 'loot' && a.tgt && !a.tgt.looted) { const cl0 = this.clanOf(a); if (cl0) { cl0.res = cl0.res || {}; cl0.res.scrap = (cl0.res.scrap || 0) + 3 + Math.floor(Math.random() * 4); } a.tgt.looted = true; const pool = ['canned', 'water', 'bandage', 'scrap', 'cloth', 'ammo42', 'pistol', 'wood', 'iron']; for (let i = 0; i < 2; i++) { const id = pool[Math.floor(Math.random() * pool.length)]; if (ITEMS[id]) a.bag.push([id, ITEMS[id].stack > 1 ? 1 + Math.floor(Math.random() * 4) : 1]); } if (g._dirtyAll) g._dirtyAll(); }
@@ -163,7 +198,10 @@ export class Survivors {
   think(c, dt, dist) {
     const g = this.g, a = c.surv, def = c.def, C = c.clips, NP = g.npcs; if (!a) return false; a.pos = [c.pos[0], c.pos[2]];
     if (a.veh) return this._drive(a, c, dt, dist);
+    if (!c.target && !['raid', 'raidai', 'military', 'scavenge'].includes(a.act)) { c.lootScanT = (c.lootScanT || 0) - dt; if (c.lootScanT <= 0) { c.lootScanT = 1.2; const o = this._lootFind(a, c); if (o) this._scav(a, o); } }
     if (!a.goal) this._pick(a); let [gx, gz] = a.goal; let speed = def.walk * 1.5, face = null;
+    if (a.act === 'scavenge' && a.tgt && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 1.8) { a.wait = (a.wait || 0) + dt; c.holdTool = 'knife'; c.raidCd = (c.raidCd || 0) - dt; if (c.raidCd <= 0) { c.raidCd = 0.9; c.anim.playAction(C.thrust || C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); } if (a.wait > 3) { a.wait = 0; this._arrive(a); } NP._move(c, dt, 0, Math.atan2(gx - c.pos[0], gz - c.pos[2]), dist); return true; }
+    if (a.act === 'cook' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 2) { a.wait = (a.wait || 0) + dt; if (a.wait > 0.3 && !a.lit) { a.lit = true; const cl = this.clanOf(a); const fp = cl && g.build.pieces.find((p) => p.type === 'campfire' && Math.hypot(p.x - cl.base[0], p.z - cl.base[1]) < 6); if (fp && !fp.lit) { const d = fireData(fp); d.burn = Math.max(d.burn || 0, 40); d.burnId = d.burnId || 'wood'; fp.lit = true; } } if (a.wait > 9) { a.wait = 0; a.lit = false; this._arrive(a); } NP._move(c, dt, 0, null, dist); return true; }
     // base militar: entra agachado devagar para não ser percebido (se for visto, a IA de combate assume e troca tiro)
     c.sneak = a.act === 'military' && this.inMilSite(a, c.pos[0], c.pos[2]); if (c.sneak) speed = def.walk * 0.75;
     // caça: procura um bicho perto e atira nele
@@ -172,7 +210,7 @@ export class Survivors {
         if (c.W.gun && d < c.W.range * 0.9) { speed = 0; if (c.fireCd <= 0 && Math.abs(((c.yaw - ang + 9.42) % 6.283) - 3.14) < 0.3) { const T0 = c.target; c.target = prey; NP._fire(c, prey.pos, d); c.target = T0; } }
         else if (!c.W.gun && d < c.W.reach + 0.3) { speed = 0; if (c.attackCd <= 0) { c.attackCd = c.W.cd; c.anim.playAction(C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); NP.hitRobot(prey, c.W.dmg, c); } }
         else speed = def.run;
-        if (prey.dead) { a.bag.push(['meat', 2]); a.prey = null; this._pick(a); }
+        if (prey.dead) { a.prey = null; this._scav(a, prey); }
         NP._move(c, dt, speed, face, dist); return true; } }
     c.holdTool = a.act === 'gather' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 6 ? (a.res === 'stone' ? 'pickaxe' : 'axe') : a.act === 'build' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 6 ? 'hammer' : null;
     // coleta: golpes de machado na árvore / picareta na pedra por uns segundos
