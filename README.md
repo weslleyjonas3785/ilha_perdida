@@ -623,10 +623,12 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 ## Kuru, estripar e Andarilhos
 - **Risada do kuru**: quem está doente de kuru (comeu carne humana e o símbolo 🧠 já apareceu) solta a risada do canibal em tempos aleatórios. Às vezes repete logo, às vezes demora muito. Todos por perto ouvem, inclusive os amigos no multiplayer. Alguns Andarilhos também são canibais com kuru e dão a mesma risada.
 - **Estripar**: o animal morto só pode ser estripado com objeto cortante na mão (faca ou machado). A carne, os ossos e o couro caem no chão em montinhos, e você pega com E.
-- **Andarilhos** (até 3, cada um com nome e código `AND-xxxx`):
-  - Andam pelo mapa todo, saqueiam, caçam e pescam.
-  - Entram **agachados** nas bases militares para saquear as caixas militares. Se forem vistos, trocam tiro com os soldados.
-  - Invadem a base do jogador e as bases dos outros Andarilhos, roubando o baú.
+- **Andarilhos em clãs**:
+  - São 7 clãs (LOBOS, CORVOS, SERPENTES…) espalhados em regiões diferentes do mapa, sorteados em cada mundo. Cada clã tem a sua base e **no máximo 3** Andarilhos. Cada Andarilho tem nome e código `AND-xxxx`.
+  - Andam pelo mapa, saqueiam, caçam e pescam.
+  - Entram **agachados** nas bases militares e trocam tiro com os soldados se forem vistos.
+  - Invadem a sua base e as bases dos clãs rivais. Nas missões grandes (invasão, base militar), o clã vai junto. Andarilhos de clãs diferentes trocam tiro quando se encontram.
+  - Quando um Andarilho morre, ele volta **3 horas depois (tempo real)**, num lugar diferente, e caminha de volta para a base do clã.
 - **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
 
 ## 4 bunkers com cartões coloridos
