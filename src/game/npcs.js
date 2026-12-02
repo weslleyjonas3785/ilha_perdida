@@ -3,7 +3,7 @@
 // gritam quando avistam alguém, atiram (fuzil, pistola, escopeta) ou partem para cima (faca, machado, porrete), ouvem
 // barulhos, ficam cegos com a granada de luz e não enxergam através da fumaça. Robôs e humanos brigam entre si.
 import { mat4, quat, angleDiff, dampAngle, clamp } from '../engine/math.js';
-import { WATER } from './world.js';
+import { WATER, TOXIC } from './world.js';
 import { GUNS } from './weapons.js';
 import { GunRig } from './gunrig.js';
 const RIG_MODEL = { rifle: 'rifle', shotgun: 'shotgun', pistol: 'pistol' };
@@ -47,6 +47,8 @@ export const NPC_WEAPONS = {
 };
 const W = NPC_WEAPONS;
 // a sentinela (mecha) da base militar é aliada dos soldados: um nunca mira, atira ou revida no outro
+// zona tóxica: NPC só entra vestindo a roupa R.A.T (quem já está lá dentro pode sair)
+export const hasSuit = (c) => !!(c && (c.suit || (c.loadout && (c.loadout.clothes || []).some((q) => q && q[0] === 'ratsuit'))));
 export const milAlly = (a, b) => !!a && !!b && a !== 'player' && b !== 'player' && ((a.kind === 'mecha' && (b.kind === 'milsoldier' || b.garrison !== undefined)) || (b.kind === 'mecha' && (a.kind === 'milsoldier' || a.garrison !== undefined)));
 const ITEM_OF = { rifle: 'rifle', pistol: 'pistol', shotgun: 'shotgun', knife: 'knife', axe: 'axe', club: null };
 
@@ -83,7 +85,10 @@ export class NPCManager {
     else c.weapon = r < 0.25 ? 'pistol' : r < 0.4 ? 'shotgun' : r < 0.55 ? 'rifle' : r < 0.72 ? 'knife' : r < 0.87 ? 'axe' : 'club';
     c.W = W[c.weapon]; c.burst = 0; c.fireCd = 1 + Math.random(); c.voice = 130 + Math.random() * 90; c.state = 'wander'; c.timer = Math.random() * 3; c.npc = true;
     c.loadout = this._loadout(c, kind);
+    if ((kind === 'bandit' || kind === 'civarmed') && Math.random() < 0.06) this.vestirRAT(c); // de vez em quando um NPC anda com a roupa R.A.T
   }
+  // NPC vestindo a roupa R.A.T: é o único jeito de um humano entrar na zona tóxica
+  vestirRAT(c) { if (!c || c.suit) return; c.suit = true; const m = this.g.creatures.assets.meshes.npcRat; if (m) c.mesh = m; if (c.loadout && !(c.loadout.clothes || []).some((q) => q[0] === 'ratsuit')) c.loadout.clothes.push(['ratsuit', 1]); }
   _loadout(c, kind) { // o que fica no chão quando o corpo é picotado (ou revistado)
     const out = { weapon: [], pack: null, clothes: [], misc: [] }; const it = ITEM_OF[c.weapon]; if (it) out.weapon.push([it, 1]); const w = W[c.weapon]; if (w.ammo) out.weapon.push([w.ammo, 6 + Math.floor(Math.random() * 14)]);
     if (kind === 'milsoldier' || kind === 'porter') { out.clothes.push(['milshirt', 1], ['milpants', 1]); if (Math.random() < 0.5) out.clothes.push(['milboots', 1]); if (Math.random() < 0.4) out.clothes.push(['milhelmet', 1]); if (Math.random() < 0.3) out.clothes.push(['vest', 1]); }
@@ -103,6 +108,9 @@ export class NPCManager {
   think(c, dt, dist) {
     const g = this.g, P = g.player, CM = g.creatures, C = c.clips, w = g.world, def = c.def; if (!c.W) this._setup(c, c.kind);
     if (c.convoy && g.convoys && !(c.fainted > 0) && g.convoys.think(c, dt, dist)) return;
+    // humano sem a roupa R.A.T dentro da névoa tóxica: perde vida e sai correndo para fora
+    if (!def.robot && !hasSuit(c) && !c.dead && w.toxicAt(c.pos[0], c.pos[2]) > 0) { c.toxT = (c.toxT || 0) + dt; if (c.toxT > 0.5) { c.toxT = 0; CM.damage(c, 2.5 * (1 + w.toxicAt(c.pos[0], c.pos[2]) * 2), 0, 'npc'); if (dist < 30) g.audio.play('cough', { at: c.pos }); }
+      if (!c.target && !c.surv) { const dx = c.pos[0] - TOXIC.x, dz = c.pos[2] - TOXIC.z, L = Math.hypot(dx, dz) || 1; this._move(c, dt, def.run, Math.atan2(dx / L, dz / L), dist); return; } }
     // desmaiado: caído de bruços até acordar
     if (c.fainted > 0) { c.fainted -= dt; if (c.fainted <= 0) { c.fainted = 0; c.anim.play(C.idle, 0.6); c.state = 'search'; c.lastSeen = [P.pos[0], P.pos[2]]; c.timer = 10; } c.anim.update && 0; return; }
     c.timer -= dt; c.fireCd -= dt; c.attackCd = Math.max(0, c.attackCd - dt); c.shoutCd = (c.shoutCd || 0) - dt; c.scanT = (c.scanT || 0) - dt;
@@ -194,7 +202,8 @@ export class NPCManager {
   _move(c, dt, speed, face, dist) {
     const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt);
     let mv = Math.abs(speed); const back = speed < 0; let yaw = back ? c.yaw + Math.PI : c.yaw;
-    if (mv > 0.02) { const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.2, z = c.pos[2] + Math.cos(yw) * 1.2; if (w.height(x, z) < WATER + 0.4 || w.normal(x, z)[1] < 0.6) return true; for (const k of g.physics.query(x, z, 1)) if (!k.dyn && !k.ghost && !k.camOnly && k.y1 > c.pos[1] + 0.5 && k.y0 < c.pos[1] + 1.2 && g.physics.insideXZ(k, x, z, def.radius * 0.8)) return true; return false; };
+    const noTox = !c.def.robot && !hasSuit(c) && !(w.toxicAt(c.pos[0], c.pos[2]) > 0);
+    if (mv > 0.02) { const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.2, z = c.pos[2] + Math.cos(yw) * 1.2; if (w.height(x, z) < WATER + 0.4 || w.normal(x, z)[1] < 0.6) return true; if (noTox && w.toxicAt(x, z) > 0) return true; for (const k of g.physics.query(x, z, 1)) if (!k.dyn && !k.ghost && !k.camOnly && k.y1 > c.pos[1] + 0.5 && k.y0 < c.pos[1] + 1.2 && g.physics.insideXZ(k, x, z, def.radius * 0.8)) return true; return false; };
       if (blocked(yaw)) { let ok = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; ok = true; break; } if (!ok) mv = 0; if (face === null) c.yaw = dampAngle(c.yaw, back ? yaw - Math.PI : yaw, 8, dt); }
       c.collider.ghost = true; const n = Math.max(1, Math.ceil(mv * dt / 0.12)); for (let k = 0; k < n; k++) { c.pos[0] += Math.sin(yaw) * mv * dt / n; c.pos[2] += Math.cos(yaw) * mv * dt / n; g.physics.resolve(c.pos, def.radius, 1.3, 0.6); } c.collider.ghost = false; }
     const [gy] = g.physics.ground(c.pos[0], c.pos[2], def.radius * 0.5, c.pos[1] + 0.3, 0.6); c.pos[1] += (gy - c.pos[1]) * Math.min(1, 15 * dt);

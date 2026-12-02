@@ -7,7 +7,7 @@ import { kf, makeHumanSkeleton, buildHumanClips } from './humanoid.js';
 import { ROBOT_STYLES, withPal, palSt, buildTigerMesh, buildMechaMesh, buildRobotHumanMesh, buildRobotQuadMesh, makeBugSkeleton, buildBugMesh, buildBugClips, makeBirdSkeleton, buildBirdMesh, buildBirdClips } from './androids.js';
 import { WATER } from './world.js';
 import { makeChibiSkeleton, buildChibiMesh } from './chibi.js';
-import { NPC_LOOKS } from './npcs.js';
+import { NPC_LOOKS, hasSuit as NPCSUIT } from './npcs.js';
 import { makeDeerSkeleton, makeBoarSkeleton, buildDeerMesh, buildBoarMesh, facetize, makeCowSkeleton, buildCowMesh, COW_COATS, makeChickenSkeleton, buildChickenMesh, buildChickenClips } from './fauna.js';
 
 const QB = (name, parent, pos) => ({ name, parent, pos });
@@ -137,7 +137,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
-  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } }
+  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); }
   return { rigs, meshes };
 }
 
@@ -188,7 +188,7 @@ export class CreatureManager {
     for (const c of [...this.list]) { if (c.net) continue; const d = g.net && g.net.host && g.net.peers.size ? g.net.minDist(c.pos) : Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]);
       if (c.mount) continue;
       if (d > (c.npc ? 360 : c.garrison !== undefined ? 280 : 200) || (c.dead && c.deadTime > (c.npc ? 900 : 150))) { this.remove(c); continue; }
-      if (!c.dead && !c.def.robot && !c.avatar && !c.adminSpawn && !c.convoy && d > 35 && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { this.remove(c); continue; } // bicho/NPC que entrou na névoa some (longe da vista)
+      if (!c.dead && !c.def.robot && !c.avatar && !c.adminSpawn && !c.convoy && !c.surv && !(c.npc && g.npcs && NPCSUIT(c)) && d > 35 && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { this.remove(c); continue; } // bicho/NPC que entrou na névoa some (longe da vista)
       if (!c.dead && d < 160 && !c.hive && !c.npc) { counts[c.kind] = (counts[c.kind] || 0) + 1; if (c.def.hostile && c.kind !== 'butterfly') hostile++; } }
     const city = g.world.cityAt(p[0], p[2], 60), ruinsNear = !!city; const caveNear = g.world.caves.find((c) => Math.hypot(c.x - p[0], c.z - p[2]) < 70);
     const mul = g.settings.enemyMul * ((g.wcfg && g.wcfg.robots) || 1); const target = Math.round((night ? 8 : 5) * mul + (ruinsNear ? 2 : 0) + (g.world.toxicAt(p[0], p[2]) > 0 ? 3 : 0));

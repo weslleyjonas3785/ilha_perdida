@@ -12,7 +12,7 @@ const WRANK = { knife: 1, axe: 1.5, pistol: 2, shotgun: 3, rifle: 4 }; // arma q
 import { STYPES, costOf, maxHp, edges, WALL_H } from './struct.js';
 import { COOK, fireData } from './campfire.js';
 const FOOD_S = 1500, WATER_S = 1000; // segundos reais para a fome / sede irem de 100 a 0
-import { WATER } from './world.js';
+import { WATER, TOXIC } from './world.js';
 
 const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia_Sobrevive', 'Dudu_PvP', 'Sombra_13', 'Tonhao', 'Mari_Raid', 'Caveira_BR', 'Juninho2k', 'Ruivo.SP', 'Gaviao_X', 'Neguinho_RJ', 'Pantera22', 'Tati_Bala', 'Marreta', 'Biel_Snipe', 'Duda.Zika', 'Cabral_01', 'Viking_BR', 'Lia_Rush', 'Fumaça', 'Tiao_Faca'];
 const CLAN_TAGS = ['LOBOS', 'CORVOS', 'SERPENTES', 'HIENAS', 'ABUTRES', 'ESCORPIÕES', 'CHACAIS', 'URUBUS', 'TUBARÕES'];
@@ -37,7 +37,7 @@ export class Survivors {
   _fill() { const g = this.g, w = g.world, R = this._R || Math.random; let nid = Math.max(-1, ...this.agents.map((a) => a.id)) + 1; const takenN = new Set(this.agents.map((a) => a.name));
     for (const cl of this.clans) { if (!cl.size) cl.size = R() < 0.65 ? 3 : 2; const have = this.agents.filter((a) => a.clan === cl.id).length;
       for (let k = have; k < Math.min(CLAN_MAX, cl.size); k++) { let nm = NAMES[Math.floor(R() * NAMES.length)]; for (let t = 0; t < 30 && takenN.has(nm); t++) nm = NAMES[Math.floor(R() * NAMES.length)]; takenN.add(nm);
-        const a = { id: nid++, clan: cl.id, name: nm, base: cl.base, pos: [cl.base[0] + 3 + k, cl.base[1] + 3], act: 'roam', goal: null, bag: [], dead: 0, raids: 0, kuru: cl.kuru }; a.code = andCode(a, w.seed); this.agents.push(a); }
+        const a = { id: nid++, clan: cl.id, name: nm, base: cl.base, pos: [cl.base[0] + 3 + k, cl.base[1] + 3], act: 'roam', goal: null, bag: [], dead: 0, raids: 0, kuru: cl.kuru, rat: R() < 0.15 }; a.code = andCode(a, w.seed); this.agents.push(a); }
       if (!cl.built) this._buildBase(cl); } }
   clanOf(a) { return (this.clans || []).find((c) => c.id === a.clan); }
   tagOf(a) { const c = this.clanOf(a); return c ? `[${c.tag}] ` : ''; }
@@ -47,7 +47,7 @@ export class Survivors {
     put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }
   chestOf(a) { const id = a.clan !== undefined ? a.clan : a.id; const L = this.g.build.pieces.filter((p) => p.type === 'chest' && p.data && p.data.owner === 'ai:' + id); return L.find((p) => p.data.inner) || L[0]; }
   cabinetOf(cl) { return this.g.build.pieces.find((p) => p.type === 'cabinet' && p.data && p.data.owner === 'ai:' + cl.id); }
-  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size, rot: c.rot || 0, res: c.res || { wood: 0, stone: 0 } })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru, food: Math.round(a.food ?? 100), water: Math.round(a.water ?? 100) })) }; }
+  serialize() { return { v: 2, clans: (this.clans || []).map((c) => ({ id: c.id, tag: c.tag, base: c.base, built: c.built, kuru: !!c.kuru, size: c.size, rot: c.rot || 0, res: c.res || { wood: 0, stone: 0 } })), agents: this.agents.map((a) => ({ id: a.id, clan: a.clan, name: a.name, pos: a.pos.map((v) => +v.toFixed(1)), act: a.act, goal: a.goal, bag: a.bag, dead: a.dead, raids: a.raids, code: a.code, kuru: !!a.kuru, rat: !!a.rat, food: Math.round(a.food ?? 100), water: Math.round(a.water ?? 100) })) }; }
   load(st) { const fix = (a) => ({ ...a, c: null, veh: null, tgt: null, prey: null, act: a.act === 'raid' || a.act === 'raidai' || a.act === 'military' ? 'roam' : a.act, code: a.code || andCode(a, this.g.world.seed) });
     this.clans = []; this.agents = [];
     if (Array.isArray(st)) { // save antigo (3 Andarilhos soltos): cada um vira um clã com a base que já tinha; o resto é criado no init
@@ -62,8 +62,8 @@ export class Survivors {
     if (!this._inited) this.init(); const P = g.player.pos, CM = g.creatures, now = Date.now();
     this.t -= dt; if (this.t > 0) { this._tags(); return; } this.t = 0.5; const sdt = 0.5;
     for (const a of this.agents) {
-      if (!a.dead) this._vitals(a, sdt);
-      if (a.c && (!CM.list.includes(a.c) || a.c.dead)) { if (a.c.dead) { a.dead = now + RESPAWN_MS; this._deathLoot(a); g.ui.toast(`☠ Andarilho ${this.tagOf(a)}${a.name} foi eliminado`, 'info'); } else a.pos = [a.c.pos[0], a.c.pos[2]]; if (a.veh) this._leaveVeh(a); a.c = null; }
+      if (!a.dead) { this._vitals(a, sdt); this._wearRat(a); }
+      if (a.c && (!CM.list.includes(a.c) || a.c.dead)) { if (a.c.dead) { a.rat = false; a.dead = now + RESPAWN_MS; this._deathLoot(a); g.ui.toast(`☠ Andarilho ${this.tagOf(a)}${a.name} foi eliminado`, 'info'); } else a.pos = [a.c.pos[0], a.c.pos[2]]; if (a.veh) this._leaveVeh(a); a.c = null; }
       if (a.dead) { if (now < a.dead) continue; this._respawn(a); }
       const d = Math.hypot(a.pos[0] - P[0], a.pos[1] - P[2]);
       if (!a.c && d < LOAD_R) this._spawn(a); else if (a.c && d > LOAD_R + 60 && !a.veh) { a.pos = [a.c.pos[0], a.c.pos[2]]; CM.remove(a.c); a.c = null; }
@@ -76,13 +76,16 @@ export class Survivors {
   _respawn(a) { a.dead = 0; a.bag = []; const P = this.g.player.pos; let spot = null; for (let k = 0; k < 400 && !spot; k++) { const ang = Math.random() * 6.283, r = 400 + Math.random() * 1600; const x = a.base[0] + Math.cos(ang) * r, z = a.base[1] + Math.sin(ang) * r; if (Math.abs(x) > 4400 || Math.abs(z) > 4400 || Math.hypot(x - P[0], z - P[2]) < 260) continue; if (this._okSpot(x, z)) spot = [x, z]; } a.pos = spot || [a.base[0] + 2, a.base[1] + 2]; a.act = 'stash'; a.goal = [a.base[0] + 1.2, a.base[1]]; a.tgt = null; }
   _spawn(a) { const g = this.g, CM = g.creatures; let c = null, w = g.world; for (let k = 0; k < 12 && !c; k++) { const ang = k * 2.4, r = k ? 1.5 + k * 0.8 : 0; const x = a.pos[0] + Math.cos(ang) * r, z = a.pos[1] + Math.sin(ang) * r; const h = w.height(x, z); if (h < WATER + 0.2) continue; if (g.physics.query(x, z, 1.5).some((q) => !q.ghost && g.physics.insideXZ(q, x, z, 0.6))) continue; c = CM.spawnAt('survivor', x, h, z); } if (!c) return; // (spawnAt: pode aparecer perto de bases — é assim que invadem)
     c.surv = a; a.c = c; c.home = a.base; c.homeR = 20; c.group = 'clan' + a.clan; g.npcs._setup(c, 'survivor'); c.variant = a.id % 4; const mv = CM.assets.meshes.survivorV; if (mv) c.mesh = mv[c.variant % mv.length];
-    for (const s of a.bag) c.loadout.misc.push([s[0], s[1]]); }
+    for (const s of a.bag) c.loadout.misc.push([s[0], s[1]]); if (a.rat) g.npcs.vestirRAT(c); }
+  // roupa R.A.T: sem ela o Andarilho não entra na zona tóxica
+  okTox(a, x, z) { return !!a.rat || !(this.g.world.toxicAt(x, z) > 0); }
+  _wearRat(a) { if (a.rat) return; const i = a.bag.findIndex((q) => q[0] === 'ratsuit'); if (i < 0) return; this._take(a, i); a.rat = true; if (a.c && !a.c.dead) this.g.npcs.vestirRAT(a.c); }
   _deathLoot(a) { a.bag = []; } // o que estava na mochila já foi para o corpo (loadout)
   // longe do jogador: anda "no papel" (sem corpo) — é assim que uma invasão chega na sua base
-  _sim(a, dt) { if (!a.goal || Math.random() < 0.01) this._pick(a); const [gx, gz] = a.goal; const dx = gx - a.pos[0], dz = gz - a.pos[1], L = Math.hypot(dx, dz); if (L < 3) { this._arrive(a); return; } const v = 1.6 * dt * 4; a.pos[0] += dx / L * Math.min(v, L); a.pos[1] += dz / L * Math.min(v, L); }
+  _sim(a, dt) { if (!a.goal || Math.random() < 0.01) this._pick(a); const [gx, gz] = a.goal; const dx = gx - a.pos[0], dz = gz - a.pos[1], L = Math.hypot(dx, dz); if (L < 3) { this._arrive(a); return; } const v = 1.6 * dt * 4; const nx = a.pos[0] + dx / L * Math.min(v, L), nz = a.pos[1] + dz / L * Math.min(v, L); if (!this.okTox(a, nx, nz) && this.okTox(a, a.pos[0], a.pos[1])) { a.goal = null; return; } a.pos[0] = nx; a.pos[1] = nz; }
   // escolhe a próxima atividade, como um jogador
   // o clã anda junto nas missões grandes: invasão e base militar (quem está livre e longe do jogador vai junto)
-  _pick(a) { this._pick0(a); if (!['raid', 'raidai', 'military'].includes(a.act) || !a.goal) return; for (const m of this.agents) if (m !== a && m.clan === a.clan && !m.dead && !m.c && !m.veh && !['raid', 'raidai', 'military'].includes(m.act)) { m.act = a.act; m.goal = [a.goal[0] + (Math.random() - 0.5) * 4, a.goal[1] + (Math.random() - 0.5) * 4]; m.tgt = a.tgt; m.site = a.site; m.rival = a.rival; m.wait = 0; } }
+  _pick(a) { this._pick0(a); if (a.goal && !this.okTox(a, a.goal[0], a.goal[1])) { a.act = 'roam'; a.tgt = null; let k = 0; do { const ang = Math.random() * 6.28, r = 40 + Math.random() * 160; a.goal = [a.base[0] + Math.cos(ang) * r, a.base[1] + Math.sin(ang) * r]; } while (!this.okTox(a, a.goal[0], a.goal[1]) && ++k < 20); } if (!['raid', 'raidai', 'military'].includes(a.act) || !a.goal) return; for (const m of this.agents) if (m !== a && m.clan === a.clan && !m.dead && !m.c && !m.veh && !['raid', 'raidai', 'military'].includes(m.act)) { m.act = a.act; m.goal = [a.goal[0] + (Math.random() - 0.5) * 4, a.goal[1] + (Math.random() - 0.5) * 4]; m.tgt = a.tgt; m.site = a.site; m.rival = a.rival; m.wait = 0; } }
   _pick0(a) { const g = this.g; if (this._needsJob(a)) return; if (Math.random() < 0.5 && this._baseJob(a)) return; let act = ACTS[Math.floor(Math.random() * ACTS.length)]; const mine = this._playerPieces(); if (act === 'raid' && (!mine.length || g.env.day < 3)) act = 'loot'; if (a.bag.length >= 10) act = 'stash';
     a.act = act; a.wait = 0; a.goal = null; const w = g.world; const near = (list, maxD) => { let b = null, bd = maxD; for (const o of list) { const d = Math.hypot(o.x - a.pos[0], o.z - a.pos[1]); if (d < bd) { bd = d; b = o; } } return b; };
     if (act === 'loot') { const cr = near(w.crates.filter((c) => !c.looted), 400); if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } }
@@ -90,7 +93,7 @@ export class Survivors {
     else if (act === 'stash') a.goal = [a.base[0] + 1.2, a.base[1]];
     else if (act === 'raid') { const t = near(mine, 1e9); if (t) { a.goal = [t.x, t.z]; a.tgt = t; a.raids++; } }
     else if (act === 'raidai' && g.env.day >= 2) { const others = (this.clans || []).filter((q) => q.id !== a.clan).sort((p, q) => Math.hypot(p.base[0] - a.pos[0], p.base[1] - a.pos[1]) - Math.hypot(q.base[0] - a.pos[0], q.base[1] - a.pos[1])).slice(0, 3); const riv = others[Math.floor(Math.random() * others.length)]; const ps = riv ? this._aiPieces(riv.id) : []; const t = ps.find((p) => p.type === 'chest') || ps[0]; if (t) { a.goal = [t.x, t.z]; a.tgt = t; a.rival = riv.id; a.raids++; } }
-    else if (act === 'military') { const sites = (w.sites || []).filter((s) => s.kind === 'military' && !s.toxic); const st = near(sites, 2600); if (st) { const cr = near(w.crates.filter((c) => !c.looted && (c.kind === 'milcrate' || c.mil) && Math.hypot(c.x - st.x, c.z - st.z) < (st.r || 115) + 20), 1e9); a.site = st; if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } else a.goal = [st.x, st.z]; } }
+    else if (act === 'military') { const sites = (w.sites || []).filter((s) => s.kind === 'military' && (!s.toxic || a.rat)); const st = near(sites, 2600); if (st) { const cr = near(w.crates.filter((c) => !c.looted && (c.kind === 'milcrate' || c.mil) && Math.hypot(c.x - st.x, c.z - st.z) < (st.r || 115) + 20), 1e9); a.site = st; if (cr) { a.goal = [cr.x, cr.z]; a.tgt = cr; } else a.goal = [st.x, st.z]; } }
     if (!a.goal) { a.act = act === 'hunt' ? 'hunt' : 'roam'; const ang = Math.random() * 6.28, r = 40 + Math.random() * 160; a.goal = [a.base[0] + Math.cos(ang) * r, a.base[1] + Math.sin(ang) * r]; } }
   // ---------- a base do clã, construída como um jogador: casa (fundações, paredes, porta, telhado) e muro com portão ----------
   _W(cl) { const R = cl.rot || 0, [bx, bz] = cl.base, c = Math.cos(R), s = Math.sin(R); return (lx, lz) => [bx + lx * c + lz * s, bz - lx * s + lz * c]; }
@@ -206,6 +209,7 @@ export class Survivors {
     const g = this.g, a = c.surv, def = c.def, C = c.clips, NP = g.npcs; if (!a) return false; a.pos = [c.pos[0], c.pos[2]];
     if (a.veh) return this._drive(a, c, dt, dist);
     if (!c.target && !['raid', 'raidai', 'military', 'scavenge'].includes(a.act)) { c.lootScanT = (c.lootScanT || 0) - dt; if (c.lootScanT <= 0) { c.lootScanT = 1.2; const o = this._lootFind(a, c); if (o) this._scav(a, o); } }
+    if (!a.rat && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { const dx = c.pos[0] - TOXIC.x, dz = c.pos[2] - TOXIC.z, L = Math.hypot(dx, dz) || 1; a.act = 'roam'; a.tgt = null; a.goal = [TOXIC.x + dx / L * (TOXIC.r + 40), TOXIC.z + dz / L * (TOXIC.r + 40)]; }
     if (!a.goal) this._pick(a); let [gx, gz] = a.goal; let speed = def.walk * 1.5, face = null;
     if (a.act === 'scavenge' && a.tgt && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 1.8) { a.wait = (a.wait || 0) + dt; c.holdTool = 'knife'; c.raidCd = (c.raidCd || 0) - dt; if (c.raidCd <= 0) { c.raidCd = 0.9; c.anim.playAction(C.thrust || C.chop || C.punch, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15 }); } if (a.wait > 3) { a.wait = 0; this._arrive(a); } NP._move(c, dt, 0, Math.atan2(gx - c.pos[0], gz - c.pos[2]), dist); return true; }
     if (a.act === 'cook' && Math.hypot(gx - c.pos[0], gz - c.pos[2]) < 2) { a.wait = (a.wait || 0) + dt; if (a.wait > 0.3 && !a.lit) { a.lit = true; const cl = this.clanOf(a); const fp = cl && g.build.pieces.find((p) => p.type === 'campfire' && Math.hypot(p.x - cl.base[0], p.z - cl.base[1]) < 6); if (fp && !fp.lit) { const d = fireData(fp); d.burn = Math.max(d.burn || 0, 40); d.burnId = d.burnId || 'wood'; fp.lit = true; } } if (a.wait > 9) { a.wait = 0; a.lit = false; this._arrive(a); } NP._move(c, dt, 0, null, dist); return true; }
@@ -243,7 +247,7 @@ export class Survivors {
   _drive(a, c, dt, dist) { const g = this.g, VS = g.vehicles, v = a.veh, w = g.world; if (!VS.list.includes(v) || v.wrecked || v === VS.driving || !a.goal) { this._leaveVeh(a); return true; }
     const [gx, gz] = a.goal; const d = Math.hypot(gx - v.x, gz - v.z); const want = Math.atan2(gx - v.x, gz - v.z); let dy = want - v.yaw; while (dy > Math.PI) dy -= 6.283; while (dy < -Math.PI) dy += 6.283;
     v.yaw += Math.max(-1, Math.min(1, dy)) * dt * 0.9; const top = Math.min(14, d * 0.4); v.speed += (top - v.speed) * Math.min(1, dt * 0.8); const nx = v.x + Math.sin(v.yaw) * v.speed * dt, nz = v.z + Math.cos(v.yaw) * v.speed * dt;
-    const blocked = w.height(nx, nz) < WATER + 0.3 || Math.abs(w.height(nx, nz) - w.height(v.x, v.z)) > 0.9 * Math.max(0.2, v.speed * dt * 2) || g.physics.query(nx, nz, 2.5).some((q) => q !== v.col && !q.ghost && !q.camOnly && !q.isPlayer && q.y1 > v.y + 0.4 && q.y0 < v.y + 1.2 && g.physics.insideXZ(q, nx, nz, 0.9));
+    const blocked = !this.okTox(a, nx, nz) || w.height(nx, nz) < WATER + 0.3 || Math.abs(w.height(nx, nz) - w.height(v.x, v.z)) > 0.9 * Math.max(0.2, v.speed * dt * 2) || g.physics.query(nx, nz, 2.5).some((q) => q !== v.col && !q.ghost && !q.camOnly && !q.isPlayer && q.y1 > v.y + 0.4 && q.y0 < v.y + 1.2 && g.physics.insideXZ(q, nx, nz, 0.9));
     if (blocked) { v.speed = 0; c.stuckT = (c.stuckT || 0) + dt; if (c.stuckT > 4) { c.stuckT = 0; this._exitAt(a, c, v); } }
     else { v.x = nx; v.z = nz; v.y = w.height(nx, nz); v.fuel = Math.max(0, v.fuel - v.speed * dt / 500); VS._syncCol(v); }
     const sp = VS.seatPos(v); c.pos[0] = sp[0]; c.pos[1] = sp[1] - 0.5; c.pos[2] = sp[2]; c.yaw = v.yaw; a.pos = [c.pos[0], c.pos[2]];

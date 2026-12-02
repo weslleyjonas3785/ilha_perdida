@@ -652,6 +652,11 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
     - Sem comida ou água, perdem vida até morrer.
     - No modo deus, a lista dos Andarilhos mostra a fome (🍖) e a sede (💧) de cada um.
   - **Pegam o que veem no chão.** Se um Andarilho vê uma arma ou outro item jogado no chão, ele vai lá e pega. Se a arma for melhor que a dele, ele passa a usar.
+- **Zona tóxica só com a roupa R.A.T.**
+  - Nenhum NPC entra na névoa tóxica sem estar vestindo a roupa R.A.T.
+  - Se algum NPC sem a roupa acabar lá dentro, ele perde vida e corre para fora.
+  - Alguns bandidos e alguns Andarilhos andam com a roupa (aparecem vestidos com ela). Quando um Andarilho acha uma roupa R.A.T, ele veste e passa a poder saquear a cidade tóxica e a base militar tóxica.
+  - Quando o NPC morre, a roupa fica no corpo dele.
 - **Sentinela e soldados são aliados.** A sentinela (mecha) da base militar e os soldados nunca miram nem revidam um no outro, e os mísseis dela não ferem os soldados.
 - **Modo deus — dropar para mim.** O item vai direto para o seu inventário. O que não couber cai nos seus pés.
 - **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
