@@ -38,6 +38,17 @@ function cityShape(st, N) { st.N = N; st.half = N * PITCH / 2; st.cr = Math.cos(
 class Heap { constructor() { this.k = []; this.p = []; } get size() { return this.k.length; }
   push(k, p) { const K = this.k, P = this.p; let i = K.length; K.push(k); P.push(p); while (i > 0) { const pa = (i - 1) >> 1; if (P[pa] <= p) break; K[i] = K[pa]; P[i] = P[pa]; i = pa; } K[i] = k; P[i] = p; }
   pop() { const K = this.k, P = this.p; const rk = K[0], rp = P[0]; const lk = K.pop(), lp = P.pop(); const n = K.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && P[c + 1] < P[c]) c++; if (P[c] >= lp) break; K[i] = K[c]; P[i] = P[c]; i = c; } K[i] = lk; P[i] = lp; } this.rp = rp; return rk; } }
+// limita a inclinação de um perfil (pontos fx presos): envelope dos pontos presos + passes de ida e volta + suavização leve
+function limitGrade(pr, fx, d, g0) { const n = pr.length; const F = []; for (let k = 0; k < n; k++) if (fx[k]) F.push(k);
+  let g = g0; for (let a = 1; a < F.length; a++) { const i = F[a - 1], j = F[a]; if (j > i) g = Math.max(g, Math.abs(pr[j] - pr[i]) / ((j - i) * d) * 1.02); }
+  const gd = g * d, out = Float32Array.from(pr);
+  if (F.length) { const Lo = new Float32Array(n).fill(-1e9), Up = new Float32Array(n).fill(1e9);
+    let last = -1; for (let k = 0; k < n; k++) { if (fx[k]) last = k; if (last >= 0) { Lo[k] = Math.max(Lo[k], pr[last] - gd * (k - last)); Up[k] = Math.min(Up[k], pr[last] + gd * (k - last)); } }
+    last = -1; for (let k = n - 1; k >= 0; k--) { if (fx[k]) last = k; if (last >= 0) { Lo[k] = Math.max(Lo[k], pr[last] - gd * (last - k)); Up[k] = Math.min(Up[k], pr[last] + gd * (last - k)); } }
+    for (let k = 0; k < n; k++) out[k] = fx[k] ? pr[k] : Math.min(Up[k], Math.max(Lo[k], out[k])); }
+  for (let pass = 0; pass < 2; pass++) { for (let k = 1; k < n; k++) if (!fx[k]) out[k] = Math.min(out[k - 1] + gd, Math.max(out[k - 1] - gd, out[k])); for (let k = n - 2; k >= 0; k--) if (!fx[k]) out[k] = Math.min(out[k + 1] + gd, Math.max(out[k + 1] - gd, out[k])); }
+  for (let it = 0; it < 6; it++) { const q = out.slice(); for (let k = 1; k < n - 1; k++) if (!fx[k]) out[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
+  return out; }
 export class World {
   constructor(seed = 1337) {
     this.seed = seed; this.noise = makeNoise(seed); this.rand = rng(seed + 7);
@@ -172,8 +183,8 @@ export class World {
     for (const st of F.sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; const lx = Math.abs(dx * st.cr - dz * st.sr), lz = Math.abs(dx * st.sr + dz * st.cr); if (lx > st.half + 45 || lz > st.half + 45) continue; // cidade: quadrado de cantos arredondados, chão plano
         const d = Math.pow(lx ** 6 + lz ** 6, 1 / 6); const f = smoothstep(st.half + 42, st.half + 9, d); if (f > 0) h = lerp(h, st.y, f); continue; }
       const f = smoothstep(st.r + 34, st.r - 4, Math.hypot(x - st.x, z - st.z)); if (f > 0) h = lerp(h, st.y + n.fbm(x / 40, z / 40, 2) * (st.kind === 'village' ? 0.15 : 0.3), f); }
-    if (!noRoads) for (const s of F.roads) { const w = s[4]; const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 7 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
-      h = lerp(h, yc, smoothstep(w + 7, w * 0.5 + 1.5, dd)); } }
+    if (!noRoads) for (const s of F.roads) { const w = s[4]; const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 40 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
+      const band = w + 7 + Math.min(32, Math.abs(h - yc) * 1.1); if (dd < band) h = lerp(h, yc, smoothstep(band, w * 0.5 + 1.5, dd)); } }
     return h;
   }
   height0(x, z) {
@@ -264,14 +275,14 @@ export class World {
     const cellOf = (x, z) => [clamp(Math.round((x + HALF) / G), 0, GN - 1), clamp(Math.round((z + HALF) / G), 0, GN - 1)];
     const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     const net = new Uint8Array(GN * GN), dist = new Float64Array(GN * GN), prev = new Int32Array(GN * GN); const netSegs = [];
-    const search = (start, isGoal, own, goalXZ) => {
+    const search = (start, isGoal, own, goalXZ, sw = 260, hw = 0) => {
       dist.fill(Infinity); prev.fill(-1); const hp = new Heap(); const s0 = start[1] * GN + start[0]; dist[s0] = 0; hp.push(s0, 0);
       const heur = goalXZ ? (k) => Math.hypot(gc(k % GN) - goalXZ[0], gc((k / GN) | 0) - goalXZ[1]) : () => 0;
       while (hp.size) { const k = hp.pop(), pri = hp.rp; if (pri > dist[k] + heur(k) + 1e-6) continue;
         if (isGoal(k)) { const path = []; for (let q = k; q >= 0; q = prev[q]) path.push([gc(q % GN), gc((q / GN) | 0)]); return path.reverse(); }
         const i = k % GN, j = (k / GN) | 0;
         for (const [di, dj] of NB) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= GN || nj >= GN) continue; const nk = nj * GN + ni; const L = di && dj ? G * 1.4142 : G; const g = (HG[nk] - HG[k]) / L;
-          let c = L * ((BC[k] + BC[nk]) * 0.5 + g * g * 260); const sc = SC[nk]; if (sc && sc - 1 !== own) c += L * 30;
+          let c = L * ((BC[k] + BC[nk]) * 0.5 + g * g * sw + (hw ? Math.max(0, HG[nk] - 34) * hw : 0)); const sc = SC[nk]; if (sc && sc - 1 !== own) c += L * 30;
           const nd = dist[k] + c; if (nd < dist[nk]) { dist[nk] = nd; prev[nk] = k; hp.push(nk, nd + heur(nk)); } } }
       return null; };
     const rdp = (P, eps) => { if (P.length < 3) return P; let md = 0, mi = 0; const a = P[0], b = P[P.length - 1]; for (let i = 1; i < P.length - 1; i++) { const d = segDist(P[i][0], P[i][1], a[0], a[1], b[0], b[1])[0]; if (d > md) { md = d; mi = i; } } if (md < eps) return [a, b]; return [...rdp(P.slice(0, mi + 1), eps).slice(0, -1), ...rdp(P.slice(mi), eps)]; };
@@ -309,16 +320,22 @@ export class World {
       markNet(rd, 0); if (st.kind === 'village') markNet(roads[st.street]); }
     // mais estradas entrando e saindo das cidades: as outras saídas (avenidas) também se ligam à rede, em direções diferentes
     for (const st of S) { if (st.kind !== 'city' || !st.gate) continue; const gs = gatesOf(st).filter((g) => !(g.arm[0] === st.gate.arm[0] && g.arm[1] === st.gate.arm[1]));
-      for (const g of gs) { const p = search(cellOf(g.stub[0], g.stub[1]), (k) => net[k] === 1 && !(SC[k] && SC[k] - 1 === st.id), st.id, null); if (!p || p.length < 3) continue; const last = p[p.length - 1]; const J = nearNet(last[0], last[1]); if (!J || Math.hypot(J.x - g.stub[0], J.z - g.stub[1]) < 120) continue;
+      for (const g of gs) { const p = search(cellOf(g.stub[0], g.stub[1]), (k) => net[k] === 1 && !(SC[k] && SC[k] - 1 === st.id), st.id, null); if (!p) continue; const last = p[p.length - 1]; const J = nearNet(last[0], last[1]); if (!J) continue;
+        if (p.length < 3 || Math.hypot(J.x - g.stub[0], J.z - g.stub[1]) < 120) { // a rede passa logo ali: liga direto, sem deixar a avenida terminando no mato
+          const rd = addRoad({ pts: resample([g.gate, g.stub, [J.x, J.z]].filter((q, i, A) => i === 0 || Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) > 8)), w: 7, surf: 'asph', kind: 'branch', site: st.id, startY: st.y, joinRoad: J.road, joinS: J.s, cityGate: true }); (st.exits || (st.exits = [])).push({ arm: g.arm, local: g.local, road: rd.id }); markNet(rd, 0); continue; }
         let mid = rdp([g.stub, ...p.slice(1, -1), [J.x, J.z]], 22); mid = chaikin(mid, 2); const rd = addRoad({ pts: resample([g.gate, ...mid]), w: 7, surf: 'asph', kind: 'branch', site: st.id, startY: st.y, joinRoad: J.road, joinS: J.s, cityGate: true }); (st.exits || (st.exits = [])).push({ arm: g.arm, local: g.local, road: rd.id }); markNet(rd, 0); } }
     // 2b) ferrovias: uma linha em anel passando por estações ao lado das cidades (o trem roda sempre nela) e uma linha dos portos
     { this.rails = []; const cities = S.filter((c) => c.kind === 'city' && !c.toxic && c.half); const cx0 = cities.reduce((a, c) => a + c.x, 0) / cities.length, cz0 = cities.reduce((a, c) => a + c.z, 0) / cities.length;
       // estação: plataforma reta de 80 m do lado de fora da cidade (lado virado para o centro da ilha), longe da avenida do meio
-      const station = (c) => { const [lx, lz] = this.cityL(c, cx0, cz0); const ax = Math.abs(lx) > Math.abs(lz); const sg = ax ? Math.sign(lx) : Math.sign(lz); const off = c.half + 46, tan = c.half * 0.42;
+      const station = (c) => { const [lx, lz] = this.cityL(c, cx0, cz0); const off = c.half + 46, tan = c.half * 0.42;
+        // lado da cidade para a estação: o mais plano e na altura da cidade (sem montanha nem mar logo ali), com leve preferência pelo lado virado para o centro da ilha
+        let ax = Math.abs(lx) > Math.abs(lz), sg = ax ? Math.sign(lx) : Math.sign(lz); { let bestS = Infinity; for (const [cax, csg] of [[true, 1], [true, -1], [false, 1], [false, -1]]) { let sc = 0;
+          for (const o of [0, 60, 140, 240, 360]) for (const tq of [-1.4, -0.7, 0, 0.7, 1.4]) { const L2 = cax ? this.cityW(c, csg * (off + o), tan + tq * (90 + o * 0.6)) : this.cityW(c, tan + tq * (90 + o * 0.6), csg * (off + o)); const h = this.baseHeight(L2[0], L2[1], true); sc += Math.abs(h - c.y) + (h < 1.2 ? 40 : 0); }
+          if (((cax ? lx : lz) * csg) > 0 && (cax === (Math.abs(lx) > Math.abs(lz)))) sc *= 0.85; if (sc < bestS) { bestS = sc; ax = cax; sg = csg; } } }
         const ctr = ax ? this.cityW(c, sg * off, tan) : this.cityW(c, tan, sg * off); const tp = ax ? this.cityW(c, sg * off, tan + 1) : this.cityW(c, tan + 1, sg * off); const t = [tp[0] - ctr[0], tp[1] - ctr[1]];
         return { site: c.id, name: 'Estação ' + c.name, x: ctr[0], z: ctr[1], t, y: c.y, side: ax ? [sg, 0] : [0, sg] }; };
       const ok = (P) => P.every(([x, z]) => this.baseHeight(x, z, true) > 1.2);
-      const link = (a, b, own) => { const gk = cellOf(b[0], b[1]); const gi = gk[1] * GN + gk[0]; const p = search(cellOf(a[0], a[1]), (q) => q === gi, own ?? -1, b); if (!p) return null; let mid = rdp([a, ...p.slice(1, -1), b], 30); mid = chaikin(mid, 3); return mid; };
+      const link = (a, b, own) => { const gk = cellOf(b[0], b[1]); const gi = gk[1] * GN + gk[0]; const p = search(cellOf(a[0], a[1]), (q) => q === gi, own ?? -1, b, 2400, 1.5); if (!p) return null; let mid = rdp([a, ...p.slice(1, -1), b], 30); mid = chaikin(mid, 3); return mid; };
       const build = (stations, loop, name) => { const pts = []; const marks = []; const n = stations.length; let acc = 0; const push = (q) => { if (pts.length) acc += Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]); pts.push(q); };
         for (let i = 0; i < n; i++) { const A = stations[i]; const prev = stations[(i - 1 + n) % n], next = stations[(i + 1) % n];
           let tx = A.t[0], tz = A.t[1]; if (loop || i > 0) { const dp = (A.x - prev.x) * tx + (A.z - prev.z) * tz; if (dp < 0) { tx = -tx; tz = -tz; } } else { const dn = (next.x - A.x) * tx + (next.z - A.z) * tz; if (dn < 0) { tx = -tx; tz = -tz; } }
@@ -342,13 +359,18 @@ export class World {
       else if (rd.flatY === undefined) for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
       if (rd.startY !== undefined) for (let k = 0; k < n; k++) { const s = k * dsp; if (s > 70) break; pr[k] = lerp(rd.startY, pr[k], smoothstep(rd.cityGate ? 55 : 8, 70, s)); }
       if (rd.joinRoad !== undefined) { const hy = roads[rd.joinRoad].profAt(rd.joinS); for (let k = n - 1; k >= 0; k--) { const s = L - k * dsp; if (s > 60) break; pr[k] = lerp(hy, pr[k], smoothstep(0, 60, s)); } }
+      // rampa máxima: estrada 9%, trilho 4% (pontos presos: estações, saída da cidade e emenda com a outra estrada); se não couber, rampa constante entre os pontos presos
+      if (rd.flatY === undefined) { const fx = new Uint8Array(n); if (rd.kind === 'rail') { for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp; if (sk >= sm.s0 - 1 && sk <= sm.s1 + 1) { fx[k] = 1; pr[k] = sm.y; } } if (rd.loop && rd.stations[0]) { fx[n - 1] = 1; pr[n - 1] = rd.stations[0].y; } }
+        if (rd.startY !== undefined) for (let k = 0; k < n && k * dsp <= (rd.cityGate ? 50 : 6); k++) { fx[k] = 1; pr[k] = rd.startY; }
+        if (rd.joinRoad !== undefined) fx[n - 1] = 1;
+        pr = limitGrade(pr, fx, dsp, rd.kind === 'rail' ? 0.04 : 0.09); }
       rd.cum = cum; rd.L = L; rd.prof = pr; rd.dsp = dsp; rd.at = at; rd.profAt = (s) => { const f = clamp(s / dsp, 0, n - 1.001), i = Math.floor(f); return pr[i] + (pr[i + 1] - pr[i]) * (f - i); };
       for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], Ls = cum[i + 1] - cum[i]; const m = Math.max(2, Math.ceil(Ls / 12) + 1); const q = new Float32Array(m); for (let k = 0; k < m; k++) q[k] = rd.profAt(cum[i] + Ls * k / (m - 1));
         segs.push([a[0], a[1], b[0], b[1], rd.w, q, rd.kind === 'rail' ? 'rail' : 'road', rd.surf, rd.id]); } }
     // ruas das cidades: grade de N×N quadras (chão plano)
     for (const c of S) if (c.kind === 'city') { const h = c.half; for (let i = 0; i <= c.N; i++) { const q = -h + i * PITCH; const flat = new Float32Array([c.y, c.y]);
       const [ax, az] = this.cityW(c, q, -h), [bx, bz] = this.cityW(c, q, h), [cx, cz] = this.cityW(c, -h, q), [dx, dz] = this.cityW(c, h, q); segs.push([ax, az, bx, bz, 7, flat, 'street', 'asph'], [cx, cz, dx, dz, 7, flat, 'street', 'asph']); } }
-    for (const s of segs) this._idxSeg('roads', s, s[4] + 10);
+    for (const s of segs) this._idxSeg('roads', s, s[4] + 42);
     this.roadSegs = segs;
   }
   // estrada fora da cidade: a faixa de asfalto/terra é desenhada 10 cm acima do terreno — o chão físico sobe junto (o pé não entra no asfalto)
@@ -590,7 +612,7 @@ export class World {
         const nx = this.baseHeight(x + 6, z) - this.baseHeight(x - 6, z), nz = this.baseHeight(x, z + 6) - this.baseHeight(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl < 0.25 || sl > 1.2) continue;
         const rot = Math.atan2(nx, nz); // +z local = morro acima
         for (let t = 0; t < 6 && !made; t++) made = genBunker(this, r, x, z, h, rot); }
-      if (!made) continue; const b = made; const id = 900 + this.bunk2.length; b.id = id;
+      if (!made) continue; const b = made; const id = 900 + this.bunk2.length; b.id = id; b.idx = this.bunk2.length; b.name = 'Bunker ' + ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco', 'Fox'][b.idx];
       const sh1 = bunkW(b, 0, BUNK_C), sh2 = bunkW(b, b.exit.i * BUNK_C, b.exit.j * BUNK_C); b.shafts = [sh1, sh2];
       const ap = bunkW(b, 0, -9); (this.pads || (this.pads = [])).push({ x: sh1[0], z: sh1[1], y: b.yE, R: 9 }, { x: ap[0], z: ap[1], y: b.yE, R: 7 }, { x: sh2[0], z: sh2[1], y: b.yX, R: 8 });
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const k of b.cells.keys()) { const j = ((k % 1000) + 1000) % 1000, jj = j > 500 ? j - 1000 : j, i = Math.round((k - jj) / 1000); const [wx, wz] = bunkW(b, i * BUNK_C, jj * BUNK_C); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }

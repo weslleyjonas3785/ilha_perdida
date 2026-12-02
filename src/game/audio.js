@@ -16,8 +16,8 @@ export class GameAudio {
     this.amb.water = this._loop(this.noise, 'bandpass', 350);
     this.applyVolumes();
     // sons de tiro gravados (arquivos): pistola, fuzil de assalto, escopeta e fuzil de precisão
-    this.samples = {}; this.sampleGain = { pistol: 1.5, rifle: 1.0, shotgun: 0.95, sniper: 1.0, tinnitus: 0.7, smokegren: 1.0, barulhenta: 1.0, helicoptero: 1.1, armando_bastao: 1.0, disparo: 1.2, dor: 1.0, vomit: 1.1, galo: 0.9, coruja: 0.7, natureza: 1.0, treefall: 1.0, toras: 1.0, pedras_caindo: 1.0, ferro: 1.0 };
-    for (const k of ['pistol', 'rifle', 'shotgun', 'sniper', 'skill', 'mechastep', 'spindown', 'tinnitus', 'smokegren', 'barulhenta', 'helicoptero', 'armando_bastao', 'disparo', 'dor', 'vomit', 'galo', 'coruja', 'natureza', 'treefall', 'toras', 'pedras_caindo', 'ferro']) fetch(`assets/audio/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { this.samples[k] = buf; }).catch(() => {});
+    this.samples = {}; this.sampleGain = { pistol: 1.5, rifle: 1.0, shotgun: 0.95, sniper: 1.0, tinnitus: 0.7, smokegren: 1.0, barulhenta: 1.0, helicoptero: 1.1, armando_bastao: 1.0, disparo: 1.2, dor: 1.0, vomit: 1.1, galo: 0.9, coruja: 0.7, natureza: 1.0, treefall: 1.0, toras: 1.0, pedras_caindo: 1.0, ferro: 1.0, raio: 1.25, tempestade: 1.0 };
+    for (const k of ['pistol', 'rifle', 'shotgun', 'sniper', 'skill', 'mechastep', 'spindown', 'tinnitus', 'smokegren', 'barulhenta', 'helicoptero', 'armando_bastao', 'disparo', 'dor', 'vomit', 'galo', 'coruja', 'natureza', 'treefall', 'toras', 'pedras_caindo', 'ferro', 'raio', 'tempestade']) fetch(`assets/audio/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { this.samples[k] = buf; }).catch(() => {});
   }
   // som longo posicional que segue a distância/direção do jogador e pode ser abaixado aos poucos (sirene da granada barulhenta)
   voice(name, o = {}) {
@@ -216,7 +216,7 @@ export class GameAudio {
       case 'reelin': this._tone(t, 'square', 2400, 2100, 0.015, 0.03 * v); break;
       case 'click': this._tone(t, 'square', 1800, 1200, 0.02, 0.05 * v); break;
       case 'glass': for (let i = 0; i < 9; i++) { const d = Math.random() * 0.25; this._tone(t + d, 'triangle', 2500 + Math.random() * 3500, 1800 + Math.random() * 2000, 0.06 + Math.random() * 0.12, 0.08 * v); } this._noise(t, 0.25, 'highpass', 3000, 0.8, 0.45 * v); break;
-      case 'thunder': { const d = o.delay || 0; this._noise(t + d, 3.5, 'lowpass', 180, 0.5, 0.8 * v, this.ambG, 0.05); this._noise(t + d, 0.4, 'lowpass', 1200, 0.5, 0.4 * v, this.ambG, 0.01); break; }
+      case 'thunder': { const d = o.delay || 0; if (this.samples && this.samples.raio) { this._sample('raio', { vol: 0.9 * v, delay: d, rate: o.far ? 0.9 : 1 }); break; } this._noise(t + d, 3.5, 'lowpass', 180, 0.5, 0.8 * v, this.ambG, 0.05); this._noise(t + d, 0.4, 'lowpass', 1200, 0.5, 0.4 * v, this.ambG, 0.01); break; }
       case 'ui': this._tone(t, 'sine', 900, 1200, 0.04, 0.06); break;
       case 'ping': this._tone(t, 'sine', 1320, 1320, 0.06, 0.09 * v); this._tone(t + 0.07, 'sine', 1760, 1760, 0.09, 0.08 * v); break;
       case 'error': this._tone(t, 'square', 220, 180, 0.12, 0.05); break;
@@ -232,7 +232,9 @@ export class GameAudio {
     const t = this.ctx.currentTime, k = 0.15;
     const set = (n, v, f) => { const a = this.amb[n]; if (!a) return; a.g.gain.setTargetAtTime(v, t, k); if (f) a.f.frequency.setTargetAtTime(f, t, 0.5); };
     set('wind', (0.08 + e.wind * 0.12) * (e.inCave ? 0.3 : 1), 300 + e.wind * 300);
-    set('rain', e.rain * 0.22 * (e.inCave ? 0.25 : 1)); set('fire', e.fire * 0.05); set('water', e.water * 0.07);
+    const storm = this.samples && this.samples.tempestade; set('rain', e.rain * (storm ? 0.06 : 0.22) * (e.inCave ? 0.25 : 1)); // com o arquivo de tempestade, o chiado sintético fica só de fundo
+    if (storm) { if (!this._storm) { const src = this.ctx.createBufferSource(); src.buffer = storm; src.loop = true; const g = this.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.ambG); src.start(); this._storm = { src, g }; }
+      const rk = Math.max(0, Math.min(1, (e.rain - 0.05) / 0.6)); this._storm.g.gain.setTargetAtTime(0.85 * rk * (e.inCave ? 0.18 : 1), t, 1.2); } set('fire', e.fire * 0.05); set('water', e.water * 0.07);
     if (e.fire > 0.05 && Math.random() < dt * 10 * e.fire) this._noise(t, 0.02, 'highpass', 3000, 1, 0.08 * e.fire, this.ambG);
     // som de natureza (arquivo) em laço durante o dia; some à noite, na chuva forte e na caverna
     if (this.samples && this.samples.natureza) { if (!this._nat) { const src = this.ctx.createBufferSource(); src.buffer = this.samples.natureza; src.loop = true; const g = this.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.ambG); src.start(); this._nat = { src, g }; }

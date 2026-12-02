@@ -7,7 +7,7 @@ for (const p of ['esbuild', '/opt/npm-tools/node_modules/esbuild']) { try { esbu
 if (!esbuild) { console.error('Precisa do esbuild (npm i -D esbuild)'); process.exit(1); }
 
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.json': 'application/json', '.glb': 'model/gltf-binary' };
-const SKIP = new Set(['assets/models/reference_player.glb', 'assets/models/trem.glb', 'assets/models/personagem_feminina.glb']); // trem.glb já vai embutido em src/game/trem_glb.js; // modelo de referência não usado pelo jogo
+const SKIP = new Set(['assets/models/reference_player.glb', 'assets/models/trem.glb', 'assets/models/personagem_feminina.glb', 'assets/models/moto_lowpoly.fbx']); // trem.glb já vai embutido em src/game/trem_glb.js; // modelo de referência não usado pelo jogo
 const assets = {}; let raw = 0;
 (function walk(dir) { for (const f of fs.readdirSync(path.join(ROOT, dir))) { const rel = dir + '/' + f, abs = path.join(ROOT, rel); if (fs.statSync(abs).isDirectory()) walk(rel); else if (!SKIP.has(rel) && MIME[path.extname(f).toLowerCase()]) { const b = fs.readFileSync(abs); raw += b.length; assets[rel] = `data:${MIME[path.extname(f).toLowerCase()]};base64,${b.toString('base64')}`; } } })('assets');
 

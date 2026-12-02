@@ -70,7 +70,7 @@ export class Trains {
   update(dt) {
     const g = this.g; if (GLB === null) return; if (!this.built) this._build(); if (!this.list.length) return; this.T += dt; const P = g.player.pos;
     for (const tr of this.list) { const st = this._state(tr); const was = tr.v; tr.s = st.s; tr.v = st.v; tr.dir = st.dir; tr.stop = st.stop; tr.left = st.left; let off = 0;
-      const gap = tr.units[1] && tr.units[1].kind[0] === 'w' ? GGAP : GAP; tr.units.forEach((u, i) => { const sc = tr.s - tr.dir * (off + u.len / 2); off += u.len + gap; const q = this._pose(tr.rd, sc, tr.dir); u.pose = q; const c = u.col; c.x = q.x; c.z = q.z; c.rot = q.yaw; c.cos = Math.cos(q.yaw); c.sin = Math.sin(q.yaw); c.y0 = q.y - 0.3; c.y1 = q.y + (gap === GGAP ? (u.kind === 'loco' ? 5.9 : 4.7) : (u.kind === 'loco' ? 4.1 : 3.9)); });
+      const gap = tr.units[1] && tr.units[1].kind[0] === 'w' ? GGAP : GAP; tr.units.forEach((u, i) => { const sc = tr.s - tr.dir * (off + u.len / 2); off += u.len + gap; const q = this._pose(tr.rd, sc, tr.dir); u.pose = q; const c = u.col; c.x = q.x; c.z = q.z; c.rot = q.yaw; c.cos = Math.cos(q.yaw); c.sin = Math.sin(q.yaw); c.y0 = q.y - 1.0; c.y1 = q.y + (gap === GGAP ? (u.kind === 'loco' ? 5.9 : 4.7) : (u.kind === 'loco' ? 4.1 : 3.9)); });
       const lo = tr.units[0].pose; const d = Math.hypot(lo.x - P[0], lo.z - P[2]); tr.near = d;
       // buzina saindo da estação e chegando nela
       if (d < 600) { if (was === 0 && tr.v > 0) g.audio.play('trainHorn', { at: [lo.x, lo.y + 3, lo.z], vol: 1 }); if (!tr.stop && tr.left < 14 && tr.left > 13.5 - dt) g.audio.play('trainHorn', { at: [lo.x, lo.y + 3, lo.z], vol: 0.8 });

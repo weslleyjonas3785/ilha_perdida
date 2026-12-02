@@ -541,6 +541,17 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Moto, bancadas, criação, estradas, trilhos, cartões de bunker e sons de tempestade
+
+- **Moto nova**: modelo `assets/models/moto_lowpoly.fbx`, convertido por `tools/fbx_moto.py` para `src/game/moto_model.js`. O chassi fica fixo, a frente (garfo, farol, para-lama, guidão) vira com a direção, o motor e o escapamento só aparecem quando o motor está instalado, e as rodas giram. A cor vermelha do modelo vira a cor da moto.
+- **Bancadas**: o E nas bancadas (comum, mecânica e de armas) e no forno voltou a funcionar (dava erro e não abria).
+- **Criar no inventário**: fora da bancada só dá para criar a fogueira, as bancadas, o Territoritek, a mochila improvisada, a corda e as ferramentas de pedra (machado, picareta e faca). O resto se fabrica numa bancada (E nela).
+- **Estradas**: todas as saídas das cidades seguem até a rede de estradas. Nenhuma estrada passa de 9% de subida (trilho: 4%); o terreno vira corte ou aterro com talude em volta.
+- **Trilhos**: a estação fica no lado mais plano da cidade, e a ferrovia contorna as montanhas. Não há mais trilho descendo penhasco.
+- **Trem**: colisão do vagão mais alta embaixo, para bloquear de verdade quem está ao lado do trilho.
+- **Cartões de bunker**: o carregador da mochila do comboio tem 30% de chance de levar o cartão de um bunker aleatório (Alfa, Bravo, Charlie, Delta, Eco ou Fox). Com o cartão no inventário, o bunker aparece no mapa (M) dentro de um círculo vermelho.
+- **Sons**: na chuva toca o som de tempestade gravado (`assets/audio/tempestade.mp3`), mais forte quanto mais forte a chuva. Quando um raio cai, toca o trovão gravado (`assets/audio/raio.mp3`), atrasado pela distância.
+
 ## Personagem feminina
 
 - Na criação de personagem, o sexo é escolhido pelos símbolos **♂** e **♀**. Clicando em ♀ aparece a personagem do modelo `assets/models/personagem_feminina.glb` (embutido em `src/game/fem_glb.js`).

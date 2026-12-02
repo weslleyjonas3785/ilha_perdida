@@ -4,6 +4,19 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat, clamp, damp, angleDiff } from '../engine/math.js';
 import { ITEMS } from './items.js';
 import { WATER } from './world.js';
+import { MOTO_PARTS } from './moto_model.js';
+// ---------- moto do modelo (assets/models/moto_lowpoly.fbx) ----------
+// grupos: chassi (fixo), frente que vira com o guidão, motor (só aparece instalado) e as duas rodas (giram no eixo)
+const MOTO_AXLE = { F: [0, 0.3275, 0.775], R: [0, 0.3275, -0.725] };
+const motoGroup = (n) => /^front_wheel/.test(n) ? 'wF' : /^rear_wheel/.test(n) ? 'wR' : /^(handlebar|left_grip|right_grip|steering_crown|left_fork|right_fork|angular_front_headlight_shell|headlight_lens|front_red_fender)$/.test(n) ? 'bars' : /^(engine_|exhaust_)/.test(n) ? 'engine' : 'body';
+function motoModelMesh(group, colorIdx, origin = [0, 0, 0]) { const mb = new MeshBuilder(); const C = hex(VCOLORS[colorIdx] || VCOLORS[3]);
+  for (const q of MOTO_PARTS) { if (motoGroup(q.n) !== group) continue; const [r, g, b] = q.c; let col = [r / 255, g / 255, b / 255], f = MT;
+    if (r > 200 && g < 60) { col = C; f = PL; } else if (r > 160 && g < 40) { col = shade(C, 0.78); f = PL; } // vermelho do modelo vira a cor da moto
+    else if (/tire|grip|seat/.test(q.n)) f = RB; else if (/lens/.test(q.n)) { col = [0.95, 0.92, 0.8]; f = 0.02; }
+    mb.setColor(col, f); const V = (i) => [q.v[i * 3] - origin[0], q.v[i * 3 + 1] - origin[1], q.v[i * 3 + 2] - origin[2]]; const two = q.i.length <= 6; // placas finas (carenagens): dos dois lados
+    for (let t = 0; t + 2 < q.i.length; t += 3) { const a = V(q.i[t]), b2 = V(q.i[t + 1]), c = V(q.i[t + 2]); mb.flatTri(a, b2, c, col); if (two) mb.flatTri(a, c, b2, col); } }
+  return mb.build(); }
+export function motoWheelMesh(which) { return motoModelMesh(which === 'F' ? 'wF' : 'wR', 3, MOTO_AXLE[which]); }
 
 export const VCOLORS = [0x2a90d8, 0x4caf3a, 0xf0b820, 0xe0302a];
 export const VCOLOR_NAMES = ['azul', 'verde', 'amarela', 'vermelha'];
@@ -12,7 +25,7 @@ export const VTYPES = {
   sedan: { name: 'Sedã', L: 4.4, W: 1.76, wr: 0.34, clear: 0.32, belt: 0.98, roof: 1.44, cab: [-1.3, 0.68], hood: [0.72, 2.14], trunk: true, wf: 1.38, wb: -1.34, max: 27, acc: 7.5, tank: 45, km: 430, wheels: 4, tire: 'tire_sedan', engine: 'engine' },
   hatch: { name: 'Hatch', L: 3.95, W: 1.72, wr: 0.33, clear: 0.32, belt: 0.98, roof: 1.5, cab: [-1.8, 0.56], hood: [0.62, 1.92], wf: 1.24, wb: -1.24, max: 26, acc: 7.8, tank: 40, km: 460, wheels: 4, tire: 'tire_hatch', engine: 'engine' },
   suv: { name: 'SUV', L: 4.6, W: 1.88, wr: 0.4, clear: 0.42, belt: 1.14, roof: 1.88, cab: [-2.22, 0.56], hood: [0.62, 2.24], rack: true, wf: 1.45, wb: -1.45, max: 24, acc: 6.8, tank: 60, km: 360, wheels: 4, tire: 'tire_suv', engine: 'engine' },
-  moto: { name: 'Moto', L: 2.1, W: 0.7, wr: 0.31, clear: 0.3, wf: 0.72, wb: -0.72, max: 30, acc: 9, tank: 12, km: 700, wheels: 2, tire: 'mototire', engine: 'motoengine', moto: true },
+  moto: { name: 'Moto', L: 2.1, W: 0.76, wr: 0.33, clear: 0.3, wf: 0.775, wb: -0.725, max: 30, acc: 9, tank: 12, km: 700, wheels: 2, tire: 'mototire', engine: 'motoengine', moto: true },
 };
 // porta-malas: espaço de cada veículo (cada espaço da grade = 10 de espaço); moto só com a bolsa
 export const TRUNK = { suv: 650, hatch: 300, sedan: 500, pickup: 750, moto: 150 };
@@ -98,35 +111,10 @@ export function wheelMesh(r = 0.35, w = 0.24) { const mb = new MeshBuilder(); co
   mb.setColor(hub, MT); mb.cylinder(M(-w / 2 - 0.01, 0, 0, 0, 1, 0, -RZ), r * 0.2, r * 0.2, w + 0.02, 8, hub); for (let k = 0; k < 5; k++) { const a = k * 1.2566; mb.box(M(w / 2 + 0.002, Math.sin(a) * r * 0.36, Math.cos(a) * r * 0.36, 0, 1, a), 0.012, r * 0.4, 0.06, hub); mb.box(M(-w / 2 - 0.002, Math.sin(a) * r * 0.36, Math.cos(a) * r * 0.36, 0, 1, a), 0.012, r * 0.4, 0.06, hub); }
   return mb.build(); }
 // moto: chassi (quadro, garfo, tanque, carenagens, banco) — rodas e motor à parte
-export function motoBodyMesh(colorIdx) { const mb = new MeshBuilder(); const C = hex(VCOLORS[colorIdx] || VCOLORS[3]), FR = hex(0x3a3c40), BK = hex(0x1c1d20), SL = hex(0xc8ccd0);
-  const tube = (a, b, r, c, f = MT) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const L = Math.hypot(...d); const ry = Math.atan2(d[0], d[2]), rx = -Math.asin(d[1] / L); mb.setColor(c, f); mb.box(mat4.mul(mat4.create(), M((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, ry, 1, rx), M(0, 0, 0)), r * 2, r * 2, L, c); };
-  // quadro em treliça
-  const head = [0, 1.0, 0.52], piv = [0, 0.46, -0.22];
-  for (const s of [-1, 1]) { tube([s * 0.05, 1.0, 0.5], [s * 0.12, 0.88, 0.0], 0.03, FR); tube([s * 0.12, 0.88, 0.0], [s * 0.1, 0.5, -0.2], 0.035, FR); tube([s * 0.12, 0.88, 0.0], [s * 0.1, 0.9, -0.75], 0.025, FR); tube([s * 0.1, 0.5, -0.2], [s * 0.1, 0.9, -0.62], 0.022, FR);
-    tube([s * 0.05, 0.95, 0.48], [s * 0.1, 0.42, 0.1], 0.03, FR); tube([s * 0.1, 0.42, 0.1], [s * 0.1, 0.4, -0.2], 0.03, FR);
-    // braço oscilante até o eixo traseiro e garfo dianteiro até o eixo da frente
-    tube([s * 0.12, 0.46, -0.22], [s * 0.12, 0.31, -0.72], 0.035, FR); }
-  void head; void piv;
-  // tanque e carenagens laterais (cor), farol (prata), para-lama dianteiro
-  mb.setColor(C, PL); mb.roundBox(M(0, 0.98, 0.2), 0.34, 0.24, 0.5, C, 0.06, 1); mb.roundBox(M(0, 0.74, 0.32, 0, 1, -0.4), 0.3, 0.26, 0.14, C, 0.03, 1);
-  for (const s of [-1, 1]) { mb.setColor(C, PL); mb.roundBox(M(s * 0.16, 0.88, 0.32, 0, 1, 0.3), 0.04, 0.24, 0.36, C, 0.02, 1); mb.roundBox(M(s * 0.14, 0.88, -0.6, 0, 1, -0.35), 0.06, 0.12, 0.5, C, 0.02, 1); }
-  // banco preto, rabeta, alça e para-lama traseiro
-  mb.setColor(BK, FB); mb.roundBox(M(0, 0.96, -0.32, 0, 1, -0.05), 0.26, 0.08, 0.62, BK, 0.03, 1); mb.setColor(C, PL); mb.roundBox(M(0, 0.98, -0.78, 0, 1, -0.25), 0.2, 0.08, 0.3, C, 0.02, 1);
-  for (const s of [-1, 1]) tube([s * 0.13, 1.02, -0.6], [s * 0.13, 1.06, -0.9], 0.015, FR); tube([-0.13, 1.06, -0.9], [0.13, 1.06, -0.9], 0.015, FR); mb.setColor(BK, RB); mb.box(M(0, 0.7, -1.0, 0, 1, 0.6), 0.12, 0.02, 0.3, BK);
-  // guidão e manoplas
-  return mb.build(); }
-// frente da moto que gira com o guidão (garfo, farol, para-lama e guidão), com origem no eixo de direção
-export const MOTO_PIVOT = [0, 1.0, 0.56], MOTO_RAKE = 0.23;
-export function motoBarsMesh(colorIdx) { const mb = new MeshBuilder(); const C = hex(VCOLORS[colorIdx] || VCOLORS[3]), FR = hex(0x3a3c40), BK = hex(0x1c1d20), SL = hex(0xc8ccd0); const [px, py, pz] = MOTO_PIVOT; const Q = (x, y, z) => [x - px, y - py, z - pz];
-  const tube = (a, b, r, c, f = MT) => { a = Q(...a); b = Q(...b); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const L = Math.hypot(...d); const ry = Math.atan2(d[0], d[2]), rx = -Math.asin(d[1] / L); mb.setColor(c, f); mb.box(M((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, ry, 1, rx), r * 2, r * 2, L, c); };
-  for (const s of [-1, 1]) { tube([s * 0.09, 1.08, 0.56], [s * 0.09, 0.31, 0.74], 0.03, SL); tube([s * 0.09, 0.98, 0.585], [s * 0.09, 0.6, 0.68], 0.042, FR); }
-  const P = (x, y, z, a, b, c2) => M(x - px, y - py, z - pz, a, b, c2);
-  mb.setColor(C, PL); mb.roundBox(P(0, 1.14, 0.62, 0, 1, 0.5), 0.24, 0.28, 0.1, C, 0.03, 1); mb.setColor(SL, MT); mb.roundBox(P(0, 1.12, 0.67, 0, 1, 0.5), 0.17, 0.17, 0.04, SL, 0.02, 1); mb.setColor(BK, MT); mb.box(P(0, 1.3, 0.6, 0, 1, 0.4), 0.18, 0.1, 0.03, BK);
-  mb.setColor(C, PL); mb.roundBox(P(0, 0.68, 0.82, 0, 1, -0.3), 0.14, 0.04, 0.42, C, 0.02, 1);
-  tube([-0.36, 1.2, 0.5], [0.36, 1.2, 0.5], 0.016, SL); for (const s of [-1, 1]) tube([s * 0.3, 1.2, 0.5], [s * 0.4, 1.2, 0.5], 0.024, BK, RB);
-  return mb.build(); }
-export function motoEngineMesh() { const mb = new MeshBuilder(); const D = hex(0x3a3c40), F = hex(0x6a6e74), SL = hex(0xb8bcc0); mb.setColor(D, MT); mb.roundBox(M(0, 0.48, 0.08), 0.26, 0.3, 0.38, D, 0.03, 1);
-  mb.setColor(F, MT); for (let k = 0; k < 5; k++) mb.box(M(0, 0.68 + k * 0.035, 0.18, 0, 1, -0.3), 0.3, 0.012, 0.2, F); mb.setColor(SL, MT); mb.cylinder(M(0.12, 0.42, -0.1, 0, 1, Math.PI / 2 + 0.15), 0.035, 0.035, 0.85, 8, SL); mb.cylinder(M(0.14, 0.52, -0.92, 0, 1, Math.PI / 2 + 0.25), 0.055, 0.045, 0.3, 8, SL); return mb.build(); }
+export function motoBodyMesh(colorIdx) { return motoModelMesh('body', colorIdx); }
+export const MOTO_PIVOT = [0, 0.7975, 0.59], MOTO_RAKE = 0.48;
+export function motoBarsMesh(colorIdx) { return motoModelMesh('bars', colorIdx, MOTO_PIVOT); }
+export function motoEngineMesh() { return motoModelMesh('engine', 3); }
 export function jerrycanMesh() { const mb = new MeshBuilder(); const R = hex(0xb02218); mb.setColor(R, PL); mb.roundBox(M(0, -0.22, 0), 0.32, 0.42, 0.14, R, 0.02, 1); mb.setColor(shade(R, 0.8), PL); mb.box(M(0, -0.22, 0.075), 0.2, 0.3, 0.01, shade(R, 0.8)); mb.box(M(0, -0.22, -0.075), 0.2, 0.3, 0.01, shade(R, 0.8));
   mb.setColor(hex(0x2a2a2a), MT); mb.box(M(0, 0.02, 0), 0.16, 0.04, 0.05, hex(0x2a2a2a)); mb.cylinder(M(0.12, -0.02, 0, 0, 1, 0, -0.5), 0.025, 0.025, 0.1, 8, hex(0x3a3a3a)); return mb.build(); }
 // posto de combustível (frente +Z para a estrada): cobertura com colunas, 2 bombas, lojinha e placa
@@ -173,7 +161,7 @@ export class VehicleSystem {
     (st.p || []).forEach((f, i) => { if (this.pumps[i]) this.pumps[i].fuel = f; }); this._clearCols(); this._addCols(); }
   name(v) { return vName(v); }
   // banco do motorista (lado esquerdo do carro, atrás do volante) / banco da moto
-  seatPos(v) { const T = VTYPES[v.type]; if (T.moto) return this.toW(v, 0, 0.05, -0.25); const cw = T.W - 0.16, zs = (T.cab[0] + (v.type === 'sedan' ? 0.5 : 0.12) + T.cab[1] - 0.55) / 2; return this.toW(v, cw * 0.24, T.clear - 0.2, zs + 0.15); }
+  seatPos(v) { const T = VTYPES[v.type]; if (T.moto) return this.toW(v, 0, -0.07, -0.22); const cw = T.W - 0.16, zs = (T.cab[0] + (v.type === 'sedan' ? 0.5 : 0.12) + T.cab[1] - 0.55) / 2; return this.toW(v, cw * 0.24, T.clear - 0.2, zs + 0.15); }
   doorHinge(v) { const T = VTYPES[v.type]; return [T.W / 2 - 0.02, T.clear + 0.14, T.cab[1] - 0.5]; }
   // pontos locais → mundo
   toW(v, lx, ly, lz) { if (v.pitch || v.roll) return mat4.transformPoint(mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0), [lx, ly, lz]); const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.x + lx * c + lz * s, v.y + ly, v.z - lx * s + lz * c]; }
@@ -278,7 +266,7 @@ export class VehicleSystem {
     v.fuel = Math.max(0, v.fuel - Math.abs(v.speed) * dt / T.km - (thr ? 0.004 * dt : 0.0015 * dt)); v.spin += v.speed * dt / T.wr; this._syncCol(v);
     // o motorista acompanha o banco; câmera segue atrás quando o mouse fica parado
     { const sp = this.seatPos(v); if (ent) { const k = Math.max(0, Math.min(1, (ent.t - ent.dur * 0.3) / (ent.dur * 0.55))); const e2 = k * k * (3 - 2 * k); P.pos = [ent.from[0] + (sp[0] - ent.from[0]) * e2, ent.from[1] + (sp[1] - ent.from[1]) * e2 + Math.sin(Math.PI * k) * 0.12, ent.from[2] + (sp[2] - ent.from[2]) * e2]; } else P.pos = sp; P.yaw = v.yaw; P.vel = [0, 0, 0]; P.seatPitch = v.pitch || 0; P.seatRoll = v.roll || 0;
-      if (T.moto) { const bm = mat4.mul(mat4.create(), mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0), mat4.compose(MOTO_PIVOT, 0, 1, -MOTO_RAKE)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], v.steer || 0)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], 0, 1, MOTO_RAKE)); const Q = (x, y, z) => mat4.transformPoint(bm, [x - MOTO_PIVOT[0], y - MOTO_PIVOT[1], z - MOTO_PIVOT[2]]); P.rideGrips = [Q(0.37, 1.2, 0.5), Q(-0.37, 1.2, 0.5)]; } else P.rideGrips = null; }
+      if (T.moto) { const bm = mat4.mul(mat4.create(), mat4.compose([v.x, v.y, v.z], v.yaw, 1, v.pitch || 0, v.roll || 0), mat4.compose(MOTO_PIVOT, 0, 1, -MOTO_RAKE)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], v.steer || 0)); mat4.mul(bm, bm, mat4.compose([0, 0, 0], 0, 1, MOTO_RAKE)); const Q = (x, y, z) => mat4.transformPoint(bm, [x - MOTO_PIVOT[0], y - MOTO_PIVOT[1], z - MOTO_PIVOT[2]]); P.rideGrips = [Q(0.29, 0.88, 0.6), Q(-0.29, 0.88, 0.6)]; } else P.rideGrips = null; }
     // moto: parado ou em curva fechada põe o pé no chão (do lado de dentro da curva); fora disso, pés nas pedaleiras
     if (T.moto && P.seat) { const sl = Math.abs(v.speed) < 1.3, sharp = Math.abs(v.steer) > 0.32 && Math.abs(v.speed) < 9; P.seat.clip = ent ? 'rideFootL' : sl ? 'rideFootL' : sharp ? (v.steer > 0 ? 'rideFootL' : 'rideFootR') : 'ride'; }
     if (Math.abs(inp.mouse.dx) > 1) this._camHold = 1.5; this._camHold = (this._camHold || 0) - dt; if (this._camHold <= 0 && Math.abs(v.speed) > 1) g.cam.yaw += angleDiff(g.cam.yaw, v.yaw + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.2);
@@ -319,9 +307,9 @@ export class VehicleSystem {
       else { items.push({ mesh: this._mesh(v.type + v.color, () => carBodyMesh(v.type, v.color)), model: m, sphere: sph, tint: burnt }); if (!v.wrecked) items.push({ mesh: this._mesh('glass' + v.type, () => carBodyMesh(v.type, 0, 'glass')), model: m, sphere: sph, alpha: 0.42 * (hpF < 0.5 ? 0.6 : 1), shadow: false });
         if (v.doorT !== undefined) { const dur = v.doorOut ? 0.9 : 1.4; v.doorT += this._dt || 1 / 60; const u = v.doorT / dur; const a = u < 0.25 ? u / 0.25 : u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3); if (u >= 1) { v.doorT = undefined; v.doorOut = false; }
           else if (a > 0.01) { const dm = mat4.mul(mat4.create(), m, mat4.compose(this.doorHinge(v), -1.05 * a)); items.push({ mesh: this._mesh('door' + v.type + v.color, () => doorMesh(v.type, v.color)), model: dm, sphere: sph }); } } if (v.engine) items.push({ mesh: this._mesh('hood' + v.type + v.color, () => carHoodMesh(v.type, v.color)), model: m, sphere: sph }); }
-      const wm = this._mesh('wheel' + T.wr, () => wheelMesh(T.wr, T.moto ? 0.12 : 0.24)); const pos = T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]];
+      const wm = this._mesh('wheel' + T.wr, () => wheelMesh(T.wr, T.moto ? 0.12 : 0.24)); const mwF = T.moto ? this._mesh('motowheelF', () => motoWheelMesh('F')) : null, mwR = T.moto ? this._mesh('motowheelR', () => motoWheelMesh('R')) : null; const pos = T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]];
       for (let i = 0; i < Math.min(v.wheels, pos.length); i++) { const [x, z] = pos[i]; const steerA = z > 0 ? v.steer : 0; const flat = v.flats && v.flats.includes(i); const loc = mat4.fromTRS(mat4.create(), [x, T.wr - sink - (flat ? T.wr * 0.22 : 0), z], quat.fromEuler(x < 0 ? -v.spin : v.spin, steerA + (x < 0 ? Math.PI : 0), 0), flat ? [1.08, 0.78, 1] : [1, 1, 1]);
-        items.push({ mesh: wm, model: mat4.mul(mat4.create(), m, loc), sphere: sph }); } }
+        items.push({ mesh: T.moto ? (z > 0 ? mwF : mwR) : wm, model: mat4.mul(mat4.create(), m, loc), sphere: sph }); } }
     // galão na mão durante o abastecimento/enchimento já vem do sistema de ferramentas
   }
 }

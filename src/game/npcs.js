@@ -88,6 +88,7 @@ export class NPCManager {
     else { out.clothes.push(['shirt', 1], ['pants', 1]); if (Math.random() < 0.3) out.clothes.push(['leatherboots', 1]); }
     if (Math.random() < 0.55) out.pack = Math.random() < 0.6 ? 'pack_small' : 'pack_medium';
     const R = Math.random; if (R() < 0.5) out.misc.push(['canned', 1]); if (R() < 0.5) out.misc.push(['water', 1]); if (R() < 0.35) out.misc.push(['bandage', 1 + Math.floor(R() * 2)]); if (kind === 'milsoldier' && R() < 0.3) out.misc.push([['gren_he', 'hg_frag', 'hg_flash', 'hg_smoke'][Math.floor(R() * 4)], 1]);
+    if (kind === 'porter' && R() < 0.3) { const nb = (this.g.world.bunk2 || []).length; if (nb) out.misc.push(['bkcard' + Math.floor(R() * nb), 1]); } // o carregador da mochila: 30% de levar o cartão de um bunker
     return out; }
   // ---------- percepção ----------
   _visible(c, tp, maxD, lookYaw) {

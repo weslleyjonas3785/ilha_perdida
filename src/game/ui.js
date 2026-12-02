@@ -353,8 +353,10 @@ export class UI {
     const at = this.craftAt && ST[this.craftAt] ? this.craftAt : null; // aberto pela bancada: mostra primeiro as receitas dela
     // estações de trabalho: fogueira e bancada podem ser construídas direto daqui
     const head = (t) => { const h = document.createElement('div'); h.className = 'craftHead'; h.textContent = t; list.appendChild(h); };
+    const atBench = ST.bench || ST.bench_mech || ST.bench_guns; const HC = g.constructor.HAND_CRAFT || new Set(), HP = g.constructor.HAND_PIECES || [];
+    if (!atBench) { const n = document.createElement('div'); n.className = 'muted craftNote'; n.textContent = 'Sem bancada por perto: dá para criar só a fogueira, as bancadas, o Territoritek, a mochila improvisada, a corda e as ferramentas de pedra. O resto se fabrica numa bancada (aperte E nela).'; list.appendChild(n); }
     head('Estações (posicionar no chão)');
-    for (const type of ['campfire', 'bench', 'bench_mech', 'bench_guns', 'furnace']) {
+    for (const type of (atBench ? ['campfire', 'bench', 'bench_mech', 'bench_guns', 'flag', 'furnace'] : HP)) {
       const pc = PIECES[type]; const skOk = g.hasSkillFor(type); const can = skOk && g.inv.has(pc.cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
       el.innerHTML = `<div class="ic">${pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${type === 'campfire' ? ' Acenda-a para cozinhar.' : ''}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(pc.cost, g.inv)}</div></div>`;
       const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el);
@@ -362,6 +364,7 @@ export class UI {
     head('Itens');
     const order = [...RECIPES].sort((a, b) => (at ? (b.station === at) - (a.station === at) : 0));
     for (const r of order) { if (FIRE.isCookRecipe(r)) continue; // assar é na grelha da fogueira (E na fogueira)
+      if (!atBench && !HC.has(r.id)) continue; // fora da bancada: só o básico
       const it = ITEMS[r.out]; const sk = SKILL_OF[r.id], skOk = g.hasSkillFor(r.id); const stOk = !r.station || (r.station === 'fire' ? !!fire : !!ST[r.station]); const can = skOk && stOk && g.inv.has(r.cost);
       const d = document.createElement('div'); d.className = 'recipe' + (stOk && skOk ? '' : ' locked') + (skOk ? '' : ' noskill');
       d.innerHTML = `<div class="ic">${this._icon(r.out)}</div><div><div class="nm">${it.name}${r.station ? ` <span class="muted">· requer ${r.station === 'fire' ? 'fogueira acesa' : PIECES[r.station].name.toLowerCase()}</span>` : ''}</div><div class="muted">${it.desc}</div>${skOk ? '' : `<div class="lk">🔒 Precisa da habilidade ${g.skillName(sk)}</div>`}<div class="cost">${costText(r.cost, g.inv)}</div></div>`;

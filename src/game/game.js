@@ -100,8 +100,11 @@ class InstGroup {
 // agachado, no cover ou escondido: os sons do próprio corpo não chamam ninguém (só barulho forte: corte, mineração, construção, motor, vidro…)
 const LOUD = new Set(['chop', 'mine', 'treefall', 'rockbreak', 'build', 'engineStart', 'glass', 'death']);
 const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, swapWeapon: 9, ladder: 10, ladderSlide: 14, door: 12, drink: 6, gulp: 6, eat: 6, bite: 6, pickup: 4, swing: 5, chop: 26, mine: 26, treefall: 45, rockbreak: 30, build: 20, craft: 6, wash: 8, splash: 10, swim: 6, punch: 8, pour: 6, engineStart: 50, glass: 28, unscrew: 3, pillShake: 4, swallow: 3, cloth: 3, page: 2, magOut: 6, magIn: 6, bolt: 8, pump: 10, dryfire: 4, fireLight: 6, death: 20, climb: 6, butcher: 10 };
+// o que dá para fabricar na mão (fora da bancada): mochila improvisada, corda e ferramentas de pedra; o resto só na bancada
+export const HAND_CRAFT = new Set(['pack_impro', 'cord', 'axe', 'pickaxe', 'knife']);
+export const HAND_PIECES = ['campfire', 'bench', 'bench_mech', 'bench_guns', 'flag'];
 export class Game {
-  static HAIR_STYLES = HAIR_STYLES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT;
+  static HAIR_STYLES = HAIR_STYLES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -736,11 +739,13 @@ export class Game {
     const [gy] = this.physics.ground(p[0], p[2], 0.2, p[1] + 0.5, 0.6);
     if (near) { const e = near.items.find((it) => it[0] === id); if (e) e[1] += qty; else near.items.push([id, qty]); } else this.drops.push({ items: [[id, qty]], x: p[0], y: gy, z: p[2], rot: Math.random() * 6.283, seed: Math.random() * 100 });
   }
+  nearBench() { return !!(this.nearPiece('bench', 3.5) || this.nearPiece('bench_mech', 3.5) || this.nearPiece('bench_guns', 3.5)); }
   craft(r) {
     if (!this.hasSkillFor(r.id)) return this.ui.toast(`🔒 Precisa da habilidade ${this.skillName(SKILL_OF[r.id])} — encontre o livro`, 'warn');
     if (!this.inv.has(r.cost)) return this.ui.toast('Materiais insuficientes', 'warn');
     if (r.station && r.station !== 'fire' && !this.nearPiece(r.station, 3.5)) return this.ui.toast(`Precisa estar perto de uma ${PIECES[r.station] ? PIECES[r.station].name.toLowerCase() : 'bancada'}`, 'warn');
     if (r.station === 'fire' && !this.nearPiece('campfire', 3, (p) => p.lit)) return this.ui.toast('Precisa estar perto de uma fogueira acesa', 'warn');
+    if (!r.station && !HAND_CRAFT.has(r.id) && !this.nearBench()) return this.ui.toast('Esse item só dá para fabricar numa bancada', 'warn');
     if (this.inv.room(r.out) < r.n && !(LARGE.has(r.out) && (!this.equip.backA || !this.equip.backB))) { // tenta liberar espaço com os ingredientes
       const tmp = new GridInventory(); tmp.conts = this.inv.conts; tmp.load(this.inv.serialize()); tmp.pay(r.cost); if (tmp.room(r.out) < r.n) return this.ui.toast('Inventário cheio', 'warn'); }
     this.inv.pay(r.cost); if (LARGE.has(r.out)) this.give(r.out, r.n); else this.inv.add(r.out, r.n); this.audio.play(r.station === 'fire' ? 'fireLight' : 'craft'); this.ui.toast(`${ITEMS[r.out].icon} ${ITEMS[r.out].name} ${r.station === 'fire' ? 'pronto' : 'fabricado'}`, 'ok');
@@ -1019,8 +1024,8 @@ export class Game {
       case 'collector': this._useCollector(p); break;
       case 'composter': this._useComposter(p); break;
       case 'chest': case 'chest_wi': case 'chest_iron': case 'cabinet': this.territory.access(p, () => { this.ui.openPanel('chest', { piece: p }); this.audio.play('door'); }); break;
-      case 'bench': case 'bench_mech': case 'bench_guns': this.ui.openPanel('inv', { tab: 'craft', at: o.type }); break;
-      case 'furnace': this.furnace.open(o); break;
+      case 'bench': case 'bench_mech': case 'bench_guns': this.ui.openPanel('inv', { tab: 'craft', at: p.type, bench: p }); this.audio.play('cloth', { vol: 0.5 }); break;
+      case 'furnace': this.furnace.open(p); break;
       case 'tent': case 'shelter': case 'bed': this.sleep(p); break;
     }
   }
