@@ -1,6 +1,5 @@
-// Arremesso de itens (G): coisas pequenas e armas. G ergue o item da mão; segurar o botão esquerdo enche a barra de força
-// (o marcador vai e volta, como na granada); soltar arremessa. O item voa com gravidade, pode machucar quem acertar
-// e fica no chão onde parar (pega com E). G de novo (ou trocar de item) abaixa sem jogar.
+// Arremesso de itens (G): toque rápido no G arremessa o item da mão (coisas pequenas e armas), com a animação;
+// segurar G solta o item no chão. O item arremessado voa com gravidade, pode machucar quem acertar e fica no chão (pega com E).
 import { ITEMS, itemSize } from './items.js';
 
 const WEAPON_TOOLS = new Set(['axe', 'knife', 'spear', 'pickaxe', 'gun', 'club', 'hammer', 'machete', 'bat', 'sword', 'bow', 'crossbow']);
@@ -17,24 +16,37 @@ export class Thrower {
   constructor(game) { this.g = game; this.ready = null; this.charge = null; this.waitRelease = false; this.list = []; }
   power() { if (!this.charge) return 0; const T = 1.6, x = (this.charge.t % T) / T; return x < 0.5 ? x * 2 : 2 - x * 2; }
   cancel() { this.ready = null; this.charge = null; }
-  // chamado todo quadro com as ações; devolve true quando o arremesso está ocupando o clique (arma e ferramenta não usam)
+  // G: toque rápido = arremessa o item da mão (com a animação); segurar G = solta o item no chão aos seus pés
   input(act, dt, blocked) {
+    const g = this.g, P = g.player;
+    if (this.ready && (P.dead || P.swimming || P.ladder || P.fainted > 0 || g.vehicles.driving)) this.cancel();
+    if (blocked) { this.gPend = null; return !!this.ready; }
+    if (act.throwItem && !this.gPend) this.gPend = { t: 0 };
+    if (this.gPend) { const held = g.input.down('KeyG') || !!(g.input.btn && g.input.btn('throwItem')); this.gPend.t += dt;
+      if (held && this.gPend.t >= 0.4) { this.gPend = null; this.dropHand(); }
+      else if (!held) { this.gPend = null; this.tap(); } }
+    return !!this.ready;
+  }
+  tap() {
     const g = this.g, P = g.player, id = g.equip.hand;
-    if (this.ready && (this.ready !== id || P.dead || P.swimming || P.ladder || P.fainted > 0 || g.vehicles.driving || g.build.mode)) this.cancel();
-    if (blocked) { this.charge = null; return !!this.ready; }
-    if (act.throwItem) {
-      if (this.ready) { this.cancel(); g.ui.toast('Arremesso cancelado', 'info'); }
-      else if (!id) g.ui.toast('Segure um item na mão (1–8) e aperte G para arremessar', 'info');
-      else if (ITEMS[id] && ITEMS[id].tool === 'grenade') g.ui.toast('Granada: F puxa o pino e o botão esquerdo arremessa', 'info');
-      else if (!canThrow(id)) g.ui.toast(`${ITEMS[id] ? ITEMS[id].name : 'Isso'} é grande demais para arremessar`, 'warn');
-      else { this.ready = id; this.charge = null; this.waitRelease = !!act.throwHeld; g.audio.play('cloth', { vol: 0.5 }); g.ui.toast(`✋ ${ITEMS[id].name} erguido — segure o botão esquerdo para a força e solte para arremessar (G cancela)`, 'info'); }
-    }
-    if (!this.ready) return false;
-    if (!act.throwHeld) this.waitRelease = false;
-    if (act.throwHeld && !this.waitRelease && !this.charge && !P.anim.busy) this.charge = { t: 0 };
-    if (this.charge) { if (act.throwHeld) this.charge.t += dt; else { const pw = this.power(); this.charge = null; P.anim.setOverlay(null, null, 0.05);
-      if (!P.doAction(P.clips.throwGo ? 'throwGo' : 'throw', (n) => { if (n === 'release') this._throw(pw); }, { faceCam: true, speed: 1 })) this._throw(pw); } }
-    return true;
+    if (g.equip.handPack) return g.ui.toast('Mochila não se arremessa — segure G para largar no chão', 'info');
+    if (!id) return g.ui.toast('Segure um item na mão: G arremessa, segurar G solta no chão', 'info');
+    if (ITEMS[id] && ITEMS[id].tool === 'grenade') return g.ui.toast('Granada: F puxa o pino e o botão esquerdo arremessa', 'info');
+    if (!canThrow(id)) return g.ui.toast(`${ITEMS[id] ? ITEMS[id].name : 'Isso'} é grande demais para arremessar — segure G para largar`, 'warn');
+    if (P.anim.busy || this.ready) return;
+    this.ready = id; this.charge = null;
+    if (!P.doAction(P.clips.throwGo ? 'throwGo' : 'throw', (n) => { if (n === 'release') this._throw(0.6); }, { faceCam: true, speed: 1 })) this._throw(0.6);
+  }
+  // solta o que está na mão no chão, na frente do jogador
+  dropHand() {
+    const g = this.g, P = g.player; this.cancel();
+    if (g.equip.handPack) { g.dropHandPack(); return; }
+    const id = g.equip.hand; if (!id) return g.ui.toast('Nada na mão para soltar', 'info');
+    const i = g.inv.slots.findIndex((q) => q && q.id === id);
+    if (i < 0) { const k = ['backA', 'backB'].find((q) => g.equip[q] === id); if (!k) { g.equip.hand = null; return; } // arma grande que estava nas costas
+      g.equip[k] = null; const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; g.dropItem(id, 1, [P.pos[0] + f[0] * 0.8, P.pos[1], P.pos[2] + f[1] * 0.8]); g.equip.hand = null; g._applyBack && g._applyBack(); g.ui.toast(`Soltou ${ITEMS[id].name}`, 'info'); return; }
+    g.dropFromSlot(i, 1); if (g.inv.count(id) <= 0 && g.equip.hand === id) { g.equip.hand = null; g.syncHand && g.syncHand(); }
+    P.doAction && !P.anim.busy && P.doAction('pickup', null, { faceCam: false }); g.audio.play('cloth', { vol: 0.5 });
   }
   _throw(pw) {
     const g = this.g, P = g.player, id = this.ready; this.ready = null; this.charge = null; if (!id || g.inv.count(id) <= 0) return;

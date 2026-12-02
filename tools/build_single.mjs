@@ -32,17 +32,26 @@ const VER = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '-' + 
 // Sem internet (ou GitHub fora do ar) roda a cópia que está dentro deste arquivo.
 const BASES = process.env.ILHA_BASES ? process.env.ILHA_BASES.split(',') : ['https://weslleyjonas3785.github.io/ilha_perdida/', 'https://raw.githubusercontent.com/weslleyjonas3785/ilha_perdida/main/'];
 const gate = `(function(){var V=${JSON.stringify(VER)},B=${JSON.stringify(BASES)};window.ILHA_PERDIDA_BUILD=V;
+var REPO=(function(){for(var k=0;k<B.length;k++){var u=B[k],m='raw.githubusercontent.com/',p=u.indexOf(m);if(p>=0){var q=u.slice(p+m.length).split('/');if(q.length>=2)return q[0]+'/'+q[1];}}return null;})();
+async function fontes(){var L=[];if(REPO){try{var r=await tget('https://api.github.com/repos/'+REPO+'/commits/main?t='+Date.now(),5000);if(r.ok){var c=await r.json();if(c&&c.sha)L.push('https://raw.githubusercontent.com/'+REPO+'/'+c.sha+'/');}}catch(e){}}return L.concat(B);}
 function run(){var g=document.getElementById('ilhaGame');if(!g||window.__ilhaRan)return;window.__ilhaRan=1;var s=document.createElement('script');s.textContent=g.textContent;document.body.appendChild(s);}
 function tget(u,ms){return Promise.race([fetch(u,{cache:'no-store'}),new Promise(function(_,r){setTimeout(function(){r(new Error('tempo'))},ms)})]);}
-async function upd(){if(/[?&#]noupdate/.test(location.href))return false;var msg=document.getElementById('ilhaUpd');
-for(var i=0;i<B.length;i++){try{var r=await tget(B[i]+'version.json?t='+Date.now(),3000);if(!r.ok)continue;var j=await r.json();if(!j||!j.v||j.v===V)return false;
+async function upd(){if(/[?&#]noupdate/.test(location.href))return false;var msg=document.getElementById('ilhaUpd');var B=await fontes();
+for(var i=0;i<B.length;i++){try{var r=await tget(B[i]+'version.json?t='+Date.now(),3000);if(!r.ok)continue;var j=await r.json();if(!j||!j.v||!(j.v>V))return false;
 if(msg){msg.style.display='flex';}var h=await tget(B[i]+(j.file||'ilha_perdida.html')+'?v='+encodeURIComponent(j.v),60000);if(!h.ok)continue;var t=await h.text();
 if(t.indexOf('ILHA_PERDIDA_BUILD')<0||t.indexOf(j.v)<0)continue;document.open();document.write(t);document.close();return true;}catch(e){}}
 if(msg)msg.style.display='none';return false;}
-function go(){upd().then(function(u){if(!u)run();},function(){run();});}
+function go(){upd().then(function(u){if(!u){run();vigia();}},function(){run();vigia();});}
+async function nova(){if(/[?&#]noupdate/.test(location.href))return null;var B=await fontes();for(var i=0;i<B.length;i++){try{var r=await tget(B[i]+'version.json?t='+Date.now(),5000);if(!r.ok)continue;var j=await r.json();if(j&&j.v&&j.v>V)return {b:B[i],j:j};}catch(e){}}return null;}
+async function trocar(n){try{var g=window.__game;if(g&&g.state!=='menu'&&g.saveGame)g.saveGame(false);}catch(e){}var h=await tget(n.b+(n.j.file||'ilha_perdida.html')+'?v='+encodeURIComponent(n.j.v),60000);if(!h.ok)return;var t=await h.text();if(t.indexOf('ILHA_PERDIDA_BUILD')<0||t.indexOf(n.j.v)<0)return;document.open();document.write(t);document.close();}
+function aviso(n){var e=document.getElementById('ilhaNova');if(e)return;e=document.createElement('div');e.id='ilhaNova';e.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9998;background:#1d6b3a;color:#fff;font:600 14px system-ui,sans-serif;padding:8px 14px;border-radius:8px;box-shadow:0 4px 18px #0008;display:flex;gap:10px;align-items:center';
+e.innerHTML='Nova versão do jogo disponível <button style="font:inherit;padding:4px 10px;border-radius:6px;border:0;cursor:pointer">Atualizar agora (salva o jogo)</button>';e.querySelector('button').onclick=function(){e.textContent='Atualizando…';trocar(n);};document.body.appendChild(e);}
+// de 2 em 2 minutos confere se saiu versão nova: no menu atualiza sozinho; jogando, mostra o aviso com o botão (e atualiza sozinho ao voltar ao menu)
+function vigia(){var pend=null;setInterval(async function(){try{if(!pend)pend=await nova();if(!pend)return;var g=window.__game;if(!g||g.state==='menu'){trocar(pend);return;}aviso(pend);}catch(e){}},120000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();`;
 html = html.replace(/<script type="module" src="src\/main\.js"><\/script>/, () => `<div id="ilhaUpd" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:#0b0e14;color:#cfe0f0;font:600 16px system-ui,sans-serif">Baixando a versão mais nova do jogo…</div>\n<script>${safe(shim)}</script>\n<script type="text/plain" id="ilhaGame">${safe(js)}</script>\n<script>${safe(gate)}</script>`);
 fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(path.join(path.dirname(OUT), 'version.json'), JSON.stringify({ v: VER, file: 'ilha_perdida.html', at: new Date().toISOString() }) + '\n');
+try { new Function(gate); } catch (e) { console.error('Erro no código de atualização automática:', e.message); process.exit(1); } // nunca publicar uma cópia que não abre
 if (html.includes('src/main.js')) { console.error('Não achei a tag do script principal no index.html'); process.exit(1); }
 fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, html);
 console.log(`OK: ${OUT} — ${(fs.statSync(OUT).size / 1048576).toFixed(2)} MB (código ${(js.length / 1048576).toFixed(2)} MB, ${Object.keys(assets).length} arquivos embutidos, ${(raw / 1048576).toFixed(2)} MB originais)`);

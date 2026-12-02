@@ -27,7 +27,7 @@ export class UI {
     // painéis
     for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => this.closePanels();
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => this.tab(t.dataset.tab);
-    $('btnNew').onclick = () => { this.click(); this.showServers('oficial'); }; // Novo jogo: OFICIAL / LAN
+    $('btnNew').onclick = () => { this.click(); this.showServers('lan'); }; /* Novo jogo: por enquanto só LAN (mundos oficiais desativados) */
     this._bindServers();
     this._bindCreator();
     $('btnContinue').onclick = () => { this.click(); game.continueGame(); };
@@ -83,7 +83,7 @@ export class UI {
   showCreateWorld() { const c = this.worldCfg(), w = c.wcfg || {}; this.hideMenus(); $('createWorldPanel').classList.remove('hidden'); $('cwName').value = c.name; $('cwPass').value = c.pass || ''; this._cwLocked = !!c.locked; this._cwPaint();
     for (const [id, k] of Object.entries({ cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' })) if (w[k] !== undefined) $(id).value = String(w[k]); }
   async officialCfg() { if (this._ofc) return this._ofc; try { const r = await fetch('assets/oficiais.json', { cache: 'no-store' }); this._ofc = await r.json(); } catch (e) { this._ofc = { servidor: '', mundos: 5 }; } return this._ofc; }
-  async showServers(tab) { const g = this.game; this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
+  async showServers(tab) { const g = this.game; tab = 'lan'; /* mundos oficiais desativados por enquanto */ this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
     const list = $('srvList'), head = $('srvHead'); list.innerHTML = ''; $('srvNote').textContent = '';
     if (tab === 'lan') { head.style.gridTemplateColumns = '1fr'; head.innerHTML = '<span>Jogar com amigos (mesma rede ou VPN, ex.: Radmin VPN)</span>';
       const row = (ic, t, sub, btn, fn) => { const d = document.createElement('div'); d.className = 'srow big'; d.innerHTML = `<span class="ic">${ic}</span><span>${t}<small>${sub}</small></span>`; const b = document.createElement('button'); b.className = 'pri'; b.textContent = btn; b.onclick = (e) => { e.stopPropagation(); this.click(); fn(); }; d.onclick = () => { this.click(); fn(); }; d.appendChild(b); list.appendChild(d); };
