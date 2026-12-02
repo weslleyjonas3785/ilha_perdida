@@ -606,7 +606,7 @@ export class World {
   // bunkers: só nas montanhas — encosta com um platô cavado na rocha, porta virada para o vale
   // bunkers subterrâneos dentro das montanhas (desenho diferente em cada um): fachada na encosta → escada → salas e corredores → escada da saída
   _genBunkers(r, B, props) { this.bunkers = []; this.bunk2 = []; const peaks = this.mtn.filter((m) => m.h >= 90).sort((a, b) => b.h - a.h);
-    for (const m of peaks) { if (this.bunk2.length >= 6) break; let made = null;
+    for (const m of peaks) { if (this.bunk2.length >= 4) break; let made = null;
       for (let k = 0; k < 90 && !made; k++) { const a = r() * 6.283, d = m.r * (0.2 + r() * 0.5); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const h = this.baseHeight(x, z); if (h < 30 || h > 120) continue;
         if (this.siteAt(x, z, 120) || this.toxicAt(x, z) > 0 || this.onRoad(x, z, 60) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 150) || this.bunk2.some((q) => Math.hypot(q.x - x, q.z - z) < 1200)) continue;
         const nx = this.baseHeight(x + 6, z) - this.baseHeight(x - 6, z), nz = this.baseHeight(x, z + 6) - this.baseHeight(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl < 0.25 || sl > 1.2) continue;

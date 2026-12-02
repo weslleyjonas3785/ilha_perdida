@@ -10,6 +10,7 @@
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { rng } from '../engine/math.js';
 
+export const BK_COLORS = [0xc83030, 0x2a6ad8, 0x2fa850, 0xe0b420]; export const BK_COR = ['vermelho', 'azul', 'verde', 'amarelo']; // cor do cartão = cor da porta de entrada
 export const BC = 3, BH = 3.8, DEEP = 10; // célula, altura do teto, profundidade da sala de entrada
 const ROOMS = [['lab', 5, 4, 'Laboratório'], ['dorm', 6, 4, 'Alojamento'], ['mil', 4, 4, 'Sala militar'], ['exit', 4, 4, 'Saída']];
 
@@ -108,7 +109,11 @@ export function bunkerBuild(b, world) {
     else { for (const su of [-1, 1]) { const [lx, lz] = L2(su * 2.2, -Dp / 2 - 2.6); mb.setColor(conc, 0.93); mb.box(M(lx, yS + 0.6, lz, ang, 1, 0, 0), 0.8, 1.6, 5, conc); const [x, z] = toWorld(b, lx, lz); cols.push({ type: 'box', x, z, hx: 0.4, hz: 2.5, rot: b.rot + ang, y0: yS - 1, y1: yS + 1.4, noClimb: true }); } // muretas da saída
       const grass = hex(0x6a7a3a); mb.setColor(grass, 0.95); mb.rock(M(sx, yS + H + 0.2, sz), 5.2, 1.3, 0.15, grass, r); } // morrinho de terra por cima
     // porta de aço (articulada) no vão
-    { const [hl, hz] = L2(-1.4, -Dp / 2 + 0.3); const [wx, wz] = toWorld(b, hl, hz); doors.push({ x: wx, z: wz, y: yS, w: 1.4 * 2, h: 2.2, yawC: b.rot + ang, yawO: b.rot + ang - Math.PI / 2 * 0.95, color: hex(0x6a6e74), bunker: true }); }
+    { const [hl, hz] = L2(-1.4, -Dp / 2 + 0.3); const [wx, wz] = toWorld(b, hl, hz); const ent = style === 'entry' && BK_COLORS[b.idx] !== undefined; doors.push({ x: wx, z: wz, y: yS, w: 1.4 * 2, h: 2.2, yawC: b.rot + ang, yawO: b.rot + ang - Math.PI / 2 * 0.95, color: hex(ent ? BK_COLORS[b.idx] : 0x6a6e74), bunker: true, bkIdx: ent ? b.idx : undefined }); }
+    // leitor de cartão na parede, do lado direito da porta de entrada (faixa na cor do cartão)
+    if (style === 'entry') { const kc = hex(BK_COLORS[b.idx] ?? 0x888888); const [lx, lz] = L2(2.15, -Dp / 2 - 0.06); mb.setColor(hex(0x2a2c30), 0.6); mb.box(M(lx, yS + 1.35, lz, ang), 0.34, 0.5, 0.1, hex(0x2a2c30)); const [l2, z2] = L2(2.15, -Dp / 2 - 0.12);
+      mb.setColor(kc, 0.3); mb.box(M(l2, yS + 1.5, z2, ang), 0.26, 0.06, 0.03, kc); mb.setColor(hex(0x101418), 0.3); mb.box(M(l2, yS + 1.3, z2, ang), 0.08, 0.2, 0.03, hex(0x101418)); mb.setColor(hex(0x40ff70), 0.0); mb.box(M(l2 , yS + 1.62, z2, ang), 0.05, 0.03, 0.03, hex(0x40ff70));
+      const [rx, rz] = toWorld(b, lx, lz); b.reader = [rx, yS + 1.35, rz]; }
     // escada de mão no poço (encostada na parede da frente do poço, virada para trás)
     { const [lx, lz] = L2(0, -BC / 2 + 0.3); const [x, z] = toWorld(b, lx, lz); const [ex2, ez2] = toWorld(b, ...L2(0, -BC / 2 - 0.9)); const n = [Math.sin(b.rot + ang + Math.PI) * -1, Math.cos(b.rot + ang + Math.PI) * -1]; ladders.push({ x, z, nx: n[0], nz: n[1], y0, y1: yS, ex: ex2, ez: ez2 });
       for (let k = 0; k < Math.ceil((yS - y0) / 0.3); k++) { mb.setColor(steel, 0.5); mb.box(M(lx, y0 + 0.3 + k * 0.3, lz, ang), 0.5, 0.04, 0.05, steel); } for (const su of [-0.25, 0.25]) { const [ux, uz] = L2(su, -BC / 2 + 0.3); mb.box(M(ux, (y0 + yS) / 2, uz, ang), 0.05, yS - y0, 0.05, steel); } } };

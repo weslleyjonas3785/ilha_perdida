@@ -113,6 +113,9 @@ export class NPCManager {
       let best = pv ? { t: 'player', d: dist } : null;
       for (const r of CM.list) { if (r.dead || !r.def.robot || r.def.hostile === false && !(r.angry > 0)) continue; if (r.kind === 'wasp' || r.kind === 'butterfly') continue; if (r.kind === 'mecha' && (c.kind === 'milsoldier' || c.garrison !== undefined)) continue; /* a sentinela da base é aliada dos militares */ const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); if (d > 45 || (best && d > best.d)) continue;
         if (this._visible(c, r.pos, 45, engaged ? null : c.yaw)) best = { t: r, d }; }
+      // Andarilhos x militares (e Andarilhos rivais): trocam tiro quando se veem; Andarilho agachado é bem mais difícil de notar
+      const milC = c.kind === 'milsoldier' || c.garrison !== undefined; if (c.surv || milC) for (const r of CM.list) { if (r === c || r.dead || !r.def.human || r.avatar) continue; const foe = c.surv ? (r.kind === 'milsoldier' || r.garrison !== undefined || (r.surv && r.surv !== c.surv)) : !!r.surv; if (!foe) continue;
+        const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); const rng = (r.sneak ? 0.35 : 1) * (g.env.isNight ? 0.7 : 1) * (engaged ? 60 : 45); if (d > rng || (best && d > best.d)) continue; if (this._visible(c, r.pos, rng, engaged ? null : c.yaw)) best = { t: r, d }; }
       if (best) { const first = !c.target; c.target = best.t; c.lostT = 0;
         if (first && c.shoutCd <= 0) { c.shoutCd = 6; g.audio.play('shout', { at: c.pos, f0: c.voice, vol: 1, max: 70 }); this._alertGroup(c, best.t === 'player' ? P.pos : best.t.pos); } }
       else if (c.target) { c.lostT = (c.lostT || 0) + 0.3; if (c.lostT > 1.5) { c.lastSeen = c.target === 'player' ? [P.pos[0], P.pos[2]] : [c.target.pos[0], c.target.pos[2]]; c.target = null; c.state = 'search'; c.timer = 10; } } }
@@ -184,7 +187,7 @@ export class NPCManager {
     c._rigOn = c._rig.apply(dt);
   }
   muzzle(c) { if (c._rigOn && c._rigP && GUNS[c.weapon]) return mat4.transformPoint(c._rigP.toolModel, GUNS[c.weapon].muzzle); const I = c.skel.index; const m = mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]); const h = mat4.transformPoint(m, [0, -0.1, 0]); return [h[0] + Math.sin(c.yaw) * 0.6, h[1] + 0.05, h[2] + Math.cos(c.yaw) * 0.6]; }
-  hitRobot(r, dmg, src) { const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; r.npcFoe = src; } }
+  hitRobot(r, dmg, src) { const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; r.npcFoe = src; if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
   // movimento com desvio de obstáculos (mesma lógica das criaturas) e animação de andar/correr
   _move(c, dt, speed, face, dist) {
     const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt);
@@ -197,7 +200,7 @@ export class NPCManager {
     c.speed = mv; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.7;
     // passos (som posicional e barulho para os outros)
     if (mv > 0.5 && dist < 40) { c.stepT = (c.stepT || 0) - dt * mv / 1.6; if (c.stepT <= 0) { c.stepT = 0.45; g.audio.play('step', { at: c.pos, surface: 'grass', vol: mv > 3 ? 0.9 : 0.5, max: 30 }); } }
-    const clip = mv > def.walk * 1.5 ? C.run : mv > 0.1 ? C.walk : C.idle; const sp = mv > def.walk * 1.5 ? mv / 4.3 : mv > 0.1 ? mv / 1.75 : 1; c.anim.play(clip, 0.25, Math.max(0.3, Math.min(sp, 2)));
+    const sn = c.sneak && !c.target && C.crouchWalk; const clip = sn ? (mv > 0.1 ? C.crouchWalk : C.crouchIdle) : mv > def.walk * 1.5 ? C.run : mv > 0.1 ? C.walk : C.idle; const sp = mv > def.walk * 1.5 ? mv / 4.3 : mv > 0.1 ? mv / 1.75 : 1; c.anim.play(clip, 0.25, Math.max(0.3, Math.min(sp, 2)));
   }
   // robôs também atacam os humanos que estão à vista (quando o jogador não está mais perto deles)
   update(dt) {

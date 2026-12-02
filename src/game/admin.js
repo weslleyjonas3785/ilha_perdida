@@ -21,7 +21,7 @@ export const GOD = [
   ['ammo', 'Munição infinita', 'O pente não esvazia'],
   ['onehit', 'Um tiro mata', 'Qualquer dano seu mata a criatura na hora'],
   ['fly', 'Voar pelo mapa', 'WASD + câmera; Espaço sobe, C desce, Shift acelera'],
-  ['esp', 'Esqueletos dos jogadores', 'Vê o esqueleto, o nome e o ID dos jogadores através das paredes'],
+  ['esp', 'Esqueletos dos jogadores', 'Vê o esqueleto, o nome e o ID dos jogadores e dos Andarilhos através das paredes (clique na etiqueta do Andarilho para ir até ele)'],
   ['espn', 'Esqueletos dos NPCs e robôs', 'Vê NPCs, soldados e robôs através das paredes'],
   ['espa', 'Esqueletos dos animais', 'Vê os animais por perto através das paredes'],
   ['easy', 'Criar fácil', 'Constrói e fabrica sem gastar materiais (e sem precisar dos livros)'],
@@ -91,7 +91,7 @@ export class Admin {
     if (a === 'godoff') { for (const k of Object.keys(this.on)) this.set(k, false); this.say('Modo deus desativado'); }
     if (a === 'reset') this.resetStats();
     if (a === 'tp') { this.close(true); this.g.ui.openPanel('map'); this.tpMode = true; this.g.ui.toast('🗺 Clique no mapa para onde quer ir (teleporte do modo deus)', 'info'); return; }
-    if (a === 'goto') this.gotoPlayer(+arg); if (a === 'bring') this.bringPlayer(+arg);
+    if (a === 'gotoand') this.gotoAndarilho(+arg); if (a === 'goto') this.gotoPlayer(+arg); if (a === 'bring') this.bringPlayer(+arg);
     if (a === 'time') { this.g.env.time = +arg; this.say('Hora alterada'); } if (a === 'day') { this.g.env.day++; this.say('Dia +1'); }
     if (a === 'weather') { this.g.env.setWeather(arg); this.say('Clima: ' + arg); }
     if (a === 'kill') this.killNear(+arg); if (a === 'heli') { const P = this.g.player; this.g.helis.spawn({ at: [P.pos[0], P.pos[2]] }); this.say('🚁 Helicóptero chamado: vem de longe e passa por cima de você'); } if (a === 'convoy') { const cv = this.g.convoys && this.g.convoys.spawn({ force: true }); this.say(cv ? '🚚 Comboio chamado numa estrada perto' : 'Nenhuma estrada perto para o comboio'); }
@@ -143,7 +143,9 @@ export class Admin {
   _pagePlayers() {
     const g = this.g, N = g.net, P = g.player; const me = `<tr><td>${esc(g.look?.name || 'Você')}</td><td>${N ? (N.host ? 1 : '-') : 'local'}</td><td>${P.pos.map((v) => v.toFixed(0)).join(', ')}</td><td>${Math.round(P.stats.hp)}</td><td>—</td></tr>`;
     const rows = N && N.host ? [...N.peers.values()].map((p) => { const s = p.st; const d = s ? Math.hypot(s.p[0] - P.pos[0], s.p[2] - P.pos[2]) : 0; return `<tr><td>${esc(p.name)}</td><td>${p.id}</td><td>${s ? s.p.map((v) => v.toFixed(0)).join(', ') : '?'} <small>(${d.toFixed(0)} m)</small></td><td>${s && s.d ? '☠' : '—'}</td><td><button data-act="goto" data-arg="${p.id}" class="admB sm">Ir até ele</button> <button data-act="bring" data-arg="${p.id}" class="admB sm">Teleporte (traz ele pra perto)</button></td></tr>`; }).join('') : '';
-    return `<h3>JOGADORES</h3><table class="admTable"><tr><th>Nome</th><th>ID</th><th>Posição</th><th>Vida</th><th></th></tr>${me}${rows}</table>${N && N.host ? '' : '<div class="muted small">Abra o mundo para amigos (Multiplayer → Hospedar) para ver os outros jogadores aqui.</div>'}`;
+    const SV = g.survivors; const ACT = { loot: 'saqueando', hunt: 'caçando', fish: 'pescando', stash: 'guardando loot na base', raid: 'invadindo base de jogador', raidai: 'invadindo base de outro Andarilho', military: 'infiltrando base militar', roam: 'andando pelo mapa' };
+    const and = SV ? SV.agents.map((a) => { const p = SV.where(a); const d = Math.hypot(p[0] - P.pos[0], p[2] - P.pos[2]); return `<tr><td>🚶 ${esc(a.name)}${a.kuru ? ' 🧠' : ''}</td><td>${a.code}</td><td>${p[0].toFixed(0)}, ${p[2].toFixed(0)} <small>(${d.toFixed(0)} m)</small></td><td>${a.dead ? '☠' : a.c ? Math.round(a.c.hp) : '—'}</td><td>${a.dead ? 'morto (volta em breve)' : ACT[a.act] || a.act} <button data-act="gotoand" data-arg="${a.id}" class="admB sm">Ir até ele</button></td></tr>`; }).join('') : '';
+    return `<h3>JOGADORES</h3><table class="admTable"><tr><th>Nome</th><th>ID</th><th>Posição</th><th>Vida</th><th></th></tr>${me}${rows}</table><h3>ANDARILHOS (IA)</h3><table class="admTable"><tr><th>Nome</th><th>Código</th><th>Posição</th><th>Vida</th><th>Fazendo</th></tr>${and}</table>${N && N.host ? '' : '<div class="muted small">Abra o mundo para amigos (Multiplayer → Hospedar) para ver os outros jogadores aqui.</div>'}`;
   }
   _pageWorld() {
     const e = this.g.env; const W = ['limpo', 'nublado', 'chuva', 'tempestade', 'neblina'];
@@ -225,14 +227,15 @@ export class Admin {
     c.restore();
   }
   // esqueletos através das paredes
-  _espClear() { if (this.esp && this._espOn) { const x = this.esp.getContext('2d'); x.clearRect(0, 0, this.esp.width, this.esp.height); this._espOn = false; } }
+  _espClear() { this._andTags && this._andTags(null); if (this.esp && this._espOn) { const x = this.esp.getContext('2d'); x.clearRect(0, 0, this.esp.width, this.esp.height); this._espOn = false; } }
   _drawEsp() {
     const g = this.g; if (!this.esp) this._build(); const cv = this.esp; if (!this.on.esp && !this.on.espn && !this.on.espa) { this._espClear(); return; }
-    const W = window.innerWidth, H = window.innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const x = cv.getContext('2d'); x.clearRect(0, 0, W, H); this._espOn = true;
+    if (!this.on.esp) this._andTags(null); const W = window.innerWidth, H = window.innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const x = cv.getContext('2d'); x.clearRect(0, 0, W, H); this._espOn = true;
     const VP = g.renderer.viewProj; if (!VP) return; const P = g.player.pos;
     const proj = (p) => { const cx = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], cy = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13], cw = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; if (cw <= 0.1) return null; return [((cx / cw) * 0.5 + 0.5) * W, (1 - ((cy / cw) * 0.5 + 0.5)) * H]; };
     const list = []; if (this.on.esp && g.net) for (const p of g.net.peers.values()) if (p.av) list.push([p.av, `${p.name} · ID ${p.id}`, '#ff4466']);
-    for (const c of g.creatures.list) { const isN = c.npc || c.def.robot || c.def.human || c.def.ai === 'npc'; if (isN ? !this.on.espn : !this.on.espa) continue; if (c.avatar || Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]) > 200) continue; list.push([c, `${c.def.name}${c.dead ? ' (morto)' : ''} · #${c.uid ?? c.nid ?? ''}`, c.def.robot ? '#ffaa33' : c.npc ? '#ffee55' : '#66ddff']); }
+    const SV = g.survivors; const far = []; if (this.on.esp && SV) for (const a of SV.agents) { if (a.dead) continue; if (a.c && !a.c.dead && !a.c.inVeh) list.push([a.c, `🚶 Andarilho ${a.name} · ${a.code}`, '#7dff7a']); else far.push(a); }
+    for (const c of g.creatures.list) { if (c.surv && this.on.esp) continue; const isN = c.npc || c.def.robot || c.def.human || c.def.ai === 'npc'; if (isN ? !this.on.espn : !this.on.espa) continue; if (c.avatar || Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]) > 200) continue; list.push([c, `${c.def.name}${c.dead ? ' (morto)' : ''} · #${c.uid ?? c.nid ?? ''}`, c.def.robot ? '#ffaa33' : c.npc ? '#ffee55' : '#66ddff']); }
     for (const [c, label, col] of list) {
       const sk = c.skel || (c.rig && c.rig.skel); const A = c.anim; if (!A || !A.world) continue; const bones = sk && sk.bones; const pts = [];
       for (let i = 0; i < A.world.length; i++) { const m = A.world[i]; const lx = m[12], ly = m[13], lz = m[14]; const M = c.model; pts.push(proj([M[0] * lx + M[4] * ly + M[8] * lz + M[12], M[1] * lx + M[5] * ly + M[9] * lz + M[13], M[2] * lx + M[6] * ly + M[10] * lz + M[14]])); }
@@ -241,6 +244,14 @@ export class Admin {
       for (const p of pts) if (p) { x.fillStyle = col; x.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); }
       const top = proj([c.pos[0], c.pos[1] + 2.2 * (c.def.scale || 1), c.pos[2]]); if (top) { const d = Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]); x.font = '700 12px sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.85)'; const t = `${label} · ${d.toFixed(0)} m`; x.strokeText(t, top[0], top[1]); x.fillStyle = col; x.fillText(t, top[0], top[1]); }
     }
-    x.globalAlpha = 1;
+    // Andarilhos longe (sem corpo carregado): losango + nome e código na posição deles
+    for (const a of far) { const p = SV.where(a); const t = proj([p[0], p[1] + 2.2, p[2]]); if (!t) continue; const d = Math.hypot(p[0] - P[0], p[2] - P[2]); x.fillStyle = '#7dff7a'; x.beginPath(); x.moveTo(t[0], t[1] + 4); x.lineTo(t[0] + 6, t[1] + 12); x.lineTo(t[0], t[1] + 20); x.lineTo(t[0] - 6, t[1] + 12); x.fill(); x.font = '700 12px sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,0.85)'; const s = `🚶 Andarilho ${a.name} · ${a.code} · ${d.toFixed(0)} m`; x.strokeText(s, t[0], t[1]); x.fillText(s, t[0], t[1]); }
+    x.globalAlpha = 1; this._andTags(this.on.esp && SV ? proj : null);
   }
+  // etiquetas clicáveis dos Andarilhos (modo deus): clique (com o cursor solto — TAB, mapa ou ALT) e vai até ele
+  _andTags(proj) { const g = this.g, SV = g.survivors; let box = document.getElementById('espAnd'); if (!proj || !SV) { if (box) box.style.display = 'none'; return; }
+    if (!box) { box = document.createElement('div'); box.id = 'espAnd'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40'; document.body.appendChild(box); } box.style.display = '';
+    for (const a of SV.agents) { let b = document.getElementById('espAnd' + a.id); if (!b) { b = document.createElement('button'); b.id = 'espAnd' + a.id; b.className = 'espAndBtn'; b.style.cssText = 'position:absolute;transform:translate(-50%,-150%);pointer-events:auto;background:rgba(20,60,20,.75);color:#bfffbf;border:1px solid #7dff7a;border-radius:6px;font:700 11px sans-serif;padding:2px 6px;cursor:pointer'; b.onclick = (e) => { e.stopPropagation(); this.gotoAndarilho(a.id); }; box.appendChild(b); }
+      const p = SV.where(a); const t = !a.dead && proj([p[0], p[1] + 2.2, p[2]]); if (!t) { b.style.display = 'none'; continue; } b.style.display = ''; b.style.left = t[0] + 'px'; b.style.top = (t[1] - 14) + 'px'; b.textContent = `➜ ir até ${a.code}`; } }
+  gotoAndarilho(id) { const SV = this.g.survivors; const a = SV && SV.agents.find((q) => q.id === id); if (!a) return; const p = SV.where(a); this.teleport(p[0] + 2.5, p[2] + 2.5); this.say(`🚶 Teleportado até o Andarilho ${a.name} (${a.code})`); }
 }

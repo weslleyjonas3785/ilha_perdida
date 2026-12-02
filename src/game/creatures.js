@@ -112,7 +112,7 @@ export const DEFS = {
   bandit: { name: 'Saqueador', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 12, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   avatar: { name: 'Jogador', human: true, hostile: false, ai: 'net', hp: 100, dmg: 0, walk: 1.4, run: 5, detect: 0, range: 0, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   civarmed: { name: 'Civil armado', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 11, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
-  survivor: { name: 'Sobrevivente (IA)', human: true, hostile: true, ai: 'npc', hp: 110, dmg: 12, walk: 1.5, run: 5.2, detect: 42, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
+  survivor: { name: 'Andarilho', human: true, hostile: true, ai: 'npc', hp: 110, dmg: 12, walk: 1.5, run: 5.2, detect: 42, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   porter: { name: 'Carregador', human: true, hostile: true, ai: 'npc', hp: 160, dmg: 0, walk: 1.3, run: 4.4, detect: 40, range: 1.7, rig: 'human', scale: 1.0, radius: 0.42, loot: [] },
   milsoldier: { name: 'Soldado', human: true, hostile: true, ai: 'npc', hp: 140, dmg: 12, walk: 1.4, run: 4.8, detect: 55, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   // aves

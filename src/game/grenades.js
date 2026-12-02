@@ -78,7 +78,7 @@ export class Grenades {
       for (const c of CM.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (d > 20) continue; if (g.physics.rayFree([c.pos[0], c.pos[1] + 1.4, c.pos[2]], p, 0.05) < 0.95) continue; if (c.npc) g.npcs.blind(c, 4); else if (c.def.robot) { c.blindT = 4; c.alerted = 0; if (['chase', 'attack', 'firing'].includes(c.state)) c.state = 'search'; } }
       n.done = true; return; }
     if (n.id === 'hg_smoke') { g.audio.play('smokegren', { at: p, vol: 1 }); const vis = g.blasts.smokeCloud([p[0], g.world.height(p[0], p[2]), p[2]], { dur: 25, R: 11 }); const cl = { p, r: 0.5, t: 25, max: 25, kind: 'smoke', emit: 1e9, noFx: true, vis }; g.clouds.push(cl); n.smoke = cl; n.smokeT = 25; n.done = true; g.npcs && g.npcs.hear(p, 35); return; }
-    if (n.id === 'hg_horn') { n.horn = { t: 7, fade: 2.2, hp: 8, shotCd: 0, bombCd: 2.5, bombs: 0 }; n.hornV = g.audio.voice ? g.audio.voice('barulhenta', { at: p, vol: 0.5, max: 110 }) : null; if (!n.hornV) g.audio.play('horn', { at: p, vol: 0.45, max: 100 });
+    if (n.id === 'hg_horn') { n.horn = { t: 4.6, fade: 1.1, hp: 8, shotCd: 0, bombCd: 2.5, bombs: 0 }; n.hornV = g.audio.voice ? g.audio.voice('barulhenta', { at: p, vol: 0.5, max: 110 }) : null; if (!n.hornV) g.audio.play('horn', { at: p, vol: 0.45, max: 100 });
       g.noise && g.noise(p, 110, 'buzina', 'horn'); this._hornCall(n, true); n.done = true; }
   }
   // NPCs ouvem a sirene: quem não viu você vai procurar no barulho; dos que já tinham te visto, só alguns vão até a granada

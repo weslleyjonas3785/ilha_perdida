@@ -620,6 +620,30 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - Rede: FONTE → ENTRADA da bateria de energia (polo vermelho, até 3 fontes) → SAÍDA (polo verde) → 1 aparelho ou 1 painel elétrico com até 3 aparelhos. O painel mostra quanto % da bateria cada aparelho gasta por minuto.
 - Placa solar só carrega com sol batendo (sombra de telhado, prédio, árvore ou morro corta). Roda d'água só dentro da água doce e gira devagar. Turbina só gira com vento. Para-raios ligado na bateria: cada raio carrega 25%, faz clarão e faíscas na ponta, e nada perto dele é atingido.
 
+## Kuru, estripar e Andarilhos
+- **Risada do kuru**: quem está doente de kuru (comeu carne humana e o símbolo 🧠 já apareceu) solta a risada do canibal em tempos aleatórios. Às vezes repete logo, às vezes demora muito. Todos por perto ouvem, inclusive os amigos no multiplayer. Alguns Andarilhos também são canibais com kuru e dão a mesma risada.
+- **Estripar**: o animal morto só pode ser estripado com objeto cortante na mão (faca ou machado). A carne, os ossos e o couro caem no chão em montinhos, e você pega com E.
+- **Andarilhos** (até 3, cada um com nome e código `AND-xxxx`):
+  - Andam pelo mapa todo, saqueiam, caçam e pescam.
+  - Entram **agachados** nas bases militares para saquear as caixas militares. Se forem vistos, trocam tiro com os soldados.
+  - Invadem a base do jogador e as bases dos outros Andarilhos, roubando o baú.
+- **Modo deus**: com "Esqueletos dos jogadores" ligado, aparecem também os Andarilhos com nome e código, mesmo longe. A etiqueta "➜ ir até" é clicável e teleporta até ele. A aba Jogadores tem a lista dos Andarilhos, com o que cada um está fazendo e o botão "Ir até ele".
+
+## 4 bunkers com cartões coloridos
+- O mapa agora tem **4 bunkers**, e cada um tem o cartão de uma cor:
+
+  | Bunker | Cartão |
+  |---|---|
+  | Alfa | vermelho |
+  | Bravo | azul |
+  | Charlie | verde |
+  | Delta | amarelo |
+
+- A porta de entrada de cada bunker é da cor do cartão dele.
+- Na parede, do lado direito da porta, fica o **leitor de cartão**. Com o cartão certo, E no leitor faz tocar o alarme. Depois a porta de aço abre devagar com o som dela e o aviso tocando. Sem o cartão, o acesso é negado.
+- Por dentro, a porta abre sem cartão. A porta da saída não tem tranca.
+- A granada barulhenta usa o som novo.
+
 ## Testes
 
 Com o servidor rodando em `localhost:8765`:
