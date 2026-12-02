@@ -5,6 +5,49 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { quat, mat4, rng } from '../engine/math.js';
 import { Skeleton } from '../engine/skeleton.js';
 import { facetize } from './fauna.js';
+import { parseGLB, readAccessor } from '../engine/gltf.js';
+import { FEM_GLB } from './fem_glb.js';
+
+// ---------- personagem feminina (modelo GLB low-poly em pose T, Y para cima, olhando para +Z) ----------
+// Cada peça é encaixada no esqueleto do jogo (mesmos ossos e animações do masculino): o tronco e as pernas por uma
+// escala por trechos de altura, os braços são baixados da pose T, e a cabeça (rosto e cabelo) vai inteira no osso da cabeça.
+export const FEM_LOOK = { hair: 0x271b18, shirt: 0x182337, jacket: 0x23314a, pants: 0x191f30 };
+let FEM = null;
+function femParts() { if (FEM !== null) return FEM; try { const bs = atob(FEM_GLB), u = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) u[i] = bs.charCodeAt(i);
+    const { json: g, bin } = parseGLB(u.buffer); FEM = [];
+    for (const n of g.nodes) { if (n.mesh === undefined) continue; const pr = g.meshes[n.mesh].primitives[0]; FEM.push({ name: n.name || '', P: readAccessor(g, bin, pr.attributes.POSITION).data, C: pr.attributes.COLOR_0 !== undefined ? readAccessor(g, bin, pr.attributes.COLOR_0) : null, I: pr.indices !== undefined ? readAccessor(g, bin, pr.indices).data : null }); }
+  } catch (e) { console.warn('personagem feminina GLB:', e.message); FEM = false; } return FEM; }
+const FY = [[-0.02, 0], [0.10, 0.07], [0.48, 0.50], [1.03, 0.94], [1.83, 1.45]], FA = [[0.39, 1.45], [0.905, 1.17], [1.17, 0.92], [1.44, 0.78]];
+const pw = (K, v) => { let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++; const [a, ya] = K[i], [b, yb] = K[i + 1]; return ya + (v - a) * (yb - ya) / (b - a); };
+const HEAD_RX = /^(head|ear|eye|iris|pupil|brow|nose|mouth|hair|bang|lock|ponytail)/, ARM_RX = /^(upper_arm|elbow|forearm|hand|finger|thumb)/, LEG_RX = /^(hip_|thigh|knee|shin|foot|toe|shorts_left|shorts_right)/;
+const HAIR_RX = /^(hair|bang|lock|ponytail|brow)/;
+function femMap(name, x, y, z) {
+  if (HEAD_RX.test(name)) { const k = 0.42; return [x * k, 1.69 + (y - 2.27) * k, 0.01 + z * k]; }
+  if (ARM_RX.test(name)) { const o = x >= 0 ? 1 : -1, a = Math.abs(x), yt = y - (1.815 + (a - 0.38) * (-0.1 / 0.92)); return [o * (0.225 + yt * 0.6), pw(FA, a), z * 0.6]; }
+  if (LEG_RX.test(name) && y < 1.03) { const o = x >= 0 ? 1 : -1; return [o * (0.088 + (Math.abs(x) - 0.17) * 0.66), pw(FY, y), z * 0.62]; }
+  return [x * 0.52, pw(FY, y), z * 0.55]; }
+function femBone(name, I, x, y) { const sd = x >= 0 ? 'L' : 'R';
+  if (HEAD_RX.test(name)) return I.head; if (name === 'neck') return I.neck; if (/^shoulder/.test(name)) return I['shoulder' + sd];
+  if (ARM_RX.test(name)) { const a = Math.abs(x); return I[(a < 0.905 ? 'upperArm' : a < 1.17 ? 'foreArm' : 'hand') + sd]; }
+  if (LEG_RX.test(name)) return y > 1.03 ? I.hips : I[(y > 0.48 ? 'thigh' : y > 0.1 ? 'shin' : 'foot') + sd];
+  return y >= 1.6 ? I.chest : y >= 1.25 ? I.spine : I.hips; }
+// monta o corpo da personagem: pele e rosto do modelo, roupa e cabelo nas cores escolhidas
+function femBody(mb, I, L) { const parts = femParts(); if (!parts) return false;
+  const hairC = hex(L.hair), top = hex(L.shirt), strap = hex(L.jacket), shorts = hex(L.pants); const st = L.hairStyle; const shoes = !L.barefoot;
+  for (const q of parts) { const nm = q.name;
+    if (/^(ponytail|hair_strand)/.test(nm) && st !== 'rabo') continue; if (st === 'moicano' && /^(hair_cap|bang|lock)/.test(nm)) continue; if (shoes && /^(foot|toe)/.test(nm)) continue;
+    if (L.hatKind && /^(ponytail_upper|ponytail_mid|hair_strand)/.test(nm) && L.hatKind === 'helmet') continue;
+    let flex = 0.76, rec = null; if (HAIR_RX.test(nm)) { rec = hairC; flex = 0.83; } else if (/^tank_top/.test(nm)) { rec = top; flex = 0.83; } else if (/strap/.test(nm)) { rec = strap; flex = 0.83; } else if (/^shorts/.test(nm)) { rec = shorts; flex = 0.83; }
+    const nv = q.P.length / 3, idx = q.I || Array.from({ length: nv }, (_, k) => k); let P = q.P;
+    const inf = /^tank_top|strap/.test(nm) ? 1.07 : /^shorts/.test(nm) ? 1.06 : 1; // roupa um pouco mais larga que o corpo (senão a pele aparece por baixo)
+    if (inf !== 1) { const c = [0, 0, 0]; for (let k = 0; k < nv; k++) for (let j = 0; j < 3; j++) c[j] += P[k * 3 + j] / nv; if (/strap/.test(nm)) { c[0] = 0; c[1] = 1.75; c[2] = 0; } P = P.map((v, i) => c[i % 3] + (v - c[i % 3]) * inf); }
+    for (let t = 0; t + 2 < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+      const cx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3; mb.setBone(femBone(nm, I, cx, cy));
+      let col; if (q.C) { const d = q.C.data, n = q.C.n; col = [d[a * n], d[a * n + 1], d[a * n + 2]]; } else col = [0.8, 0.6, 0.5];
+      if (rec) { const lum = (col[0] + col[1] + col[2]) / 3; const f = /^(hair|bang|lock|ponytail)/.test(nm) ? Math.max(0.6, Math.min(1.4, lum / (0.153))) : 1; col = shade(rec, f); }
+      if (/^brow/.test(nm)) col = shade(hairC, 0.75);
+      mb.setColor(col, flex); const V = (i) => femMap(nm, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); mb.flatTri(V(a), V(b), V(c), col); } }
+  return true; }
 
 export const LOOK_DEFAULT = { name: 'Sobrevivente', sex: 'm', hair: 0x3b2417, hairStyle: 'espetado', jacket: 0x34353b, shirt: 0xb4b4b8, pants: 0x29292e, shoes: 0x2a2a2e };
 export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano', rabo: 'Rabo de cavalo' };
@@ -42,6 +85,14 @@ export function buildChibiMesh(skel, look = {}) {
     S(gr, L.nvgCell ? GLOW : FAB); mb.box(M(0, hy2 + 0.068, 0.186), 0.04, 0.01, 0.005, L.nvgCell ? gr : hex(0x1c2a1e)); }
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
+  if (L.sex === 'f' && femBody(mb, I, L)) { const hair = hex(L.hair), hairD = shade(hair, 0.72), hy = 1.69, st = L.hairStyle;
+    // penteados extras por cima do cabelo do modelo (o rabo de cavalo já vem no modelo)
+    if (st === 'espetado') for (let i = 0; i < 22; i++) { const a = r() * Math.PI * 2, el = 0.2 + r() * 1.2; const dx = Math.cos(a) * Math.cos(el), dz = Math.sin(a) * Math.cos(el) - 0.25, dy = Math.sin(el); if (dz > 0.35 && dy < 0.6) continue; mb.setBone(I.head); spike([dx * 0.085, hy + 0.1 + dy * 0.04, -0.02 + dz * 0.085], [dx * 0.8, dy + 0.35, dz * 0.8 - 0.35], 0.05 + r() * 0.05, 0.032, r() < 0.3 ? hairD : hair); }
+    if (st === 'longo') { mb.setBone(I.head); for (let i = 0; i < 9; i++) { const x = -0.11 + i * 0.0275; spike([x, hy + 0.07, -0.09 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.2 + r() * 0.04, 0.036, i % 3 ? hair : hairD); } for (const sd of [-1, 1]) spike([sd * 0.105, hy + 0.05, 0.04], [sd * 0.25, -1, 0.1], 0.15, 0.03, hair); }
+    if (st === 'moicano') { mb.setBone(I.head); S(hair, FAB); mb.roundBox(M(0, hy + 0.12, -0.02), 0.07, 0.09, 0.24, hair, 0.03, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.03; spike([0, hy + 0.15 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.03, hair); } }
+    if (!L.barefoot) { const shoe = hex(L.shoes), sole = hex(0xc4c4c6); for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.1 : -0.1; mb.setBone(I['foot' + sd]);
+      S(shoe, RUB); mb.roundBox(M(x, 0.06, 0.04), 0.11, 0.08, 0.25, shoe, 0.035); S(sole, RUB); mb.roundBox(M(x, 0.016, 0.04), 0.117, 0.032, 0.26, sole, 0.012); } }
+    return finish(mb, I, 'F'); }
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);
   S(pants, FAB); mb.roundBox(M(0, 0.93, 0), 0.34, 0.16, 0.21, pants, 0.05);

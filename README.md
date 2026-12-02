@@ -541,6 +541,13 @@ Tudo é gerado por código, sem arquivos externos. Isso significa:
 - **Granada de fumaça**: agora é uma névoa branca, densa e alta (25 s).
 - **Personagem**: escolha de sexo (corpo feminino e cabelo rabo de cavalo).
 
+## Personagem feminina
+
+- Na criação de personagem, o sexo é escolhido pelos símbolos **♂** e **♀**. Clicando em ♀ aparece a personagem do modelo `assets/models/personagem_feminina.glb` (embutido em `src/game/fem_glb.js`).
+- As peças do modelo (corpo, rosto, cabelo, top e short) são encaixadas no mesmo esqueleto do personagem masculino. Por isso todas as animações, armas na mão, mochilas, coletes, capacete e óculos de visão noturna funcionam igual.
+- Dá para mudar a cor do cabelo, a cor do top (Camiseta), das alças (Jaqueta), do short (Calça) e do tênis, além do penteado: o rabo de cavalo vem do próprio modelo, e Curto, Longo, Espetado e Moicano são montados sobre o cabelo dela.
+- As sobreviventes NPC também usam esse modelo.
+
 ## Modelo do trem
 
 - O trem usa o modelo `assets/models/trem.glb` (locomotiva + 6 vagões). Cada unidade é separada do arquivo, centrada no próprio chassi e posta na escala do jogo (×1,6). A locomotiva vai na frente, com farol e limpa-trilhos.

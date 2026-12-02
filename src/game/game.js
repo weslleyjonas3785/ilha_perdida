@@ -40,7 +40,7 @@ import { Input } from './input.js';
 import { ThirdPersonCamera } from './camera.js';
 import { Player } from './player.js';
 import { makeHumanSkeleton, buildHumanClips } from './humanoid.js';
-import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES } from './chibi.js';
+import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES, FEM_LOOK } from './chibi.js';
 import * as P from './props.js';
 import { makeFoliageAtlas } from './textures.js';
 import { Firearms } from './firearms.js';
@@ -101,7 +101,7 @@ class InstGroup {
 const LOUD = new Set(['chop', 'mine', 'treefall', 'rockbreak', 'build', 'engineStart', 'glass', 'death']);
 const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, swapWeapon: 9, ladder: 10, ladderSlide: 14, door: 12, drink: 6, gulp: 6, eat: 6, bite: 6, pickup: 4, swing: 5, chop: 26, mine: 26, treefall: 45, rockbreak: 30, build: 20, craft: 6, wash: 8, splash: 10, swim: 6, punch: 8, pour: 6, engineStart: 50, glass: 28, unscrew: 3, pillShake: 4, swallow: 3, cloth: 3, page: 2, magOut: 6, magIn: 6, bolt: 8, pump: 10, dryfire: 4, fireLight: 6, death: 20, climb: 6, butcher: 10 };
 export class Game {
-  static HAIR_STYLES = HAIR_STYLES;
+  static HAIR_STYLES = HAIR_STYLES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
