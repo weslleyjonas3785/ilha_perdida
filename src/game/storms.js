@@ -9,6 +9,7 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { ITEMS } from './items.js';
 import { STYPES, FLAG_R } from './struct.js';
+import { VolcanoFeatures } from './volcfeat.js';
 
 const ROD_R = 35, IRON = new Set(['axe', 'scrapaxe', 'pickaxe', 'scrapspear', 'shockspear', 'scrapknife', 'jack', 'hammer', 'jerrycan', 'flashlight', 'geiger', 'harpoon']);
 export class Storms {
@@ -34,7 +35,8 @@ export class Storms {
     for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = i / N * 6.2832, b2 = j / N * 6.2832; const p = [V.x + Math.cos(a) * (R3 + 0.8), lava, V.z + Math.sin(a) * (R3 + 0.8)], q = [V.x + Math.cos(b2) * (R3 + 0.8), lava, V.z + Math.sin(b2) * (R3 + 0.8)]; lb.flatTri(cen, p, q, lc); lb.flatTri(cen, q, p, lc); }
     for (let k = 0; k < 18; k++) { const a = k * 2.39, d = 2 + (k * 3.7) % 10; lb.box(M(V.x + Math.cos(a) * d, lava + 0.04, V.z + Math.sin(a) * d), 1.6 + (k % 3), 0.1, 1.2 + (k % 2), hex(0x2a1610)); } /* crosta escura boiando */
     this._lavaM = g.renderer.createMesh(lb.build()); this._cr = { top, lava, R1, R3 }; V.y = lava;
-    if (g.physics) { this._crCols = []; for (let i = 0; i < 30; i++) { const a = i / 30 * 6.2832, rr = (R1 + R2) / 2; this._crCols.push(g.physics.add({ type: 'box', x: V.x + Math.cos(a) * rr, z: V.z + Math.sin(a) * rr, hx: 2.3, hz: 1.6, rot: Math.PI / 2 - a, y0: lava - 30, y1: top + 0.6, noClimb: true })); } } }
+    if (g.physics) { this._crCols = []; for (let i = 0; i < 30; i++) { const a = i / 30 * 6.2832, rr = (R1 + R2) / 2; this._crCols.push(g.physics.add({ type: 'box', x: V.x + Math.cos(a) * rr, z: V.z + Math.sin(a) * rr, hx: 2.3, hz: 1.6, rot: Math.PI / 2 - a, y0: lava - 30, y1: top + 0.6, noClimb: true })); } }
+    try { this.feat = new VolcanoFeatures(this); this.feat.build(); } catch (e) { console.warn('vulcão: trilha/rios', e); } }
   _lavaTick(dt) { const g = this.g, P = g.player, V = this.volc, C = this._cr; if (!V || !C || P.dead) return; const d = Math.hypot(P.pos[0] - V.x, P.pos[2] - V.z); if (d < C.R3 + 0.5 && P.pos[1] < C.lava + 1.2) { this._burnT = (this._burnT || 0) - dt; if (this._burnT <= 0) { this._burnT = 0.5; g.damage(18, 'lava do vulcão'); g.fx.burst([P.pos[0], C.lava + 0.3, P.pos[2]], 10, [3, 1.2, 0.3], 2, 0.4, 0.05, 0); if (!this._lavaTip) { this._lavaTip = 1; g.ui.toast('🔥 LAVA! Saia daí!', 'danger'); } } } }
   get erupting() { return this.eruptT > 0; }
   update(dt) { const g = this.g, P = g.player, env = g.env; if (g.state !== 'playing' || g.netClient) { this._fx(dt); return; } this._pickVolcano();
@@ -46,7 +48,7 @@ export class Storms {
     // raios
     if (W === 'raios' && env.cur.rain > 0.5) { this.boltT -= dt; if (this.boltT <= 0) { this.boltT = 3 + Math.random() * 7; this._strikeRandom(); } }
     // vulcão
-    this._volcano(dt); this._lavaTick(dt); this._fx(dt); }
+    this._volcano(dt); this._lavaTick(dt); if (this.feat) this.feat.tick(dt); this._fx(dt); }
   _strikeRandom() { const g = this.g, P = g.player; let at;
     // quem está com ferro na mão atrai: às vezes o raio cai nele ou bem perto
     if (!P.dead && !P.inCave && !g.sheltered(P.pos) && this.ironInHand() && Math.random() < 0.35) { const a = Math.random() * 6.283, d = Math.random() < 0.5 ? 0 : 1 + Math.random() * 2.5; at = [P.pos[0] + Math.cos(a) * d, 0, P.pos[2] + Math.sin(a) * d]; }
@@ -83,8 +85,8 @@ export class Storms {
     const er = this.erupting, n = er ? 16 : 10; /* fumaça sempre saindo da cratera */ for (let k = 0; k < n; k++) { const ph = (t * (er ? 0.12 : 0.05) + k / n) % 1; const sz = (er ? 18 : 9) + ph * (er ? 90 : 40); const c = er ? 0.08 + ph * 0.1 : 0.45 + ph * 0.15;
       r.particle(V.x + Math.sin(k * 2.3 + t * 0.1) * ph * (er ? 40 : 20), V.y + 8 + ph * (er ? 260 : 140), V.z + Math.cos(k * 1.7 + t * 0.13) * ph * (er ? 40 : 20), sz, c, c, c + 0.02, (er ? 0.55 : 0.3) * Math.sin(Math.PI * ph)); }
     if (er) for (let k = 0; k < 4; k++) r.particle(V.x + (Math.random() - 0.5) * 10, V.y + 4 + Math.random() * 10, V.z + (Math.random() - 0.5) * 10, 3 + Math.random() * 3, 3, 1.1, 0.25, 0.8); }
-  lights(list) { const V = this.volc; if (V && this._cr && !this.erupting) { const P = this.g.player.pos; if (Math.hypot(P[0] - V.x, P[2] - V.z) < 500) list.push({ pos: [V.x, this._cr.lava + 4, V.z], range: 55, col: [5, 1.8, 0.4], d: 0 }); } if (V && this.erupting) list.push({ pos: [V.x, V.y + 12, V.z], range: 220, col: [6, 2.2, 0.6], d: 0 }); for (const b of this.bolts) list.push({ pos: [b.at[0], b.at[1] + 6, b.at[2]], range: 80, col: [6, 6, 8], d: 0 }); for (const b of this.bombs) list.push({ pos: b.p, range: 12, col: [4, 1.5, 0.4], d: 0 }); }
-  render(items) { if (!this.volc && this.g.world.volcano) this._pickVolcano(); if (this._craterM) { const V = this.volc, e = this.g.cam.eye; if (Math.hypot(V.x - e[0], V.z - e[2]) < 2600) { const I = mat4.create(); items.push({ mesh: this._craterM, model: I, sphere: [V.x, V.y, V.z, 40] }); const pul = 1 + Math.sin((this.g.env.elapsed || 0) * 1.7) * 0.15; items.push({ mesh: this._lavaM, model: I, emissive: 1.6 * pul, sphere: [V.x, V.y, V.z, 20], shadow: false }); } }
+  lights(list) { if (this.feat && !this.erupting) this.feat.lights(list); const V = this.volc; if (V && this._cr && !this.erupting) { const P = this.g.player.pos; if (Math.hypot(P[0] - V.x, P[2] - V.z) < 500) list.push({ pos: [V.x, this._cr.lava + 4, V.z], range: 55, col: [5, 1.8, 0.4], d: 0 }); } if (V && this.erupting) list.push({ pos: [V.x, V.y + 12, V.z], range: 220, col: [6, 2.2, 0.6], d: 0 }); for (const b of this.bolts) list.push({ pos: [b.at[0], b.at[1] + 6, b.at[2]], range: 80, col: [6, 6, 8], d: 0 }); for (const b of this.bombs) list.push({ pos: b.p, range: 12, col: [4, 1.5, 0.4], d: 0 }); }
+  render(items) { if (!this.volc && this.g.world.volcano) this._pickVolcano(); if (this._craterM) { const V = this.volc, e = this.g.cam.eye; if (Math.hypot(V.x - e[0], V.z - e[2]) < 2600) { const I = mat4.create(); items.push({ mesh: this._craterM, model: I, sphere: [V.x, V.y, V.z, 40] }); const pul = 1 + Math.sin((this.g.env.elapsed || 0) * 1.7) * 0.15; items.push({ mesh: this._lavaM, model: I, emissive: 1.6 * pul, sphere: [V.x, V.y, V.z, 20], shadow: false }); } if (this.feat) this.feat.render(items, e); }
     if (!this.bolts.length) return; if (!this.boltMesh) { const mb = new MeshBuilder(); mb.setColor(hex(0xf2f4ff), 0.2); mb.box(M(0, 0.5, 0), 1, 1, 1, hex(0xf2f4ff)); this.boltMesh = this.g.renderer.createMesh(mb.build()); }
     for (const b of this.bolts) { let p = b.top.slice(); const N = 14; let s = b.seed; const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280 - 0.5; };
       for (let i = 1; i <= N; i++) { const f = i / N; const q = i === N ? b.at : [b.top[0] + (b.at[0] - b.top[0]) * f + rnd() * 10 * (1 - f), b.top[1] + (b.at[1] - b.top[1]) * f, b.top[2] + (b.at[2] - b.top[2]) * f + rnd() * 10 * (1 - f)];

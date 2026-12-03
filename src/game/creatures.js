@@ -188,7 +188,7 @@ export class CreatureManager {
     const night = g.env.isNight; const counts = {}; let hostile = 0;
     for (const c of [...this.list]) { if (c.net) continue; const d = g.net && g.net.host && g.net.peers.size ? g.net.minDist(c.pos) : Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]);
       if (c.mount) continue;
-      if (d > (c.npc ? 360 : c.garrison !== undefined ? 280 : 200) || (c.dead && c.deadTime > (c.npc ? 900 : 150))) { this.remove(c); continue; }
+      if (d > (c.npc ? 360 : c.garrison !== undefined ? 280 : 200) || (c.dead && c.deadTime > (c.npc ? 900 : 150))) { if (c.oreArea && !c.dead && this.oreSt) { const s0 = this.oreSt.get(c.oreArea); if (s0) s0.spawned = 0; } this.remove(c); continue; }
       if (!c.dead && !c.def.robot && !c.avatar && !c.adminSpawn && !c.convoy && !c.surv && !(c.npc && g.npcs && NPCSUIT(c)) && d > 35 && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { this.remove(c); continue; } // bicho/NPC que entrou na névoa some (longe da vista)
       if (!c.dead && d < 160 && !c.hive && !c.npc) { counts[c.kind] = (counts[c.kind] || 0) + 1; if (c.def.hostile && c.kind !== 'butterfly') hostile++; } }
     const city = g.world.cityAt(p[0], p[2], 60), ruinsNear = !!city; const caveNear = g.world.caves.find((c) => Math.hypot(c.x - p[0], c.z - p[2]) < 70);
@@ -209,6 +209,7 @@ export class CreatureManager {
       // base militar da zona tóxica: guarnição de robôs
       if (st.toxic && Math.hypot(st.x - p[0], st.z - p[2]) < 170) { const pool = ['soldier', 'soldier', 'soldier', 'heavy', 'hunter', 'spidertank', 'drone']; if (st.garDay !== undefined && g.env.day >= st.garDay + 2) { st.garDead = 0; st.garDay = undefined; } let n = this.list.filter((c) => c.garrison === st.id && !c.dead).length;
         for (; n < 14 - (st.garDead || 0); n++) { const c = this.spawnNear(pool[Math.floor(this.r() * pool.length)], st.x, st.z, 6, st.r * 0.85); if (!c) break; c.garrison = st.id; c.home = [c.pos[0], c.pos[2]]; c.origin = c.home.slice(); } } }
+    this._oreGuards(g, p);
     if (hostile >= target) return;
     const caps = { hauler: 1, drone: 2, soldier: 6, hunter: 4, heavy: 1, spidertank: 1, scorpion: 3, rhino: 1, tiger: 2, eagle: 2, beetle: 2, tick: 2, butterfly: 2 };
     let pool, area = 'player';
@@ -230,6 +231,17 @@ export class CreatureManager {
     else if (area === 'cave') { this.spawnNear(kind, caveNear.x, caveNear.z, 2, 14); if (this.r() < 0.5) this.spawnNear(pool[Math.floor(this.r() * pool.length)], caveNear.x, caveNear.z, 2, 14); }
     else { const a = this.spawnNear(kind, p[0], p[2], 55, 120); if (a && (kind === 'spider' || kind === 'ant' || kind === 'fly') && this.r() < 0.5) this.spawnNear(kind, a.pos[0], a.pos[2], 2, 6); }
   }
+  // áreas de minério (3+ rochas com minério perto): guardadas por bichos metálicos (aranhas, escorpiões, formigas, besouros…;
+  // nada de rinoceronte nem tigre). Quem limpa a área tem 15 min de sossego até chegarem outros.
+  _oreGuards(g, p) { const cells = new Map(), now = g.env.elapsed || 0; const st = this.oreSt || (this.oreSt = new Map());
+    for (const o of g.world.rocks) { if (!o.ore || o.mined || Math.abs(o.x - p[0]) > 170 || Math.abs(o.z - p[2]) > 170) continue; const k = `or${Math.floor(o.x / 60)},${Math.floor(o.z / 60)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { n: 0, x: 0, z: 0 })); c.n++; c.x += o.x; c.z += o.z; }
+    const POOL = ['spider', 'spider', 'scorpion', 'scorpion', 'ant', 'ant', 'beetle', 'tick', 'spidertank'];
+    for (const [k, c] of cells) { if (c.n < 3) continue; const cx = c.x / c.n, cz = c.z / c.n; if (Math.hypot(cx - p[0], cz - p[2]) > 150) continue;
+      const want = c.n >= 7 ? 4 : c.n >= 5 ? 3 : 2; const alive = this.list.filter((q) => q.oreArea === k && !q.dead).length; let s = st.get(k); if (!s) st.set(k, (s = { spawned: 0, clearedAt: 0 }));
+      if (s.spawned && alive === 0) { if (!s.clearedAt) s.clearedAt = now; if (now - s.clearedAt < 900) continue; s.spawned = 0; s.clearedAt = 0; }
+      if (s.spawned) continue; let n = alive;
+      for (let t = 0; t < want * 3 && n < want; t++) { const kind = POOL[Math.floor(this.r() * POOL.length)]; if (kind === 'spidertank' && this.list.some((q) => q.oreArea === k && q.kind === 'spidertank' && !q.dead)) continue; const q = this.spawnNear(kind, cx, cz, 3, 22); if (!q) continue; q.oreArea = k; q.home = [q.pos[0], q.pos[2]]; q.origin = q.home.slice(); n++; }
+      if (n > 0) s.spawned = 1; } }
   update(dt) {
     const g = this.game; const N = g.net && g.net.active ? g.net : null; if (!g.netClient) this.populate(dt); this.updateHives(dt); this.alarmToastT -= dt;
     const P0 = g.player, multi = N && N.host && N.peers.size;

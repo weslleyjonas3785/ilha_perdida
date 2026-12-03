@@ -487,7 +487,7 @@ export class World {
   scatterTile(ti, tj) {
     const k = tj * TILES + ti, r = rng((this.seed * 7919 + k * 104729 + 3) >>> 0), n = this.noise; const x0 = -HALF + ti * TILE, z0 = -HALF + tj * TILE;
     const trees = [], rocks = [], bushes = [], pickups = []; let nt = 0, nr = 0, nb = 0, np = 0; const id = (c) => k * 5000 + c;
-    const ok = (x, z, minH = 1.2, maxSlope = 0.82) => { if (this.bunkerCell(x, z) || this.bunkerNearShaft(x, z, 13) || (this.bunk2 && this.bunk2.some((b) => { const q = bunkW(b, 0, -9); return Math.hypot(x - q[0], z - q[1]) < 9; }))) return null; const h = this._terrainH(x, z); if (h < minH) return null; if (this.normal(x, z)[1] < maxSlope) return null;
+    const ok = (x, z, minH = 1.2, maxSlope = 0.82) => { if (this.noScatter && this.noScatter(x, z)) return null; if (this.bunkerCell(x, z) || this.bunkerNearShaft(x, z, 13) || (this.bunk2 && this.bunk2.some((b) => { const q = bunkW(b, 0, -9); return Math.hypot(x - q[0], z - q[1]) < 9; }))) return null; const h = this._terrainH(x, z); if (h < minH) return null; if (this.normal(x, z)[1] < maxSlope) return null;
       for (const c of this._fcell(x, z).caves) if (Math.hypot(x - c.x, z - c.z) < c.R + 4) return null; return h; };
     const STEP = TILE / 37;
     for (let a = 0; a < 37; a++) for (let b = 0; b < 37; b++) {

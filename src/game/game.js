@@ -351,8 +351,8 @@ export class Game {
   openCreator() { this.audio.init(); const w = this.world, sp = w.spawn; this.stream.flush([sp.x, sp.y, sp.z]); this.resetWorld(); const P = this.player; P.revive(); P.setPosition(sp.x, sp.y, sp.z); P.yaw = 0; this.creatorYaw = 0.35;
     this.look = { ...LOOK_DEFAULT, ...this.look }; this.applyLook(); this.state = 'create'; this.input.exitLock(); this.input.wantLock = false; this.ui.showCreator(); }
   // aparência das roupas vestidas (cores, chapéu/capacete, colete, descalço)
-  clothLook() { const e = this.equip || {}, o = {}; const C = { shirt: [0xb89a6a, 0x6e5a3a], parka: [0x3a5a3a, 0x5a6a4a], milshirt: [0x4e5a36, 0x5e6a42] }; if (C[e.shirt]) { o.shirt = C[e.shirt][0]; o.jacket = C[e.shirt][1]; }
-    const PC = { pants: 0x5a4632, milpants: 0x4a5634 }; if (PC[e.pants]) o.pants = PC[e.pants]; const SC = { rags_shoes: 0x4a3a2e, fibershoes: 0xa89060, leatherboots: 0x5a3a22, milboots: 0x24221e }; if (!e.shoes) o.barefoot = true; else if (SC[e.shoes]) o.shoes = SC[e.shoes];
+  clothLook() { const e = this.equip || {}, o = {}; const C = { shirt: [0xb89a6a, 0x6e5a3a], parka: [0x3a5a3a, 0x5a6a4a], milshirt: [0x4e5a36, 0x5e6a42], fur_coat: [0x8a6a48, 0x6a4a30], desert_robe: [0xe2d2a6, 0xcbb888], heat_coat: [0xb4b8bc, 0x8a8e94] }; if (C[e.shirt]) { o.shirt = C[e.shirt][0]; o.jacket = C[e.shirt][1]; }
+    const PC = { pants: 0x5a4632, milpants: 0x4a5634, fur_pants: 0x6a4a30, desert_pants: 0xd8c8a0, heat_pants: 0xa4a8ac }; if (PC[e.pants]) o.pants = PC[e.pants]; const SC = { rags_shoes: 0x4a3a2e, fibershoes: 0xa89060, leatherboots: 0x5a3a22, milboots: 0x24221e }; if (!e.shoes) o.barefoot = true; else if (SC[e.shoes]) o.shoes = SC[e.shoes];
     const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } return o; }
   applyLook() { const r = this.renderer, old = this.playerAssets.mesh; const L = { ...this.look, ...this.clothLook(), suit: this.equip && this.equip.suit, pack: this.equip && !this.equip.suit && !this.packOnGround ? this.equip.back : null }; const key = JSON.stringify(L); if (key === this._lookKey && old) return; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
   _createCamera(dt) {
@@ -474,10 +474,15 @@ export class Game {
     if (!had) this.ui.toast({ bleed: '🩸 Você está sangrando! Use uma bandagem.', poison: '🤢 Intoxicado! Tome um comprimido verde.', fever: '🌡️ Febre e inflamação! Tome um comprimido laranja.', fatigue: '⚡ Fadiga e fraqueza! Tome um comprimido amarelo.', hypo: '❄️ Hipotermia! Aqueça-se ou tome um comprimido azul.', breath: '🫁 Falta de ar! Tome um comprimido azul.', rad: '☢️ Você absorveu radiação.' }[kind] || '', 'warn');
   }
   // temperatura ambiente (°C) no local do jogador
+  // clima da região: neve (frio), deserto e vulcão (calor). Cada um pede a sua roupa (2 peças = proteção total)
+  climateZone() { const P = this.player, V = this.storms && this.storms.volc; if (V && Math.hypot(P.pos[0] - V.x, P.pos[2] - V.z) < Math.max(450, ((this.storms.feat && this.storms.feat.Rb) || 0) + 40)) return 'volcano'; /* o morro inteiro do vulcão é quente (mesmo com neve) */ const b = this.world.biome(P.pos[0], P.pos[2]); return b === 'snow' ? 'cold' : b === 'desert' ? 'desert' : null; }
+  climateProt(zone) { if (!zone) return 1; let v = 0; for (const k of CLOTH_SLOTS) { const it = this.equip[k] && ITEMS[this.equip[k]]; if (it && it[zone]) v += it[zone]; } if (zone === 'desert' && this.equip.hat === 'hat') v += 0.25; return Math.min(1, v); }
   ambientTemp() {
     const P = this.player, e = this.env; const h = e.hours; const dayCurve = Math.cos(((h - 14) / 24) * Math.PI * 2); // máx às 14h
     let t = 15 + dayCurve * 8 - ((e.cur && e.cur.rain) || 0) * 5 - Math.max(0, P.pos[1] - 25) * 0.08;
     if (P.inCave) t = 13; if (P.swimming) t -= 6;
+    { const z = P.inCave ? null : this.climateZone(), pr = this.climateProt(z); const day = Math.max(0.35, (dayCurve + 1) / 2);
+      if (z === 'cold') t -= 10 + 26 * (1 - pr); else if (z === 'desert') t += (8 + 22 * (1 - pr)) * day; else if (z === 'volcano') { const V = this.storms.volc, d = Math.hypot(P.pos[0] - V.x, P.pos[2] - V.z); const lava = this.storms.feat && this.storms.feat.nearLava(P.pos[0], P.pos[2], 12); t += (10 + 26 * (1 - pr)) * (d < 120 || lava ? 1.3 : 1); } }
     if (this.nearFire(P.pos[0], P.pos[2], 4.5)) t += 18 * (1 - Math.hypot(this.lastFire[0] - P.pos[0], this.lastFire[1] - P.pos[2]) / 5);
     if (this.nearPiece && (this.nearPiece('shelter', 2.2) || this.nearPiece('tent', 1.6))) t += 5;
     return t;
@@ -487,7 +492,7 @@ export class Game {
     // roupas se desgastam com o tempo (a roupa inicial dura ~1h30 de jogo; feitas ~3h; militares ~6h)
     if (!P.dead) for (const sl of ['shirt', 'pants', 'vest', 'hat']) { const id = this.equip[sl]; if (!id || id === 'nvg') continue; const it = ITEMS[id]; const life = it.life || (it.mil ? 21600 : sl === 'vest' && it.armor ? 0 : 10800); if (life) this.wear(sl, dt * (it.dur || 1000) / life * (P.sleeping ? 0.5 : 1) * (P.swimming ? 2 : 1)); }
     { const hs = P.onGround && !P.swimming ? Math.hypot(P.vel[0], P.vel[2]) * dt : 0; if (hs > 0) { if (this.equip.shoes) this.wear('shoes', hs * (P.sprinting ? 1.5 : 1)); else { this._bareM = (this._bareM || 0) + hs; if (this._bareM > 45) { this._bareM = 0; } /* descalço não sangra mais sozinho */ } } }
-    const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const desert = this.world.biome(P.pos[0], P.pos[2]) === 'desert' ? (this.equip.hat === 'hat' ? 1.3 : 1.7) : 1;
+    const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const zone = P.inCave ? null : this.climateZone(), zp = this.climateProt(zone); const desert = zone === 'desert' ? 1 + 1.6 * (1 - zp) : zone === 'volcano' ? 1 + 2 * (1 - zp) : 1; // calor: a água seca mais rápido (desidrata)
     let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; P.weightMul = kg <= CARRY_KG ? 1 : Math.max(0.45, 1 - (kg - CARRY_KG) / (MAX_KG - CARRY_KG) * 0.55);
     const hk = (this.wcfg && this.wcfg.hunger) || 1; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk);
     s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk);
@@ -507,10 +512,14 @@ export class Game {
     const rainV = (this.env.cur && this.env.cur.rain) || 0; if ((this._shT = (this._shT || 0) - dt) <= 0) { this._shT = 0.3; this._shP = this.sheltered(P.pos); this._shE = this.cam && this.cam.eye ? this.sheltered(this.cam.eye) || this._shP : this._shP; } const rainHere = rainV > 0.2 && !P.inCave && !this._shP && !(this.nearPiece && this.nearPiece('shelter', 2.2));
     s.wet = Math.max(0, Math.min(100, (s.wet || 0) + (P.swimming ? 40 : rainHere ? 4 * rainV : -(this.nearFire(P.pos[0], P.pos[2], 4.5) ? 6 : 1.2)) * dt));
     const amb = this.ambientTemp() - (s.wet || 0) * 0.08; const warm = this.warmVal();
-    const target = 37 + Math.max(-6, Math.min(3, (amb + warm - 16) * 0.12)) + (P.sprinting ? 0.6 : 0);
+    const hotZ = zone === 'desert' || zone === 'volcano'; const target = 37 + Math.max(-6, Math.min(hotZ ? 4 : 3, (amb + (hotZ ? 0 : warm) - 16) * 0.12)) + (P.sprinting ? 0.6 : 0);
     s.temp = (s.temp ?? 37) + (target - (s.temp ?? 37)) * Math.min(1, dt / 40);
     if (s.temp < 35) { this.damage(0.25 * dt * (35 - s.temp + 0.5), 'hipotermia', true); s.energy = Math.max(0, s.energy - dt * 0.05); }
     if (s.temp > 39.2) s.thirst = Math.max(0, s.thirst - dt * 0.15);
+    // dano de frio e de calor (o corpo passou do limite) + avisos ao entrar na região sem a roupa certa
+    if (zone === 'cold' && zp < 1 && s.temp < 35.6) this.damage(0.35 * dt * (1 - zp) * (36 - s.temp), 'frio', true);
+    if ((zone === 'desert' || zone === 'volcano') && zp < 1 && s.temp > 38.8) this.damage(0.3 * dt * (1 - zp) * (s.temp - 38.4) * (zone === 'volcano' ? 1.6 : 0.6), 'calor', true);
+    if (zone !== this._zoneWas) { this._zoneWas = zone; if (zone && zp < 1) this.ui.toast({ cold: '❄️ Região de NEVE: muito frio! Sem o casaco e a calça de pele (bancada têxtil) você congela e toma dano.', desert: '☀️ DESERTO: calor forte, sua água seca bem mais rápido. Vista a túnica e a calça do deserto (bancada têxtil).', volcano: '🌋 VULCÃO: calor extremo! Você desidrata e toma dano de calor. Vista a roupa refratária (bancada têxtil).' }[zone], 'warn'); }
     if (s.temp < 35.6 && !this._coldWarn) { this._coldWarn = true; this.ui.toast('🥶 Você está com frio. Aqueça-se numa fogueira ou vista roupas quentes.', 'warn'); } if (s.temp > 36.3) this._coldWarn = false;
     if (s.hunger > 45 && s.thirst > 45 && s.hp < 100) s.hp = Math.min(100, s.hp + (s.hunger > 75 && s.thirst > 75 ? 0.5 : 0.22) * dt);
     if (s.energy <= 0 && Math.random() < dt * 0.05) this.ui.toast('Você está exausto. Durma numa barraca ou abrigo.', 'warn');
@@ -1066,7 +1075,7 @@ export class Game {
         if (left.length) { o.items = left; this.ui.toast('Inventário cheio — alguns itens ficaram', 'warn'); } else { this.drops.splice(i, 1); if (o.death) this.deathPos = null; } this.audio.play('pickup');
         if (mao) { const id0 = o.items[0] && o.items[0][0]; if (id0 && this.inv.count(id0) > 0 && !this.equip.handPack) { this.equip.hand = id0; this.equip.debugHand = false; this.syncHand && 0; this.ui.toast(`✋ ${ITEMS[id0].name} na mão`, 'ok'); } } }, o.x, o.z); break;
       case 'arrow': pick(() => { const i = this.arrows.indexOf(o); if (i < 0) return; this.arrows.splice(i, 1); this.give('arrow', 1); this.audio.play('pickup'); }, o.p[0], o.p[2]); break;
-      case 'log': pick(() => { const i = this.logs.indexOf(o); if (i < 0) return; if (this.inv.room('wood') < 1) return this.ui.toast('Inventário cheio', 'warn'); this.logs.splice(i, 1); this.give('wood', 4); if (Math.random() < 0.5) this.give('stick', 1); this.audio.play('pickup'); }, o.x, o.z); break;
+      case 'log': pick(() => { const i = this.logs.indexOf(o); if (i < 0) return; if (this.inv.room('wood') < 1) return this.ui.toast('Inventário cheio', 'warn'); this.logs.splice(i, 1); this.give('wood', Math.round(4 * (1 + ((o.yield || 1) - 1) * 0.5))); if (Math.random() < 0.5) this.give('stick', 1); this.audio.play('pickup'); }, o.x, o.z); break;
       case 'corpse': if (o.npc) { this._useHumanCorpse(o); break; } if (!o.def.robot) { if (!this.sharpInHand()) { this.ui.toast('🔪 Para estripar o animal segure uma faca ou machado na mão', 'warn'); break; } if (!this._butcher) { this._butcher = { c: o, t: 0, T: o.def.small ? 1.6 : 3.5, hit: 0, animal: true }; this.ui.toast('🔪 Estripando… (fique perto)', 'info'); } break; } pick(() => { if (o.looted) return; o.looted = true; this.net.onLoot(o); for (const [id, a, b] of o.def.loot) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) this.give(id, n); } for (const [id, p] of o.def.lootChance || []) if (Math.random() < p) this.give(id, 1); if (o.extraLoot) for (const [id, n] of o.extraLoot) this.give(id, n); this.audio.play('pickup'); }, o.pos[0], o.pos[2]); break;
       case 'firefood': { if (P.anim.busy) return; const fo = o, k = t.k; P.doAction('pickup', (n) => { if (n !== 'grab') return; const c = fo.data && fo.data.cook[k]; if (!c) return; const nm = ITEMS[c.id].name; if (this.fires.take(fo, 'cook', k)) this.ui.toast(`🍖 Pegou ${nm}`, 'ok'); }); break; }
       case 'water': {
@@ -1527,7 +1536,7 @@ export class Game {
     if (l.hp > 0) return;
     this.logs.splice(this.logs.indexOf(l), 1);
     this.fx.burst([l.x, l.y + 0.3, l.z], 30, [0.55, 0.42, 0.28], 4, 0.9, 0.07); this.audio.play('rockbreak', { vol: 0.5 });
-    this.give('stick', 3 + Math.floor(Math.random() * 3)); this.give('fiber', 2 + Math.floor(Math.random() * 2));
+    { const Y = Math.max(hand.yield || 1, l.yield || 1); this.give('stick', (3 + Math.floor(Math.random() * 3)) * Y); this.give('fiber', (2 + Math.floor(Math.random() * 2)) * Y); }
   }
   // flechas: projéteis com gravidade; cravam no cenário e podem ser recolhidas
   // projéteis do jogador (balas e flechas) com gravidade e arrasto; flechas cravam e podem ser recolhidas
@@ -1587,10 +1596,10 @@ export class Game {
     this.arrows = keep;
   }
   _chop(t, hand) {
-    if (t.felled) return; t.hp -= hand.chop; this.audio.play('chop');
+    if (t.felled) return; t.hp -= hand.chop; t._yield = hand.yield || 1; this.audio.play('chop'); const Y = hand.yield || 1;
     const P = this.player; const hp = [t.x - Math.sin(P.yaw) * 0.3, t.y + 1.1, t.z - Math.cos(P.yaw) * 0.3];
     this.fx.burst(hp, 12, [0.75, 0.6, 0.38], 3, 0.6, 0.05);
-    if (Math.random() < 0.35) this.give('stick', 1, true); if (Math.random() < 0.3) this.give('leaf', 1, true);
+    if (Math.random() < 0.35) this.give('stick', Y, true); if (Math.random() < 0.3) this.give('leaf', Y, true);
     if (t.hp <= 0) this._fellTree(t);
   }
   _fellTree(t, dirOverride) {
@@ -1613,7 +1622,7 @@ export class Game {
       if (f.a >= Math.PI / 2 - 0.06 && !f.done) {
         f.done = true; this.cam.shake = Math.max(this.cam.shake, 0.4);
         const t = f.t; const n = t.type === 'dead' ? 1 : t.type === 'palm' ? 2 : 3; const len = (P.TREE_INFO[t.type].h * t.s) * 0.75;
-        for (let i = 0; i < n; i++) { const d = 1.8 + (i + 0.5) * (len / n) * 0.9; const x = t.x + Math.sin(f.dir) * d, z = t.z + Math.cos(f.dir) * d; this.logs.push({ x, y: this.world.height(x, z), z, rot: f.dir + Math.PI / 2 }); }
+        for (let i = 0; i < n; i++) { const d = 1.8 + (i + 0.5) * (len / n) * 0.9; const x = t.x + Math.sin(f.dir) * d, z = t.z + Math.cos(f.dir) * d; this.logs.push({ x, y: this.world.height(x, z), z, rot: f.dir + Math.PI / 2, yield: f.t._yield || 1 }); }
         const bx = t.x + Math.sin(f.dir) * len * 0.8, bz = t.z + Math.cos(f.dir) * len * 0.8; this.dropItem('leaf', 2 + Math.floor(Math.random() * 3), [bx, t.y, bz]); this.dropItem('stick', 2, [bx, t.y, bz]);
         this.fx.burst([bx, this.world.height(bx, bz) + 0.5, bz], 30, [0.35, 0.5, 0.25], 4, 1.0, 0.08);
         this._treeCrush(t, f.dir, len / 0.75);
@@ -1622,12 +1631,12 @@ export class Game {
     }
   }
   _mine(o, hand) {
-    if (o.mined) return; o.hp -= hand.mine || 1; this.audio.play('mine');
+    if (o.mined) return; o.hp -= hand.mine || 1; this.audio.play('mine'); const Y = hand.yield || 1;
     this.fx.burst([o.x, o.y + 0.8 * o.s, o.z], 10, [0.6, 0.58, 0.55], 3.5, 0.5, 0.05); this.fx.burst([o.x, o.y + 0.9 * o.s, o.z], 4, [1, 0.9, 0.5], 4, 0.2, 0.03);
-    this.give('stone', 1 + (Math.random() < 0.5 ? 1 : 0));
+    this.give('stone', (1 + (Math.random() < 0.5 ? 1 : 0)) * Y);
     if (o.rich && Math.random() < 0.45) this.give('scrap', 1); if (o.rich && Math.random() < 0.15) this.give('crystal', 1);
-    if (o.ore) { const k = 'ore_' + o.ore, n = Math.random() < ({ iron: 0.9, copper: 0.8, silver: 0.6, gold: 0.45 }[o.ore]) ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0; if (n) this.give(k, n); }
-    if (o.hp <= 0) { o.mined = true; o.regrowAt = this.env.day + 3; o.collider.ghost = true; o._grp.dirty(o); this.audio.play('rockbreak'); this.fx.burst([o.x, o.y + 0.5, o.z], 30, [0.55, 0.53, 0.5], 4, 0.9, 0.09); this.give('stone', 2); this.ui.toast('🪨 Rocha quebrada', 'info'); }
+    if (o.ore) { const k = 'ore_' + o.ore, n = Math.random() < ({ iron: 0.9, copper: 0.8, silver: 0.6, gold: 0.45 }[o.ore]) ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0; if (n) this.give(k, n * Y); }
+    if (o.hp <= 0) { o.mined = true; o.regrowAt = this.env.day + 3; o.collider.ghost = true; o._grp.dirty(o); this.audio.play('rockbreak'); this.fx.burst([o.x, o.y + 0.5, o.z], 30, [0.55, 0.53, 0.5], 4, 0.9, 0.09); this.give('stone', 2 * Y); this.ui.toast('🪨 Rocha quebrada', 'info'); }
   }
   /* casa do grupo de NPCs pela chave: c3 acampamento, m3/p3 base/cidade, po3 porto, bk3 bunker */
   npcHome(key) { if (!key) return null; const w = this.world; const m = /^(bk|po|c|m|p)(\d+)$/.exec(key); if (!m) return null; const id = +m[2];
