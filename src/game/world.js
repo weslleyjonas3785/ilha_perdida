@@ -62,7 +62,7 @@ export class World {
     const t0 = performance.now();
     this._genFeatures(); this._findCaves(); this._findSites(); this._genRoadNet(); this._genCoarse();
     this.spawn = this._findSpawn();
-    this._genSettlements(); this.crates = this.crateSpots.map((t, i) => ({ ...t, id: i, looted: false, regrowAt: 0 }));
+    this._genSettlements(); this.volcano = this._pickVolcano(); this.crates = this.crateSpots.map((t, i) => ({ ...t, id: i, looted: false, regrowAt: 0 }));
     this.genMs = performance.now() - t0;
   }
   // ---------- índice espacial ----------
@@ -478,6 +478,12 @@ export class World {
   caveAt(x, z) { for (const c of this._fcell(x, z).caves) if (Math.hypot(x - c.x, z - c.z) < c.R - 0.3) return c; return null; }
 
   // ---------- objetos de um bloco (determinístico) ----------
+  // vulcão: o pico mais alto longe de cidades, do início e dos bunkers (sai junto com o mundo, para os minérios em volta)
+  _pickVolcano() { if (!this.mtn) return null; const sp = this.spawn || { x: 0, z: 0 }; let best = null;
+    for (const m of this.mtn) { if (m.h < 100) continue; if (this.sites.some((s) => Math.hypot(s.x - m.x, s.z - m.z) < 700) || Math.hypot(m.x - sp.x, m.z - sp.z) < 1500) continue; if (this.bunkers && this.bunkers.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 400)) continue; if (this.bunk2 && this.bunk2.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 500)) continue;
+      let hx = m.x, hz = m.z, hy = this.height(m.x, m.z); for (let k = 0; k < 40; k++) { const a = k * 2.4, d = (k / 40) * m.r * 0.4; const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const y = this.height(x, z); if (y > hy) { hy = y; hx = x; hz = z; } }
+      const sc = hy + Math.hypot(m.x - sp.x, m.z - sp.z) * 0.002; if (!best || sc > best.sc) best = { x: hx, z: hz, y: hy, sc }; }
+    return best || (this.mtn[0] ? { x: this.mtn[0].x, z: this.mtn[0].z, y: this.height(this.mtn[0].x, this.mtn[0].z) } : null); }
   scatterTile(ti, tj) {
     const k = tj * TILES + ti, r = rng((this.seed * 7919 + k * 104729 + 3) >>> 0), n = this.noise; const x0 = -HALF + ti * TILE, z0 = -HALF + tj * TILE;
     const trees = [], rocks = [], bushes = [], pickups = []; let nt = 0, nr = 0, nb = 0, np = 0; const id = (c) => k * 5000 + c;
@@ -504,6 +510,9 @@ export class World {
       // rochas de minério (sem sortear nada a mais: usa dígitos do próprio sorteio para não mexer no resto do mundo)
       { const ov = (rs[3] * 7919) % 1, ok2 = (rs[1] * 4513) % 1; if (ov < (h > 25 ? 0.42 : 0.2)) { rk.ore = ok2 < (h > 30 ? 0.42 : 0.55) ? 'iron' : ok2 < (h > 30 ? 0.68 : 0.82) ? 'copper' : ok2 < (h > 30 ? 0.86 : 0.95) ? 'silver' : 'gold'; rk.s = Math.max(0.85, Math.min(1.3, rk.s)); } }
       rocks.push(rk); }
+    // em volta do vulcão: chão rico em minério (muitas rochas de ferro, cobre, prata e ouro)
+    { const V = this.volcano; if (V && Math.abs(V.x - (x0 + TILE / 2)) < TILE / 2 + 280 && Math.abs(V.z - (z0 + TILE / 2)) < TILE / 2 + 280) for (let q = 0; q < 70; q++) { const x = x0 + r() * TILE, z = z0 + r() * TILE, d = Math.hypot(x - V.x, z - V.z), o = r(); if (d < 34 || d > 260) continue; const h = ok(x, z, 1.5, 1.1); if (h === null) continue;
+      rocks.push({ x, y: h, z, s: 0.95 + o * 0.45, rot: o * 6.28, seed: Math.floor(o * 1e6), ore: o < 0.4 ? 'iron' : o < 0.65 ? 'copper' : o < 0.85 ? 'silver' : 'gold', volc: true, id: id(nr++) }); } }
     for (let q = 0; q < 330; q++) { const x = x0 + r() * TILE, z = z0 + r() * TILE, t = r(), rs = [r(), r()]; const h = ok(x, z, 2.2); if (h === null || h > 90) continue;
       const fd = this.forestDensity(x, z);
       if (this.inRuins(x, z)) { if (t < 0.08) pickups.push({ kind: 'stone', x, y: h, z, rot: rs[0] * 6.28, id: id(np++) }); continue; }
