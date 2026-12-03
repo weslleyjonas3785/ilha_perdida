@@ -192,11 +192,28 @@ export class VehicleSystem {
   _wheelPos(v) { const T = VTYPES[v.type]; return T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]]; }
   shot(v, p, dmg) { if (!v || v.wrecked) return; const g = this.g, T = VTYPES[v.type]; const L = this.toL(v, p); const [lx, ly, lz] = L; dmg = dmg || 20;
     // pneu: tiro perto da roda fura (o carro puxa para o lado furado e perde velocidade)
-    const W = this._wheelPos(v); for (let i = 0; i < Math.min(v.wheels, W.length); i++) { const [wx, wz] = W[i]; if (Math.hypot(lx - wx, lz - wz) < T.wr + 0.12 && ly < T.wr * 2 + 0.1) { v.flats = v.flats || []; if (!v.flats.includes(i)) { v.flats.push(i); v.bad.flat = Math.min(v.wheels, v.flats.length); g.audio.play('tirePop', { at: p, max: 60 }); if (this.driving === v) g.ui.toast('💥 Pneu furado! Pare, levante com o macaco e troque o pneu', 'warn'); } return; } }
+    const W = this._wheelPos(v); for (let i = 0; i < Math.min(v.wheels, W.length); i++) { const [wx, wz] = W[i]; if (Math.hypot(lx - wx, lz - wz) < T.wr + 0.12 && ly < T.wr * 2 + 0.1) { v.flats = v.flats || []; if (!v.flats.includes(i)) { v.flats.push(i); v.bad.flat = Math.min(v.wheels, v.flats.length); g.audio.play('tirePop', { at: p, max: 60 }); g.fx.burst(this.toW(v, wx, T.wr, wz), 14, [0.15, 0.15, 0.15], 3, 0.5, 0.05); this._onPop(v, i); if (this.driving === v && !T.moto) g.ui.toast('💥 Pneu estourado! Pare, levante com o macaco e troque o pneu', 'warn'); } return; } }
     v.marks = v.marks || []; v.marks.push([lx, ly, lz]); if (v.marks.length > 40) v.marks.shift();
     const part = T.moto ? 'body' : lz > T.hood[0] - 0.05 && ly > T.clear ? 'hood' : lz < T.cab[0] - 0.25 && ly > T.clear ? 'trunk' : lx > T.W / 2 - 0.3 ? 'doorR' : lx < -(T.W / 2 - 0.3) ? 'doorL' : 'body';
     if (part !== 'body') { v.ph = v.ph || { hood: 100, trunk: 100, doorL: 100, doorR: 100 }; v.fallen = v.fallen || {}; if (!v.fallen[part]) { v.ph[part] -= dmg * 0.9; if (v.ph[part] <= 0) { v.fallen[part] = true; g.audio.play('metalHit', { at: p }); g.fx.burst(p, 10, [0.6, 0.6, 0.6], 3, 0.6, 0.06); } } }
     g.fx.burst(p, 4, [3, 2.4, 1.2], 2, 0.15, 0.02); this.damage(v, dmg * 0.55); }
+  /* pneu estourado: some da roda. Carro dá uma puxada para o lado do pneu; moto: o da frente derruba (machuca e pode desmaiar), o de trás joga de um lado pro outro e pode derrubar */
+  _onPop(v, i) { const g = this.g, T = VTYPES[v.type], W = this._wheelPos(v), sp = Math.abs(v.speed || 0);
+    if (T.moto) { const front = W[i][1] > 0; if (front) { if (sp > 3) this._motoCrash(v, sp, 'O pneu da frente estourou!'); else if (this.driving === v) g.ui.toast('💥 O pneu da frente da moto estourou', 'warn'); }
+      else { v.wobble = 2.4; if (sp > 13) this._motoCrash(v, sp * 0.7, 'O pneu de trás estourou e você perdeu o equilíbrio!'); else if (this.driving === v) g.ui.toast('💥 O pneu de trás estourou — a moto está rebolando!', 'warn'); } return; }
+    const sgn = Math.sign(W[i][0]) || 1; if (sp > 2) { v.yaw += sgn * Math.min(0.32, sp * 0.018) * Math.sign(v.speed); v.jerk = 0.7 * sgn; } }
+  _motoCrash(v, sp, why) { const g = this.g, P = g.player; v.wobble = 0; const mine = this.driving === v; v.speed = 0;
+    if (!mine) return; this.exit(); const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; P.vel[0] = f[0] * Math.min(9, sp * 0.5); P.vel[2] = f[1] * Math.min(9, sp * 0.5); P.vel[1] = 3;
+    const dmg = Math.max(8, Math.min(55, sp * 2)); g.damage(dmg, 'queda de moto'); g.addStatus && sp > 10 && g.addStatus('bleed', 3); g.audio.play('dor', { vol: 0.9 }) || g.audio.play('hurt');
+    if (!P.dead && sp > 12 && Math.random() < Math.min(0.85, (sp - 10) / 14)) { P.faint(6 + Math.random() * 6); g.ui.toast(`💥 ${why} Você caiu e desmaiou!`, 'danger'); } else g.ui.toast(`💥 ${why} Você caiu da moto (−${Math.round(dmg)} de vida)`, 'danger'); }
+  /* buzina: aperte H dirigindo; veículos andando perto de você buzinam sozinhos */
+  honk(v) { const T = VTYPES[v.type]; if ((v.hornT || 0) > this.g.env.elapsed) return; v.hornT = this.g.env.elapsed + (T.moto ? 1 : 1.4); this.g.audio.play(T.moto ? 'buzina_moto' : 'buzina_carro', { at: [v.x, v.y + 1, v.z], vol: 1, max: 160 }); if (this.g.noise) this.g.noise([v.x, v.y, v.z], 60, 'buzina'); }
+  ambient(dt) { const g = this.g, P = g.player.pos, now = g.env.elapsed;
+    for (const v of this.list || []) { if (v.wrecked) continue; const lp = v._lp || [v.x, v.z]; const spd = Math.hypot(v.x - lp[0], v.z - lp[1]) / Math.max(dt, 1e-3); v._lp = [v.x, v.z]; if (spd < 5) continue; const f = [Math.sin(v.yaw), Math.cos(v.yaw)];
+      if (v === this.driving) { // dirigindo: buzina para gente na frente (jogadores, NPCs, Andarilhos)
+        if ((v.autoHornT || 0) > now) continue; const who = g.creatures.list.find((c) => !c.dead && c.def.human && Math.hypot(c.pos[0] - v.x, c.pos[2] - v.z) < 16 && ((c.pos[0] - v.x) * f[0] + (c.pos[2] - v.z) * f[1]) > 2) || (g.net && g.net.peers && [...g.net.peers.values()].find((q) => q.pos && Math.hypot(q.pos[0] - v.x, q.pos[2] - v.z) < 16));
+        if (who) { v.autoHornT = now + 6; this.honk(v); } continue; }
+      const dx = P[0] - v.x, dz = P[2] - v.z, d = Math.hypot(dx, dz); if (d < 30 && (dx * f[0] + dz * f[1]) > 0 && !((v.autoHornT || 0) > now)) { v.autoHornT = now + 8; this.honk(v); } } }
   damage(v, n) { if (!v || v.wrecked || n <= 0) return; v.hp = this.hp(v) - n; if (v.hp <= 0) this.explode(v); }
   // explosão: o veículo vira sucata queimada; o que estava no porta-malas cai no chão junto com sucata
   explode(v) { if (v.wrecked) return; const g = this.g, T = VTYPES[v.type]; v.wrecked = true; v.hp = 0; v.burnT = 45; const at = [v.x, v.y + 0.8, v.z];
@@ -262,6 +279,9 @@ export class VehicleSystem {
     const want = -(act.mx || 0) * (T.moto ? 0.55 : 0.6) * (1 - Math.min(0.6, Math.abs(v.speed) / 45)); v.steer = damp(v.steer, want, 7, dt);
     const wb = T.wf - T.wb; v.yaw += v.speed * Math.tan(v.steer) / wb * dt;
     if (flats) { let pull = 0; const W = this._wheelPos(v); for (const i of v.flats) pull += Math.sign(W[i] ? W[i][0] : 0) || 0.5; v.yaw += pull * 0.022 * Math.min(1, Math.abs(v.speed) / 8) * Math.sign(v.speed) * dt * 3; v.speed *= 1 - 0.15 * flats * dt; } // pneu furado: puxa para o lado e instável
+    if (v.jerk) { v.yaw += v.jerk * dt * Math.min(1, Math.abs(v.speed) / 6) * Math.sign(v.speed); v.jerk *= Math.max(0, 1 - 3 * dt); if (Math.abs(v.jerk) < 0.02) v.jerk = 0; } /* puxada do estouro */
+    if (v.wobble > 0) { v.wobble -= dt; v.yaw += Math.sin(g.env.elapsed * 13) * 0.9 * dt * Math.min(1, Math.abs(v.speed) / 8); v.roll = Math.sin(g.env.elapsed * 13) * 0.12 * Math.min(1, Math.abs(v.speed) / 8); } /* moto rebolando (pneu de trás) */
+    if (act.unequip) this.honk(v); /* H: buzina */
     // movimento com subpassos e colisão (dois círculos: frente e traseira)
     v.col.ghost = true; const P = g.player; const mv = v.speed * dt, n = Math.max(1, Math.ceil(Math.abs(mv) / 0.2)); let bump = 0;
     for (let k = 0; k < n; k++) { const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; v.x += f[0] * mv / n; v.z += f[1] * mv / n; let dx = 0, dz = 0;
@@ -329,7 +349,7 @@ export class VehicleSystem {
         if (v.doorT !== undefined) { const dur = v.doorOut ? 0.9 : 1.4; v.doorT += this._dt || 1 / 60; const u = v.doorT / dur; const a = u < 0.25 ? u / 0.25 : u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3); if (u >= 1) { v.doorT = undefined; v.doorOut = false; }
           else if (a > 0.01) { const dm = mat4.mul(mat4.create(), m, mat4.compose(this.doorHinge(v), -1.05 * a)); items.push({ mesh: this._mesh('door' + v.type + v.color, () => doorMesh(v.type, v.color)), model: dm, sphere: sph }); } } if (v.engine) items.push({ mesh: this._mesh('hood' + v.type + v.color, () => carHoodMesh(v.type, v.color)), model: m, sphere: sph }); }
       const wm = this._mesh('wheel' + T.wr, () => wheelMesh(T.wr, T.moto ? 0.12 : 0.24)); const mwF = T.moto ? this._mesh('motowheelF', () => motoWheelMesh('F')) : null, mwR = T.moto ? this._mesh('motowheelR', () => motoWheelMesh('R')) : null; const pos = T.moto ? [[0, T.wf], [0, T.wb]] : [[T.W / 2 - 0.12, T.wf], [-(T.W / 2 - 0.12), T.wf], [T.W / 2 - 0.12, T.wb], [-(T.W / 2 - 0.12), T.wb]];
-      for (let i = 0; i < Math.min(v.wheels, pos.length); i++) { const [x, z] = pos[i]; const steerA = z > 0 ? v.steer : 0; const flat = v.flats && v.flats.includes(i); const loc = mat4.fromTRS(mat4.create(), [x, T.wr - sink - (flat ? T.wr * 0.22 : 0), z], quat.fromEuler(x < 0 ? -v.spin : v.spin, steerA + (x < 0 ? Math.PI : 0), 0), flat ? [1.08, 0.78, 1] : [1, 1, 1]);
+      for (let i = 0; i < Math.min(v.wheels, pos.length); i++) { const [x, z] = pos[i]; const steerA = z > 0 ? v.steer : 0; const flat = v.flats && v.flats.includes(i); if (flat) continue; /* pneu estourado: some */ const loc = mat4.fromTRS(mat4.create(), [x, T.wr - sink - (flat ? T.wr * 0.22 : 0), z], quat.fromEuler(x < 0 ? -v.spin : v.spin, steerA + (x < 0 ? Math.PI : 0), 0), flat ? [1.08, 0.78, 1] : [1, 1, 1]);
         items.push({ mesh: T.moto ? (z > 0 ? mwF : mwR) : wm, model: mat4.mul(mat4.create(), m, loc), sphere: sph }); } }
     // galão na mão durante o abastecimento/enchimento já vem do sistema de ferramentas
   }

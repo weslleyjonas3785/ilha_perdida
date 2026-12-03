@@ -174,6 +174,7 @@ export class NPCManager {
     const aim = [T[0] + (hit ? 0 : (Math.random() - 0.5) * 2.5), T[1] + (isP ? 1.2 : 0.8) + (hit ? 0 : (Math.random() - 0.3) * 1.5), T[2] + (hit ? 0 : (Math.random() - 0.5) * 2.5)];
     g.fx.tracer(mz, aim); g.fx.burst(mz, 3, [3, 2, 1], 1.5, 0.08, 0.03, 0); g.audio.play(Wp.sound, { at: c.pos, vol: 0.9, max: 160 });
     if (g.noise) g.noise(c.pos, 70, 'tiro', c);
+    const VD = isP && g.vehicles && g.vehicles.driving; if (hit && VD && !VD.wrecked && Math.random() < 0.45) { /* você dirigindo: parte dos tiros acerta o veículo — e às vezes o pneu */ const V = g.vehicles, W = V._wheelPos(VD), Tv = VD.type === 'moto' ? 0.33 : 0.38; let pt; if (Math.random() < 0.4) { const w = W[Math.floor(Math.random() * W.length)]; pt = V.toW(VD, w[0], Tv * 0.9, w[1]); } else pt = V.toW(VD, (Math.random() - 0.5) * 1.4, 0.8, (Math.random() - 0.5) * 2.5); V.shot(VD, pt, Wp.dmg); return; }
     if (hit) { if (isP) g.playerHit(Wp.dmg * (c.weapon === 'shotgun' && d > 9 ? 0.5 : 1), c, { ranged: true }); else this.hitRobot(c.target, Wp.dmg * 1.4, c); }
   }
   // empunhadura com as duas mãos (mesma IK do jogador): mão direita no punho, esquerda no guarda-mão; mira no alvo

@@ -389,7 +389,7 @@ export class Game {
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
     const driving = !!this.vehicles.driving; const blocked = ui.anyOpen || driving || this.player.fainted > 0;
     if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
-    const pa = blocked ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act);
+    const pa = blocked ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
     if (this.equip.handPack && this.equip.hand !== this.equip.handPack.id) this.dropHandPack(true); // pegou outra coisa na mão: a mochila fica no chão
