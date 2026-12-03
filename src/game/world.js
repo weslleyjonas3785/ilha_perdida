@@ -249,7 +249,9 @@ export class World {
     { const coastP = (x, z, rad) => { for (let q = 0; q < 16; q++) { const a = q * 0.3927; if (this.baseHeight(x + Math.cos(a) * (rad + 120), z + Math.sin(a) * (rad + 120)) < -1) return true; } return false; };
       for (const nm of PORT_NAMES) { const n0 = out.length; place('port', nm, 95, 900, undefined, undefined, 0, { pred: coastP, minLand: 15 }); if (out.length === n0) continue; const st = out[out.length - 1];
         let best = null; for (let q = 0; q < 48; q++) { const a = q / 48 * 6.2832; for (let d = st.r; d < st.r + 300; d += 6) if (this.baseHeight(st.x + Math.cos(a) * d, st.z + Math.sin(a) * d) < -3) { if (!best || d < best[1]) best = [a, d]; break; } }
-        if (!best) { out.pop(); continue; } st.rot = best[0]; st.seaD = best[1]; } }
+        if (!best) { out.pop(); continue; } st.rot = best[0]; st.seaD = best[1];
+        /* porto SEMPRE na beira do mar: se o mar ficou longe, o porto anda até a costa (mar logo depois do pátio) e o píer sai da costa para o navio */
+        if (st.seaD > st.r + 30) { const mv = st.seaD - (st.r + 18); st.x += Math.cos(st.rot) * mv; st.z += Math.sin(st.rot) * mv; st.seaD = st.r + 18; if (this.baseHeight(st.x, st.z) < 1.5) { out.pop(); continue; } } } }
     // sítios menores: um de cada perto da cidade inicial, o resto espalhado
     const c0 = out[0]; const near = (a, d) => [c0.x + Math.cos(a) * d, c0.z + Math.sin(a) * d]; const ia = Math.atan2(-c0.z, -c0.x);
     { const [x, z] = near(ia + 0.9, 520); place('village', 'Vilarejo ' + VILLAGE_NAMES[0], 50, 300, x, z, 10); }

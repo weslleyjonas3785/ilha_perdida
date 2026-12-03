@@ -948,7 +948,7 @@ export class Game {
       if (c.cargo && !(this.torch && this.torch.isOpen(c.cargo))) consider(c.cargo, 'cargo', c.x, c.z, 2.4, c.cargo.y + 1);
       if (c.crate && c.crate.cargo !== undefined && !(this.torch && this.world.cargos && this.torch.isOpen(this.world.cargos[c.crate.cargo]))) continue;
       if (c.crate && !c.crate.looted && this._facingLoot(c, f, fy)) consider(c.crate, 'crate', c.x, c.z, 2.0, c.crate.y);
-      if (c.car && c.car.loot && !c.car.looted) consider(c.car, 'car', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
+      if (c.car && c.car.loot && !c.car.looted && this.equip.hand !== 'blowtorch') consider(c.car, 'car', /* com o maçarico na mão o E é para desmontar */ c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.car && this.equip.hand === 'blowtorch' && !c.car.cut) consider(c.car, 'carcut', c.x, c.z, Math.max(c.hx, c.hz) + 1.6, c.car.y + 0.8);
       if (c.car && this.equip.hand === 'jerrycan' && !c.car.fuelTaken) consider(c.car, 'carfuel', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.hdoor && !c.ghost) consider(c.hdoor, 'hdoor', c.x, c.z, 1.9, c.hdoor.y);

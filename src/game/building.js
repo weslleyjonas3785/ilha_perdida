@@ -5,7 +5,7 @@ import { pieceMesh } from './props.js';
 import { mat4, quat } from '../engine/math.js';
 import { WATER } from './world.js';
 import * as MX from './machines.js';
-import { structShapes, STYPES, FLAG_GAP } from './struct.js';
+import { structShapes, STYPES, FLAG_GAP, FLAG_SITE_GAP } from './struct.js';
 import * as BM from './basemeshes.js';
 import { isContainer, CHESTS } from './territory.js';
 import { benchMesh, decoMesh } from './decomesh.js';
@@ -77,7 +77,8 @@ export class BuildSystem {
       if (g.physics.insideXZ(s.type === 'box' ? { ...s, cos: Math.cos(s.rot), sin: Math.sin(s.rot) } : s, P.pos[0], P.pos[2], 0.36) && s.y1 > P.pos[1] + 0.1 && s.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; }
     }
     if (!reason && Math.hypot(x - P.pos[0], z - P.pos[2]) > 6) reason = 'Longe demais';
-    if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = 'Perto demais do território de outro jogador';
+    if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = `Perto demais do território de outro jogador (precisa de ${FLAG_GAP} m)`;
+    if (!reason && type === 'flag') { const st = (w.sites || []).find((s) => (s.kind === 'city' || s.kind === 'village' || s.kind === 'military') && Math.hypot(s.x - x, s.z - z) < FLAG_SITE_GAP); if (st) reason = `Muito perto de ${st.kind === 'military' ? 'área militar' : 'cidade'} (${st.name}) — precisa de ${FLAG_SITE_GAP} m`; }
     if (!reason && !this.adminPlace && ((def.bench && !def.noFlag) || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
     if (!reason && type === 'cabinet' && g.territory) { const f = g.struct.ownFlagAt(x, z); if (f && g.territory.cabinetFor(f)) reason = 'Esse território já tem um armário'; }
     const afford = this.free > 0 || g.inv.has(this.cost || def.cost);

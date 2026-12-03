@@ -11,7 +11,7 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
 
-export const CELL = 3, WALL_H = 3, FLAG_R = 32, FLAG_GAP = 70;
+export const CELL = 3, WALL_H = 3, FLAG_R = 100, FLAG_GAP = 500, FLAG_SITE_GAP = 600; /* área da bandeira 100 m; outra bandeira só a 500 m; nunca a menos de 600 m de cidade ou base militar */
 const TRI_IN = Math.sqrt(3) / 2, TRI_CR = Math.sqrt(3);
 export const TIERS = [
   { id: 0, name: 'Projeto (galhos)', short: 'Galhos', cost: { wood: 2 }, hp: 60, col: 0xc8a466 },
