@@ -105,14 +105,19 @@ export class Fishing {
     this.pose();
     this.t += dt; const S = this.st;
     if (!blocked && act.reload && S === 'idle') this.cycleBait();
+    if (!blocked && act.cancel && S === 'hook') return this._snap('💥 Você soltou na hora errada — a linha arrebentou!');
     if (!blocked && act.cancel && S !== 'idle' && S !== 'caught') { g.audio.play('click'); return this.reset(S === 'reel' ? '🐟 Você soltou a linha — o peixe foi embora' : '🎣 Linha recolhida'); }
     if (this.bob && Math.hypot(this.bob.p[0] - P.pos[0], this.bob.p[2] - P.pos[2]) > 30) return this.reset('🎣 Você se afastou demais — a linha foi recolhida');
     if (S === 'idle') { if (!blocked && act.use) this.cast(); }
     else if (S === 'cast') { const k = Math.min(1, this.t / 0.75), a = this.bob.from, b = this.bob.to; this.bob.p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(k * Math.PI) * 3, a[2] + (b[2] - a[2]) * k];
       if (k >= 1) { this.st = 'wait'; this.t = 0; this.bob.p = b.slice(); g.audio.play('splash', { at: b, vol: 0.5 }); g.fx && g.fx.burst([b[0], WATER + 0.05, b[2]], 10, [1.6, 1.8, 2], 1.6, 0.5, 0.04, 6); this.biteAt = this._biteDelay(); } }
     else if (S === 'wait') { this.bob.dip = this.t > this.biteAt - 1.2 && Math.sin(this.t * 19) > 0.7 ? 0.03 : 0;
-      if (this.t >= this.biteAt) { this.st = 'bite'; this.t = 0; this.fish = this.pickFish(this.bob.p, this.bait()); g.audio.play('splash', { at: this.bob.p, vol: 0.7 }); g.fx && g.fx.burst([this.bob.p[0], WATER + 0.05, this.bob.p[2]], 14, [1.6, 1.8, 2], 2, 0.5, 0.04, 6); }
-      else if (!blocked && act.use) { this.reset('🎣 Cedo demais — linha recolhida. Espere a boia afundar!'); } }
+      if (this.t >= this.biteAt) { this.st = 'hook'; this.t = 0; this.hk = { pos: 0, dir: 1, zone: 0.25 + Math.random() * 0.5, hits: 0, life: 7 }; this.fish = this.pickFish(this.bob.p, this.bait()); g.audio.play('splash', { at: this.bob.p, vol: 0.7 }); g.fx && g.fx.burst([this.bob.p[0], WATER + 0.05, this.bob.p[2]], 14, [1.6, 1.8, 2], 2, 0.5, 0.04, 6); }
+      else if (!blocked && act.use) { g.ui.toast('🎣 Fique parado esperando — quando o peixe morder aparece a barra', 'info'); } }
+    else if (S === 'hook') { // barra: acerte a faixa verde 3 vezes; errar ou demorar arrebenta a linha
+      const H = this.hk; this.bob.dip = 0.12 + Math.sin(this.t * 22) * 0.04; H.pos += H.dir * dt * (0.55 + H.hits * 0.18); if (H.pos > 1) { H.pos = 1; H.dir = -1; } if (H.pos < 0) { H.pos = 0; H.dir = 1; } H.life -= dt;
+      if (!blocked && act.use) { if (H.pos >= H.zone - 0.01 && H.pos <= H.zone + 0.17) { H.hits++; g.audio.play('reelin'); P.doAction('chop', null); if (H.hits >= 3) return this._land(); H.zone = 0.1 + Math.random() * 0.72; H.life = Math.max(H.life, 4); } else return this._snap('💥 Errou a hora — a linha arrebentou! Faça outra linha, boia e anzol para a vara'); }
+      if (H.life <= 0) return this._snap('💥 Demorou demais — o peixe arrebentou a linha! Faça outra linha, boia e anzol para a vara'); }
     else if (S === 'bite') { this.bob.dip = 0.12;
       if (!blocked && act.use) { this.st = 'reel'; this.t = 0; this.T = 0.35; this.prog = 0.25; this.bob.dip = 0.06; this.from = this.bob.p.slice(); g.audio.play('swing', { vol: 0.6 }); P.doAction('chop', null); }
       else if (this.t > 1.15) { const b = this.bait(); if (b === 'bait_worm' && Math.random() < 0.4) { g.inv.remove('bait_worm', 1); this.st = 'wait'; this.t = 0; this.biteAt = this._biteDelay(); this.fish = null; this.bob.dip = 0; g.ui.toast('🪱 O peixe comeu a minhoca e fugiu — lance de novo', 'warn'); return this.reset(); } this.st = 'wait'; this.t = 0; this.biteAt = this._biteDelay(); this.fish = null; this.bob.dip = 0; g.ui.toast('🐟 Escapou! Clique logo que a boia afundar', 'info'); } }
@@ -137,14 +142,23 @@ export class Fishing {
     const tilt = this.st === 'reel' ? 0.55 - Math.min(1, this.T) * 0.25 + Math.sin(this.t * 17) * 0.03 * this.T : this.st === 'bite' ? 0.75 + Math.sin(this.t * 30) * 0.05 : 0.9;
     P.toolModel.set(mat4.mul(mat4.create(), mat4.compose(hp, P.yaw), mat4.compose([0, 0, 0], 0, 1, tilt))); }
   _biteDelay() { return this.bait() === 'bait_lure' ? 6 + Math.random() * 8 : 3 + Math.random() * 6; }
-  cast() { const g = this.g, P = g.player; const b = this.bait(); if (!b) return g.ui.toast('🪱 Sem isca! Tire minhocas da terra com a faca (olhando para o chão) ou fabrique uma isca artificial', 'warn');
+  /* pegou: puxa a vara e o peixe cai nos seus pés */
+  _land() { const g = this.g, P = g.player, id = this.fish, b = this.bait(); if (b === 'bait_worm') g.inv.remove('bait_worm', 1); this.st = 'caught'; this.t = 0; g.audio.play('splash', { at: this.bob.p, vol: 0.8 }); P.doAction('chop', null);
+    const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; g.dropItem(id, 1, [P.pos[0] + f[0] * 0.7, P.pos[1] + 0.3, P.pos[2] + f[1] * 0.7]); g.ui.toast(`🎣 Você pescou: ${ITEMS[id].icon} ${ITEMS[id].name}! Está no chão, nos seus pés`, 'ok'); }
+  /* linha arrebentou: perde linha, boia e anzol (a vara fica sem montar) */
+  _snap(msg) { const g = this.g; g.audio.play('snap'); g.equip.rodRig = false; const b = this.bait(); if (b) g.inv.remove(b, 1); this.reset(msg, 'warn'); }
+  rigged() { return this.g.equip.rodRig !== false; }
+  rig() { const g = this.g, need = [['fishline', 'Linha de pesca'], ['bobber', 'Boia'], ['hook', 'Anzol']]; const miss = need.filter(([id]) => g.inv.count(id) < 1); if (miss.length) { g.ui.toast(`🎣 A vara está sem linha. Precisa de: ${miss.map((m) => m[1]).join(', ')} (bancada comum e têxtil)`, 'warn'); return false; }
+    for (const [id] of need) g.inv.remove(id, 1); g.equip.rodRig = true; g.audio.play('click'); g.ui.toast('🎣 Linha, boia e anzol colocados na vara', 'ok'); return true; }
+  cast() { const g = this.g, P = g.player; if (!this.rigged() && !this.rig()) return; const b = this.bait(); if (!b) return g.ui.toast('🪱 Sem isca! Tire minhocas da terra com a faca (olhando para o chão) ou fabrique uma isca artificial', 'warn');
     const p = this.aimPoint(); if (!p) return g.ui.toast('🎣 Mire na água funda (até 22 m)', 'warn');
     if (!P.doAction('chop', null)) return; g.audio.play('swing', { vol: 0.7 }); this.st = 'cast'; this.t = 0; this.bob = { from: this.tip(), to: p, p: this.tip(), dip: 0 }; }
   _ui() { const g = this.g; if (!this.el) { if (typeof document === 'undefined') return; this.el = document.createElement('div'); this.el.id = 'fishUi'; document.body.appendChild(this.el); }
     const on = g.equip.hand === 'fishing_rod' && g.state === 'playing' && !g.ui.anyOpen; if (!on) { this.el.style.display = 'none'; return; } this.el.style.display = 'block';
     const b = this.bait(); const bn = b ? `${ITEMS[b].icon} ${ITEMS[b].name} ×${g.inv.count(b)}` : '🪱 sem isca';
     const S = this.st; let h;
-    if (S === 'idle') h = `🎣 Clique: lançar na água · R: trocar isca <span class="bt">${bn}</span>`;
+    if (S === 'idle') h = this.rigged() ? `🎣 Clique: lançar na água · R: trocar isca <span class="bt">${bn}</span>` : `🎣 Vara sem linha — clique para colocar linha, boia e anzol`;
+    else if (S === 'hook') { const H = this.hk; h = `<b class="now">❗ Fisgou! Clique na faixa verde (${H.hits}/3)</b><div style="position:relative;width:260px;height:16px;margin:6px auto 0;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.35);border-radius:8px;overflow:hidden"><i style="position:absolute;left:${H.zone * 100}%;width:17%;top:0;bottom:0;background:#3fbf5a"></i><i style="position:absolute;left:calc(${H.pos * 100}% - 2px);width:4px;top:-2px;bottom:-2px;background:#fff;box-shadow:0 0 4px #000"></i></div>`; }
     else if (S === 'cast' || S === 'wait') h = `🎣 Esperando o peixe morder… (botão direito: recolher) <span class="bt">${bn}</span>`;
     else if (S === 'bite') h = `<b class="now">❗ FISGOU! Clique agora!</b>`;
     else if (S === 'reel') { const T = Math.min(1, this.T), pr = Math.max(0, Math.min(1, this.prog)); h = `🐟 Segure o botão para puxar · solte se a linha esticar<div class="fb"><span>Tensão</span><div class="bar"><i style="width:${T * 100}%;background:${T > 0.85 ? '#e04a3a' : T > 0.6 ? '#e0b03a' : '#4ac07a'}"></i></div></div><div class="fb"><span>Peixe</span><div class="bar"><i style="width:${pr * 100}%;background:#5aa8e8"></i></div></div>`; }

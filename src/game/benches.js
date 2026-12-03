@@ -36,6 +36,7 @@ export const NEW_ITEMS = {
   rag: ['Pano rasgado', '🧻', R, { stack: 30 }, 'Retalho de pano velho. Serve para curativos e acolchoar.'],
   fabric_sack: ['Saco de tecido', '👝', R, { stack: 10 }, 'Saco costurado. Cheio de areia vira saco de areia.'],
   hook: ['Anzol', '🪝', R, { stack: 20 }, 'Anzol de osso ou metal para a vara de pesca.'],
+  fishline: ['Linha de pesca', '🧵', R, { stack: 10 }, 'Linha resistente para a vara. Se o peixe arrebentar, faça outra.'], bobber: ['Boia', '🔴', R, { stack: 10 }, 'Boia de pesca: com linha e anzol, monta a vara.'],
   canteen: ['Cantil improvisado', '🫙', M, { stack: 1, water: 0, kg: 0.4 }, 'Cabaça encerada com tampa. Guarda água (use garrafas de água no inventário).'],
   bucket: ['Balde', '🪣', M, { stack: 1, kg: 0.8 }, 'Balde de madeira com alça de corda.'],
   shovel: ['Pá improvisada', '🪏', 'tool', { stack: 1, tool: 'pickaxe', dmg: 9, mine: 1, reach: 1.8, kg: 1.4 }, 'Cava terra e quebra pedra como uma picareta fraca.'],
@@ -196,7 +197,7 @@ export const BENCH_RECIPES = {
     ['barrelkit', 1, 'plank:6 wire:2', 1], ['campfirekit', 1, 'stone:5 stick:4', 0], ['torch', 1, '', 0], ['bedrollkit', 1, 'stick:6 leaf:8 fiber:4', 0], ['bedkit', 1, 'plank:10 cloth:6 fiber:6', 1],
     ['chairkit', 1, 'plank:4 nail:4', 1], ['tablekit', 1, 'plank:6 nail:6', 1], ['fencekit', 1, 'stake:4 cord:2', 0],
     ['kit_s_ladder', 1, 'plank:4 cord:2', 1], ['hammer', 1, '', 0], ['blueprint', 1, '', 0], ['axe', 1, '', 0], ['pickaxe', 1, '', 0], ['knife', 1, '', 0], ['spear', 1, '', 0],
-    ['bow', 1, '', 1], ['arrow', 1, '', 1], ['trapkit', 1, 'stake:2 wire:3 spring:1', 2], ['trap2kit', 1, 'stick:4 cord:2', 0], ['fishing_rod', 1, '', 0], ['hook', 4, 'bone:1', 0],
+    ['bow', 1, '', 1], ['arrow', 1, '', 1], ['trapkit', 1, 'stake:2 wire:3 spring:1', 2], ['trap2kit', 1, 'stick:4 cord:2', 0], ['fishing_rod', 1, '', 0], ['hook', 4, 'bone:1', 0], ['bobber', 2, 'stick:1 leaf:1', 0],
     ['bait_lure', 1, '', 1], ['canteen', 1, 'leather:1 cord:1', 1], ['bucket', 1, 'plank:3 cord:1', 1], ['shovel', 1, 'stick:2 plank:2 stone:2', 0], ['pack_impro', 1, '', 0],
   ],
   bench_carp: [
@@ -268,7 +269,7 @@ export const BENCH_RECIPES = {
     ['lock_iron', 1, '', 2], ['lock_gold', 1, '', 3], ['scrapaxe', 1, '', 1], ['scrapknife', 1, '', 1], ['scraparmor', 1, '', 3],
   ],
   bench_textil: [
-    ['cloth', 1, 'fiber:3', 0], ['fabric', 1, 'cloth:2 thread:2', 1], ['thread', 4, 'fiber:2', 0], ['sewneedle', 2, 'bone:1', 0], ['scraps', 3, 'cloth:1', 0], ['impro_clothes', 1, 'scraps:4 thread:2', 0],
+    ['cloth', 1, 'fiber:3', 0], ['fabric', 1, 'cloth:2 thread:2', 1], ['thread', 4, 'fiber:2', 0], ['fishline', 1, 'thread:3', 0], ['sewneedle', 2, 'bone:1', 0], ['scraps', 3, 'cloth:1', 0], ['impro_clothes', 1, 'scraps:4 thread:2', 0],
     ['shirt', 1, '', 1], ['pants', 1, '', 1], ['shorts', 1, 'cloth:3 thread:2', 1], ['parka', 1, '', 3], ['coat', 1, 'fabric:4 leather:2 thread:4', 3], ['hoodie', 1, 'fabric:3 thread:3', 2],
     ['milshirt', 1, 'fabric:3 thread:3', 2], ['milpants', 1, 'fabric:3 thread:3', 2], ['camo', 1, 'fabric:3 leaf:6 thread:3', 2], ['clothboots', 1, 'fabric:2 leather:1 thread:2', 1],
     ['pack_small', 1, 'fabric:4 cord:2 thread:3', 1], ['pack_medium', 1, 'fabric:6 leather:2 cord:2 thread:4', 2], ['pack_large', 1, 'fabric:8 leather:4 cord:4 thread:6', 3], ['milbag', 1, 'fabric:6 leather:2 thread:4', 3],

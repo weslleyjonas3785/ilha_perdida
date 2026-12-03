@@ -313,14 +313,14 @@ void main(){
   vec3 V = normalize(u_camPos - v_wpos);
   float fres = 0.02 + 0.98*pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 sky = pow(mix(u_horizon, u_zenith, 0.4), vec3(2.2));
-  vec3 shallow = pow(vec3(0.12,0.36,0.34), vec3(2.2)), deep = pow(vec3(0.02,0.08,0.12), vec3(2.2));
+  vec3 shallow = pow(vec3(0.07,0.24,0.24), vec3(2.2)), deep = pow(vec3(0.012,0.05,0.075), vec3(2.2)); /* água mais escura: quem mergulha (e os peixes) vira só uma silhueta */
   vec3 wc = mix(shallow, deep, smoothstep(0.0, 8.0, depth)) * (u_ambSky + u_sunCol*0.25*max(u_sunDir.y,0.0));
   vec3 col = mix(wc, sky, fres);
   vec3 H = normalize(u_sunDir + V);
   col += u_sunCol * pow(max(dot(n,H),0.0), 400.0) * 12.0 + u_sunCol * pow(max(dot(n,H),0.0), 60.0) * 0.4;
   float foam = smoothstep(0.6, 0.0, depth) * (0.5+0.5*sin(depth*14.0 - u_time*2.0 + p.x*0.3));
   col = mix(col, vec3(0.75)*(u_ambSky+u_sunCol*0.4), foam*0.4);
-  float a = mix(0.45, 0.94, smoothstep(0.0, 4.0, depth));
+  float a = mix(0.62, 0.975, smoothstep(0.0, 2.6, depth));
   float dist = length(v_wpos - u_camPos);
   float fog = 1.0 - exp(-dist*u_fogDensity);
   col = mix(col, u_fogCol, clamp(fog,0.0,1.0));
