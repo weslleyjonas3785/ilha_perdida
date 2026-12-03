@@ -844,7 +844,7 @@ export class Game {
         if (it.human && !st.kuru) { st.kuru = 1; st.kuruT = 0; st.kuruSym = 0; st.kuruN = 0; } // kuru: fica incubado (sem aviso); o símbolo aparece depois de 30 min reais
         else if (st.kuruSym && !it.human) { after = () => this.vomit('🤢 O kuru não deixa outra comida parar no estômago — você vomitou (−10% de fome e sede).', null, 10); return; }
         if (overfull) after = () => this.vomit('🤢 Você comeu demais e vomitou…', () => this.faintPlayer(10, '💫 Você desmaiou de tanto comer'));
-        if (it.burnt && !st.burntSick) st.burntSick = this._clock() + 10 / 1440;
+        if (it.burnt && !it.human && !st.burntSick) st.burntSick = this._clock() + 10 / 1440;
       }
       if (it.food) st.hunger = Math.min(100, st.hunger + it.food); if (it.water) st.thirst = Math.min(100, st.thirst + it.water); if (it.heal) st.hp = Math.min(100, st.hp + it.heal); if (it.energy) st.energy = Math.min(100, st.energy + it.energy);
       if (it.cure) for (const k of it.cure) if ((st[k] || 0) > 0) { if (k === 'rad') { st.rad = Math.max(0, st.rad - 60); if (st.rad > 0) { this.ui.toast(st.rad >= 50 ? `☢️ Radiação reduzida para ${Math.round(st.rad)}% — ainda contaminado, tome mais um` : `☢️ Contaminação curada (${Math.round(st.rad)}% restante, o corpo elimina o resto)`, st.rad >= 50 ? 'warn' : 'ok'); continue; } } else st[k] = 0; if (k === 'fever') st.infect = 0; if (k === 'hypo') st.temp = Math.max(st.temp ?? 37, 36.6);
