@@ -194,14 +194,15 @@ export const BENCH_RECIPES = {
     ['plank', 2, 'wood:1', 0], ['stick', 4, 'wood:1', 0], ['stake', 2, 'stick:3', 0], ['cord', 1, 'fiber:4', 0], ['impro_fabric', 1, 'fiber:5', 0], ['rag', 2, 'cloth:1', 0],
     ['fabric_sack', 1, 'impro_fabric:2 cord:1', 0], ['sandbagkit', 1, 'fabric_sack:3 sand:6', 1], ['chestkit', 1, 'plank:6 fiber:2', 0], ['boxkit', 1, 'plank:5 nail:4', 1],
     ['barrelkit', 1, 'plank:6 wire:2', 1], ['campfirekit', 1, 'stone:5 stick:4', 0], ['torch', 1, '', 0], ['bedrollkit', 1, 'stick:6 leaf:8 fiber:4', 0], ['bedkit', 1, 'plank:10 cloth:6 fiber:6', 1],
-    ['chairkit', 1, 'plank:4 nail:4', 1], ['tablekit', 1, 'plank:6 nail:6', 1], ['kit_s_door', 1, 'plank:6 nail:4', 1], ['kit_s_window', 1, 'plank:5 nail:4', 1], ['fencekit', 1, 'stake:4 cord:2', 0],
+    ['chairkit', 1, 'plank:4 nail:4', 1], ['tablekit', 1, 'plank:6 nail:6', 1], ['fencekit', 1, 'stake:4 cord:2', 0],
     ['kit_s_ladder', 1, 'plank:4 cord:2', 1], ['hammer', 1, '', 0], ['blueprint', 1, '', 0], ['axe', 1, '', 0], ['pickaxe', 1, '', 0], ['knife', 1, '', 0], ['spear', 1, '', 0],
     ['bow', 1, '', 1], ['arrow', 1, '', 1], ['trapkit', 1, 'stake:2 wire:3 spring:1', 2], ['trap2kit', 1, 'stick:4 cord:2', 0], ['fishing_rod', 1, '', 0], ['hook', 4, 'bone:1', 0],
     ['bait_lure', 1, '', 1], ['canteen', 1, 'leather:1 cord:1', 1], ['bucket', 1, 'plank:3 cord:1', 1], ['shovel', 1, 'stick:2 plank:2 stone:2', 0], ['pack_impro', 1, '', 0],
   ],
   bench_carp: [
-    ['kit_s_wall', 1, 'plank:6 nail:6', 1], ['kit_s_found', 1, 'plank:6 wood:4 nail:6', 1], ['kit_s_floor', 1, 'plank:6 nail:6', 1], ['kit_s_roof', 1, 'plank:6 nail:6', 1],
-    ['kit_s_door2', 1, 'plank:6 stone:8 nail:6', 2], ['kit_s_gatew', 1, 'plank:8 nail:8', 1], ['kit_s_window2', 1, 'plank:4 stone:8 nail:4', 2], ['kit_s_stairs', 1, 'plank:8 stone:6 nail:8', 2],
+    /* só tábuas, pregos, chapas e coisas de madeira — fundação, parede, telhado etc. ficam no projeto */
+    ['plank', 2, 'wood:1', 0], ['nail', 10, 'iron:1', 0], ['sheet_iron', 1, 'iron:2', 1], ['stick', 4, 'wood:1', 0], ['stake', 2, 'stick:3', 0],
+    ['kit_s_door', 1, 'plank:6 nail:4', 1], ['kit_s_window', 1, 'plank:5 nail:4', 1], ['kit_s_window2', 1, 'plank:4 sheet_iron:1 nail:4', 2],
     ['towerwkit', 1, 'plank:24 wood:8 nail:20 cord:4', 2], ['platformkit', 1, 'plank:14 wood:4 nail:12', 1], ['fence2kit', 1, 'stake:6 plank:2 nail:6', 1], ['spikeskit', 1, 'stake:8 cord:2', 0],
     ['barricadekit', 1, 'plank:6 stake:4 nail:6', 1], ['cabinetkit', 1, 'plank:10 iron:2 nail:6', 2], ['shelfkit', 1, 'plank:6 nail:6', 1], ['reinfboxkit', 1, 'plank:8 iron:3 nail:6', 2],
     ['bridgekit', 1, 'plank:20 wood:6 cord:6 nail:16', 3], ['lock_wood', 1, '', 1], ['chestkit', 1, 'plank:6 fiber:2', 0],

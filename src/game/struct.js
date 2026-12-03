@@ -37,6 +37,8 @@ export const STYPES = {
   s_gate: { name: 'Portão de ferro', icon: '🚧', kind: 'wall', h: 3, mul: 1, fixed: { iron: 10 }, metal: true },
 };
 export const isStruct = (t) => !!STYPES[t];
+// também no projeto: muro de madeira e armadilhas (colocados direto com os materiais, sem kit)
+export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 } }, d_spikes: { name: 'Estacas defensivas', cost: { wood: 4, fiber: 2 } }, d_trap2: { name: 'Armadilha para pequenos animais', cost: { stick: 4, fiber: 4 } }, d_trap: { name: 'Armadilha para animais', cost: { wood: 3, scrap: 2 } }, gtrap: { name: 'Armadilha de granada', cost: { hg_frag: 1, fiber: 2, stick: 2 } } };
 // toda peça do projeto precisa de uma entrada em PIECES (nome/ícone na tela de construção e no uso); faltava a parede com janela, a grade e o portão — o jogo travava ao escolher a parede com janela
 for (const [k, d] of Object.entries(STYPES)) if (!PIECES[k]) PIECES[k] = { hidden: true, name: d.name, icon: d.icon, cost: d.fixed ? { ...d.fixed } : { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 0.15, h: d.h || 3 } };
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]
@@ -192,7 +194,8 @@ export class StructSystem {
   }
   openRadial(kind) {
     const g = this.g; let opts;
-    if (kind === 'build') opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, placeTier(id))).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }));
+    if (kind === 'build') { opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, placeTier(id))).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }));
+      for (const [pid, x] of Object.entries(BP_EXTRA)) if (PIECES[pid]) opts.push({ id: 'p:' + pid, label: x.name, icon: PIECES[pid].icon, sub: this._costTxt(x.cost) }); }
     else { const t = this.aimPiece(); if (!t) { g.ui.toast('Olhe para uma construção para ver as opções do martelo', 'info'); this.radial = null; this._needRelease = true; return; } this.target = t; const d = t.data || {}; const nt = d.tier + 1;
       if (t.type === 'flag') opts = [{ id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; else opts = [{ id: 'up', label: nt <= 3 && !STYPES[t.type].fixed ? `Upar → ${TIERS[nt].short}` : 'Nível máximo', icon: '⬆', sub: nt <= 3 && !STYPES[t.type].fixed ? this._costTxt(costOf(t.type, nt)) : '' }, { id: 'rot', label: 'Mudar posição', icon: '↻', sub: '' }, { id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; }
     if (this._needRelease) return;
@@ -200,6 +203,7 @@ export class StructSystem {
   }
   closeRadial(apply) {
     const g = this.g, R = this.radial; this.radial = null; g.ui.radial && g.ui.radial(null); if (!apply || !R || R.sel < 0) return; const o = R.opts[R.sel];
+    if (R.kind === 'build' && o.id.startsWith('p:')) { const pid = o.id.slice(2), x = BP_EXTRA[pid]; this.mode = null; this.ghost = null; g.build.start(pid, 0, x.cost); if (g.build.mode) g.ui.toast(`${PIECES[pid].icon} ${x.name}: mire e clique para colocar (gasta ${this._costTxt(x.cost)})`, 'info'); return; }
     if (R.kind === 'build') { this.mode = o.id; this.rot = 0; g.ui.toast(`${STYPES[o.id].icon} ${STYPES[o.id].name}: mire e clique para construir (Espaço ou R gira)`, 'info'); }
     else { const t = this.target; if (!t || !g.build.pieces.includes(t)) return; if (o.id === 'up') this.upgrade(t); else if (o.id === 'rot') this.rotate(t); else this.demolish(t); }
   }
@@ -239,9 +243,14 @@ export class StructSystem {
   }
   _buildInput(act, dt) {
     const g = this.g, P = g.player, type = this.mode; if (!type) { this.ghost = null; if (act.use && !this._hint) { this._hint = true; g.ui.toast('Segure o botão direito com o projeto na mão para escolher a peça', 'info'); } return; }
-    if (act.rotate) this.rot++; if (g.input.mouse.wheel && g.input.locked) { this.rot += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
-    const d = STYPES[type], ray = this._ray(); let best = null, bs = 1.9; const tHit = this._hitT(ray);
-    for (const c of this.candidates(type)) { if (d.kind === 'cell' && c.k !== 0) continue; const anchor = [c.x, c.y + (d.kind === 'wall' ? 1.4 : d.kind === 'ladder' ? 1.5 : d.kind === 'cell' ? 1.0 : 0), c.z]; const [dist, t] = this._rayDist(ray, anchor); if (t > 11 || t > tHit + (d.kind === 'ceil' ? 2.4 : 1.6)) continue; if (dist < bs && !this.occupied(type, c.x, c.y, c.z, c.rot)) { bs = dist; best = c; } }
+    const d = STYPES[type], ray = this._ray(); let best = null; const tHit = this._hitT(ray);
+    // encaixes livres perto da mira, do mais perto para o mais longe; R passa para o próximo encaixe (até acertar o lugar) — sem encaixe, R gira a peça
+    const socks = []; for (const c of this.candidates(type)) { if (d.kind === 'cell' && c.k !== 0) continue; const anchor = [c.x, c.y + (d.kind === 'wall' ? 1.4 : d.kind === 'ladder' ? 1.5 : d.kind === 'cell' ? 1.0 : 0), c.z]; const [dist, t] = this._rayDist(ray, anchor); if (t > 12 || t > tHit + (d.kind === 'ceil' ? 3 : 2.4)) continue; if (dist < 4.5 && !this.occupied(type, c.x, c.y, c.z, c.rot)) socks.push({ c, dist }); }
+    socks.sort((a, b) => a.dist - b.dist); const sig = type + ':' + socks.map((q) => Math.round(q.c.x * 2) + ',' + Math.round(q.c.z * 2) + ',' + Math.round(q.c.y) + ',' + Math.round(q.c.rot * 10)).sort().join('|');
+    if (sig !== this._sockSig) { /* mudou o conjunto de encaixes: tenta manter o escolhido */ const prev = this._sockSel; this._sockSig = sig; this.sockIdx = 0; if (prev) { const k = socks.findIndex((q) => Math.abs(q.c.x - prev.x) < 0.1 && Math.abs(q.c.z - prev.z) < 0.1 && Math.abs(q.c.y - prev.y) < 0.1 && Math.abs(q.c.rot - prev.rot) < 0.05); if (k >= 0 && socks[0].dist < 1.9) this.sockIdx = k; } }
+    const near = socks.length && socks[0].dist < 1.9;
+    if (act.rotate) { if (near && socks.length > 1) this.sockIdx = ((this.sockIdx || 0) + 1) % socks.length; else this.rot++; } if (g.input.mouse.wheel && g.input.locked) { this.rot += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
+    if (near) { best = socks[Math.min(this.sockIdx || 0, socks.length - 1)].c; this._sockSel = best; this._sockInfo = socks.length > 1 ? `R: próximo encaixe (${(this.sockIdx || 0) + 1}/${socks.length})` : ''; } else { this._sockSel = null; this._sockInfo = ''; }
     let reason = null;
     if (!best && d.kind === 'floor') { // fundação solta no terreno
       const f = g.cam.forward(); const x = P.pos[0] + f[0] * 4.2, z = P.pos[2] + f[1] * 4.2, rot = Math.round((g.cam.yaw + this.rot * Math.PI / 4) / (Math.PI / 12)) * Math.PI / 12; const w = g.world;
@@ -255,7 +264,7 @@ export class StructSystem {
       const hit = g.physics.overlaps(sh, (c) => c.dyn || c.isPlayer || (c.piece && STYPES[c.piece.type] && compat(type, c.piece.type))); if (hit) { this._lastHit = hit; reason = 'Sem espaço'; break; }
       if (sh.type === 'box' && g.physics.insideXZ({ ...sh, cos: Math.cos(sh.rot), sin: Math.sin(sh.rot) }, P.pos[0], P.pos[2], 0.36) && sh.y1 > P.pos[1] + 0.1 && sh.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; } }
     const cost = costOf(type, placeTier(type)), kitId = this.kitFor(type), afford = !!kitId || g.inv.has(cost);
-    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free };
+    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free, sockInfo: this._sockInfo || '' };
     g.ui.buildStatus && g.ui.buildStatus(this.ghost);
     if (act.use) this.place();
   }

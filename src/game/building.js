@@ -25,8 +25,8 @@ export class BuildSystem {
     for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
     for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
   }
-  start(type, free = 0) { if (!PIECES[type]) return; this.free = free; if (!free && !this.game.hasSkillFor(type)) { this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.game.ui.setBuildMode(type); }
-  cancel() { this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
+  start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.game.ui.setBuildMode(type); }
+  cancel() { this.cost = null; this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
   findAt(x, z, type, tol = 0.3) { return this.pieces.find((p) => (!type || p.type === type) && Math.abs(p.x - x) < tol && Math.abs(p.z - z) < tol); }
   _floorAtCell(cx, cz) { return this.pieces.find((p) => p.type === 'floor' && Math.abs(p.x - cx) < 0.2 && Math.abs(p.z - cz) < 0.2); }
 
@@ -79,8 +79,8 @@ export class BuildSystem {
     if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = 'Perto demais do território de outro jogador';
     if (!reason && !this.adminPlace && ((def.bench && !def.noFlag) || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
     if (!reason && type === 'cabinet' && g.territory) { const f = g.struct.ownFlagAt(x, z); if (f && g.territory.cabinetFor(f)) reason = 'Esse território já tem um armário'; }
-    const afford = this.free > 0 || g.inv.has(def.cost);
-    this.ghost = { type, x, y, z, rot, water, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes') };
+    const afford = this.free > 0 || g.inv.has(this.cost || def.cost);
+    this.ghost = { type, x, y, z, rot, water, cost: this.cost || def.cost, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes') };
     g.ui.buildStatus(this.ghost);
     if (act.use && this.ghost) this.place();
     if (act.demolish) this.demolishAim();
@@ -88,12 +88,12 @@ export class BuildSystem {
   place() {
     const gh = this.ghost, g = this.game; if (!gh) return;
     if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; }
-    const def = PIECES[gh.type]; const free = this.free > 0; if (free) this.free--; else if (!g.inv.pay(def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; } if (free && this.free <= 0 && this.adminPlace) this.adminDone = true;
+    const def = PIECES[gh.type]; const free = this.free > 0; if (free) this.free--; else if (!g.inv.pay(this.cost || def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; } if (free && this.free <= 0 && this.adminPlace) this.adminDone = true;
     const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? { grow: g._clock() + 0.25 } : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } /* árvore cortada aqui não renasce */ if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
     if (def.power) g.ui.toast(def.power === 'hub' ? 'Ligue aparelhos e fontes ao painel com fio de cobre (E no aparelho → Puxar fio)' : 'Ligue com fio de cobre a um painel elétrico (E no aparelho → Puxar fio)', 'info');
     g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 18, [0.55, 0.42, 0.28], 2.5, 0.7, 0.07);
     g.ui.toast(`${def.icon} ${def.name} construído`, 'ok'); g.stats.built++;
-    if (!g.inv.has(def.cost)) this.cancel();
+    if (!g.inv.has(this.cost || def.cost)) this.cancel();
   }
   _shapes(type, x, y, z, rot, data) {
     if (STYPES[type] || type === 'flag') return structShapes(type, x, y, z, rot, data);

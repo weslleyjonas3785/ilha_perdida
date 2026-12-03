@@ -234,9 +234,9 @@ export class UI {
   buildStatus(gh) {
     if (!gh) { $('buildHint').classList.add('hidden'); document.body.classList.remove('building'); return; }
     if (gh.struct) { $('buildHint').classList.remove('hidden'); document.body.classList.add('building');
-      $('buildHint').innerHTML = `<div>${PIECES[gh.type].icon} <b>${PIECES[gh.type].name}</b> — ${costText(this.game.structCost(gh.type), this.game.inv)}</div><div class="st ${gh.valid ? 'ok' : 'no'}">${gh.valid ? 'Posição válida — clique para construir' : gh.reason}</div><div class="muted">Clique: construir · R/roda: girar · segure o botão direito: trocar peça · troque o item da mão para sair</div>`; return; }
+      $('buildHint').innerHTML = `<div>${PIECES[gh.type].icon} <b>${PIECES[gh.type].name}</b> — ${costText(this.game.structCost(gh.type), this.game.inv)}</div><div class="st ${gh.valid ? 'ok' : 'no'}">${gh.valid ? 'Posição válida — clique para construir' : gh.reason}</div>${gh.sockInfo ? `<div style="color:#ffd36b;font-weight:700">${gh.sockInfo}</div>` : ''}<div class="muted">Clique: construir · R: próximo encaixe (ou girar) · roda: girar · segure o botão direito: trocar peça · troque o item da mão para sair</div>`; return; }
     const d = PIECES[gh.type];
-    $('buildHint').innerHTML = `<div>${d.icon} <b>${d.name}</b> — ${costText(d.cost, this.game.inv)}</div><div class="st ${gh.valid ? 'ok' : 'no'}">${gh.valid ? 'Posição válida' : gh.reason}</div><div class="muted">Clique/F: construir · Espaço/R/roda: girar · X: desmontar · Esc/clique dir.: sair</div>`;
+    $('buildHint').innerHTML = `<div>${d.icon} <b>${d.name}</b> — ${costText(gh.cost || d.cost, this.game.inv)}</div><div class="st ${gh.valid ? 'ok' : 'no'}">${gh.valid ? 'Posição válida' : gh.reason}</div><div class="muted">Clique/F: construir · Espaço/R/roda: girar · X: desmontar · Esc/clique dir.: sair</div>`;
   }
 
   // ---------- Painéis ----------
@@ -344,6 +344,7 @@ export class UI {
   itemActions(idx) { const g = this.game, inv = g.inv, s = inv.slots[idx]; if (!s) return []; const it = ITEMS[s.id]; const out = []; const add = (label, fn) => out.push([label, fn]);
     if (it.type === 'food') add('🍽 Consumir (comer)', () => g.consume(idx)); if (it.type === 'drink') add('💧 Consumir (beber)', () => g.consume(idx)); if (it.type === 'medical') add(it.pill ? '💊 Usar (tomar comprimido)' : it.bottle ? '💊 Usar (tomar remédio)' : '🩹 Usar', () => g.consume(idx));
     if (it.type === 'tool') add(g.equip.hand === s.id ? '✋ Guardar da mão' : '✋ Usar (pegar na mão)', () => (g.equip.hand === s.id ? g.unequip('hand') : g.equipFromSlot(idx)));
+    if (it.install) add(it.install === 'door' ? 'Colocar no vão da porta mais perto' : 'Colocar no buraco da janela mais perto', () => { this.closePanels(true); g.installNearest(it.install, s.id); g.onPanelClosed(); });
     if (it.place && PIECES[it.place]) add(`Posicionar ${PIECES[it.place].name.toLowerCase()}`, () => { if (!g.inv.has(PIECES[it.place].cost)) return this.toast(`Precisa de: ${Object.entries(PIECES[it.place].cost).map(([k, n]) => n + '× ' + ITEMS[k].name).join(', ')}`, 'warn'); this.closePanels(true); g.build.start(it.place); g.onPanelClosed(); });
     if (it.slot || it.type === 'backpack' || it.type === 'suit') add(it.type === 'backpack' ? '🎒 Usar (equipar mochila)' : '👕 Usar (vestir)', () => g.equipFromSlot(idx)); if (it.type === 'backpack' && g.isPack(s.id) && !g.equip.handPack) add('✋ Carregar na mão', () => g.carryFromSlot(idx)); if (LARGE.has(s.id)) add('Pôr nas costas', () => g.invToBack(idx, !g.equip.backA ? 'backA' : 'backB')); if (it.type === 'attachment' && g.equip.hand && fits(g.equip.hand, s.id)) add('Encaixar na arma da mão', () => g.attachItem(idx)); if (GUNS[s.id] && it.tool === 'gun') add('🔧 Verificar', () => this.gunCheck(s.id));
     if (s.id === 'nvg') { if (g.equip.nvgCell != null) add('Tirar bateria', () => this.askRemoveCell()); }
