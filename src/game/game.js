@@ -110,7 +110,7 @@ const LOUD = new Set(['chop', 'mine', 'treefall', 'rockbreak', 'build', 'engineS
 const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, swapWeapon: 9, ladder: 10, ladderSlide: 14, door: 12, drink: 6, gulp: 6, eat: 6, bite: 6, pickup: 4, swing: 5, chop: 26, mine: 26, treefall: 45, rockbreak: 30, build: 20, craft: 6, wash: 8, splash: 10, swim: 6, punch: 8, pour: 6, engineStart: 50, glass: 28, unscrew: 3, pillShake: 4, swallow: 3, cloth: 3, page: 2, magOut: 6, magIn: 6, bolt: 8, pump: 10, dryfire: 4, fireLight: 6, death: 20, climb: 6, butcher: 10 };
 // o que dá para fabricar na mão (fora da bancada): mochila improvisada, corda e ferramentas de pedra; o resto só na bancada
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
-export const HAND_PIECES = ['bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
+export const HAND_PIECES = ['campfire', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
 export class Game {
   static HAIR_STYLES = HAIR_STYLES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
@@ -1080,7 +1080,7 @@ export class Game {
       case 'housebed': this.rest.lie(o); break;
       case 'trunk': this.openTrunk(o); break;
       case 'ladder': if (P.anim.busy) return; if (t.top) P.setPosition(o.x, o.y1 - 1.3, o.z); P.grabLadder(o); break;
-      case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type]; if (this.equip.hand === 'jerrycan') { if (this.jerryFuel > 0.2 && o.fuel < T.tank - 0.3) this._startXfer('fill', o); else if (o.fuel > 0.2 && this.jerryFuel < VS.jerryCap() - 0.2) this._startXfer('siphon', o); else this.ui.toast(o.fuel >= T.tank - 0.3 ? 'O tanque já está cheio' : 'O galão está vazio', 'info'); break; }
+      case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type]; if (this.equip.hand === 'jerrycan' && !this.territory.canOpen(o)) { this.territory.access(o, () => {}); break; } /* trancado: nem o tanque */ if (this.equip.hand === 'jerrycan') { if (this.jerryFuel > 0.2 && o.fuel < T.tank - 0.3) this._startXfer('fill', o); else if (o.fuel > 0.2 && this.jerryFuel < VS.jerryCap() - 0.2) this._startXfer('siphon', o); else this.ui.toast(o.fuel >= T.tank - 0.3 ? 'O tanque já está cheio' : 'O galão está vazio', 'info'); break; }
         if (o.jack) this.territory.access(o, () => this.ui.openPanel('vehicle', { v: o })); else if (VS.usable(o)) this.territory.access(o, () => VS.enter(o)); else if (this.equip.hand === 'jack') this.placeJack(o); else this.ui.toast('🔧 Segure o macaco na mão e aperte E perto do carro para levantá-lo e trabalhar nas peças', 'info'); break; }
       case 'pump': if (this.equip.hand !== 'jerrycan') { this.ui.toast(this.countAll('jerrycan') ? 'Pegue o galão na mão (barra rápida) para encher' : 'Você precisa de um galão de combustível', 'warn'); break; } this._startXfer('pump', o); break;
       case 'carfuel': this._startXfer('car', o); break;
@@ -1480,7 +1480,7 @@ export class Game {
   digTarget() { const P = this.player, w = this.world, c = this.cam; let fx = P.pos[0] + Math.sin(P.yaw) * 1.4, fz = P.pos[2] + Math.cos(P.yaw) * 1.4;
     if (c && c.eye && c.target) { const e = c.eye, d0 = [c.target[0] - e[0], c.target[1] - e[1], c.target[2] - e[2]], L = Math.hypot(...d0) || 1, d = d0.map((q) => q / L); for (let t = 0.5; t < 14; t += 0.25) { const x = e[0] + d[0] * t, y = e[1] + d[1] * t, z = e[2] + d[2] * t; if (y <= w.height(x, z)) { if (Math.hypot(x - P.pos[0], z - P.pos[2]) < 5.5) { fx = x; fz = z; } break; } } }
     const v = w.digVertex(fx, fz); v.h = w.height(v.x, v.z); return v; }
-  digBlocked(v) { const w = this.world, R = 3.4; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R; if (w.bunkerCell && (w.bunkerCell(v.x, v.z) || w.bunkerCell(v.x + 3, v.z) || w.bunkerCell(v.x - 3, v.z) || w.bunkerCell(v.x, v.z + 3) || w.bunkerCell(v.x, v.z - 3))) return 'Chão de concreto do bunker — não dá para cavar aqui';
+  digBlocked(v) { const w = this.world, R = 3.4; if (this.struct && this.struct.foreignFlagNear(v.x, v.z, STR.FLAG_R + 4)) return 'Território de outro jogador — não dá para cavar aqui (para entrar, só derrubando)'; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R; if (w.bunkerCell && (w.bunkerCell(v.x, v.z) || w.bunkerCell(v.x + 3, v.z) || w.bunkerCell(v.x - 3, v.z) || w.bunkerCell(v.x, v.z + 3) || w.bunkerCell(v.x, v.z - 3))) return 'Chão de concreto do bunker — não dá para cavar aqui';
     if (w.trees.some((t) => near(t))) return 'Raízes de árvore aqui — cave mais longe das árvores';
     if (w.rocks.some((o) => near(o) && !o.mined)) return 'Há uma rocha aqui — minere-a primeiro';
     if (this.build.pieces.some((p) => near(p))) return 'Tem uma construção em cima';

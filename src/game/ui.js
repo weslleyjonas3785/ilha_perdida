@@ -2,7 +2,8 @@ import { BATT } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
-const HAND_PIECES_UI = ['bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
+const HAND_COST = { campfire: { stone: 5, stick: 4 } }; /* fogueira: monta em qualquer lugar, direto com pedras e galhos */
+const HAND_PIECES_UI = ['campfire', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
 import { PRINTS, WIRE_MAX, BATT_CAP, USE_W, CHARGE_T } from './power.js';
 import * as FIRE from './campfire.js';
 import { GUNS, gunMesh, scopeMesh, silencerMesh, SCOPE_MOUNT, silMount, attSlots, fits } from './weapons.js';
@@ -395,9 +396,9 @@ export class UI {
     if (!BD) {
       note('Não existe mais fabricação na mão: tudo é feito nas bancadas. Construa uma bancada (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
       head('Estações (posicionar no chão)');
-      for (const type of HAND_PIECES_UI) { const pc = PIECES[type]; if (!pc) continue; const skOk = g.hasSkillFor(type); const can = skOk && g.inv.has(pc.cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
-        el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(pc.cost, g.inv)}</div></div>`;
-        const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
+      for (const type of HAND_PIECES_UI) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
+        el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;
+        const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type, 0, hc || null); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
       return; }
     const mine = RECIPES.filter((r) => r.station === st); const tierOf = (r) => (BENCH_TIER[r.id] || [0, 0])[1];
     for (const lv of [0, 1, 2, 3]) { const rs = mine.filter((r) => tierOf(r) === lv); if (!rs.length) continue;

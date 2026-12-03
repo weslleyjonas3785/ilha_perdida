@@ -219,7 +219,7 @@ export class VehicleSystem {
   explode(v) { if (v.wrecked) return; const g = this.g, T = VTYPES[v.type]; v.wrecked = true; v.hp = 0; v.burnT = 45; const at = [v.x, v.y + 0.8, v.z];
     if (this.driving === v) { this.exit(); g.damage(70, 'explosão do veículo'); }
     g.audio.play('carBoom', { at, max: 400, vol: 1 }); g.explode(at, null, { r: 7, dmg: 160, playerDmg: 80, pr: 6.5, kind: 'grenade', cause: 'explosão de veículo', vis: 'frag', flash: 1, vehBoom: true });
-    const items = (v.trunk || []).filter((q) => q && q[1] > 0).map((q) => [q[0], q[1]]); items.push(['scrap', 4 + Math.floor(Math.random() * 6)]); if (Math.random() < 0.5) items.push(['copperwire', 1 + Math.floor(Math.random() * 3)]);
+    const items = []; /* o loot que estava dentro (porta-malas/bolsa) é destruído junto — sobra só sucata */ items.push(['scrap', 4 + Math.floor(Math.random() * 6)]); v.bags = []; if (Math.random() < 0.5) items.push(['copperwire', 1 + Math.floor(Math.random() * 3)]);
     v.trunk = []; v.wheels = 0; v.engine = false; v.gear = false; v.fuel = 0; v.jack = false; v.lights = false; v.flats = [];
     const side = [Math.cos(v.yaw), -Math.sin(v.yaw)]; g.drops.push({ items, x: v.x + side[0] * (T.W / 2 + 1.2), y: g.world.height(v.x + side[0] * (T.W / 2 + 1.2), v.z + side[1] * (T.W / 2 + 1.2)), z: v.z + side[1] * (T.W / 2 + 1.2), rot: v.yaw });
     if (g.net && g.net.onVehicle) g.net.onVehicle(v); }
