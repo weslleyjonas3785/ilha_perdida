@@ -25,8 +25,8 @@ export class BuildSystem {
     for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
     for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
   }
-  start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.game.ui.setBuildMode(type); }
-  cancel() { this.cost = null; this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
+  start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.baseRot = null; this.game.ui.setBuildMode(type); }
+  cancel() { this.baseRot = null; this.cost = null; this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
   findAt(x, z, type, tol = 0.3) { return this.pieces.find((p) => (!type || p.type === type) && Math.abs(p.x - x) < tol && Math.abs(p.z - z) < tol); }
   _floorAtCell(cx, cz) { return this.pieces.find((p) => p.type === 'floor' && Math.abs(p.x - cx) < 0.2 && Math.abs(p.z - cz) < 0.2); }
 
@@ -38,7 +38,8 @@ export class BuildSystem {
     if (g.input.mouse.wheel && g.input.locked) { this.rotStep += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
     const f = cam.forward(); const dist = def.snap === 'cell' ? 3.2 : def.snap === 'edge' ? 2.6 : 2.4;
     let tx = P.pos[0] + f[0] * dist, tz = P.pos[2] + f[1] * dist;
-    let x = tx, z = tz, rot = P.yaw + this.rotStep * Math.PI / 8, y; let reason = null;
+    if (this.baseRot === undefined || this.baseRot === null) this.baseRot = P.yaw; /* fica parado na direção em que você olhava ao começar; só gira com R/Espaço/roda */
+    let x = tx, z = tz, rot = this.baseRot + this.rotStep * Math.PI / 8, y; let reason = null;
     const w = g.world;
     if (def.snap === 'cell') {
       x = Math.floor(tx / G) * G + G / 2; z = Math.floor(tz / G) * G + G / 2; rot = 0;

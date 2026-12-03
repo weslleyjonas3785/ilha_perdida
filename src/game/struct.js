@@ -196,8 +196,9 @@ export class StructSystem {
     const g = this.g; let opts;
     if (kind === 'build') { opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, placeTier(id))).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }));
       for (const [pid, x] of Object.entries(BP_EXTRA)) if (PIECES[pid]) opts.push({ id: 'p:' + pid, label: x.name, icon: PIECES[pid].icon, sub: this._costTxt(x.cost) }); }
-    else { const t = this.aimPiece(); if (!t) { g.ui.toast('Olhe para uma construção para ver as opções do martelo', 'info'); this.radial = null; this._needRelease = true; return; } this.target = t; const d = t.data || {}; const nt = d.tier + 1;
-      if (t.type === 'flag') opts = [{ id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; else opts = [{ id: 'up', label: nt <= 3 && !STYPES[t.type].fixed ? `Upar → ${TIERS[nt].short}` : 'Nível máximo', icon: '⬆', sub: nt <= 3 && !STYPES[t.type].fixed ? this._costTxt(costOf(t.type, nt)) : '' }, { id: 'rot', label: 'Mudar posição', icon: '↻', sub: '' }, { id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; }
+    else { const t = this.aimPiece(); if (!t) { const now = performance.now(); if (!(this._noAimT > now)) { this._noAimT = now + 2500; g.ui.toast('Olhe para uma construção para ver as opções do martelo', 'info'); } this.radial = null; this._needRelease = true; return; } this.target = t; const d = t.data || {}; const nt = d.tier + 1;
+      if (!STYPES[t.type] && t.type !== 'flag') { const kit = PIECES[t.type] && PIECES[t.type].kit; opts = [{ id: 'rot', label: 'Girar', icon: '↻', sub: '' }, { id: 'pick', label: 'Remover', icon: '✖', sub: kit ? 'devolve o kit' : 'devolve metade' }]; } /* bancadas, baús, armário, cama, enfeites… */
+      else if (t.type === 'flag') opts = [{ id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; else opts = [{ id: 'up', label: nt <= 3 && !STYPES[t.type].fixed ? `Upar → ${TIERS[nt].short}` : 'Nível máximo', icon: '⬆', sub: nt <= 3 && !STYPES[t.type].fixed ? this._costTxt(costOf(t.type, nt)) : '' }, { id: 'rot', label: 'Mudar posição', icon: '↻', sub: '' }, { id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; }
     if (this._needRelease) return;
     this.radial = { kind, opts, sel: -1, vx: 0, vy: 0 }; g.ui.radial && g.ui.radial(this.radial);
   }
@@ -205,7 +206,7 @@ export class StructSystem {
     const g = this.g, R = this.radial; this.radial = null; g.ui.radial && g.ui.radial(null); if (!apply || !R || R.sel < 0) return; const o = R.opts[R.sel];
     if (R.kind === 'build' && o.id.startsWith('p:')) { const pid = o.id.slice(2), x = BP_EXTRA[pid]; this.mode = null; this.ghost = null; g.build.start(pid, 0, x.cost); if (g.build.mode) g.ui.toast(`${PIECES[pid].icon} ${x.name}: mire e clique para colocar (gasta ${this._costTxt(x.cost)})`, 'info'); return; }
     if (R.kind === 'build') { this.mode = o.id; this.rot = 0; g.ui.toast(`${STYPES[o.id].icon} ${STYPES[o.id].name}: mire e clique para construir (Espaço ou R gira)`, 'info'); }
-    else { const t = this.target; if (!t || !g.build.pieces.includes(t)) return; if (o.id === 'up') this.upgrade(t); else if (o.id === 'rot') this.rotate(t); else this.demolish(t); }
+    else { const t = this.target; if (!t || !g.build.pieces.includes(t)) return; if (o.id === 'pick') this.pickUp(t); else if (o.id === 'up') this.upgrade(t); else if (o.id === 'rot') this.rotate(t); else this.demolish(t); }
   }
   _costTxt(c) { const N = { wood: 'madeira', stone: 'pedra', scrap: 'sucata', fiber: 'fibra' }; return Object.entries(c).map(([k, n]) => `${n} ${N[k] || k}`).join(' + '); }
   _hint(html) { const el = document.getElementById('buildHint'); if (!el) return; if (!html) { if (this._hintOn) { el.classList.add('hidden'); this._hintOn = false; } return; } el.classList.remove('hidden'); el.innerHTML = html; this._hintOn = true; }
@@ -287,7 +288,9 @@ export class StructSystem {
   onRemoved(p) { this.grow.delete(p); if (p._ladder) { const w = this.g.world, i = w.ladders.indexOf(p._ladder); if (i >= 0) w.ladders.splice(i, 1); if (this.g.player.ladder === p._ladder) this.g.player.ladder = null; } }
 
   // ---------- martelo ----------
-  aimPiece(maxD = 6) { const g = this.g, ray = this._ray(); const cand = g.build.pieces.filter((p) => (STYPES[p.type] || p.type === 'flag') && Math.hypot(p.x - ray.o[0], p.z - ray.o[2]) < maxD + 6); if (!cand.length) return null;
+  /* martelo: tira qualquer coisa colocada (bancada, baú, armário…) — o que estava dentro cai no chão */
+  pickUp(p) { const g = this.g; if (!this.ownerOk(p)) return; const nm = (PIECES[p.type] && PIECES[p.type].name) || p.type; g.build.remove(p, true); g.audio.play('build'); g.fx.burst([p.x, p.y + 0.6, p.z], 16, [0.5, 0.42, 0.32], 2.5, 0.7, 0.08); g.player.doAction && g.player.doAction('chop', null, { faceCam: true, cost: 2 }); g.ui.toast(`✖ ${nm} removido`, 'ok'); g.net && g.net.onBuild && g.net.onBuild('del', p); }
+  aimPiece(maxD = 6) { const g = this.g, ray = this._ray(); const cand = g.build.pieces.filter((p) => (STYPES[p.type] || p.type === 'flag' || (PIECES[p.type] && p.colliders && p.colliders.length)) && Math.hypot(p.x - ray.o[0], p.z - ray.o[2]) < maxD + 6); if (!cand.length) return null;
     const startT = Math.max(0, Math.hypot(g.player.pos[0] - ray.o[0], g.player.pos[2] - ray.o[2]) - 0.6);
     for (let t = startT; t < startT + maxD; t += 0.08) { const q = [ray.o[0] + ray.d[0] * t, ray.o[1] + ray.d[1] * t, ray.o[2] + ray.d[2] * t];
       for (const p of cand) for (const c of p.colliders) { if (q[1] < c.y0 - 0.05 || q[1] > c.y1 + 0.05) continue; if (g.physics.insideXZ(c, q[0], q[2], 0.04)) return p; }
@@ -295,6 +298,7 @@ export class StructSystem {
     return null; }
   _hammerInput(act) {
     const g = this.g, P = g.player; const t = this.aimPiece(); this.target = t;
+    if (t && !STYPES[t.type] && t.type !== 'flag') { const pc = PIECES[t.type] || {}; this._hint(`<div>${pc.icon || ''} <b>${pc.name || t.type}</b></div><div class="muted">Segure o botão direito: Girar / Remover</div>`); if (act.use && !P.anim.busy) g.ui.toast('Isso não precisa de reparo — segure o botão direito para Girar ou Remover', 'info'); return; }
     if (t && t.type !== 'flag') { const d = t.data || {}; const mx = maxHp(t.type, d.tier || 0); this._hint(`<div>${STYPES[t.type].icon} <b>${STYPES[t.type].name}</b> — ${TIERS[d.tier || 0].name}</div><div class="st ${d.hp < mx - 0.5 ? 'no' : 'ok'}">Vida: ${Math.round(d.hp)}/${mx}</div><div class="muted">Clique: reparar · segure o botão direito: Upar / Mudar posição / Demolir</div>`); }
     else if (t) this._hint(`<div>🚩 <b>Bandeira de território</b></div><div class="muted">Segure o botão direito: Demolir</div>`); else this._hint(null);
     if (act.use && !P.anim.busy) { if (!t) { g.ui.toast('Mire em uma construção para reparar', 'info'); return; } this.repair(t); }
@@ -311,12 +315,13 @@ export class StructSystem {
     g.inv.pay(c); d.tier = nt; d.hp = maxHp(p.type, nt); d.spent = c; this.grow.set(p, 0.35);
     P.doAction('chop', null, { faceCam: true, cost: 3 }); g.audio.play('build'); g.fx.burst([p.x, p.y + 1.2, p.z], 24, nt === 2 ? [0.6, 0.6, 0.6] : nt === 3 ? [0.7, 0.72, 0.75] : [0.55, 0.42, 0.28], 3, 0.8, 0.08);
     g.ui.toast(`⬆ ${STYPES[p.type].name}: ${TIERS[nt].name}`, 'ok'); g.net && g.net.onBuild && g.net.onBuild('data', p); }
-  rotate(p) { const g = this.g; if (!this.ownerOk(p)) return; const k = STYPES[p.type] ? STYPES[p.type].kind : 'flag';
+  rotate(p) { const g = this.g; if (!this.ownerOk(p)) return; if (!STYPES[p.type] && p.type !== 'flag') { const np = this.replace(p, { rot: (p.rot || 0) + Math.PI / 4 }); g.audio.play('build'); g.ui.toast('↻ Girado', 'ok'); g.net && g.net.onBuild && g.net.onBuild('rot', np, p.id); return; }
+    const k = STYPES[p.type] ? STYPES[p.type].kind : 'flag';
     let nr = null; if (k === 'wall') nr = p.rot + Math.PI; else if (k === 'cell') nr = p.rot + Math.PI / 2; else if (k === 'floor' && !this._hasNeighbors(p)) nr = p.rot + (STYPES[p.type].shape === 'tri' ? Math.PI / 3 : Math.PI / 4);
     if (nr === null) { g.ui.toast(k === 'ladder' ? 'A escada vertical não gira' : 'Essa peça já está encaixada — não dá para girar', 'info'); return; }
     const np = this.replace(p, { rot: nr }); g.audio.play('build'); g.ui.toast('↻ Posição alterada', 'ok'); g.net && g.net.onBuild && g.net.onBuild('rot', np, p.id); }
   _hasNeighbors(p) { return this.structs().some((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 3.2 && Math.abs(q.y - p.y) < 3.2); }
-  replace(p, ch) { const g = this.g, B = g.build; const o = { type: p.type, x: p.x, y: p.y, z: p.z, rot: p.rot, open: p.open, data: p.data, ...ch }; this.onRemoved(p); B.remove(p, false); const np = B.add(o); np.id = p.id; this.onAdded(np); return np; }
+  replace(p, ch) { const g = this.g, B = g.build; const o = { type: p.type, x: p.x, y: p.y, z: p.z, rot: p.rot, open: p.open, data: p.data, items: p.items, lit: p.lit, ...ch }; p.items = null; /* conteúdo vai junto (não cai no chão ao girar) */ this.onRemoved(p); B.remove(p, false); const np = B.add(o); np.id = p.id; this.onAdded(np); return np; }
   demolish(p) { const g = this.g; if (!this.ownerOk(p)) return; const d = p.data || {}; const spent = p.type === 'flag' ? PIECES.flag.cost : costOf(p.type, d.tier || 0);
     this.onRemoved(p); g.build.remove(p, false); for (const [k, n] of Object.entries(spent)) { const h = Math.ceil(n / 2); const a = g.inv.add(k, h); if (a < h) g.dropItem(k, h - a, [p.x, p.y + 0.5, p.z]); }
     g.audio.play('build'); g.fx.burst([p.x, p.y + 1, p.z], 26, [0.5, 0.42, 0.32], 3.5, 0.9, 0.1); g.ui.toast(`✖ ${p.type === 'flag' ? 'Bandeira' : STYPES[p.type].name} demolida — voltou metade do material`, 'ok');
