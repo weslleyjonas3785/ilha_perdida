@@ -14,7 +14,7 @@ export const GUNS = {
   // lança-granadas improvisado (só fabricação): tiro único em arco; munição escolhida com T
   gl: { model: 'gl', ammo: 'gren_he', ammoTypes: ['gren_he', 'gren_gas', 'gren_smoke'], mag: 1, dmg: 0, rate: 0.9, auto: false, pellets: 1, spread: 0.004, hipSpread: 0.03, recoil: 0.12, range: 140, speed: 34, reload: 1.7, sound: 'glShot', muzzle: [0, 0.04, 0.48], hold: 'rifle', falloff: 999, boom: 'grenade', grav: 1 },
   // lança-foguetes (zona tóxica): foguete quase reto com rastro de fumaça
-  rpg: { model: 'rpg', ammo: 'rocket', mag: 1, dmg: 0, rate: 1.2, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.16, range: 300, speed: 62, reload: 3.0, sound: 'rpgShot', muzzle: [0, 0.07, 0.8], hold: 'rifle', falloff: 999, boom: 'rocket', grav: 0.12 },
+  rpg: { model: 'rpg', ammo: 'rocket', mag: 1, dmg: 0, rate: 1.2, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.16, range: 300, speed: 62, reload: 3.0, sound: 'rpgShot', muzzle: [0, 0.07, 0.8], hold: 'rifle', falloff: 999, boom: 'rocket', grav: 0.4 },
   // arpão-gancho (só impressora 3D): cada munição = 3 disparos; gruda e puxa o jogador
   harpoon: { model: 'harpoon', ammo: 'harpoonammo', mag: 3, perItem: 1, dmg: 45, rate: 3, auto: false, pellets: 1, spread: 0.002, hipSpread: 0.02, recoil: 0.03, range: 40, speed: 70, reload: 1.6, sound: 'harpoon', muzzle: [0, 0.016, 0.2], hold: 'pistol', grapple: true, falloff: 999 },
   pistol35: { model: 'pistol', ammo: 'ammo35', mag: 15, dmg: 22, rate: 0.13, auto: false, pellets: 1, spread: 0.011, hipSpread: 0.045, recoil: 0.032, range: 90, speed: 180, drag: 0.013, reload: 1.3, sound: 'pistol', pitch: 1.12, muzzle: [0, 0.075, 0.18], hold: 'pistol', falloff: 30, look: { len: 0.88, steel: 0xa9adb3, poly: 0x2a2b2e } },

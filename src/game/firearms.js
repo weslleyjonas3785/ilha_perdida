@@ -156,7 +156,7 @@ export class Firearms {
     for (let k = 0; k < gun.pellets; k++) {
       // o projétil segue a linha da mira (sem paralaxe entre cano e câmera); só a gravidade o desvia
       const d = jitter(dir0, spread);
-      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg, arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom, btype: gun.ammo, grav: gun.grav });
+      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg, arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom, btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2) }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
     }
     if (gun.boom) { this.flash = 0.08; g.gunLight = { pos: mz, t: 0.08 }; g.fx.burst(mz, 14, [0.6, 0.6, 0.6], 1.6, 1.0, 0.12, -0.6); g.fx.burst(mz, 8, [6, 3.5, 1.2], 2.5, 0.08, 0.08, 0);
       if (gun.boom === 'rocket') { const P0 = g.player.pos, f = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)]; g.fx.burst([P0[0] - f[0] * 1.2, P0[1] + 1.4, P0[2] - f[1] * 1.2], 22, [0.7, 0.7, 0.7], 3, 1.2, 0.18, -0.5); }

@@ -127,7 +127,7 @@ export class NPCManager {
       for (const r of CM.list) { if (r.dead || !r.def.robot || r.def.hostile === false && !(r.angry > 0)) continue; if (r.kind === 'wasp' || r.kind === 'butterfly') continue; if (r.kind === 'mecha' && (c.kind === 'milsoldier' || c.garrison !== undefined)) continue; /* a sentinela da base é aliada dos militares */ const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); if (d > 45 || (best && d > best.d)) continue;
         if (this._visible(c, r.pos, 45, engaged ? null : c.yaw)) best = { t: r, d }; }
       // Andarilhos x militares (e Andarilhos rivais): trocam tiro quando se veem; Andarilho agachado é bem mais difícil de notar
-      const milC = c.kind === 'milsoldier' || c.garrison !== undefined; if (c.surv || milC) for (const r of CM.list) { if (r === c || r.dead || !r.def.human || r.avatar) continue; const foe = c.surv ? (r.kind === 'milsoldier' || r.garrison !== undefined || (r.surv && r.surv.clan !== c.surv.clan)) : !!r.surv; if (!foe) continue;
+      const milC = c.kind === 'milsoldier' || c.garrison !== undefined; /* Andarilho age como um jogador: briga com qualquer NPC (soldado, saqueador, civil armado, carregador) e com Andarilhos de outro clã; e todos os NPCs revidam contra os Andarilhos */ for (const r of CM.list) { if (r === c || r.dead || !r.def.human || r.avatar || r.kind === 'arthur' || r.def.hostile === false) continue; const foe = c.surv ? (!r.surv || r.surv.clan !== c.surv.clan) : !!r.surv; if (!foe) continue;
         const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); const rng = (r.sneak ? 0.35 : 1) * (g.env.isNight ? 0.7 : 1) * (engaged ? 60 : 45); if (d > rng || (best && d > best.d)) continue; if (this._visible(c, r.pos, rng, engaged ? null : c.yaw)) best = { t: r, d }; }
       if (best) { const first = !c.target; c.target = best.t; c.lostT = 0;
         if (first && c.shoutCd <= 0) { c.shoutCd = 6; g.audio.play('shout', { at: c.pos, f0: c.voice, vol: 1, max: 70 }); this._alertGroup(c, best.t === 'player' ? P.pos : best.t.pos); } }
@@ -222,11 +222,17 @@ export class NPCManager {
     const g = this.g, CM = g.creatures, P = g.player; this.populate(dt); this._robT = (this._robT || 0) - dt; if (this._robT > 0) return; this._robT = 0.3;
     const npcs = CM.list.filter((c) => c.npc && !c.dead); if (!npcs.length) return;
     for (const r of CM.list) { if (r.dead || !r.def.robot || !r.def.hostile || r.kind === 'wasp' || r.kind === 'butterfly' || r.kind === 'mecha' && r.blind) continue;
-      const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; if (milAlly(r, r.npcFoe)) r.npcFoe = null; let best = r.npcFoe && !r.npcFoe.dead ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
-      for (const n of npcs) { if (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined)) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
-      if (!best || (dP < bd && ['chase', 'attack', 'firing', 'spinup'].includes(r.state))) continue;
-      if (!this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) continue;
-      r.yaw = Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]); r.npcFoe = best; r.robCd = (r.robCd || 0) - 0.3; if (best.target === null || best.target === undefined) { best.target = r; }
+      const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; if (milAlly(r, r.npcFoe)) r.npcFoe = null;
+      // foco: escolhe um alvo e fica nele até matar ou perder de vista (2 s sem ver); só então procura outro
+      let best = r.npcFoe && !r.npcFoe.dead && CM.list.includes(r.npcFoe) ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
+      if (best) { const sees = bd < r.def.detect * 1.8 && this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.8, null); if (sees) r.lostFoeT = 0; else if ((r.lostFoeT = (r.lostFoeT || 0) + 0.3) > 2) { best = null; bd = 1e9; r.npcFoe = null; r.focusNpc = false; } }
+      if (!best) { r.focusNpc = false; r.npcFoe = null; }
+      const onP = ['chase', 'attack', 'firing', 'spinup', 'cover'].includes(r.state) && (r.seenT || 0) < 2 && !r.focusNpc; /* já está focado no jogador: continua nele */
+      if (onP && !best) continue;
+      if (!best) for (const n of npcs) { if (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined)) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
+      if (!best) continue;
+      if (!r.focusNpc && !this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) continue;
+      r.yaw = Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]); r.npcFoe = best; r.focusNpc = true; r.robCd = (r.robCd || 0) - 0.3; if (best.target === null || best.target === undefined) { best.target = r; }
       const ranged = !!(r.def.shoot || r.def.gatling || r.def.missile);
       if (!ranged && bd > r.def.range + 0.5) { r.goal = [best.pos[0], best.pos[2]]; r.state = 'wander'; r.timer = 2; r.idle = false; continue; }
       if (r.robCd > 0) continue; r.robCd = ranged ? 1.1 + Math.random() * 0.8 : 1.2;

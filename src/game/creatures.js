@@ -275,7 +275,7 @@ export class CreatureManager {
     if (P.inCave && !w.caveAt(c.pos[0], c.pos[2])) detect *= 0.5;
     if (!c.origin) c.origin = [c.pos[0], c.pos[2]];
     // visão: cone à frente + linha de visão livre (paredes, árvores e rochas escondem); de muito perto sente o jogador
-    let canSee = !P.dead && !P.sleeping && !P.invis && dist < detect;
+    let canSee = !P.dead && !P.sleeping && !P.invis && dist < detect; if (c.focusNpc && c.npcFoe && !c.npcFoe.dead) canSee = false; /* focado em outro alvo: só troca depois de matar ou perder de vista */
     if (canSee && (dist > 2.2 || (def.blindBack && P.crouch)) && !c.hive) { const fov = def.fov || (def.robot ? 1.15 : 1.35); const engaged = (c.state === 'chase' || c.state === 'attack' || c.state === 'firing') && (c.seenT || 0) < 1.2;
       if (!engaged && Math.abs(angleDiff(c.yaw, toP)) > fov) canSee = false;
       else { c.losT2 = (c.losT2 || 0) - dt; if (c.losT2 <= 0) { c.losT2 = 0.2 + Math.random() * 0.1; c.losOK = this._los(c); } if (c.losOK === false) canSee = false; } }
