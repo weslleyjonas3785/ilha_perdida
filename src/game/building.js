@@ -79,7 +79,6 @@ export class BuildSystem {
     if (!reason && Math.hypot(x - P.pos[0], z - P.pos[2]) > 6) reason = 'Longe demais';
     if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = 'Perto demais do território de outro jogador';
     if (!reason && !this.adminPlace && ((def.bench && !def.noFlag) || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
-    if (!reason && this.cost && type === 'wall' && !this.pieces.some((q) => (q.type === 's_found' || q.type === 's_tfound') && Math.hypot(q.x - x, q.z - z) < 2.3 && Math.abs(q.y - y) < 1.6)) reason = 'O muro precisa ficar em cima de uma fundação';
     if (!reason && type === 'cabinet' && g.territory) { const f = g.struct.ownFlagAt(x, z); if (f && g.territory.cabinetFor(f)) reason = 'Esse território já tem um armário'; }
     const afford = this.free > 0 || g.inv.has(this.cost || def.cost);
     this.ghost = { type, x, y, z, rot, water, cost: this.cost || def.cost, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes') };
@@ -106,7 +105,7 @@ export class BuildSystem {
       case 'tent': return [box(0, 0, 0.95, 1.3, -0.1, 1.42, { noClimb: true })];
       case 'bed': return [box(0, 0.05, 0.86, 1.1, -0.1, 0.5), box(0, -1.08, 0.88, 0.07, 0.5, 1.28, { noClimb: true }), box(0, 1.08, 0.88, 0.07, 0.5, 0.76), box(1.24, -0.9, 0.25, 0.21, -0.1, 0.55)];
       case 'shelter': return [box(0, -1.45, 1.55, 0.18, -0.1, 2.6, { noClimb: true }), box(0, 0, 1.6, 1.65, 1.75, 2.9, { camOnly: true }), ...[[-1.4, 1.4], [1.4, 1.4]].map(([lx, lz]) => { const [px, pz] = L(lx, lz); return { type: 'cyl', x: px, z: pz, r: 0.13, y0: y, y1: y + 1.4 }; })];
-      case 'wall': return [box(0, 0, 1.5, 0.25, -0.05, 2.7, { noClimb: true })];
+      case 'wall': return [box(0, 0, 1.5, 0.25, -0.05, 4.1, { noClimb: true })];
       case 'floor': return [box(0, 0, 1.5, 1.5, -3, 0.2, { platform: true })];
       case 'door': return [box(-1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(0, 0, 0.65, 0.22, 2.3, 2.7), box(0, 0, 0.6, 0.1, 0, 2.25, { leaf: true, noClimb: true })];
       case 'chest': case 'chest_wi': case 'chest_iron': return [box(0, 0, 0.45, 0.29, -0.05, 0.66)];

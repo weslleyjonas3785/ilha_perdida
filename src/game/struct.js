@@ -38,7 +38,7 @@ export const STYPES = {
 };
 export const isStruct = (t) => !!STYPES[t];
 // também no projeto: muro de madeira e armadilhas (colocados direto com os materiais, sem kit)
-export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 }, needFound: true } }; /* armadilhas saíram do projeto (são feitas na bancada); muro precisa de fundação */
+export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 } } }; /* armadilhas saíram do projeto; o muro é o único que não precisa de fundação */
 // toda peça do projeto precisa de uma entrada em PIECES (nome/ícone na tela de construção e no uso); faltava a parede com janela, a grade e o portão — o jogo travava ao escolher a parede com janela
 for (const [k, d] of Object.entries(STYPES)) if (!PIECES[k]) PIECES[k] = { hidden: true, name: d.name, icon: d.icon, cost: d.fixed ? { ...d.fixed } : { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 0.15, h: d.h || 3 } };
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]

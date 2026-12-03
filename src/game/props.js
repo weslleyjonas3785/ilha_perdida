@@ -487,9 +487,10 @@ export function pieceMesh(type) {
       for (let i = 0; i < 6; i++) mb.box(mat4.mul(mat4.create(), M(0, 2.15, -1.3 + i * 0.52), M(0, 0, 0, 0, 1, -0.4)), 3.3, 0.06, 0.12, shade(leaf, 0.85));
       for (let i = 0; i < 6; i++) mb.cylinder(M(-1.5, 0.15 + i * 0.42, -1.45, 0, 1, 0, -Math.PI / 2), 0.1, 0.1, 3.0, 6, i % 2 ? wood : woodD);
       mb.box(M(0, 0.05, -0.5), 1.0, 0.1, 2.0, leaf); break;
-    case 'wall':
-      for (let i = 0; i < 6; i++) mb.cylinder(M(-1.5, 0.23 + i * 0.44, 0, 0, 1, 0, -Math.PI / 2), 0.23, 0.22, 3.0, 7, i % 2 ? wood : shade(wood, 0.9));
-      mb.box(M(-1.45, 1.35, 0.25), 0.08, 2.7, 0.08, woodD); mb.box(M(1.45, 1.35, 0.25), 0.08, 2.7, 0.08, woodD); break;
+    case 'wall': { /* muro de madeira (paliçada): troncos em pé, mais alto, com a ponta afiada em cima; duas travessas por trás */
+      const n = 10, hs = [3.6, 3.75, 3.5, 3.8, 3.62, 3.7, 3.55, 3.78, 3.6, 3.68];
+      for (let i = 0; i < n; i++) { const x = -1.5 + 0.15 + i * 0.3, h = hs[i], c = i % 2 ? wood : shade(wood, 0.88); mb.cylinder(M(x, -0.1, 0), 0.15, 0.145, h + 0.1, 8, c); mb.cylinder(M(x, h, 0), 0.145, 0.01, 0.5, 8, shade(c, 1.08)); }
+      for (const y of [0.8, 2.7]) mb.box(M(0, y, -0.2), 3.0, 0.16, 0.1, woodD); break; }
     case 'floor':
       for (let i = 0; i < 7; i++) mb.box(M(-1.5 + 0.215 + i * 0.43, 0.15, 0), 0.41, 0.1, 3.0, i % 2 ? wood : shade(wood, 0.92));
       mb.box(M(0, 0.05, -1.3), 3.0, 0.12, 0.15, woodD); mb.box(M(0, 0.05, 1.3), 3.0, 0.12, 0.15, woodD);
