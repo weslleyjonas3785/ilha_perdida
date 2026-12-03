@@ -60,6 +60,10 @@ export const ITEMS = {
   hammer: { name: 'Martelo de madeira', icon: '🔨', stack: 1, type: 'tool', tool: 'hammer', kg: 0.6, desc: 'Na mão, olhando para a construção: botão esquerdo repara; segure o direito para Upar (galhos → madeira → pedra → metal), Mudar posição ou Demolir (devolve metade).' },
   axe: { name: 'Machado de pedra', icon: '🪓', stack: 1, type: 'tool', tool: 'axe', dmg: 15, chop: 1, reach: 2.0, desc: 'Corta árvores. Dano 15.' },
   scrapaxe: { name: 'Machado de sucata', icon: '⚒️', stack: 1, type: 'tool', tool: 'axe', dmg: 24, chop: 2, mine: 1, reach: 2.1, desc: 'Corta rápido e minera um pouco. Dano 24.' },
+  axe_iron: { name: 'Machado de ferro', icon: '🪓', stack: 1, type: 'tool', tool: 'axe', dmg: 30, chop: 3, reach: 2.1, kg: 1.8, desc: 'Lâmina de ferro forjada na bancada do ferreiro: corta árvores bem mais rápido. Dano 30.' },
+  pickaxe_iron: { name: 'Picareta de ferro', icon: '⛏️', stack: 1, type: 'tool', tool: 'pickaxe', dmg: 20, mine: 3, reach: 2.1, kg: 2.0, desc: 'Ponta de ferro: minera rocha e minério bem mais rápido. Dano 20.' },
+  knife_iron: { name: 'Faca de ferro', icon: '🔪', stack: 1, type: 'tool', tool: 'knife', dmg: 26, reach: 1.7, kg: 0.4, desc: 'Faca forjada: corta bem, esfola e destrincha. Dano 26. Botão direito defende golpes.' },
+  machete: { name: 'Facão de ferro', icon: '🗡️', stack: 1, type: 'tool', tool: 'knife', dmg: 32, reach: 1.95, kg: 0.9, desc: 'Facão longo de ferro: limpa mato e corta fundo. Dano 32. Botão direito defende golpes.' },
   pickaxe: { name: 'Picareta de pedra', icon: '⛏️', stack: 1, type: 'tool', tool: 'pickaxe', dmg: 12, mine: 1, reach: 2.0, desc: 'Minera rochas. Dano 12.' },
   knife: { name: 'Faca de pedra', icon: '🔪', stack: 1, type: 'tool', tool: 'knife', dmg: 13, reach: 1.6, desc: 'Arma branca rápida. Dano 13. Botão direito defende golpes.' },
   scrapknife: { name: 'Faca de sucata', icon: '🔪', stack: 1, type: 'tool', tool: 'knife', dmg: 22, reach: 1.7, desc: 'Lâmina de metal afiada. Dano 22. Botão direito defende golpes.' },
@@ -208,7 +212,7 @@ export const ITEMS = {
   antidote: { img: 'antidote', name: 'Antídoto', icon: '🧪', stack: 5, type: 'medical', heal: 5, cure: ['poison'], desc: 'Neutraliza veneno de escorpião.' },
 };
 // ícones desenhados a partir dos próprios modelos 3D (tools/gun_icons.py): armas de fogo e ferramentas/armas brancas
-for (const [k, it] of Object.entries(ITEMS)) if (!it.img && it.type === 'tool') { if (it.tool === 'gun') it.img = 'gun_' + k; else if (['axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear', 'knife', 'scrapknife', 'torch', 'hammer', 'c4'].includes(k)) it.img = 'tool_' + k; }
+for (const [k, it] of Object.entries(ITEMS)) if (!it.img && it.type === 'tool') { if (it.tool === 'gun') it.img = 'gun_' + k; else if (['axe_iron', 'pickaxe_iron', 'knife_iron', 'machete'].includes(k)) it.img = null; else if (['axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear', 'knife', 'scrapknife', 'torch', 'hammer', 'c4'].includes(k)) it.img = 'tool_' + k; }
 
 // Fabricação (combinação de materiais). station: null | 'bench' | 'fire'
 // itens novos das bancadas

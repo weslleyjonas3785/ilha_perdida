@@ -11,7 +11,7 @@ export const BENCHES = {
   bench_tech: { name: 'Bancada tecnológica', icon: '🔌', skill: 'eletrica', color: 0x3a5a7a, desc: 'Equipamentos eletrônicos, energia (placa solar, gerador, turbina, roda d’água, baterias) e dispositivos.' },
   bench_mech: { name: 'Bancada mecânica', icon: '🔧', skill: 'mecanica', color: 0x6a6e74, desc: 'Peças, ferramentas e componentes para veículos e máquinas.' },
   bench_med: { name: 'Bancada médica', icon: '⚕️', skill: 'medicina', color: 0xd8dcd8, desc: 'Remédios, curativos, tratamentos e equipamentos médicos.' },
-  bench_metal: { name: 'Bancada de metalurgia', icon: '⚒️', skill: 'metalurgia', color: 0x5a4a44, desc: 'Barras, chapas, tubos, pregos e peças de metal; portas, grades e cofres.' },
+  bench_metal: { name: 'Bancada do ferreiro', icon: '⚒️', skill: 'metalurgia', color: 0x5a4a44, desc: 'Barras, chapas, tubos, pregos e peças de metal; portas, grades e cofres.' },
   bench_textil: { name: 'Bancada têxtil', icon: '🧵', skill: 'costura', color: 0x9a6a8a, desc: 'Roupas, mochilas, equipamentos de proteção e acessórios de tecido.' },
 };
 export const BENCH_COST = {
@@ -268,6 +268,7 @@ export const BENCH_RECIPES = {
     ['iron', 1, '', 0], ['bar_iron', 1, 'iron:2', 0], ['bar_steel', 1, 'iron:2 charcoal:2', 2], ['sheet_iron', 1, 'iron:2', 1], ['sheet_steel', 1, 'bar_steel:1', 2], ['wire', 4, 'iron:1', 0],
     ['tube_iron', 1, 'iron:2', 1], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
     ['kit_s_gatem', 1, 'bar_steel:3 sheet_iron:2 bolt:6', 3], ['kit_s_stairsm', 1, 'sheet_iron:3 bar_iron:2 bolt:8', 2], ['mwardrobekit', 1, 'sheet_steel:4 bolt:8', 3], ['safekit', 1, 'sheet_steel:6 bar_steel:2 bolt:10 gear:2', 3],
+    ['axe_iron', 1, 'bar_iron:2 stick:2 leather:1', 1], ['pickaxe_iron', 1, 'bar_iron:3 stick:2', 1], ['knife_iron', 1, 'iron:1 leather:1', 0], ['machete', 1, 'bar_iron:1 sheet_iron:1 leather:1', 1], /* ferramentas de ferro do ferreiro */
     ['lock_iron', 1, '', 2], ['lock_gold', 1, '', 3], ['scrapaxe', 1, '', 1], ['scrapknife', 1, '', 1], ['scraparmor', 1, '', 3],
   ],
   bench_textil: [
