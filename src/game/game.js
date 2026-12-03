@@ -377,6 +377,7 @@ export class Game {
     const inp = this.input, ui = this.ui, P = this.player; this.menuMode = false; this.playTime += dt; this.stream.update(P.pos, 2);
     const act = this._idleUpd ? { mx: 0, mz: 0, analog: 0, slot: 0 } : inp.actions();
     if (act.jump && (this.build.mode || (this.struct && this.struct.mode && this.equip.hand === 'blueprint'))) { act.jump = false; act.rotate = true; } // Espaço gira a peça enquanto posiciona (construções, bancadas, baús, armário, cama…)
+    if (act.pause && this.installMode) { this._installEnd(); act.pause = false; }
     if (act.pause) { if (this.build.mode) this.build.cancel(); else if (ui.anyOpen) ui.closePanels(); else { this.pause(); return; } }
     if (act.mic && !(this.voice._dT && performance.now() - this.voice._dT < 900)) this.voice.toggle(); this.voice.update(dt); this.rest.decay(dt);
     if (this.player.sleeping && this.player.bed && this.input.enabled && (act.jump || act.interact)) this.rest.getUp();
@@ -392,11 +393,13 @@ export class Game {
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
     if (this.equip.handPack && this.equip.hand !== this.equip.handPack.id) this.dropHandPack(true); // pegou outra coisa na mão: a mochila fica no chão
-    const throwing = this.thrower.input(act, dt, blocked || this.build.mode); // G: arremesso do item da mão
-    const gunUsed = this.guns.update(dt, act, blocked || this.build.mode || throwing); if (this.torch) this.torch.update(dt, blocked || this.build.mode ? {} : act);
+    const placing = this.build.mode || this.installMode; /* posicionando algo: nada de arremessar/atirar */
+    const throwing = this.thrower.input(act, dt, blocked || placing); // G: arremesso do item da mão
+    const gunUsed = this.guns.update(dt, act, blocked || placing || throwing); if (this.torch) this.torch.update(dt, blocked || placing ? {} : act);
     if (!blocked) {
       if (act.slot && !(this.guns._rHold && this.guns._rT > 0.3)) this.hotbar(act.slot - 1); if (act.unequip) this.unequip('hand');
-      if (this.build.mode) { if (act.cancel && !act.pause) this.build.cancel(); else this.build.update(dt, act); }
+      if (this.installMode) { if (act.cancel && !act.pause) this._installEnd(); else this._installUpdate(act); }
+      else if (this.build.mode) { if (act.cancel && !act.pause) this.build.cancel(); else this.build.update(dt, act); }
       else {
         if (throwing) P.setBlocking(false);
         else if (gunUsed) P.setBlocking(false);
@@ -419,7 +422,7 @@ export class Game {
     // ao defender, vira para o inimigo mais próximo (trava suave)
     P.blockFace = null; if (P.blocking) { let bd = 5; for (const c of this.creatures.list) { if (c.dead || !(c.def.hostile || c.angry > 0)) continue; const d = Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]); if (d < bd) { bd = d; P.blockFace = Math.atan2(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]); } } }
     P.update(dt, pa, this.cam.yaw);
-    this.cam.aimT = this.guns.aimT; this.cam.update(dt, P, this.physics);
+    this.cam.aimT = this.guns.aimT; this.cam.skipVeh = this.vehicles && (this.vehicles.driving || (this.vehicles.entering && this.vehicles.entering.v)) || null; this.cam.update(dt, P, this.physics);
     { const st = this.world.siteAt(P.pos[0], P.pos[2]); const k = st ? st.kind : null; if (k !== this._siteK) { this._siteK = k; if (st) this.ui.toast(`📍 ${st.name}`, 'info'); } }
     this.env.update(dt); this.furnace.update(dt);
     { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._decoTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.grapple.update(dt); this.geiger.update(dt);
@@ -703,6 +706,17 @@ export class Game {
     if (!html) { if (el) el.style.display = 'none'; return; } if (!el) { el = document.createElement('div'); el.id = 'bkSign'; el.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(15,17,20,.82);border:2px solid #d8c040;border-radius:10px;padding:8px 14px;color:#f2f2f2;font:600 15px Barlow,sans-serif;z-index:60;pointer-events:none;min-width:170px'; document.body.appendChild(el); }
     if (el._h !== html) { el._h = html; el.innerHTML = html; } el.style.display = ''; }
   /* coloca a porta/janela feita na bancada de carpinteiro no vão da parede */
+  /* porta/janela flutuando na mira: encaixa no vão vazio da parede certa (verde) e clique coloca; Esc/clique direito cancela */
+  startInstall(kind, id) { if (this.build.mode) this.build.cancel(); if (this.struct) this.struct.mode = null; this.installMode = { kind, id, piece: null, at: null }; this.ui.closePanels(true); this.ui.toast(kind === 'door' ? '🚪 Mire no vão de uma Parede com porta e clique para colocar (Esc cancela)' : '🪟 Mire no buraco de uma Parede com janela e clique para colocar (Esc cancela)', 'info'); }
+  _installEnd() { this.installMode = null; if (this.struct && this.struct._hint) this.struct._hint(null); }
+  _installUpdate(act) { const M = this.installMode, S = this.struct; if (!M) return; if (this.inv.count(M.id) < 1) return this._installEnd(); const ray = S._ray(), t = Math.min(S._hitT(ray), 6), o = ray.o, d = ray.d; const at = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t]; M.at = at;
+    const type = M.kind === 'door' ? 's_doorway' : 's_window', hy = M.kind === 'door' ? 1.1 : 1.55; let best = null, bd = 2.2; for (const p of this.build.pieces) { if (p.type !== type || !p.data || !p.data.empty) continue; const dd = Math.hypot(p.x - at[0], p.y + hy - at[1], p.z - at[2]); if (dd < bd) { bd = dd; best = p; } }
+    const P = this.player.pos; if (best && Math.hypot(best.x - P[0], best.z - P[2]) > 5) best = null; M.piece = best; const nm = ITEMS[M.id].name;
+    S._hint(`<div>${ITEMS[M.id].icon} <b>${nm}</b></div><div class="st ${best ? 'ok' : 'no'}">${best ? 'Encaixado no vão — clique para colocar' : M.kind === 'door' ? 'Mire no vão de uma Parede com porta (sem porta)' : 'Mire no buraco de uma Parede com janela (sem janela)'}</div><div class="muted">Clique: colocar · Esc/clique direito: cancelar</div>`);
+    if (act.use && best) { this.installInHole(best, M.id); if (this.inv.count(M.id) < 1) this._installEnd(); } }
+  _installRender(items) { const M = this.installMode, S = this.struct; if (!M || !M.at || !S.leafM) return; const door = M.kind === 'door';
+    if (M.piece) { const m = S.modelOf(M.piece); if (door) items.push({ mesh: S.leafM, model: m, alpha: 0.55, tint: [0.45, 1.6, 0.6, 1], shadow: false, sphere: [M.piece.x, M.piece.y + 1, M.piece.z, 2] }); else for (const sd of [-1, 1]) items.push({ mesh: S.winM, model: mat4.mul(mat4.create(), m, mat4.compose([sd * 0.3, 0, 0], 0)), alpha: 0.55, tint: [0.45, 1.6, 0.6, 1], shadow: false, sphere: [M.piece.x, M.piece.y + 1.5, M.piece.z, 2] }); return; }
+    const a = M.at, m = mat4.compose([a[0], a[1] - (door ? 1.1 : 1.55), a[2]], this.cam.yaw); if (door) items.push({ mesh: S.leafM, model: mat4.mul(mat4.create(), m, mat4.compose([-0.6, 0, 0], 0)), alpha: 0.5, tint: [1.7, 0.45, 0.4, 1], shadow: false, sphere: [a[0], a[1], a[2], 2] }); else for (const sd of [-1, 1]) items.push({ mesh: S.winM, model: mat4.mul(mat4.create(), m, mat4.compose([sd * 0.3, 0, 0], 0)), alpha: 0.5, tint: [1.7, 0.45, 0.4, 1], shadow: false, sphere: [a[0], a[1], a[2], 2] }); }
   installNearest(kind, id) { const P = this.player.pos, t = kind === 'door' ? 's_doorway' : 's_window'; let best = null, bd = 4.5; for (const p of this.build.pieces) if (p.type === t && p.data && p.data.empty) { const d = Math.hypot(p.x - P[0], p.z - P[2]); if (d < bd && Math.abs(p.y - P[1]) < 3) { bd = d; best = p; } }
     if (!best) return this.ui.toast(kind === 'door' ? '🚪 Chegue perto do vão de uma Parede com porta (sem porta) para colocar' : '🪟 Chegue perto do buraco de uma Parede com janela (sem janela) para colocar', 'warn'); this.installInHole(best, id); }
   installInHole(p, want) { const d = p.data, door = p.type === 's_doorway'; const id = want && this.inv.count(want) > 0 ? want : door ? 'kit_s_door' : this.inv.count('kit_s_window2') > 0 ? 'kit_s_window2' : 'kit_s_window';
@@ -747,7 +761,7 @@ export class Game {
     else if (['armor', 'backpack', 'suit'].includes(it.type)) this.equipFromSlot(i);
     else if (it.type === 'attachment') this.attachItem(i);
     else if (['food', 'drink', 'medical'].includes(it.type)) this.consume(i);
-    else if (it.install) this.installNearest(it.install, s.id); /* porta/janela: coloca no vão mais perto */
+    else if (it.install) { if (this.installMode && this.installMode.id === s.id) this._installEnd(); else this.startInstall(it.install, s.id); } /* porta/janela: fica flutuando e encaixa no vão certo */
     else if (it.place && PIECES[it.place]) { if (this.build.mode === it.place) { this.build.cancel(); return; } this.ui.closePanels(true); this.build.start(it.place); if (this.build.mode) this.ui.toast(`${it.icon} ${PIECES[it.place].name}: mire e clique para colocar (aperte ${this.quick.indexOf(s.id) + 1 || ''} de novo para cancelar)`, 'info'); } /* armário, baú, cama… direto da barra */ }
   // acessórios por arma: { scope, mag, sil }. Pente ausente da chave = o pente original da arma (vem encaixado); null = retirado
   att(gun) { return (this.attach[gun] = this.attach[gun] || {}); }
@@ -1652,7 +1666,7 @@ export class Game {
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
     for (const c of this.caveMeshes) items.push({ mesh: c.mesh, sphere: [c.c.x, c.c.y + 3, c.c.z, c.c.R + 8], doubleSided: true });
-    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
+    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); if (this.installMode) this._installRender(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];

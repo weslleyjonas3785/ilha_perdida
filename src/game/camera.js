@@ -34,10 +34,11 @@ export class ThirdPersonCamera {
     // pivô deslocado sobre o ombro, verificando colisão lateral
     const base = this.pivot.slice();
     const side = [base[0] + right[0] * sh, base[1], base[2] + right[2] * sh];
-    const sf = physics.rayFree(base, side, 0.22, player.inCave);
+    const RO = this.skipVeh ? { skipVeh: this.skipVeh } : undefined; /* dirigindo: o próprio carro não empurra a câmera para dentro dele */
+    const sf = physics.rayFree(base, side, 0.22, player.inCave, RO);
     const piv = [base[0] + right[0] * sh * sf, base[1], base[2] + right[2] * sh * sf];
     const desired = [piv[0] + dir[0] * tDist, piv[1] + dir[1] * tDist, piv[2] + dir[2] * tDist];
-    const free = physics.rayFree(piv, desired, 0.25, player.inCave) * tDist;
+    const free = physics.rayFree(piv, desired, 0.25, player.inCave, RO) * tDist;
     const allowed = Math.max(0.35, free - 0.1);
     // aproxima instantaneamente ao colidir, afasta suavemente
     if (allowed < this.curDist) this.curDist = allowed; else this.curDist = damp(this.curDist, allowed, a > 0.01 ? 14 : 4, dt);

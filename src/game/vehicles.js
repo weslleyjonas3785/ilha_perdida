@@ -9,8 +9,17 @@ import { MOTO_PARTS } from './moto_model.js';
 // grupos: chassi (fixo), frente que vira com o guidão, motor (só aparece instalado) e as duas rodas (giram no eixo)
 const MOTO_AXLE = { F: [0, 0.3275, 0.775], R: [0, 0.3275, -0.725] };
 const motoGroup = (n) => /^front_wheel/.test(n) ? 'wF' : /^rear_wheel/.test(n) ? 'wR' : /^(handlebar|left_grip|right_grip|steering_crown|left_fork|right_fork|angular_front_headlight_shell|headlight_lens|front_red_fender)$/.test(n) ? 'bars' : /^(engine_|exhaust_)/.test(n) ? 'engine' : 'body';
+// tanque de moto: corpo em gota (largo e alto no meio, afinando para o banco e para a frente), tampa de combustível em cima
+function motoTank(mb, C, o) { const z0 = -0.13, z1 = 0.6, NS = 14, NA = 18, rings = [];
+  for (let i = 0; i <= NS; i++) { const t = i / NS, z = z0 + (z1 - z0) * t; const w = 0.075 + 0.12 * Math.sin(Math.PI * (0.12 + 0.78 * t)), h = 0.06 + 0.1 * Math.sin(Math.PI * (0.08 + 0.84 * t)), cy = 0.75 + 0.07 * t; const ring = [];
+    for (let k = 0; k < NA; k++) { const a = (k / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); const y = cy + (sa > 0 ? h * sa : h * 0.55 * sa), x = w * ca * (sa < 0 ? 0.92 : 1); const n = [ca / w, (sa > 0 ? sa / h : sa / (h * 0.55)), 0]; const l = Math.hypot(...n) || 1; ring.push(mb.vert([x - o[0], y - o[1], z - o[2]], [n[0] / l, n[1] / l, n[2] / l], C)); }
+    rings.push({ ring, z, cy }); }
+  mb.setColor(C, PL); for (let i = 0; i < NS; i++) { const A = rings[i].ring, B = rings[i + 1].ring; for (let k = 0; k < NA; k++) { const k2 = (k + 1) % NA; mb.tri(A[k], B[k], B[k2]); mb.tri(A[k], B[k2], A[k2]); mb.tri(A[k], B[k2], B[k]); mb.tri(A[k], A[k2], B[k2]); } }
+  for (const [R, sg] of [[rings[0], -1], [rings[NS], 1]]) { const c = mb.vert([-o[0], R.cy - o[1], R.z - o[2]], [0, 0, sg], C); for (let k = 0; k < NA; k++) { const k2 = (k + 1) % NA; mb.tri(c, R.ring[k], R.ring[k2]); mb.tri(c, R.ring[k2], R.ring[k]); } }
+  const D = hex(0x2a2a2c); mb.setColor(D, 0.4); mb.cylinder(M(0 - o[0], 0.905 - o[1], 0.24 - o[2]), 0.035, 0.035, 0.025, 12, D); }
 function motoModelMesh(group, colorIdx, origin = [0, 0, 0]) { const mb = new MeshBuilder(); const C = hex(VCOLORS[colorIdx] || VCOLORS[3]);
-  for (const q of MOTO_PARTS) { if (motoGroup(q.n) !== group) continue; const [r, g, b] = q.c; let col = [r / 255, g / 255, b / 255], f = MT;
+  if (group === 'body') motoTank(mb, C, origin); /* tanque de verdade (gota arredondada) no lugar do tanque quadrado */
+  for (const q of MOTO_PARTS) { if (motoGroup(q.n) !== group || q.n === 'angular_red_fuel_tank' || q.n === 'tank_lower_red_panel') continue; const [r, g, b] = q.c; let col = [r / 255, g / 255, b / 255], f = MT;
     if (r > 200 && g < 60) { col = C; f = PL; } else if (r > 160 && g < 40) { col = shade(C, 0.78); f = PL; } // vermelho do modelo vira a cor da moto
     else if (/tire|grip|seat/.test(q.n)) f = RB; else if (/lens/.test(q.n)) { col = [0.95, 0.92, 0.8]; f = 0.02; }
     mb.setColor(col, f); const V = (i) => [q.v[i * 3] - origin[0], q.v[i * 3 + 1] - origin[1], q.v[i * 3 + 2] - origin[2]]; const two = q.i.length <= 6; // placas finas (carenagens): dos dois lados
@@ -25,7 +34,7 @@ export const VTYPES = {
   sedan: { name: 'Sedã', L: 4.4, W: 1.76, wr: 0.34, clear: 0.32, belt: 0.98, roof: 1.44, cab: [-1.3, 0.68], hood: [0.72, 2.14], trunk: true, wf: 1.38, wb: -1.34, max: 27, acc: 7.5, tank: 45, km: 430, wheels: 4, tire: 'tire_sedan', engine: 'engine' },
   hatch: { name: 'Hatch', L: 3.95, W: 1.72, wr: 0.33, clear: 0.32, belt: 0.98, roof: 1.5, cab: [-1.8, 0.56], hood: [0.62, 1.92], wf: 1.24, wb: -1.24, max: 26, acc: 7.8, tank: 40, km: 460, wheels: 4, tire: 'tire_hatch', engine: 'engine' },
   suv: { name: 'SUV', L: 4.6, W: 1.88, wr: 0.4, clear: 0.42, belt: 1.14, roof: 1.88, cab: [-2.22, 0.56], hood: [0.62, 2.24], rack: true, wf: 1.45, wb: -1.45, max: 24, acc: 6.8, tank: 60, km: 360, wheels: 4, tire: 'tire_suv', engine: 'engine' },
-  moto: { name: 'Moto', L: 2.1, W: 0.76, wr: 0.33, clear: 0.3, wf: 0.775, wb: -0.725, max: 30, acc: 9, tank: 12, km: 700, wheels: 2, tire: 'mototire', engine: 'motoengine', moto: true },
+  moto: { name: 'Moto', L: 2.1, W: 0.76, wr: 0.33, clear: 0.3, wf: 0.775, wb: -0.725, max: 23, acc: 4.6, /* mais perto da realidade: até ~83 km/h, arrancada mais lenta */ tank: 12, km: 700, wheels: 2, tire: 'mototire', engine: 'motoengine', moto: true },
 };
 // porta-malas: espaço de cada veículo (cada espaço da grade = 10 de espaço); moto só com a bolsa
 export const TRUNK = { suv: 650, hatch: 300, sedan: 500, pickup: 750, moto: 150 };
@@ -281,6 +290,7 @@ export class VehicleSystem {
     // moto: parado ou em curva fechada põe o pé no chão (do lado de dentro da curva); fora disso, pés nas pedaleiras
     if (T.moto && P.seat) { const sl = Math.abs(v.speed) < 1.3, sharp = Math.abs(v.steer) > 0.32 && Math.abs(v.speed) < 9; P.seat.clip = ent ? 'rideFootL' : sl ? 'rideFootL' : sharp ? (v.steer > 0 ? 'rideFootL' : 'rideFootR') : 'ride'; }
     if (Math.abs(inp.mouse.dx) > 1) this._camHold = 1.5; this._camHold = (this._camHold || 0) - dt; if (this._camHold <= 0 && Math.abs(v.speed) > 1) g.cam.yaw += angleDiff(g.cam.yaw, v.yaw + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.2);
+    if (!g.audio._eng && g.audio.engineStart) g.audio.engineStart(); /* motor sempre ligado (com som) enquanto dirige */
     g.audio.engineSet(Math.abs(v.speed) / T.max, thr > 0 ? 1 : thr < 0 ? 0.5 : 0.2, !!T.moto); g.ui.driveHud && g.ui.driveHud(v, T); }
   // ---------- desenho ----------
   // fumacinha saindo do capô: sinal de que o carro pode ser montado/consertado

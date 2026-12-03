@@ -78,7 +78,7 @@ export class Physics {
   // Bloqueio de um ponto (câmera)
   pointBlocked(x, y, z, pad, insideCave, o) {
     if (y < this.world.height(x, z) + pad) return true;
-    for (const c of this.query(x, z, pad + 0.5)) { if (c.ghost || c.noCam || (c.dyn && !c.vehicle && !(o && o.dyn)) || (o && o.seeGlass && c.glass)) continue; /* veículos tapam visão e tiro (cover atrás do carro) */ if (y < c.y0 - pad || y > c.y1 + pad) continue; if (this.insideXZ(c, x, z, pad)) return true; }
+    for (const c of this.query(x, z, pad + 0.5)) { if (c.ghost || c.noCam || (o && o.skipVeh && c.vehicle === o.skipVeh) || (c.dyn && !c.vehicle && !(o && o.dyn)) || (o && o.seeGlass && c.glass)) continue; /* veículos tapam visão e tiro (cover atrás do carro) */ if (y < c.y0 - pad || y > c.y1 + pad) continue; if (this.insideXZ(c, x, z, pad)) return true; }
     if (insideCave) { const cv = insideCave; const d = Math.hypot(x - cv.x, z - cv.z); const hr = cv.R - 0.8; const yTop = cv.y - 0.6 + Math.sqrt(Math.max(0, 1 - (d / cv.R) ** 2)) * cv.H;
       if (d > hr) { const ang = Math.atan2(z - cv.z, x - cv.x); const da = Math.abs(((ang - cv.ent) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (da > cv.entHalf * 0.8) return true; }
       if (y > yTop - 0.8) return true; }

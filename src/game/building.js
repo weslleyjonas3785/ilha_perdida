@@ -78,6 +78,7 @@ export class BuildSystem {
     if (!reason && Math.hypot(x - P.pos[0], z - P.pos[2]) > 6) reason = 'Longe demais';
     if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = 'Perto demais do território de outro jogador';
     if (!reason && !this.adminPlace && ((def.bench && !def.noFlag) || isContainer(type)) && g.struct && !g.struct.ownFlagAt(x, z)) reason = g.struct.flags().length ? 'Fora do seu território (Territoritek)' : 'Coloque um Territoritek primeiro (marca o território)';
+    if (!reason && this.cost && type === 'wall' && !this.pieces.some((q) => (q.type === 's_found' || q.type === 's_tfound') && Math.hypot(q.x - x, q.z - z) < 2.3 && Math.abs(q.y - y) < 1.6)) reason = 'O muro precisa ficar em cima de uma fundação';
     if (!reason && type === 'cabinet' && g.territory) { const f = g.struct.ownFlagAt(x, z); if (f && g.territory.cabinetFor(f)) reason = 'Esse território já tem um armário'; }
     const afford = this.free > 0 || g.inv.has(this.cost || def.cost);
     this.ghost = { type, x, y, z, rot, water, cost: this.cost || def.cost, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes') };
