@@ -37,6 +37,8 @@ export const STYPES = {
   s_gate: { name: 'Portão de ferro', icon: '🚧', kind: 'wall', h: 3, mul: 1, fixed: { iron: 10 }, metal: true },
 };
 export const isStruct = (t) => !!STYPES[t];
+// toda peça do projeto precisa de uma entrada em PIECES (nome/ícone na tela de construção e no uso); faltava a parede com janela, a grade e o portão — o jogo travava ao escolher a parede com janela
+for (const [k, d] of Object.entries(STYPES)) if (!PIECES[k]) PIECES[k] = { hidden: true, name: d.name, icon: d.icon, cost: d.fixed ? { ...d.fixed } : { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 0.15, h: d.h || 3 } };
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]
 const BLAST = { c4: [Infinity, Infinity, 360, 370], rocket: [240, 200, 130, 80], grenade: [150, 120, 55, 25] };
 // combinações que podem se encostar (o encaixe já impede duas peças no mesmo lugar)
