@@ -1480,7 +1480,7 @@ export class Game {
   digTarget() { const P = this.player, w = this.world, c = this.cam; let fx = P.pos[0] + Math.sin(P.yaw) * 1.4, fz = P.pos[2] + Math.cos(P.yaw) * 1.4;
     if (c && c.eye && c.target) { const e = c.eye, d0 = [c.target[0] - e[0], c.target[1] - e[1], c.target[2] - e[2]], L = Math.hypot(...d0) || 1, d = d0.map((q) => q / L); for (let t = 0.5; t < 14; t += 0.25) { const x = e[0] + d[0] * t, y = e[1] + d[1] * t, z = e[2] + d[2] * t; if (y <= w.height(x, z)) { if (Math.hypot(x - P.pos[0], z - P.pos[2]) < 5.5) { fx = x; fz = z; } break; } } }
     const v = w.digVertex(fx, fz); v.h = w.height(v.x, v.z); return v; }
-  digBlocked(v) { const w = this.world, R = 3.4; if (this.struct && this.struct.foreignFlagNear(v.x, v.z, STR.FLAG_R + 4)) return 'Território de outro jogador — não dá para cavar aqui (para entrar, só derrubando)'; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R; if (w.bunkerCell && (w.bunkerCell(v.x, v.z) || w.bunkerCell(v.x + 3, v.z) || w.bunkerCell(v.x - 3, v.z) || w.bunkerCell(v.x, v.z + 3) || w.bunkerCell(v.x, v.z - 3))) return 'Chão de concreto do bunker — não dá para cavar aqui';
+  digBlocked(v, canal = false) { const w = this.world, R = 3.4; if (this.struct && this.struct.foreignFlagNear(v.x, v.z, STR.FLAG_R + 4)) return 'Território de outro jogador — não dá para cavar aqui (para entrar, só derrubando)'; const near = (o) => Math.abs(o.x - v.x) < R && Math.abs(o.z - v.z) < R; if (w.bunkerCell && (w.bunkerCell(v.x, v.z) || w.bunkerCell(v.x + 3, v.z) || w.bunkerCell(v.x - 3, v.z) || w.bunkerCell(v.x, v.z + 3) || w.bunkerCell(v.x, v.z - 3))) return 'Chão de concreto do bunker — não dá para cavar aqui';
     if (w.trees.some((t) => near(t))) return 'Raízes de árvore aqui — cave mais longe das árvores';
     if (w.rocks.some((o) => near(o) && !o.mined)) return 'Há uma rocha aqui — minere-a primeiro';
     if (this.build.pieces.some((p) => near(p))) return 'Tem uma construção em cima';
@@ -1489,12 +1489,18 @@ export class Game {
     if (this.world.cityAt && this.world.cityAt(v.x, v.z, 8)) return 'Chão de cidade é duro demais para cavar';
     if (this.world.onRoad(v.x, v.z, 1.5)) return 'Não dá para cavar a estrada';
     if (this.physics.query(v.x, v.z, 2.5).some((c) => !c.dyn && !c.piece && this.physics.insideXZ(c, v.x, v.z, 2.2))) return 'Tem algo construído aqui';
-    if (v.h - 0.5 < WATER + 0.8) return 'Mais fundo a água invadiria o buraco';
+    if (!canal && v.h - 0.5 < WATER + 0.8) return ITEMS[this.equip.hand] && ITEMS[this.equip.hand].canal ? 'Para trazer água, comece o canal na beira do rio/lago e vá cavando a partir dele' : 'Mais fundo a água invadiria o buraco (com a pá de ferro dá para abrir um canal a partir do rio)';
     return null; }
   // tapar o buraco com terra (botão direito com a picareta): devolve 1 m de terra no ponto mirado
   fillDig(v) { const w = this.world; if (!v || v.d <= 0) return false; if (this.inv.count('dirt') < 2 && this.inv.count('sand') < 2) { this.ui.toast('Precisa de 2 terra (ou areia) para tapar', 'warn'); return false; } if (this.inv.count('dirt') >= 2) this.inv.remove('dirt', 2); else this.inv.remove('sand', 2);
     w.setDig(v.gi, v.gj, Math.max(0, v.d - 1)); this.audio.play('build', { vol: 0.5 }); this.fx.burst([v.x, w.height(v.x, v.z) + 0.2, v.z], 10, [0.5, 0.4, 0.28], 2, 0.5, 0.06, -3); return true; }
-  dig(v, hand) { const w = this.world; const why = this.digBlocked(v); if (why) { this.audio.play('mine'); this.ui.toast('⛏ ' + why, 'warn'); return false; }
+  /* pá de ferro abrindo canal: se do lado já tem água (rio, lago ou canal), cava até abaixo do nível da água e ela entra */
+  _canalOk(v, hand) { if (!hand || !hand.canal) return false; const w = this.world; if (v.h <= WATER - 0.6) return false; for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2.2, 2.2], [-2.2, 2.2], [2.2, -2.2], [-2.2, -2.2]]) if (w.height(v.x + a, v.z + b) < WATER - 0.25) return true; return false; }
+  dig(v, hand) { const w = this.world; const canal = this._canalOk(v, hand); const why = this.digBlocked(v, canal);
+    if (!why && canal) { const nd = v.d + (v.h - (WATER - 1.1)); if (nd > 12) { this.ui.toast('⛏ Terreno alto demais aqui para a água subir — o canal só segue por terra baixa', 'warn'); return false; }
+      if (!this.digHp) this.digHp = new Map(); const key = 'c' + v.gi + ',' + v.gj; const hp = (this.digHp.get(key) || 0) + 1; this.fx.burst([v.x, v.h + 0.2, v.z], 12, [0.5, 0.4, 0.28], 2.5, 0.6, 0.06, -3); this.audio.play('mine');
+      if (hp < 2) { this.digHp.set(key, hp); return true; } this.digHp.delete(key); w.setDig(v.gi, v.gj, nd); this.audio.play('splash', { at: [v.x, WATER, v.z], vol: 0.7 }); this._dropGrass(v.x, v.z, 4); const de = w.biome(v.x, v.z) === 'desert'; this.give(de ? 'sand' : 'dirt', 2);
+      if (!this._canalTip) { this._canalTip = 1; this.ui.toast('💧 A água entrou no canal! Continue cavando a partir dele para levar a água até onde quiser', 'ok'); } return true; } if (why) { this.audio.play('mine'); this.ui.toast('⛏ ' + why, 'warn'); return false; }
     const MAX = 12, STEP = 1.0; if (v.d >= MAX) { this.ui.toast('⛏ Fundo máximo do buraco (12 m)', 'info'); return false; }
     if (!this.digHp) this.digHp = new Map(); const key = v.gi + ',' + v.gj; let hp = this.digHp.get(key); const need = hand && hand.tool === 'pickaxe' ? (ITEMS[this.equip.hand] && /scrap|iron/.test(this.equip.hand) ? 2 : 3) : 5; if (!hp || hp.d0 !== v.d) hp = { n: 0, need, d0: v.d }; hp.n++; hp.t = performance.now();
     let nmin = 1e9; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) nmin = Math.min(nmin, (w.digs.get((v.gj + b) * (64 * 54 + 1) + v.gi + a) || 0));

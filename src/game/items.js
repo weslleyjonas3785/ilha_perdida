@@ -102,7 +102,7 @@ export const ITEMS = {
   ammo769: { img: 'ammo769', name: 'Munição 7.69', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.69.' },
   ammo790: { img: 'ammo790', name: 'Munição 7.90', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.90.' },
   solarlamp: { img: 'solarlamp', name: 'Lanterna solar', icon: '🔦', stack: 1, type: 'tool', tool: 'torch', light: true, dmg: 4, reach: 1.4, desc: 'Ilumina como a tocha, mas não apaga com chuva nem se gasta: recarrega com a placa solar.' },
-  iron: { img: 'iron', name: 'Lingote de ferro', icon: '🧱', stack: 20, type: 'resource', desc: 'Derreta minério de ferro no forno (ou sucata na fogueira). Também aparece em carros, galpões e bases.' },
+  iron: { img: 'iron', name: 'Lingote de ferro', icon: '🧱', stack: 20, type: 'resource', desc: 'Derreta minério de ferro no forno (ou 3 sucatas no forno). Também aparece em carros, galpões e bases.' },
   ingot_copper: { img: 'ingot_copper', name: 'Lingote de cobre', icon: '🟫', stack: 20, type: 'resource', kg: 1.4, desc: 'Minério de cobre derretido no forno. Vai em fios, motores, circuitos e cápsulas de munição.' },
   ingot_silver: { img: 'ingot_silver', name: 'Lingote de prata', icon: '⬜', stack: 20, type: 'resource', kg: 1.6, desc: 'Minério de prata derretido no forno. Usado em circuitos e peças finas de armas.' },
   ingot_gold: { img: 'ingot_gold', name: 'Lingote de ouro', icon: '🟨', stack: 20, type: 'resource', kg: 2.0, desc: 'Minério de ouro derretido no forno. Raro: tranca de ouro, lunetas e eletrônica.' },

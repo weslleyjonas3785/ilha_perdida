@@ -39,6 +39,7 @@ export const NEW_ITEMS = {
   fishline: ['Linha de pesca', '🧵', R, { stack: 10 }, 'Linha resistente para a vara. Se o peixe arrebentar, faça outra.'], bobber: ['Boia', '🔴', R, { stack: 10 }, 'Boia de pesca: com linha e anzol, monta a vara.'],
   canteen: ['Cantil improvisado', '🫙', M, { stack: 1, water: 0, kg: 0.4 }, 'Cabaça encerada com tampa. Guarda água (use garrafas de água no inventário).'],
   bucket: ['Balde', '🪣', M, { stack: 1, kg: 0.8 }, 'Balde de madeira com alça de corda.'],
+  shovel_iron: ['Pá de ferro', '🪏', 'tool', { stack: 1, tool: 'pickaxe', dmg: 12, mine: 1, reach: 1.9, kg: 2.2, canal: true }, 'Cava rápido. Perto do rio abre um canal: a água vai seguindo o caminho que você cavar (leve água para a sua base). Só em terra — nunca no asfalto ou na cidade.'],
   shovel: ['Pá improvisada', '🪏', 'tool', { stack: 1, tool: 'pickaxe', dmg: 9, mine: 1, reach: 1.8, kg: 1.4 }, 'Cava terra e quebra pedra como uma picareta fraca.'],
   // armas e munição
   bow2: ['Arco composto', '🏹', 'tool', { stack: 1, tool: 'gun', dmg: 6, reach: 1.5, kg: 1.2, gunAs: 'bow' }, 'Arco de camadas (madeira, osso e couro): mais força que o arco simples. Usa flechas.'],
@@ -263,6 +264,7 @@ export const BENCH_RECIPES = {
     ['soap', 1, 'charcoal:1 berry:2 dirtywater:1', 1], ['pill_orange', 1, 'mushroom:2 berry:2 crystal:1', 2],
   ],
   bench_metal: [
+    ['shovel_iron', 1, 'iron:3 stick:2', 1],
     ['iron', 1, '', 0], ['bar_iron', 1, 'iron:2', 0], ['bar_steel', 1, 'iron:2 charcoal:2', 2], ['sheet_iron', 1, 'iron:2', 1], ['sheet_steel', 1, 'bar_steel:1', 2], ['wire', 4, 'iron:1', 0],
     ['tube_iron', 1, 'iron:2', 1], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
     ['kit_s_gatem', 1, 'bar_steel:3 sheet_iron:2 bolt:6', 3], ['kit_s_stairsm', 1, 'sheet_iron:3 bar_iron:2 bolt:8', 2], ['mwardrobekit', 1, 'sheet_steel:4 bolt:8', 3], ['safekit', 1, 'sheet_steel:6 bar_steel:2 bolt:10 gear:2', 3],
