@@ -8,8 +8,8 @@ import { mat4 } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
 import * as MX from './machines.js';
 
-export const WIRE_MAX = 30, WIRE_PER = 5, BATT_CAP = 360000, PRINT_W = 60; // bateria: 100 Wh
-export const USE_W = { printer: 60, charger: 40, elamp: 12 }; export const PANEL_MAX = 3;
+export const WIRE_MAX = 60, WIRE_PER = 10, BATT_CAP = 360000, PRINT_W = 60; // bateria: 100 Wh
+export const USE_W = { printer: 60, charger: 40, elamp: 12, pump: 80 }; export const PANEL_MAX = 3;
 export const CHARGE_T = { nvcell_dead: [40, 'nvcell'], carbat_dead: [150, 'carbat'] }; // carregador: segundos e o que vira
 // receitas da impressora 3D: filamento + materiais, tempo em segundos
 export const PRINTS = [
@@ -19,10 +19,10 @@ export const PRINTS = [
   { id: 'scope4', out: 'scope4', n: 1, cost: { filament: 2, gunparts: 1, circuit: 1 }, time: 30 },
   { id: 'scope8', out: 'scope8', n: 1, cost: { filament: 3, gunparts: 1, circuit: 2, crystal: 1 }, time: 40 },
 ];
-const MAXLINK = { printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4 };
+const MAXLINK = { printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, pump: 1, wtank: 0 };
 const KIND = (p) => (PIECES[p.type] && PIECES[p.type].power) || null; // gen | store | hub | use
 // ponto onde o fio encosta em cada aparelho (coordenadas locais)
-const ANCHOR = { printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0] };
+const ANCHOR = { printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12] };
 const B_IN = [-0.15, 0.62, 0], B_OUT = [0.15, 0.62, 0]; // polos da bateria: vermelho = entrada, verde = saída
 let UID = 1; const WIND_MIN = 0.45; // abaixo disso (neblina, calmaria) a turbina não gira
 
@@ -34,12 +34,12 @@ export class PowerSystem {
   static isPower(p) { return !!(PIECES[p.type] && PIECES[p.type].power); }
   // dados persistentes do aparelho
   init(p) { if (!PowerSystem.isPower(p)) return; const d = p.data = p.data || {}; d.uid = d.uid || `${Date.now().toString(36)}${(UID++).toString(36)}${Math.floor(Math.random() * 1e4)}`; d.links = d.links || [];
-    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if (p.type === 'elamp' && d.on === undefined) d.on = true; if (p.type === 'generator') d.fuel = d.fuel || 0; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
+    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if ((p.type === 'elamp' || p.type === 'eswitch' || p.type === 'pump') && d.on === undefined) d.on = true; if (p.type === 'pump') d.pipes = d.pipes || []; if (p.type === 'wtank') d.level = d.level || 0; if (p.type === 'generator') d.fuel = d.fuel || 0; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
   byUid(uid) { return this.g.build.pieces.find((q) => q.data && q.data.uid === uid); }
   pieces() { return this.g.build.pieces.filter((p) => PowerSystem.isPower(p)); }
   anchor(p, other) { const a = p.type === 'battery' && other ? (KIND(other) === 'gen' ? B_IN : B_OUT) : ANCHOR[p.type] || [0, 0.5, 0]; return mat4.transformPoint(p.model, a); }
   // regra das ligações: fonte → entrada da bateria; saída da bateria → painel ou aparelho; painel → até 3 aparelhos
-  rule(a, b) { const ka = KIND(a), kb = KIND(b); const has = (p, k) => p.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === k).length;
+  rule(a, b) { const ka = KIND(a), kb = KIND(b); if (ka === 'tank' || kb === 'tank') return 'O reservatório não usa energia: ligue-o na bomba com canos de ferro'; const has = (p, k) => p.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === k).length;
     const pair = (x, y) => (ka === x && kb === y) || (ka === y && kb === x); const of = (k) => (ka === k ? a : b);
     if (pair('gen', 'store')) { const bt = of('store'); return has(bt, 'gen') >= 3 ? 'A ENTRADA da bateria já tem 3 fontes' : null; }
     if (pair('store', 'hub') || pair('store', 'use')) { const bt = of('store'); return has(bt, 'hub') + has(bt, 'use') >= 1 ? 'A SAÍDA da bateria já está ligada (use um painel elétrico para ligar até 3 aparelhos)' : null; }
@@ -52,7 +52,7 @@ export class PowerSystem {
 
   // ---------- fios ----------
   startWire(p) {
-    const g = this.g; if (g.inv.count('copperwire') < 1) return g.ui.toast('Precisa de fio de cobre (fabrique na bancada: circuito + sucata)', 'warn');
+    const g = this.g; if (p.type === 'wtank') return g.ui.toast('O reservatório não usa energia: ligue-o na bomba com canos de ferro', 'warn'); if (g.inv.count('copperwire') < 1) return g.ui.toast('Precisa de fio de cobre (fabrique na bancada: circuito + sucata)', 'warn');
     if (p.data.links.length >= (MAXLINK[p.type] ?? 1)) return g.ui.toast(`${PIECES[p.type].name} já tem o máximo de ligações`, 'warn');
     this.wiring = { from: p }; g.ui.closePanels(true); g.onPanelClosed && g.onPanelClosed(); g.audio.play('cloth');
     g.ui.toast(`〰️ Puxando fio de ${PIECES[p.type].name}. Leve até outro aparelho e aperte E (até ${WIRE_MAX} m). X cancela.`, 'info');
@@ -71,7 +71,7 @@ export class PowerSystem {
   }
   disconnect(a, uid) { const b = this.byUid(uid); a.data.links = a.data.links.filter((u) => u !== uid); if (b) b.data.links = b.data.links.filter((u) => u !== a.data.uid); this.dirty = true; const n = b ? this.wiresFor(a, b) : 1; this.g.give('copperwire', Math.ceil(n / 2)); }
   // ao desmontar um aparelho: solta os fios e devolve o que estava dentro
-  onRemove(p) { if (!p.data) return; for (const uid of [...p.data.links]) this.disconnect(p, uid);
+  onRemove(p) { if (!p.data) return; if (p.type === 'pump' && this.g.pipes) this.g.pipes.onRemove(p); for (const uid of [...p.data.links]) this.disconnect(p, uid);
     if (p.type === 'printer') { const g = this.g; if (p.data.filament) g.dropItem('filament', p.data.filament, [p.x, p.y + 0.3, p.z]); for (const [id, n] of p.data.tray || []) g.dropItem(id, n, [p.x, p.y + 0.3, p.z]); if (p.data.job) for (const [id, n] of Object.entries(p.data.job.cost)) if (id !== 'filament') g.dropItem(id, n, [p.x, p.y + 0.3, p.z]); }
     if (this.wiring && this.wiring.from === p) this.wiring = null; this.dirty = true; }
 
@@ -101,12 +101,12 @@ export class PowerSystem {
   // raio no para-raios: carrega 25% das baterias ligadas nele e solta faíscas na ponta
   lightning(rod) { rod.data = rod.data || { links: [] }; rod.data.zap = 1.6; let n = 0; for (const u of rod.data.links || []) { const b = this.byUid(u); if (b && b.type === 'battery') { b.data.charge = Math.min(BATT_CAP, (b.data.charge || 0) + BATT_CAP * 0.25); n++; } } return n; }
   // aparelhos alimentados por uma bateria: direto na saída ou pelo painel (até 3)
-  devicesOf(b) { const out = []; for (const u of b.data.links) { const o = this.byUid(u); if (!o) continue; if (KIND(o) === 'use') out.push(o); else if (KIND(o) === 'hub') for (const u2 of o.data.links) { const d = this.byUid(u2); if (d && KIND(d) === 'use' && out.length < 1 + PANEL_MAX) out.push(d); } } return out; }
+  devicesOf(b) { const out = []; for (const u of b.data.links) { const o = this.byUid(u); if (!o) continue; if (KIND(o) === 'use') out.push(o); else if (KIND(o) === 'hub' && !(o.type === 'eswitch' && o.data.on === false)) for (const u2 of o.data.links) { const d = this.byUid(u2); if (d && KIND(d) === 'use' && out.length < 1 + PANEL_MAX) out.push(d); } } return out; }
   sourcesOf(b) { return b.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === 'gen'); }
   batteryOf(dev) { for (const b of this.pieces()) if (b.type === 'battery' && this.devicesOf(b).includes(dev)) return b; return null; }
   // aparelhos novos (bancada tecnológica): gasto fixo; a iluminação automática só liga à noite
   isNight() { const h = this.g.env.hours; return h >= 18.3 || h < 5.8; }
-  demand(p) { const DD = PIECES[p.type] && PIECES[p.type].deco; if (DD && DD.power === 'use') return DD.lamp ? (this.isNight() ? DD.watts : 0) : DD.watts; if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
+  demand(p) { if (p.type === 'pump') return p.data && p.data.run ? 80 : 0; const DD = PIECES[p.type] && PIECES[p.type].deco; if (DD && DD.power === 'use') return DD.lamp ? (this.isNight() ? DD.watts : 0) : DD.watts; if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
   // carregador: coloca as baterias descarregadas da mochila / tira as carregadas
   chargerPut(p) { const g = this.g; const sl = p.data.slots; let n = 0; for (const id of ['carbat_dead', 'nvcell_dead']) while (sl.length < 4 && g.inv.count(id) > 0) { g.inv.remove(id, 1); sl.push([id, 0]); n++; } if (!n) return g.ui.toast(sl.length >= 4 ? 'O carregador está cheio (4 baterias)' : 'Você não tem baterias descarregadas (de carro ou pequenas)', 'warn'); g.audio.play('click'); g.ui.toast(`🔌 ${n} bateria(s) no carregador`, 'ok'); }
   chargerTake(p, all) { const g = this.g; const keep = []; let n = 0; for (const q of p.data.slots) { if (!all && CHARGE_T[q[0]]) { keep.push(q); continue; } if (g.inv.add(q[0], 1) < 1) { keep.push(q); continue; } n++; } p.data.slots = keep; if (n) { g.audio.play('pickup'); g.ui.toast(`🔋 ${n} bateria(s) retirada(s)`, 'ok'); } else g.ui.toast(all ? 'Nada para tirar (ou inventário cheio)' : 'Nenhuma bateria carregada ainda', 'info'); }
