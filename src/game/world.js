@@ -605,14 +605,19 @@ export class World {
   }
   // bunkers: só nas montanhas — encosta com um platô cavado na rocha, porta virada para o vale
   // bunkers subterrâneos dentro das montanhas (desenho diferente em cada um): fachada na encosta → escada → salas e corredores → escada da saída
-  _genBunkers(r, B, props) { this.bunkers = []; this.bunk2 = []; const peaks = this.mtn.filter((m) => m.h >= 90).sort((a, b) => b.h - a.h);
-    for (const m of peaks) { if (this.bunk2.length >= 4) break; let made = null;
-      for (let k = 0; k < 90 && !made; k++) { const a = r() * 6.283, d = m.r * (0.2 + r() * 0.5); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const h = this.baseHeight(x, z); if (h < 30 || h > 120) continue;
-        if (this.siteAt(x, z, 120) || this.toxicAt(x, z) > 0 || this.onRoad(x, z, 60) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 150) || this.bunk2.some((q) => Math.hypot(q.x - x, q.z - z) < 1200)) continue;
-        const nx = this.baseHeight(x + 6, z) - this.baseHeight(x - 6, z), nz = this.baseHeight(x, z + 6) - this.baseHeight(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl < 0.25 || sl > 1.2) continue;
+  _genBunkers(r, B, props) { this.bunkers = []; this.bunk2 = [];
+    // um bunker em cada região (neve, deserto, floresta, pântano); a região que não tiver montanha boa cede a vez para a mais alta que sobrar
+    const bioOf = (m) => this.biome(m.x, m.z), byH = (a, b) => b.h - a.h, BIO = ['snow', 'desert', 'forest', 'swamp'];
+    const peaks = []; for (const bio of BIO) { peaks.push(...this.mtn.filter((m) => m.h >= 30).sort((a, b) => (bioOf(b) === bio) - (bioOf(a) === bio) || b.h - a.h).map((m) => ({ m, bio })));
+      for (let q = 0; q < 50; q++) peaks.push({ m: { x: (r() * 2 - 1) * HALF * 0.85, z: (r() * 2 - 1) * HALF * 0.85, r: 500, h: 0 }, bio }); } /* região sem montanha (deserto): qualquer encosta boa dela */
+    const used = new Set(); peaks.push(...this.mtn.filter((m) => m.h >= 30).sort(byH).map((m) => ({ m, bio: null }))); for (let q = 0; q < 80; q++) peaks.push({ m: { x: (r() * 2 - 1) * HALF * 0.85, z: (r() * 2 - 1) * HALF * 0.85, r: 500, h: 0 }, bio: null });
+    for (const { m, bio } of peaks) { if (this.bunk2.length >= 4) break; if (bio && used.has(bio)) continue; let made = null;
+      for (let k = 0; k < 90 && !made; k++) { const a = r() * 6.283, d = m.r * (0.2 + r() * 0.5); const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; if (bio && this.biome(x, z) !== bio) continue; const h = this.baseHeight(x, z); if (h < (bio === 'swamp' ? 3 : bio ? 10 : 15) || h > 120) continue;
+        if (this.siteAt(x, z, 120) || this.toxicAt(x, z) > 0 || this.onRoad(x, z, 60) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 150) || this.bunk2.some((q) => Math.hypot(q.x - x, q.z - z) < (bio ? 1200 : 2600)) /* sobra: bem longe dos outros, pra espalhar */) continue;
+        const nx = this.baseHeight(x + 6, z) - this.baseHeight(x - 6, z), nz = this.baseHeight(x, z + 6) - this.baseHeight(x, z - 6); const sl = Math.hypot(nx, nz) / 12; if (sl < (bio === 'swamp' ? 0.12 : 0.25) || sl > 1.2) continue;
         const rot = Math.atan2(nx, nz); // +z local = morro acima
         for (let t = 0; t < 6 && !made; t++) made = genBunker(this, r, x, z, h, rot); }
-      if (!made) continue; const b = made; const id = 900 + this.bunk2.length; b.id = id; b.idx = this.bunk2.length; b.name = 'Bunker ' + ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco', 'Fox'][b.idx];
+      if (!made) continue; if (bio) used.add(bio); const b = made; b.region = this.biome(made.x, made.z); const id = 900 + this.bunk2.length; b.id = id; b.idx = this.bunk2.length; b.name = 'Bunker ' + ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco', 'Fox'][b.idx];
       const sh1 = bunkW(b, 0, BUNK_C), sh2 = bunkW(b, b.exit.i * BUNK_C, b.exit.j * BUNK_C); b.shafts = [sh1, sh2];
       const ap = bunkW(b, 0, -9); (this.pads || (this.pads = [])).push({ x: sh1[0], z: sh1[1], y: b.yE, R: 9 }, { x: ap[0], z: ap[1], y: b.yE, R: 7 }, { x: sh2[0], z: sh2[1], y: b.yX, R: 8 });
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const k of b.cells.keys()) { const j = ((k % 1000) + 1000) % 1000, jj = j > 500 ? j - 1000 : j, i = Math.round((k - jj) / 1000); const [wx, wz] = bunkW(b, i * BUNK_C, jj * BUNK_C); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }

@@ -114,6 +114,7 @@ export const DEFS = {
   civarmed: { name: 'Civil armado', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 11, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   survivor: { name: 'Andarilho', human: true, hostile: true, ai: 'npc', hp: 110, dmg: 12, walk: 1.5, run: 5.2, detect: 42, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   porter: { name: 'Carregador', human: true, hostile: true, ai: 'npc', hp: 160, dmg: 0, walk: 1.3, run: 4.4, detect: 40, range: 1.7, rig: 'human', scale: 1.0, radius: 0.42, loot: [] },
+  arthur: { name: 'Arthur', human: true, hostile: false, invuln: true, ai: 'quest', hp: 1e6, dmg: 0, walk: 1.2, run: 3, detect: 0, range: 1.5, rig: 'human', scale: 1.0, radius: 0.36, loot: [] }, /* NPC de missões */
   milsoldier: { name: 'Soldado', human: true, hostile: true, ai: 'npc', hp: 140, dmg: 12, walk: 1.4, run: 4.8, detect: 55, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   // aves
   raven: { name: 'Corvo mecânico', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 35, dmg: 9, walk: 3.5, run: 8.5, detect: 28, range: 1.3, rig: 'bird', scale: 1.0, radius: 0.45, alt: 5.0, loot: [['scrap', 1, 2]] },
@@ -137,7 +138,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
-  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ }
+  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ }
   return { rigs, meshes };
 }
 
@@ -265,6 +266,7 @@ export class CreatureManager {
       return;
     }
     if (def.ai === 'npc') { if (g.npcs) g.npcs.think(c, dt, dist); return; }
+    if (def.ai === 'quest') { if (g.missions) g.missions.quest(); return; }
     c.attackCd = Math.max(0, c.attackCd - dt); c.leapCd = (c.leapCd || 0) - dt; c.coverCd = (c.coverCd || 0) - dt; c.shootCd -= dt; c.missileCd -= dt; c.gunCd -= dt; c.chargeCd -= dt; c.diveCd -= dt; c.timer -= dt; c.soundT -= dt; c.alarmCd -= dt;
     c.alerted = Math.max(0, c.alerted - dt); c.angry = Math.max(0, c.angry - dt);
     const pp = P.pos; const toP = Math.atan2(pp[0] - c.pos[0], pp[2] - c.pos[2]);
@@ -567,7 +569,7 @@ export class CreatureManager {
   }
   damage(c, dmg, fromYaw, kind) {
     if (c.net) { if (this.game.net) this.game.net.onDamage(c, dmg, fromYaw, kind); return; }
-    if (c.dead) return; const g = this.game;
+    if (c.dead || c.def.invuln) return; const g = this.game;
     if (c.def.heavyArmor) { // mecha: só C4 (3), foguete (2) ou granada de fragmentação (14) o derrubam
       const per = { c4: c.def.hp / 3 + 0.5, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || 0;
       if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Só C4 (3), lança-foguetes (2) ou lança-granadas (14) derrubam o mecha.', 'warn'); }

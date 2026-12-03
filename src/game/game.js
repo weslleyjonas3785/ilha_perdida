@@ -1,5 +1,6 @@
 // Núcleo do jogo: inicialização, laço principal, renderização do mundo, interação, sobrevivência,
 // combate, coleta, regeneração do mundo e salvamento.
+import * as BK from './bunkers.js';
 import { Renderer } from '../engine/renderer.js';
 import { MeshBuilder } from '../engine/mesh.js';
 import { mat4, quat, clamp, rng, angleDiff } from '../engine/math.js';
@@ -16,6 +17,7 @@ import { Torch, blowtorchMesh } from './torch.js';
 import { Storms } from './storms.js';
 import { GroundLoot } from './groundloot.js';
 import { Labs } from './labs.js';
+import { Missions, SAFE_R } from './missions.js';
 import { Markers } from './markers.js';
 import { Rest } from './rest.js';
 import { Furnaces } from './furnace.js';
@@ -126,7 +128,7 @@ export class Game {
     this.equip = this.freshEquip(); this._applyBack(); this.attach = {}; this.home = null; this.drops = []; this.logs = []; this.falling = []; this.projectiles = []; this.arrows = []; this.clouds = []; this.stats = { built: 0, kills: 0 };
     this.lastFire = [0, 0]; this.saveT = 60; this.grassCells = new Map(); this.menuT = 0; this.playTime = 0;
     this.input.wantLock = true;
-    this.input.canLock = () => this.state === 'playing' && !this.ui.anyOpen && !(this.struct && this.struct.radial);
+    this.input.canLock = () => this.state === 'playing' && !this.ui.anyOpen && !(this.struct && this.struct.radial) && !(this.labs && this.labs.task) && !(this.missions && this.missions.open); /* painel do laboratório / livro de missões: mouse livre */
     // Esc solta o mouse no navegador: pausa automaticamente para não deixar o jogo sem controle
     this.input.onUnlock = () => { if (this.state === 'playing' && !this.ui.anyOpen && !this.build.mode && !this.player.sleeping) this.pause(); };
     window.addEventListener('resize', () => this.renderer.resize());
@@ -235,7 +237,7 @@ export class Game {
   }
   _dirtyAll() { for (const g of Object.values(this.groups)) for (const gg of (Array.isArray(g) ? g : [g])) for (const c of gg.cells.values()) c.dirty = true; }
   newGame() {
-    this.applyWorldCfg(this.dedicated ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; this.homeBed = null; this.stats = { built: 0, kills: 0 };
+    this.applyWorldCfg(this.dedicated ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; if (this.missions) this.missions.reset(); this.homeBed = null; this.stats = { built: 0, kills: 0 };
     const sp = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? { ...this.world.spawn, biome: 'forest' } : this.world.randomSpawn(); this.spawnAt = sp; this._clearSpawnArea(sp); this.player.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(this.player.stats, { hunger: 85, thirst: 80, energy: 90 });
     this.player.revive(); this.player.yaw = Math.PI * 0.9; this.cam.yaw = this.player.yaw; this.cam.pivot = null; this.cam.pitch = 0.22;
     this.env.time = 0.3; this.env.day = 1; this.env.setWeather('limpo'); this.env.cur.rain = 0; this.env.cur.fog = 0; this.env.cur.cloud = 0.05; this.env.weatherT = 300; this.playTime = 0;
@@ -270,10 +272,10 @@ export class Game {
     const w = this.world, P = this.player;
     const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
-      veh: this.vehicles.serialize(), surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
+      veh: this.vehicles.serialize(), miss: this.missions ? this.missions.serialize() : null, surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
       inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, 1] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
       world: this._worldState(),
-      pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
+      cards: this.cards, pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
     const ok = this._saveJSON(SAVE_KEY, s);
     if (manual) this.ui.toast(ok ? '💾 Jogo salvo' : 'Não foi possível salvar (armazenamento bloqueado)', ok ? 'ok' : 'warn');
     return ok;
@@ -307,7 +309,7 @@ export class Game {
     if (s.equip?.handPack && this.isPack(s.equip.handPack.id)) { this.carryPack(s.equip.handPack.id, s.equip.handPack.bag || []); }
     else if (s.equip?.hand && ITEMS[s.equip.hand]) { if (this.countAll(s.equip.hand) <= 0) this.inv.add(s.equip.hand, 1); this.equip.hand = s.equip.hand; }
     this.quick = Array(8).fill(null); if (Array.isArray(s.quick)) { if (s.quick.length === 8) s.quick.forEach((q, k) => { if (ITEMS[q] && quickClass(q) === slotClass(k)) this.quick[k] = q; }); else for (const q of s.quick) if (ITEMS[q]) this.bindQuick(q); } else for (const e of this.inv.slots) this._autoQuick(e.id);
-    this.syncHand(); if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.load(s.veh); if (this.survivors) { this.survivors.reset(); this.survivors.load(s.surv); } if (this.trains) this.trains.load(s.trains); if (this.torch) this.torch.load(s.torch); this.jerryFuel = s.jerryFuel || 0;
+    this.syncHand(); if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.load(s.veh); if (this.survivors) { this.survivors.reset(); this.survivors.load(s.surv); } if (!this.missions) this.missions = new Missions(this); this.missions.load(s.miss); if (this.trains) this.trains.load(s.trains); if (this.torch) this.torch.load(s.torch); this.jerryFuel = s.jerryFuel || 0; this.cards = s.cards && typeof s.cards.cyc === 'number' ? s.cards : null; this._cardState();
     if (s.look) { this.look = { ...LOOK_DEFAULT, ...s.look }; this.applyLook(); }
     this.attach = {}; for (const [k, v] of Object.entries(s.attach || {})) { if (!GUNS[k]) continue; if (typeof v === 'string') { if (ITEMS[v]) this.attach[k] = { scope: v }; } else if (v && typeof v === 'object') { const o = {}; for (const sl of ['scope', 'mag', 'sil']) if (v[sl] === null) o[sl] = null; else if (v[sl] && ITEMS[v[sl]]) o[sl] = v[sl]; this.attach[k] = o; } }
     this.skills = new Set(s.skills || (s.v >= 2 ? [] : [])); if (!s.skills) this.skills.add('carpintaria'); this._initBooks(s.books);
@@ -370,7 +372,7 @@ export class Game {
     if (this.windGust > 0) this.windGust = Math.max(0, this.windGust - dt * 1.2); // deslocamento de ar da C4: árvores e folhas sacodem e acalmam
     if (!this.fishLife) this.fishLife = new FishLife(this); this.fishLife.update(dt);
     if (!this.storms) this.storms = new Storms(this); this.storms.update(dt); if (this.trains) this.trains.update(dt); if (this.thrower) this.thrower.update(dt); { const E0 = this.player.pos; for (const f of this.smoke.sources()) if (Math.abs(f.x - E0[0]) < 25 && Math.abs(f.z - E0[2]) < 25) this.audio.loopAt('fire' + Math.round(f.x) + ',' + Math.round(f.z), 'fogueira', [f.x, (f.y || 0) + 0.5, f.z], { max: 20, vol: f.camp ? 1 : 0.85 }); } // fogueira acesa: estalos e chiado
-    if (!this.labs) this.labs = new Labs(this); this.labs.update(dt);
+    if (!this.labs) this.labs = new Labs(this); this.labs.update(dt); if (!this.missions) this.missions = new Missions(this); this.missions.update(dt);
     if (this.bloodPools) for (const b of this.bloodPools) b.t += dt;
     const inp = this.input, ui = this.ui, P = this.player; this.menuMode = false; this.playTime += dt; this.stream.update(P.pos, 2);
     const act = this._idleUpd ? { mx: 0, mz: 0, analog: 0, slot: 0 } : inp.actions();
@@ -380,7 +382,7 @@ export class Game {
     if (this.player.sleeping && this.player.bed && this.input.enabled && (act.jump || act.interact)) this.rest.getUp();
     if (act.map) { if (ui.open === 'map') ui.closePanels(); else ui.openPanel('map'); }
     if (act.nvg) this.toggleNvg();
-    if (act.inventory) { if (ui.open === 'inv') ui.closePanels(); else if (!P.dead) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } }
+    if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } }
     this._invAnimTick();
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
@@ -420,7 +422,7 @@ export class Game {
     this.cam.aimT = this.guns.aimT; this.cam.update(dt, P, this.physics);
     { const st = this.world.siteAt(P.pos[0], P.pos[2]); const k = st ? st.kind : null; if (k !== this._siteK) { this._siteK = k; if (st) this.ui.toast(`📍 ${st.name}`, 'info'); } }
     this.env.update(dt); this.furnace.update(dt);
-    { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._decoTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.grapple.update(dt); this.geiger.update(dt);
+    { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._decoTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.grapple.update(dt); this.geiger.update(dt);
     if (this._reading) { this._reading.t += dt; this.ui.readProgress(Math.min(1, this._reading.t / this._reading.T)); if (this.player.dead) this._reading = null; }
     this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 60; this.saveGame(false); }
@@ -533,7 +535,7 @@ export class Game {
   // defesa (botão direito) só com armas brancas; tiros e explosões não podem ser defendidos
   canBlock() { const h = this.equip.hand && ITEMS[this.equip.hand]; return !!(h && ['knife', 'axe', 'pickaxe', 'spear'].includes(h.tool)); }
   playerHit(dmg, src, opt) {
-    const P = this.player; if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return;
+    const P = this.player; if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return; if (this.missions && this.missions.inSafe(P.pos) && src && src !== P) return; /* área segura do Arthur */
     if (src && src.pos) this.ui.damageFrom && this.ui.damageFrom(Math.atan2(src.pos[0] - P.pos[0], src.pos[2] - P.pos[2]) - this.cam.yaw);
     if (P.sleeping) this.wake();
     let d = dmg * (this.settings.enemyMul >= 1.5 ? 1.3 : this.settings.enemyMul < 1 ? 0.7 : 1);
@@ -683,6 +685,23 @@ export class Game {
     if (prev) { this._noBack = true; if (this.inv.add(prev, 1) < 1) this.dropNear([[prev, 1]]); this._noBack = false; } void pdur; this.audio.play('cloth'); this.ui.toast(`${it.icon} ${it.name} vestido${it.pockets ? ` (+${it.pockets[0] * it.pockets[1]} bolsos)` : ''}`, 'ok'); }
   // barra rápida: 6 atalhos que apontam para tipos de item (arraste do inventário para associar)
   // barra rápida (8): 1 e 2 armas grandes (fuzis, escopetas, machados, picaretas, lanças, arco); 3 pistola ou faca; 4–8 o resto
+  /* cartões dos bunkers: 1 de cada a cada 4 h da vida real; o leitor fica com o cartão; virando o período, os que sobraram ficam inativos */
+  cardCycle() { return Math.floor(Date.now() / (4 * 3600e3)); }
+  _cardState() { const c = this.cardCycle(); if (!this.cards || this.cards.cyc !== c) { const had = !!this.cards; this.cards = { cyc: c, issued: {} }; if (had) this._expireCards(); } return this.cards; }
+  issueCard() { const S = this._cardState(), n = (this.world.bunk2 || []).length; const free = []; for (let i = 0; i < n; i++) if (!S.issued[i]) free.push(i); if (!free.length) return -1; const i = free[Math.floor(Math.random() * free.length)]; S.issued[i] = true; return i; }
+  useCard(idx) { const id = 'bkcard' + idx; if (this.inv.count(id) > 0) this.inv.remove(id, 1); if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.syncHand && this.syncHand(); this.syncQuick && this.syncQuick(); }
+  _expireCards() { const OFF = 'bkcard_off', isC = (id) => typeof id === 'string' && /^bkcard[0-3]$/.test(id); let mine = 0;
+    for (const e of this.inv.items) if (isC(e.id)) { e.id = OFF; mine++; } if (mine) this.inv._changed(); if (isC(this.equip.hand)) this.equip.hand = OFF;
+    const fixList = (L) => { if (Array.isArray(L)) for (const it of L) { if (Array.isArray(it) && isC(it[0])) it[0] = OFF; else if (it && isC(it.id)) it.id = OFF; } };
+    for (const d of this.drops || []) fixList(d.items); for (const p of this.build.pieces || []) fixList(p.items); for (const c of this.creatures.list) if (c.loadout) for (const k of ['misc', 'weapon', 'clothes']) fixList(c.loadout[k]);
+    for (const o of this.world.crateSpots || []) if (o.lootItems) fixList(o.lootItems);
+    if (mine) this.ui.toast('💳 Seu cartão do bunker ficou inativo — você demorou demais para usar', 'warn'); }
+  /* placa do bunker: chegando perto, o texto aparece na tela (dá para ler mesmo no escuro) */
+  _bkSignHud() { let el = document.getElementById('bkSign'); const P = this.player, B = P.inCave && P.inCave.cells ? P.inCave : null; let html = '';
+    if (B && !P.dead) { let best = null, bd = 2.6; for (const sg of BK.bunkerSigns(B)) { const off = 1.5 - 0.29; const [x, z] = BK.toWorld(B, sg.i * 3 + sg.wall[0] * off, sg.j * 3 + sg.wall[1] * off); const d = Math.hypot(x - P.pos[0], z - P.pos[2]); if (d < bd) { bd = d; best = sg; } }
+      if (best) html = '<b style="color:#d8c040">PLACA</b>' + best.rows.map((r) => `<div><i style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:#${r.col.toString(16).padStart(6, '0')}"></i><span style="display:inline-block;width:22px;font-size:18px">${r.arrow}</span>${r.name}</div>`).join(''); }
+    if (!html) { if (el) el.style.display = 'none'; return; } if (!el) { el = document.createElement('div'); el.id = 'bkSign'; el.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(15,17,20,.82);border:2px solid #d8c040;border-radius:10px;padding:8px 14px;color:#f2f2f2;font:600 15px Barlow,sans-serif;z-index:60;pointer-events:none;min-width:170px'; document.body.appendChild(el); }
+    if (el._h !== html) { el._h = html; el.innerHTML = html; } el.style.display = ''; }
   _beltCi() { return this.inv.conts.findIndex((c) => c.belt); }
   /* põe o item num espaço da barra: 1–2 = costas (sai do inventário), 3–8 = a pilha sai da grade e fica no espaço */
   bindQuick(id, k, idx) { if (!ITEMS[id]) return false; const q = this.quick, c = quickClass(id), inv = this.inv; if (k !== undefined && slotClass(k) !== c) { this.ui.toast(c === 'big' ? 'Armas grandes vão nos espaços 1 e 2' : c === 'side' ? 'Pistola ou faca vai no espaço 3' : 'Esse item vai nos espaços 4 a 8', 'warn'); return false; }
@@ -910,6 +929,7 @@ export class Game {
       if (c.car && this.equip.hand === 'jerrycan' && !c.car.fuelTaken) consider(c.car, 'carfuel', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.hdoor && !c.ghost) consider(c.hdoor, 'hdoor', c.x, c.z, 1.9, c.hdoor.y);
     }
+    if (this.missions && this.missions.c && !this.missions.c.dead) { const c = this.missions.c; consider(this.missions, 'arthur', c.pos[0], c.pos[2], 2.8, c.pos[1]); }
     for (const b of this.world.bunk2 || []) if (b.reader && Math.abs(b.reader[0] - p[0]) < 3 && Math.abs(b.reader[2] - p[2]) < 3) consider(b, 'bkreader', b.reader[0], b.reader[2], 1.7, b.reader[1] - 1.3);
     for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) for (const c of near(this.groups[k], p, 3)) if (!c.taken) consider(c, 'pickup', c.x, c.z, 2.0, c.y);
     for (const c of near(this.groups.bushB, p, 3)) consider(c, 'bush', c.x, c.z, 2.1, c.y);
@@ -950,6 +970,7 @@ export class Game {
         case 'corpse': if (o.npc) { const blade = this.equip.hand && ['knife', 'axe'].includes(ITEMS[this.equip.hand].tool); t = blade ? 'Picotar o corpo' : 'Revistar o corpo'; parts.push(`<span class="sub">${blade ? 'segure E: sobra a mochila, roupas, armas, carne e ossos' : 'pega a arma e a munição · com faca ou machado na mão dá para picotar'}</span>`); } else if (o.def.robot) t = 'Desmontar androide'; else { const blade = this.sharpInHand(); t = blade ? 'Estripar' : `${o.def.name} morto`; parts.push(`<span class="sub">${blade ? 'sobra carne, ossos e couro no chão para você pegar' : '🔪 segure uma faca ou machado na mão para estripar'}</span>`); } break;
         case 'water': t = best.salt ? 'Beber água do mar (salgada!)' : 'Beber água contaminada'; if (!best.salt) parts.push(`<span class="sub">⚠ toda água natural é contaminada: pode dar infecção — ferva na fogueira</span>`, k('F', 'Encher garrafa', '(água suja)')); if (!best.salt && this.inv.contaminated()) t = this.inv.count('soap') > 0 ? `Lavar ${this.inv.contaminated()} item(ns) contaminado(s) (gasta 1 sabonete)` : t + ' · ☢ precisa de sabonete líquido para lavar a radiação'; break;
         case 'hdoor': t = o.open ? 'Fechar porta' : o.bkIdx !== undefined && !this._bkInside(o) ? `Porta ${BK_COR[o.bkIdx]} trancada` : 'Abrir porta'; if (!o.open && o.bkIdx !== undefined && !this._bkInside(o)) parts.push(`<span class="sub">💳 passe o cartão ${BK_COR[o.bkIdx]} no leitor na parede, do lado direito da porta</span>`); break;
+        case 'arthur': t = 'Falar com o Arthur'; parts.push('<span class="sub">📖 livro de missões</span>'); break;
         case 'bkreader': { const d = this._bkDoor(o), card = this.countAll('bkcard' + o.idx) > 0, cor = BK_COR[o.idx]; t = d && (d.open || d.bkPend) ? 'Porta do bunker aberta' : card ? `Passar o cartão ${cor}` : `Leitor de cartão (${cor})`; parts.push(`<span class="sub">${card ? '💳 abre a porta do ' + o.name : '🔒 precisa do Cartão ' + cor + ' — ' + o.name}</span>`); break; }
         case 'cargo': t = this.torch.promptFor(o) || 'Contêiner'; break;
         case 'carcut': t = this.torch.carJob ? 'Desmontando…' : 'Desmontar o carro com o maçarico (sucata e peças)'; break;
@@ -1028,7 +1049,8 @@ export class Game {
         pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
       case 'piece': this._usePiece(o); break;
       case 'hdoor': if (o.bkIdx !== undefined && !o.open) { if (o.bkPend) break; if (this._bkInside(o)) { this.bunkerOpen(o); break; } this.ui.toast(`🔒 Porta trancada — passe o cartão ${BK_COR[o.bkIdx]} no leitor ao lado da porta`, 'warn'); this.audio.play('click', { at: [o.x, o.y + 1, o.z] }); break; } this.toggleHouseDoor(o); break;
-      case 'bkreader': { const d = this._bkDoor(o); if (!d || d.open || d.bkPend) break; if (this.countAll('bkcard' + o.idx) < 1) { this.ui.toast(`🔒 Acesso negado — precisa do Cartão ${BK_COR[o.idx]} do ${o.name}`, 'warn'); this.audio.play('click', { at: o.reader }); this.audio.play('error', { at: o.reader }); break; } this.player.doAction && this.player.doAction('pickup', () => {}, { faceCam: false, cost: 0 }); this.ui.toast(`💳 Cartão ${BK_COR[o.idx]} aceito — a porta do ${o.name} vai abrir`, 'ok'); this.bunkerOpen(d); break; }
+      case 'arthur': this.missions.openBook(); break;
+      case 'bkreader': { const d = this._bkDoor(o); if (!d || d.open || d.bkPend) break; if (this.countAll('bkcard' + o.idx) < 1) { this.ui.toast(`🔒 Acesso negado — precisa do Cartão ${BK_COR[o.idx]} do ${o.name}`, 'warn'); this.audio.play('click', { at: o.reader }); this.audio.play('error', { at: o.reader }); break; } this.player.doAction && this.player.doAction('pickup', () => {}, { faceCam: false, cost: 0 }); this.useCard(o.idx); this.ui.toast(`💳 Cartão ${BK_COR[o.idx]} aceito (o leitor ficou com ele) — a porta do ${o.name} vai abrir`, 'ok'); this.bunkerOpen(d); break; }
       case 'cargo': this.torch.interact(o); break;
       case 'carcut': this.torch.carCut(o); break;
       case 'housebed': this.rest.lie(o); break;
@@ -1575,7 +1597,7 @@ export class Game {
   /* casa do grupo de NPCs pela chave: c3 acampamento, m3/p3 base/cidade, po3 porto, bk3 bunker */
   npcHome(key) { if (!key) return null; const w = this.world; const m = /^(bk|po|c|m|p)(\d+)$/.exec(key); if (!m) return null; const id = +m[2];
     if (m[1] === 'c') return w.camps[id]; if (m[1] === 'bk') return (w.bunk2 || []).find((b) => b.id === id) || null; return w.sites[id]; }
-  onCreatureKilled(c) { if (c.convoy && this.convoys) this.convoys.onKilled(c); if (c.garrison !== undefined) { const st = this.world.sites[c.garrison]; if (st) { st.garDead = (st.garDead || 0) + 1; if (st.garDay === undefined) st.garDay = this.env.day; } } if (c.npc) { const H = this.npcHome ? this.npcHome(c.group) : null; if (H) { H.npcDead = (H.npcDead || 0) + 1; if (!H.npcRespawn || H.npcRespawn <= this.env.day) H.npcRespawn = this.env.day + 3; } this.stats.kills++; this.ui.toast(`☠ ${c.def.name} abatido. E para revistar — com faca ou machado na mão, E para picotar.`, 'ok'); return; } if (c.kind === 'mecha') { const st = this.world.sites[c.siteId]; if (st) st.mechaRespawn = this.env.day + 3; this.explode([c.pos[0], c.pos[1] + 2, c.pos[2]], c, { r: 6, dmg: 0.01, playerDmg: 30, pr: 5 }); this.ui.toast('💥 Mecha destruído!', 'ok'); this.ui.feed && this.ui.feed(`Mecha de combate foi destruído por ${this.playerName ? this.playerName() : 'você'}`); }
+  onCreatureKilled(c) { if (this.missions) this.missions.onKilled(c); if (c.convoy && this.convoys) this.convoys.onKilled(c); if (c.garrison !== undefined) { const st = this.world.sites[c.garrison]; if (st) { st.garDead = (st.garDead || 0) + 1; if (st.garDay === undefined) st.garDay = this.env.day; } } if (c.npc) { const H = this.npcHome ? this.npcHome(c.group) : null; if (H) { H.npcDead = (H.npcDead || 0) + 1; if (!H.npcRespawn || H.npcRespawn <= this.env.day) H.npcRespawn = this.env.day + 3; } this.stats.kills++; this.ui.toast(`☠ ${c.def.name} abatido. E para revistar — com faca ou machado na mão, E para picotar.`, 'ok'); return; } if (c.kind === 'mecha') { const st = this.world.sites[c.siteId]; if (st) st.mechaRespawn = this.env.day + 3; this.explode([c.pos[0], c.pos[1] + 2, c.pos[2]], c, { r: 6, dmg: 0.01, playerDmg: 30, pr: 5 }); this.ui.toast('💥 Mecha destruído!', 'ok'); this.ui.feed && this.ui.feed(`Mecha de combate foi destruído por ${this.playerName ? this.playerName() : 'você'}`); }
     if (c.def.robot && c.kind !== 'mecha' && this.world.toxicAt(c.pos[0], c.pos[2]) > 0 && Math.random() < 0.12) c.extraLoot = [['rocket', 1]];
  if (c.kind === 'spidertank') { const gy = this.world.height(c.pos[0], c.pos[2]); this.drops.push({ items: rollLoot('milcrate', Math.random, {}).filter(([, q]) => q > 0), x: c.pos[0] + 0.8, y: gy, z: c.pos[2], box: true, rot: c.yaw }); this.ui.toast('📦 A caixa das costas da aranha caiu — dá para lootear!', 'info'); } this.stats.kills++; this.ui.toast(c.def.robot ? `🤖 ${c.def.name} destruído. Pressione E para desmontar (sucata e peças).` : `${c.def.name} abatido. Pressione E para coletar carne.`, 'ok'); }
   onPanelClosed() { if (this.state === 'playing' && !this.input.touchActive) this.input.requestLock(); }
@@ -1617,7 +1639,7 @@ export class Game {
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
     for (const c of this.caveMeshes) items.push({ mesh: c.mesh, sphere: [c.c.x, c.c.y + 3, c.c.z, c.c.R + 8], doubleSided: true });
-    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
+    this.build.renderItems(items); this.power.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];

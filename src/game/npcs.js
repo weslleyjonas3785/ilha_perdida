@@ -24,6 +24,7 @@ export const NPC_LOOKS = {
     { sex: 'm', hair: 0x6b4426, hairStyle: 'espetado', jacket: 0xd8c030, shirt: 0x5a5a5e, pants: 0x3d4a2e, shoes: 0x3a2c22, hatKind: 'helmet', humanArms: true },
     { sex: 'f', hair: 0x120f0e, hairStyle: 'longo', jacket: 0x6a2e2e, shirt: 0x2a2a2a, pants: 0x4a3a2e, shoes: 0x2a2a2e, humanArms: true },
   ],
+  arthur: [{ sex: 'm', hair: 0x8a8a86, hairStyle: 'curto', jacket: 0x7a5a32, shirt: 0xd8cfb8, pants: 0x3a4a5a, shoes: 0x3a2a1c, hatKind: 'straw', humanArms: true }], /* Arthur: jaqueta de couro e chapéu */
   porter: [{ hair: 0x2a1a10, hairStyle: 'curto', jacket: 0x55603e, shirt: 0x4a5436, pants: 0x4e5636, shoes: 0x3a2c22, vestCol: 0x3c4428, hatKind: 'helmet', humanArms: true }],
   bandit: [
     { hair: 0x4a2a16, hairStyle: 'curto', jacket: 0xb02a26, shirt: 0xe2ddd0, pants: 0x3a5a8a, shoes: 0x5a3a22, humanArms: true }, // camisa xadrez vermelha e jeans
@@ -67,7 +68,7 @@ export class NPCManager {
     // portos: civis armados vigiando o pátio de contêineres e o navio
     for (const st of w.sites) if (st.kind === 'port') groups.push({ key: 'po' + st.id, x: st.x, z: st.z, r: st.r * 0.75, n: 10, kind: 'civarmed', home: st, far: 220 });
     // bunkers: soldados nas salas de dentro (a sala de entrada fica vazia)
-    for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(7, b.npc.length + 2), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
+    for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(16, b.npc.length + 1), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
     for (const G of groups) { const d = Math.hypot(G.x - p[0], G.z - p[2]); if (d > (G.far || 175)) continue; const H = G.home;
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
       const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = Math.max(0, Math.round(G.n * ((g.wcfg && g.wcfg.npcs) || 1)) - (H.npcDead || 0)); if (alive >= want) continue;
@@ -97,7 +98,7 @@ export class NPCManager {
     else { out.clothes.push(['shirt', 1], ['pants', 1]); if (Math.random() < 0.3) out.clothes.push(['leatherboots', 1]); }
     if (Math.random() < 0.55) out.pack = Math.random() < 0.6 ? 'pack_small' : 'pack_medium';
     const R = Math.random; if (R() < 0.5) out.misc.push(['canned', 1]); if (R() < 0.5) out.misc.push(['water', 1]); if (R() < 0.35) out.misc.push(['bandage', 1 + Math.floor(R() * 2)]); if (kind === 'milsoldier' && R() < 0.3) out.misc.push([['gren_he', 'hg_frag', 'hg_flash', 'hg_smoke'][Math.floor(R() * 4)], 1]);
-    if (kind === 'porter' && R() < 0.3) { const nb = (this.g.world.bunk2 || []).length; if (nb) out.misc.push(['bkcard' + Math.floor(R() * nb), 1]); } // o carregador da mochila: 30% de levar o cartão de um bunker
+    if (kind === 'porter' && R() < 0.3) { const ci = this.g.issueCard ? this.g.issueCard() : -1; if (ci >= 0) out.misc.push(['bkcard' + ci, 1]); } /* só existe 1 cartão de cada bunker a cada 4 h reais */ // o carregador da mochila: 30% de levar o cartão de um bunker
     return out; }
   // ---------- percepção ----------
   _visible(c, tp, maxD, lookYaw) {

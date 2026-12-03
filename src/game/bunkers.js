@@ -12,7 +12,7 @@ import { rng } from '../engine/math.js';
 
 export const BK_COLORS = [0xc83030, 0x2a6ad8, 0x2fa850, 0xe0b420]; export const BK_COR = ['vermelho', 'azul', 'verde', 'amarelo']; // cor do cartão = cor da porta de entrada
 export const BC = 3, BH = 3.8, DEEP = 10; // célula, altura do teto, profundidade da sala de entrada
-const ROOMS = [['lab', 5, 4, 'Laboratório'], ['dorm', 6, 4, 'Alojamento'], ['mil', 4, 4, 'Sala militar'], ['exit', 4, 4, 'Saída']];
+const ROOMS = [['lab', 7, 6, 'Laboratório'], ['dorm', 8, 5, 'Alojamento'], ['mil', 6, 6, 'Sala militar'], ['exit', 5, 5, 'Saída']]; /* salas maiores */
 
 // ---------- geração (no World) ----------
 export function genBunker(world, r, ex, ez, yE, rot) {
@@ -23,7 +23,7 @@ export function genBunker(world, r, ex, ez, yE, rot) {
   // poço da entrada (0,1) e sala de entrada 4×4 logo atrás
   put(0, 1, 'shaft'); const E = { kind: 'entry', i0: -2, j0: 2, i1: 1, j1: 5, name: 'Entrada' }; rooms.push(E);
   const free = (o) => rooms.every((q) => o.i0 > q.i1 + 2 || o.i1 < q.i0 - 2 || o.j0 > q.j1 + 2 || o.j1 < q.j0 - 2);
-  for (const [kind, w, d, name] of ROOMS) { let ok = null; for (let t = 0; t < 80 && !ok; t++) { const rw = r() < 0.5 ? w : d, rd = rw === w ? d : w; const i0 = -13 + Math.floor(r() * (27 - rw)), j0 = (kind === 'exit' ? 18 : 8) + Math.floor(r() * (kind === 'exit' ? 16 : 22)); const o = { kind, i0, j0, i1: i0 + rw - 1, j1: j0 + rd - 1, name }; if (free(o)) ok = o; } if (!ok) return null; rooms.push(ok); }
+  for (const [kind, w, d, name] of ROOMS) { let ok = null; for (let t = 0; t < 80 && !ok; t++) { const rw = r() < 0.5 ? w : d, rd = rw === w ? d : w; const i0 = -16 + Math.floor(r() * (33 - rw)), j0 = (kind === 'exit' ? 20 : 8) + Math.floor(r() * (kind === 'exit' ? 18 : 26)); const o = { kind, i0, j0, i1: i0 + rw - 1, j1: j0 + rd - 1, name }; if (free(o)) ok = o; } if (!ok) return null; rooms.push(ok); }
   for (const q of rooms) for (let i = q.i0; i <= q.i1; i++) for (let j = q.j0; j <= q.j1; j++) put(i, j, q.kind);
   // corredores em L (como no desenho: entrada → alojamento e laboratório; alojamento → sala militar → saída; às vezes um atalho)
   const ctr = (q) => [Math.round((q.i0 + q.i1) / 2), Math.round((q.j0 + q.j1) / 2)]; const by = (k) => rooms.find((q) => q.kind === k);
@@ -79,12 +79,27 @@ export function cellOf(b, x, z) { const dx = x - b.x, dz = z - b.z; const lx = d
 export function toWorld(b, lx, lz) { return [b.x + lx * b.cos + lz * b.sin, b.z - lx * b.sin + lz * b.cos]; }
 // pontos para soldados (salas, menos a de entrada) e para o loot
 export function bunkerSpots(b, r) { const loot = [], npc = [];
-  for (const q of b.rooms) { if (q.kind === 'entry') continue; const n = q.kind === 'exit' ? 1 : 2; for (let k = 0; k < n; k++) { const i = q.i0 + Math.floor(r() * (q.i1 - q.i0 + 1)), j = q.j0 + Math.floor(r() * (q.j1 - q.j0 + 1)); const [x, z] = toWorld(b, i * BC + (r() - 0.5), j * BC + (r() - 0.5)); npc.push([x, z]); }
-    // loot encostado nas paredes
-    const kinds = q.kind === 'lab' ? ['lab', 'lab', 'medcab'] : q.kind === 'dorm' ? ['locker', 'wardrobe', 'night', 'locker'] : q.kind === 'mil' ? ['milcrate', 'locker', 'milcrate'] : q.kind === 'exit' ? ['locker'] : [];
-    kinds.forEach((kd, n) => { const side = n % 2 ? 1 : -1; const along = q.i0 + (n + 1) * (q.i1 - q.i0 + 1) / (kinds.length + 1); const [x, z] = toWorld(b, (along - 0.5) * BC, (side > 0 ? q.j1 + 0.5 : q.j0 - 0.5) * BC - side * 0.7); loot.push({ x, z, kind: kd, rot: b.rot + (side > 0 ? Math.PI : 0) }); }); }
-  for (const [k, kind] of b.cells) if (kind === 'cor' && r() < 0.05) { const j = ((k % 1000) + 1000) % 1000, jj = j > 500 ? j - 1000 : j, i = Math.round((k - jj) / 1000); const [x, z] = toWorld(b, i * BC + 0.9, jj * BC + 0.9); loot.push({ x, z, kind: 'crate', rot: b.rot }); }
+  for (const q of b.rooms) { if (q.kind === 'entry') continue; const n = q.kind === 'exit' ? 1 : 2; for (let k = 0; k < n; k++) { const i = q.i0 + 1 + Math.floor(r() * Math.max(1, q.i1 - q.i0 - 1)), j = q.j0 + 1 + Math.floor(r() * Math.max(1, q.j1 - q.j0 - 1)); const [x, z] = toWorld(b, i * BC + (r() - 0.5), j * BC + (r() - 0.5)); npc.push([x, z]); }
+    // loot encostado nas duas paredes compridas (salas maiores = bem mais caixas e armários)
+    const kinds = q.kind === 'lab' ? ['lab', 'medcab', 'lab', 'locker', 'medcab', 'lab', 'lab', 'medcab'] : q.kind === 'dorm' ? ['locker', 'wardrobe', 'night', 'locker', 'wardrobe', 'night', 'locker', 'crate', 'night', 'locker'] : q.kind === 'mil' ? ['milcrate', 'locker', 'milcrate', 'milcrate', 'locker', 'milcrate', 'crate', 'milcrate'] : q.kind === 'exit' ? ['locker', 'crate', 'locker', 'milcrate'] : [];
+    const half = Math.ceil(kinds.length / 2); kinds.forEach((kd, n) => { const side = n < half ? -1 : 1, m = side < 0 ? n : n - half, cnt = side < 0 ? half : kinds.length - half; const along = q.i0 + (m + 1) * (q.i1 - q.i0 + 1) / (cnt + 1); const [x, z] = toWorld(b, (along - 0.5) * BC, (side > 0 ? q.j1 + 0.5 : q.j0 - 0.5) * BC - side * 0.7); loot.push({ x, z, kind: kd, rot: b.rot + (side > 0 ? Math.PI : 0) }); }); }
+  const cors = []; for (const [k, kind] of b.cells) if (kind === 'cor') { const [i, j] = ijOf(k); if (j <= 7) continue; cors.push([i, j]); if (r() < 0.06) { const [x, z] = toWorld(b, i * BC + 0.9, j * BC + 0.9); loot.push({ x, z, kind: 'crate', rot: b.rot }); } }
+  // guardas espalhados pelos corredores do labirinto
+  for (let k = 0; k < Math.min(7, Math.floor(cors.length / 35) + 3) && cors.length; k++) { const [i, j] = cors[Math.floor(r() * cors.length)]; const [x, z] = toWorld(b, i * BC, j * BC); npc.push([x, z]); }
   return { loot, npc }; }
+// placas com setas nos cruzamentos do labirinto: para cada destino, a seta aponta o caminho mais curto
+export const SIGN_DEST = [['exit', 'Saída', 0x2ecc40], ['entry', 'Entrada', 0xe8e8e8], ['lab', 'Laboratório', 0x2f8cff], ['dorm', 'Alojamento', 0xffc61e], ['mil', 'Sala militar', 0xe0302a]];
+export function bunkerSigns(b) { if (b._signs) return b._signs; const has = (i, j) => b.cells.has(i * 1000 + j), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const dist = {}; for (const [kd] of SIGN_DEST) { const d = new Map(), qu = []; for (const [k, kind] of b.cells) if (kind === kd) { d.set(k, 0); qu.push(k); }
+    for (let h = 0; h < qu.length; h++) { const k = qu[h], [i, j] = ijOf(k); for (const [di, dj] of D4) { const nk = (i + di) * 1000 + j + dj; if (!b.cells.has(nk) || d.has(nk)) continue; const nkd = b.cells.get(nk); if (nkd === 'shaft' || nkd === 'shaft2') continue; d.set(nk, d.get(k) + 1); qu.push(nk); } } dist[kd] = d; }
+  const out = []; for (const [k, kind] of b.cells) { if (kind !== 'cor') continue; const [i, j] = ijOf(k); const opn = D4.filter(([di, dj]) => has(i + di, j + dj)); let w = null;
+    if (opn.length === 3) w = D4.find(([di, dj]) => !has(i + di, j + dj)); /* cruzamento */
+    else if (opn.length === 2 && opn[0][0] === -opn[1][0] && opn[0][1] === -opn[1][1] && opn.some(([di, dj]) => { const kd = b.cells.get((i + di) * 1000 + j + dj); return kd && kd !== 'cor' && kd !== 'shaft' && kd !== 'shaft2'; })) w = [-opn[0][1], opn[0][0]]; /* porta de sala: placa na parede do lado */
+    if (!w) continue; const rt = [-w[1], w[0]]; const rows = [];
+    for (const [kd, name, col] of SIGN_DEST) { const d = dist[kd]; if (!d.has(k)) continue; let best = null, bd = 1e9; for (const [di, dj] of opn) { const v = d.get((i + di) * 1000 + j + dj); if (v !== undefined && v < bd) { bd = v; best = [di, dj]; } } if (!best) continue;
+      const arrow = best[0] === rt[0] && best[1] === rt[1] ? '→' : best[0] === -rt[0] && best[1] === -rt[1] ? '←' : '↓'; rows.push({ kd, name, col, arrow, dir: best }); }
+    if (rows.length) out.push({ i, j, wall: w, rows }); }
+  return (b._signs = out); }
 const ijOf = (k) => { const j = ((k % 1000) + 1000) % 1000; const jj = j > 500 ? j - 1000 : j; return [Math.round((k - jj) / 1000), jj]; };
 
 // ---------- malha e colisores (coordenadas locais: x, y absoluto, z) ----------
@@ -152,5 +167,12 @@ export function bunkerBuild(b, world) {
   portal(0, 1, b.yE, [0, 1], 'entry'); portal(b.exit.i, b.exit.j, b.yX, [-b.exit.dir[0], -b.exit.dir[1]], 'exit');
   // pele na superfície: deixa andar por cima da montanha normalmente (o terreno "de verdade" do bunker é o piso)
   for (const [k, kind] of b.cells) { if (kind === 'shaft' || kind === 'shaft2') continue; const [i, j] = ijOf(k); for (const [u, v] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) { const [x, z] = toWorld(b, i * BC + u, j * BC + v); const h = world._terrainH(x, z); cols.push({ type: 'box', x, z, hx: 0.76, hz: 0.76, rot: b.rot, y0: h - 1.2, y1: h, skin: true }); } }
+    // placas: chapa escura com uma linha por destino (quadrado da cor + seta branca)
+  for (const sg of bunkerSigns(b)) { const [wi, wj] = sg.wall, rt = [-wj, wi]; const off = BC / 2 - 0.29; const cx = sg.i * BC + wi * off, cz = sg.j * BC + wj * off; const n = sg.rows.length, H = 0.26, top = y0 + 1.55 + n * H / 2;
+    const P = (u, v, w = 0) => [cx + rt[0] * u - wi * w, top - v, cz + rt[1] * u - wj * w]; const BX = (u, v, w, su, sv, c) => { const [x, y, z] = P(u, v, w); B(x, y - sv / 2, z, rt[0] ? su : 0.04, sv, rt[0] ? 0.04 : su, c, 0.6); };
+    BX(0, n * H / 2 + 0.03, 0, 1.0, n * H + 0.08, hex(0x1b1d20)); BX(0, -0.04, 0.005, 0.9, 0.025, hex(0xd8c040));
+    sg.rows.forEach((rw, q) => { const v = q * H + H / 2 + 0.02; BX(-0.34, v, 0.03, 0.16, 0.16, hex(rw.col));
+      const W = hex(0xf2f2f2); if (rw.arrow === '↓') { BX(0.12, v - 0.04, 0.03, 0.05, 0.14, W); BX(0.12, v + 0.05, 0.03, 0.17, 0.04, W); BX(0.12, v + 0.085, 0.03, 0.09, 0.035, W); }
+      else { const sgn = rw.arrow === '→' ? 1 : -1; BX(0.08 - sgn * 0.03, v, 0.03, 0.3, 0.05, W); BX(0.08 + sgn * 0.13, v, 0.03, 0.05, 0.17, W); BX(0.08 + sgn * 0.17, v, 0.03, 0.04, 0.09, W); } }); }
   return { data: mb.build(), cols, doors, ladders };
 }

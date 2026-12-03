@@ -112,6 +112,7 @@ export class WorldMap {
     for (const bk of w.bunk2 || []) { if (!(g.countAll('bkcard' + bk.idx) > 0)) continue; const [a, b] = this.toScreen(bk.cx, bk.cz), [a2] = this.toScreen(bk.cx + 110, bk.cz); const rr = Math.max(12, Math.abs(a2 - a));
       c.strokeStyle = '#ff2a2a'; c.lineWidth = 3; c.fillStyle = 'rgba(255,40,40,0.14)'; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.8)'; c.strokeText(bk.name, a, b - rr - 5); c.fillStyle = '#ff6a6a'; c.fillText(bk.name, a, b - rr - 5); }
     if (g.home) { const [a, b] = this.toScreen(g.home[0], g.home[2]); c.font = '700 16px sans-serif'; c.fillStyle = '#ffd36b'; c.fillText(g.homeBed ? '🛏' : '⌂', a, b + 5); }
+    if (g.missions) g.missions.drawMap(c, this);
     if (g.markers) g.markers.drawMap(c, (x, z) => this.toScreen(x, z));
     this.marks.forEach((m, i) => { const [a, b] = this.toScreen(m.x, m.z); c.fillStyle = COLORS[m.c]; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(a, b); c.lineTo(a - 7, b - 16); c.arc(a, b - 18, 7, Math.PI * 0.85, Math.PI * 0.15); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#000'; c.font = '700 10px sans-serif'; c.fillText(String(i + 1), a, b - 14.5);
