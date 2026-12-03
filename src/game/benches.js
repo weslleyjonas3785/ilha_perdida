@@ -6,7 +6,7 @@
 // bancadas (peças que se constroem direto pelo inventário → Criar → Estações)
 export const BENCHES = {
   bench: { name: 'Bancada comum', icon: '🛠️', skill: 'carpintaria', color: 0x8a6a44, noFlag: true, desc: 'Itens básicos, ferramentas e materiais gerais. Não precisa de Territoritek.' },
-  bench_carp: { name: 'Bancada de carpintaria', icon: '🪚', skill: 'carpintaria', color: 0x9a7448, noFlag: true, desc: 'Construções e estruturas de madeira: paredes, fundações, telhados, portas, torres, pontes. Não precisa de Territoritek.' },
+  bench_carp: { name: 'Bancada de carpintaria', icon: '🪚', skill: 'carpintaria', color: 0x9a7448, noFlag: true, desc: 'Tábuas, pregos, chapas de ferro, portas, janelas e coisas de madeira (torre, plataforma, cerca, armário, baú, ponte). Fundação, parede e telhado ficam no projeto. Não precisa de Territoritek.' },
   bench_guns: { name: 'Bancada de armas', icon: '🔫', skill: 'engenharia', color: 0x4a5034, desc: 'Fabricação e manutenção de armas, munições e equipamentos militares.' },
   bench_tech: { name: 'Bancada tecnológica', icon: '🔌', skill: 'eletrica', color: 0x3a5a7a, desc: 'Equipamentos eletrônicos, energia (placa solar, gerador, turbina, roda d’água, baterias) e dispositivos.' },
   bench_mech: { name: 'Bancada mecânica', icon: '🔧', skill: 'mecanica', color: 0x6a6e74, desc: 'Peças, ferramentas e componentes para veículos e máquinas.' },

@@ -746,7 +746,9 @@ export class Game {
     if (it.type === 'tool') { this.equip.debugHand = false; this.equip.hand = this.equip.hand === s.id ? null : s.id; this.audio.play('pickup'); }
     else if (['armor', 'backpack', 'suit'].includes(it.type)) this.equipFromSlot(i);
     else if (it.type === 'attachment') this.attachItem(i);
-    else if (['food', 'drink', 'medical'].includes(it.type)) this.consume(i); }
+    else if (['food', 'drink', 'medical'].includes(it.type)) this.consume(i);
+    else if (it.install) this.installNearest(it.install, s.id); /* porta/janela: coloca no vão mais perto */
+    else if (it.place && PIECES[it.place]) { if (this.build.mode === it.place) { this.build.cancel(); return; } this.ui.closePanels(true); this.build.start(it.place); if (this.build.mode) this.ui.toast(`${it.icon} ${PIECES[it.place].name}: mire e clique para colocar (aperte ${this.quick.indexOf(s.id) + 1 || ''} de novo para cancelar)`, 'info'); } /* armário, baú, cama… direto da barra */ }
   // acessórios por arma: { scope, mag, sil }. Pente ausente da chave = o pente original da arma (vem encaixado); null = retirado
   att(gun) { return (this.attach[gun] = this.attach[gun] || {}); }
   // arma sem pente encaixado: modelo sem o carregador

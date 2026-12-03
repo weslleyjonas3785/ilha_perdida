@@ -8,7 +8,7 @@
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { ITEMS } from './items.js';
-import { STYPES } from './struct.js';
+import { STYPES, FLAG_R } from './struct.js';
 
 const ROD_R = 35, IRON = new Set(['axe', 'scrapaxe', 'pickaxe', 'scrapspear', 'shockspear', 'scrapknife', 'jack', 'hammer', 'jerrycan', 'flashlight', 'geiger', 'harpoon']);
 export class Storms {
@@ -39,6 +39,8 @@ export class Storms {
   strike(at) { const g = this.g, P = g.player, w = g.world; at[1] = w.height(at[0], at[2]);
     // para-raios por perto: o raio vai nele e carrega as baterias
     const rods = g.build.pieces.filter((p) => p.type === 'rod' && Math.hypot(p.x - at[0], p.z - at[2]) < ROD_R).sort((a, b) => Math.hypot(a.x - at[0], a.z - at[2]) - Math.hypot(b.x - at[0], b.z - at[2]));
+    // para-raios dentro do território (Territoritek): nenhum raio cai no chão da área — todos vão para o para-raios
+    if (!rods.length) for (const f of g.build.pieces) { if (f.type !== 'flag' || Math.hypot(f.x - at[0], f.z - at[2]) > FLAG_R) continue; const inArea = g.build.pieces.filter((p) => p.type === 'rod' && Math.hypot(p.x - f.x, p.z - f.z) <= FLAG_R).sort((a, b) => Math.hypot(a.x - at[0], a.z - at[2]) - Math.hypot(b.x - at[0], b.z - at[2])); if (inArea.length) { rods.push(inArea[0]); break; } }
     let hitRod = null; if (rods.length) { hitRod = rods[0]; at = [hitRod.x, hitRod.y + 6.8, hitRod.z]; }
     this.bolts.push({ top: [at[0] + (Math.random() - 0.5) * 30, at[1] + 140, at[2] + (Math.random() - 0.5) * 30], at: at.slice(), t: 0.35, seed: Math.random() * 1000 });
     g.env.flash = 1; const d = Math.hypot(P.pos[0] - at[0], P.pos[2] - at[2]); g.audio.play('thunder', { delay: Math.min(3, d / 343), vol: Math.max(0.4, 1.2 - d / 300) }); if (d < 60) g.cam.shake = Math.max(g.cam.shake, 0.6 * (1 - d / 60));
