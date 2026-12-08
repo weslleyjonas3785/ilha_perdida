@@ -7,10 +7,11 @@
 //  • Configuração: assets/firebase.json → { "databaseURL": "https://SEU-PROJETO-default-rtdb.firebaseio.com" }
 //    (opcional "secret" se as regras pedirem autenticação). Passo a passo no FIREBASE.md.
 export const ONLINE_MS = 3 * 60 * 1000;
+export const DEFAULT_DB = 'https://ilha-perdida-3c576-default-rtdb.firebaseio.com'; /* banco do jogo (vale também no arquivo único, sem a pasta assets) */
 export class Cloud {
   constructor(g) { this.g = g; this.cfg = null; this._ips = null; this._busy = false; this.last = 0; }
   async config() { if (this.cfg !== null) return this.cfg; let c = null; try { const r = await fetch('assets/firebase.json', { cache: 'no-store' }); if (r.ok) c = await r.json(); } catch (e) { c = null; }
-    const s = this.g.settings || {}; if (s.fbUrl) c = { ...(c || {}), databaseURL: s.fbUrl };
+    const s = this.g.settings || {}; if (s.fbUrl) c = { ...(c || {}), databaseURL: s.fbUrl }; if (!c || !c.databaseURL || /SEU-PROJETO/i.test(c.databaseURL)) c = { ...(c || {}), databaseURL: DEFAULT_DB };
     if (!c || !c.databaseURL || /SEU-PROJETO/i.test(c.databaseURL) || !/^https:\/\//.test(c.databaseURL)) c = false; this.cfg = c; return c; }
   on() { return !!this.cfg; }
   url(path) { const c = this.cfg; let u = c.databaseURL.replace(/\/+$/, '') + '/' + path + '.json'; if (c.secret) u += '?auth=' + encodeURIComponent(c.secret); return u; }
