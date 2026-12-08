@@ -741,3 +741,11 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 
 .pumpDiag{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:6px;margin:6px 0 8px}.pumpDiag .pd{border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px;font-size:12px;text-align:center;line-height:1.35;background:rgba(255,255,255,.04)}
 .pumpDiag .pdok{border-color:#3c8a4a;background:rgba(60,160,80,.12)}.pumpDiag .pdno{border-color:#8a3c3c;background:rgba(160,60,60,.12)}.pumpDiag .pdbody{background:rgba(42,106,176,.15);border-color:#2a6ab0}
+
+#driveHud{display:flex;gap:12px;align-items:center;text-align:left;min-width:0;padding:10px 14px}#driveHud.hidden{display:none}
+#driveHud .dash{position:relative;width:120px;text-align:center}#driveHud .gauge{width:120px;height:80px;display:block}#driveHud .arc{fill:none;stroke:rgba(255,255,255,.15);stroke-width:8;stroke-linecap:round}
+#driveHud .arcv{fill:none;stroke:#5ad05a;stroke-width:8;stroke-linecap:round;stroke-dasharray:151;stroke-dashoffset:151}#driveHud .ndl{stroke:#ff5a3a;stroke-width:3;stroke-linecap:round;transform-origin:60px 70px}
+#driveHud .dash .spd{position:absolute;left:0;right:0;top:40px;font-size:26px}#driveHud .dash .u{position:absolute;left:0;right:0;top:66px}
+#driveHud .dcol{display:flex;flex-direction:column;gap:4px;font-size:12px;min-width:150px}#driveHud .row{display:flex;align-items:center;gap:6px}#driveHud .row .fb{flex:1;margin:0}#driveHud .fb.hp i{background:linear-gradient(90deg,#e04030,#60d060)}
+#driveHud .tires span{display:inline-block;width:12px;height:18px;border-radius:3px;background:#3a3c40;margin-right:2px;border:1px solid #666}#driveHud .tires span.on{background:#1c1c1e;border-color:#9a9}#driveHud .tires span.flat{background:#a33;border-color:#f66}
+#driveHud .ind span{opacity:.3;margin-right:6px}#driveHud .ind span.on{opacity:1}

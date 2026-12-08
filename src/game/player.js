@@ -23,12 +23,12 @@ export class Player {
   update(dt, act, camYaw) { this._dt = dt; this._act = act;
     const g = this.game, ph = g.physics, w = g.world, st = this.stats;
     this.attackCd = Math.max(0, this.attackCd - dt); this.locked = Math.max(0, this.locked - dt); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    if (this.seat) { const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; this.crouch = false; this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
+    if (this.seat) { if (this.fainted > 0) { this.fainted -= dt; if (this.fainted <= 0) { this.fainted = 0; this.slump = 0; this.game.onWake && this.game.onWake(); } } const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; this.crouch = false; this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
     if (this.dead) { this._physicsStep(dt, 0, 0, 0); this.anim.update(dt); this._matrices(); return; }
     if (this._flySafe > 0) { this._flySafe -= dt; this.airTime = Math.min(this.airTime || 0, 0.04); }
     if (this.fly) return this._flyStep(dt, act, camYaw);
-    if (this.fainted > 0) { this.fainted -= dt; this.crouch = false; this.slide = null; this.ladder = null; this.sprinting = false; this._physicsStep(dt, 0, 0, 0);
-      if (this.fainted <= 0) { this.fainted = 0; this.anim.play(this.clips.idle, 0.6); this.game.onWake && this.game.onWake(); } this.anim.update(dt); this._matrices(); return; }
+    if (this.fainted > 0) { this.fainted -= dt; this.crouch = false; this.slide = null; this.ladder = null; this.sprinting = false; if (!this.seat) this._physicsStep(dt, 0, 0, 0); // desmaiado no banco do carro: fica sentado, tombado para a frente
+      if (this.fainted <= 0) { this.fainted = 0; if (this.seat) this.slump = 0; else this.anim.play(this.clips.idle, 0.6); this.game.onWake && this.game.onWake(); } this.anim.update(dt); this._matrices(); return; }
     if (this.sleeping) { this.anim.update(dt); this._matrices(); return; }
 
     // ----- escalada em andamento -----
@@ -372,13 +372,13 @@ export class Player {
   hitReact() { if (!this.anim.busy) this.anim.playAction(this.clips.hit, { mask: this.clips.masks.upper, fadeIn: 0.04, fadeOut: 0.15 }); this.hurtFlash = 0.35; }
   die(finished) { this.dead = true; this.blocking = false; this.anim.action = null; this.anim.play(finished && this.clips.finish ? this.clips.finish : this.clips.die, finished ? 0.05 : 0.15); this.vel[0] = this.vel[2] = 0; this.fainted = 0; }
   // desmaio: cai de peito no chão e fica desacordado t segundos
-  faint(t) { this.fainted = t; this.blocking = false; this.anim.action = null; this.prop = null; this.anim.play(this.clips.faint, 0.1); this.vel[0] = this.vel[2] = 0; this.grapple = null; this.hang = null; this.climb = null; }
+  faint(t) { this.fainted = t; this.blocking = false; this.anim.action = null; this.prop = null; if (this.seat) this.slump = 1; else this.anim.play(this.clips.faint, 0.1); this.vel[0] = this.vel[2] = 0; this.grapple = null; this.hang = null; this.climb = null; }
   revive() { this.dead = false; this.fainted = 0; this.anim.play(this.clips.idle, 0); this.anim.action = null; }
   _lean(dt, target) { this.leanX = (this.leanX || 0) + (target - (this.leanX || 0)) * Math.min(1, dt * 9); if (Math.abs(this.leanX) < 1e-3 && !target) this.leanX = 0; }
   _matrices() {
     if (!this.grapple && !this.hang && this.leanX) this._lean(this._dt || 1 / 60, 0);
     if (this.leanX) { const c = 0.95; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(this.leanX, 0, 0), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
-    else if (this.seat && (this.seatPitch || this.seatRoll)) mat4.fromTRS(this.model, this.pos, quat.fromEuler(this.seatPitch || 0, this.yaw, this.seatRoll || 0), [1, 1, 1]); // sentado: inclina junto com o carro/moto
+    else if (this.seat && (this.seatPitch || this.seatRoll || this.slump)) { const sl = this.slump ? 0.55 : 0; mat4.fromTRS(this.model, [this.pos[0] + Math.sin(this.yaw) * sl * 0.25, this.pos[1] - sl * 0.08, this.pos[2] + Math.cos(this.yaw) * sl * 0.25], quat.fromEuler((this.seatPitch || 0) + sl, this.yaw, this.seatRoll || 0), [1, 1, 1]); } // desmaiado/morto no banco: tombado para a frente (cabeça no volante) // sentado: inclina junto com o carro/moto
     else mat4.fromTRS(this.model, this.pos, quat.fromEuler(0, this.yaw, 0), [1, 1, 1]);
     if (this.assets.offset) mat4.mul(this.model, this.model, this.assets.offset);
     if (!this.rig && this.assets.skel.index.upperArmL !== undefined) this.rig = new GunRig(this);

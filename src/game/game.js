@@ -390,7 +390,7 @@ export class Game {
     if (!this.labs) this.labs = new Labs(this); this.labs.update(dt); if (!this.missions) this.missions = new Missions(this); this.missions.update(dt);
     if (this.bloodPools) for (const b of this.bloodPools) b.t += dt;
     const inp = this.input, ui = this.ui, P = this.player; this.menuMode = false; this.playTime += dt; this.stream.update(P.pos, 2);
-    const act = this._idleUpd ? { mx: 0, mz: 0, analog: 0, slot: 0 } : inp.actions();
+    let act = this._idleUpd ? { mx: 0, mz: 0, analog: 0, slot: 0 } : inp.actions();
     if (act.jump && (this.build.mode || (this.struct && this.struct.mode && this.equip.hand === 'blueprint'))) { act.jump = false; act.rotate = true; } // Espaço gira a peça enquanto posiciona (construções, bancadas, baús, armário, cama…)
     if (act.pause && this.installMode) { this._installEnd(); act.pause = false; }
     if (act.pause) { if (this.build.mode) this.build.cancel(); else if (ui.anyOpen) ui.closePanels(); else { this.pause(); return; } }
@@ -404,7 +404,8 @@ export class Game {
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
     const driving = !!this.vehicles.driving; const blocked = ui.anyOpen || driving || this.player.fainted > 0;
     if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
-    const pa = blocked ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
+    if (this.vehicles.riding && act.interact && !ui.anyOpen && !(this.player.fainted > 0)) { this.vehicles.unride(); act = { ...act, interact: false }; } // passageiro: E sai do carro
+    const riding = !!this.vehicles.riding; const pa = blocked || riding ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
     if (this.equip.handPack && this.equip.hand !== this.equip.handPack.id) this.dropHandPack(true); // pegou outra coisa na mão: a mochila fica no chão
@@ -1046,7 +1047,7 @@ export class Game {
           if (this.equip.hand === 'jerrycan') { const cap = VS.jerryCap(); if (this.jerryFuel > 0.2 && o.fuel < T.tank - 0.3) t = `Abastecer ${nm}`; else if (o.fuel > 0.2 && this.jerryFuel < cap - 0.2) t = `Retirar combustível de ${nm}`; else t = o.fuel >= T.tank - 0.3 ? 'Tanque cheio' : 'Galão vazio';
             parts.push(`<span class="sub">⛽ galão ${this.jerryFuel.toFixed(1)}/${cap} L · tanque ${pct}%</span>`); if (o.fuel > 0.2 && this.jerryFuel < cap - 0.2 && t.startsWith('Abastecer')) parts.push(k('F', 'Retirar combustível')); }
           else if (o.jack) { t = `Trabalhar no ${nm}`; const pend = [...VS.missing(o), ...VS.damaged(o)]; parts.push(`<span class="sub">🔧 no macaco${pend.length ? ' · ' + pend.join(', ') : ' · pronto'} — TAB → botão direito no macaco → Finalizar serviço</span>`); }
-          else if (VS.usable(o)) { t = `Dirigir ${nm}`; parts.push(`<span class="sub">⛽ ${pct}%</span>`); }
+          else if (VS.drivable(o) && !VS.damaged(o).length) { const dr = VS.nearDoor(o, this.player.pos); t = dr && !dr.driver ? `Entrar como passageiro (${dr.key === 'doorL' ? 'carona' : 'banco de trás'})` : `Dirigir ${nm}`; parts.push(`<span class="sub">⛽ ${pct}%${o.wheels < T.wheels ? ' · ⚠ faltando pneu (anda mal)' : ''} · cada porta é um banco</span>`); }
           else if (this.equip.hand === 'jack') { t = `Colocar macaco no ${nm}`; parts.push(`<span class="sub">${[...VS.missing(o), ...VS.damaged(o)].join(', ')}</span>`); }
           else { t = `${nm} (precisa de conserto)`; parts.push(`<span class="sub">💨 ${[...VS.missing(o), ...VS.damaged(o)].join(', ')} — segure o macaco na mão para levantar o carro</span>`); } break; }
         case 'trunk': { const moto = o.type === 'moto'; if (moto && !o.bag) { t = ''; parts.push('<span class="sub">👜 Moto sem bolsa: não leva nada (instale a bolsa no menu da moto)</span>'); break; } const L = this.territory.lockOf(o); t = `${L && !this.territory.canOpen(o) ? '🔒 ' : ''}${o.trunkOpen ? (moto ? 'Ver a bolsa' : 'Ver o porta-malas') : (moto ? 'Abrir a bolsa' : 'Abrir o porta-malas')}`; parts.push(`<span class="sub">${VEH.TRUNK[o.type]} de espaço${o.trunkOpen ? ' · aberto' : ''}${L ? ' · trancado' : ''}</span>`); break; }
@@ -1124,7 +1125,7 @@ export class Game {
       case 'trunk': this.openTrunk(o); break;
       case 'ladder': if (P.anim.busy) return; if (t.top) P.setPosition(o.x, o.y1 - 1.3, o.z); P.grabLadder(o); break;
       case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type]; if (this.equip.hand === 'jerrycan' && !this.territory.canOpen(o)) { this.territory.access(o, () => {}); break; } /* trancado: nem o tanque */ if (this.equip.hand === 'jerrycan') { if (this.jerryFuel > 0.2 && o.fuel < T.tank - 0.3) this._startXfer('fill', o); else if (o.fuel > 0.2 && this.jerryFuel < VS.jerryCap() - 0.2) this._startXfer('siphon', o); else this.ui.toast(o.fuel >= T.tank - 0.3 ? 'O tanque já está cheio' : 'O galão está vazio', 'info'); break; }
-        if (o.jack) this.territory.access(o, () => this.ui.openPanel('vehicle', { v: o })); else if (VS.usable(o)) this.territory.access(o, () => VS.enter(o)); else if (this.equip.hand === 'jack') this.placeJack(o); else this.ui.toast('🔧 Segure o macaco na mão e aperte E perto do carro para levantá-lo e trabalhar nas peças', 'info'); break; }
+        if (o.jack) this.territory.access(o, () => this.ui.openPanel('vehicle', { v: o })); else if (VS.drivable(o) && !VS.damaged(o).length) { const dr = VS.nearDoor(o, this.player.pos); if (dr && !dr.driver) this.territory.access(o, () => VS.ride(o, dr.key)); else this.territory.access(o, () => VS.enter(o)); } else if (this.equip.hand === 'jack') this.placeJack(o); else this.ui.toast('🔧 Segure o macaco na mão e aperte E perto do carro para levantá-lo e trabalhar nas peças', 'info'); break; }
       case 'pump': if (this.equip.hand !== 'jerrycan') { this.ui.toast(this.countAll('jerrycan') ? 'Pegue o galão na mão (barra rápida) para encher' : 'Você precisa de um galão de combustível', 'warn'); break; } this._startXfer('pump', o); break;
       case 'carfuel': this._startXfer('car', o); break;
     }
@@ -1282,7 +1283,7 @@ export class Game {
   // desmaio: dura 10 a 15 s (choque forte pode durar mais) e o que estava na mão cai no chão
   dropHeld() { const id = this.equip.hand, P = this.player; if (this.equip.handPack) { this.dropHandPack(); return; } if (!id || this.equip.debugHand) return; const at = [P.pos[0] + Math.sin(P.yaw) * 0.6, P.pos[1] + 0.3, P.pos[2] + Math.cos(P.yaw) * 0.6];
     if (this.equip.backA === id) this.equip.backA = null; else if (this.equip.backB === id) this.equip.backB = null; else if (this.inv.count(id) > 0) this.inv.remove(id, 1); else return; this.equip.hand = null; this.dropItem(id, 1, at); this.syncQuick && this.syncQuick(); }
-  faintPlayer(t, msg) { const P = this.player; if (P.dead) return; t = t >= 15 ? t : 10 + Math.random() * 5 + Math.max(0, t - 10); if (!(P.fainted > 0)) this.dropHeld(); if (this.vehicles.driving) this.vehicles.exit && this.vehicles.exit(); this.build.cancel(); this.ui.closePanels(true); this._butcher = null; this._reading = null; this.grenades && (this.grenades.held = null, this.grenades.charge = null);
+  faintPlayer(t, msg) { const P = this.player; if (P.dead) return; t = t >= 15 ? t : 10 + Math.random() * 5 + Math.max(0, t - 10); if (!(P.fainted > 0) && !this.vehicles.driving) this.dropHeld(); /* desmaiou dirigindo: fica no banco e o carro segue sozinho até bater ou parar */ this.build.cancel(); this.ui.closePanels(true); this._butcher = null; this._reading = null; this.grenades && (this.grenades.held = null, this.grenades.charge = null);
     P.faint(t); document.getElementById('fade').classList.add('on'); this.ui.toast(msg || '💫 Você desmaiou', 'warn'); this.noise(P.pos, 8, 'queda'); }
   addBloodPool(x, z, yaw) { if (!this.bloodPools) this.bloodPools = []; this.bloodPools.push({ x, z, y: this.world.height(x, z), yaw: yaw || 0, t: 0 }); if (this.bloodPools.length > 40) this.bloodPools.shift(); }
   _renderBlood(items) { const L = this.bloodPools; if (!L || !L.length) return; const r = this.renderer;
