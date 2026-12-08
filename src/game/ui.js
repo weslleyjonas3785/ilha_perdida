@@ -167,7 +167,7 @@ export class UI {
   danger(msg) { let d = $('dangerMsg'); if (!d) { d = document.createElement('div'); d.id = 'dangerMsg'; document.getElementById('hud').appendChild(d); } d.textContent = msg; d.classList.remove('show'); void d.offsetWidth; d.classList.add('show'); }
   // granada de luz: branco total e clareando no último segundo e meio
   // granada de luz (como no CS): tela toda branca; ao voltar, o branco vai sumindo e a imagem fica turva até normalizar
-  flash(t) { const el = this._flashEl || (this._flashEl = document.getElementById('flashOv')); if (!el) return; const o = t <= 0 ? 0 : t >= 3 ? 1 : Math.pow(t / 3, 1.6) * 0.85; const bl = t <= 0 ? 0 : t >= 3 ? 12 : t * 3.6; // 4 s branco total, depois 3 s voltando embaçado
+  flash(t) { const el = this._flashEl || (this._flashEl = document.getElementById('flashOv')); if (!el) return; const o = t <= 0 ? 0 : t >= 2 ? 1 : Math.pow(t / 2, 0.8); const bl = t <= 0 ? 0 : t >= 2 ? 14 : t * 6; // tela TODA branca (por cima do HUD) uns 4,5 s, depois volta aos poucos em ~2 s
     const key = o.toFixed(3) + '|' + bl.toFixed(1); if (el._k === key) return; el._k = key; el.style.opacity = o.toFixed(3); const cv = this._cv || (this._cv = document.querySelector('canvas')); if (cv) cv.style.filter = bl > 0.05 ? `blur(${bl.toFixed(1)}px) brightness(${(1 + o * 0.6).toFixed(2)})` : ''; }
   toast(msg, type = 'info') {
     const t = document.createElement('div'); t.className = 'toast ' + type; t.innerHTML = msg; const box = $('toasts'); box.appendChild(t);
@@ -203,7 +203,7 @@ export class UI {
     $('caveTag').classList.toggle('hidden', !P.inCave); if (P.inCave) { const t = P.inCave.cells ? 'BUNKER' : 'CAVERNA'; if ($('caveTag').textContent !== t) $('caveTag').textContent = t; }
     // estado: temperatura corporal, sangramento, veneno, molhado
     const tC = st.temp ?? 37; const tags = [];
-    tags.push(`<span class="st ${tC < 35.5 ? 'bad cold' : tC > 38.8 ? 'bad hot' : ''}">🌡 ${tC.toFixed(1)}°C</span>`);
+    { const ct = $('clockTemp'); if (ct) { const tx = `🌡 ${tC.toFixed(1)}°C`; if (ct.textContent !== tx) ct.textContent = tx; ct.className = tC < 35.5 ? 'cold' : tC > 38.8 ? 'hot' : ''; } } // temperatura do corpo: no relógio, ao lado do tempo (sol)
     if (st.bleed > 0) tags.push('<span class="st bad">🩸 Sangrando</span>'); if (st.poison > 0) tags.push('<span class="st bad">🧪 Envenenado</span>'); if (st.kuruSym) tags.push('<span class="st bad" title="Kuru (sem cura): tremores, só carne humana; resiste mais a dano e enxerga melhor no escuro">🧠 Kuru</span>'); if (st.burntSick) tags.push('<span class="st bad">🤢 Enjoado</span>'); if (g.player.fainted > 0) tags.push('<span class="st bad">💫 Desmaiado</span>');
     if ((st.wet || 0) > 25) tags.push('<span class="st">💧 Molhado</span>');
     { let seen = false, hunted = false; for (const c of g.creatures.list) { if (c.dead || !(c.def.hostile || c.angry > 0)) continue; if (Math.abs(c.pos[0] - P.pos[0]) > 60 || Math.abs(c.pos[2] - P.pos[2]) > 60) continue; if ((c.seenT ?? 99) < 0.3 && c.state !== 'wander') seen = true; else if (c.state === 'chase' || c.state === 'search') hunted = true; }
@@ -389,11 +389,11 @@ export class UI {
   renderCraft() {
     const g = this.game, list = $('craftList'); list.innerHTML = '';
     // cada bancada fabrica só a lista dela; sem bancada perto, aqui só dá para construir as estações
-    const near = this.craftAt && g.nearBench(this.craftAt) ? g.nearBench(this.craftAt) : g.nearBench(); const st = near ? near.type : null; const BD = st ? PIECES[st] : null;
+    const near = this.craftAt ? g.nearBench(this.craftAt) : null; /* receitas da bancada só aparecem abrindo a bancada (E nela), nunca pelo TAB */ const st = near ? near.type : null; const BD = st ? PIECES[st] : null;
     const head = (t) => { const h = document.createElement('div'); h.className = 'craftHead'; h.textContent = t; list.appendChild(h); };
     const note = (t) => { const n = document.createElement('div'); n.className = 'muted craftNote'; n.innerHTML = t; list.appendChild(n); };
     const sk = BD ? (Object.values(BENCH_TIER).find((v) => v[0] === st) || [])[2] : null; const lvOf = (k) => (g.skills.has(k + '3') ? 3 : g.skills.has(k + '2') ? 2 : g.skills.has(k) ? 1 : 0);
-    $('craftStation').innerHTML = BD ? `${BD.icon} <b>${BD.name}</b> · livros de ${g.skillName(sk)} lidos: <b>nível ${lvOf(sk)} de 3</b> (cada nível libera mais receitas)` : 'Nenhuma bancada por perto — chegue perto de uma bancada e aperte E para fabricar';
+    $('craftStation').innerHTML = BD ? `${BD.icon} <b>${BD.name}</b> · livros de ${g.skillName(sk)} lidos: <b>nível ${lvOf(sk)} de 3</b> (cada nível libera mais receitas)` : 'Para fabricar, chegue perto de uma bancada e aperte E nela (as receitas de cada bancada só aparecem lá)';
     if (!BD) {
       note('Não existe mais fabricação na mão: tudo é feito nas bancadas. Construa uma bancada (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
       head('Estações (posicionar no chão)');

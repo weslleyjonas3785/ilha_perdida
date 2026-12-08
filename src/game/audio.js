@@ -22,10 +22,10 @@ export class GameAudio {
   // som longo posicional que segue a distância/direção do jogador e pode ser abaixado aos poucos (sirene da granada barulhenta)
   voice(name, o = {}) {
     const c = this.ctx, buf = this.samples && this.samples[name]; if (!c || c.state !== 'running' || !buf) return null;
-    const s = c.createBufferSource(); s.buffer = buf; s.loop = !!o.loop; const g = c.createGain(); g.gain.value = 0; const pan = c.createStereoPanner(); s.connect(g); g.connect(pan); pan.connect(this.sfx); s.start();
+    const s = c.createBufferSource(); s.buffer = buf; s.loop = !!o.loop; const g = c.createGain(); g.gain.value = 0; const pan = o.at ? this._mkPan() : c.createStereoPanner(); s.connect(g); g.connect(pan); pan.connect(this.sfx); s.start();
     const v = { base: (o.vol ?? 1) * (this.sampleGain[name] || 1), at: o.at, max: o.max || 150, mul: 1, done: false,
       update: () => { if (v.done) return; let fall = 1, p = 0; const L = v.at && this.listener && this.listener(); if (L) { const dx = v.at[0] - L.eye[0], dz = v.at[2] - L.eye[2], d = Math.hypot(dx, dz); fall = d > v.max ? 0 : Math.pow(1 - d / v.max, 1.3); p = Math.max(-1, Math.min(1, -Math.sin(Math.atan2(dx, dz) - L.yaw) * Math.min(1, d / 3))); }
-        g.gain.setTargetAtTime(v.base * fall * v.mul, c.currentTime, 0.05); pan.pan.setTargetAtTime(p, c.currentTime, 0.05); },
+        g.gain.setTargetAtTime(v.base * fall * v.mul, c.currentTime, 0.05); if (v.at) this._aimPan(pan, v.at, true); else pan.pan.setTargetAtTime(p, c.currentTime, 0.05); },
       stop: (fade = 0.3) => { if (v.done) return; v.done = true; g.gain.setTargetAtTime(0, c.currentTime, Math.max(0.02, fade / 4)); setTimeout(() => { try { s.stop(); s.disconnect(); g.disconnect(); pan.disconnect(); } catch (e) { /* já parou */ } }, fade * 1000 + 200); } };
     s.onended = () => { v.done = true; }; v.update(); return v;
   }
@@ -64,7 +64,7 @@ export class GameAudio {
   _gunAt(name, o) { const c = this.ctx, L = this.listener(); if (!L) return; const dx = o.at[0] - L.eye[0], dz = o.at[2] - L.eye[2], dy = (o.at[1] || 0) - (L.eye[1] || 0); const d = Math.hypot(dx, dz, dy); const max = Math.max(o.max || 0, 900); if (d > max) return;
     const fall = 1 / (1 + Math.pow(d / 22, 1.35)) * (1 - d / max); const ang = Math.atan2(dx, dz) - L.yaw; const side = -Math.sin(ang), front = Math.cos(ang);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 16000 / (1 + d / 45)) * (front < -0.2 ? 0.7 : 1); lp.Q.value = 0.5;
-    const pan = c.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, side * Math.min(1, d / 2.5))); lp.connect(pan); pan.connect(this.sfx);
+    const pan = this._mkPan(); this._aimPan(pan, o.at, false); lp.connect(pan); pan.connect(this.sfx);
     const delay = Math.min(2.5, d / 343); const saved = this.sfx; this.sfx = lp;
     try { this._play(name, { ...o, at: null, vol: (o.vol ?? 1) * fall, delay }); if (d > 70 && this.samples && this.samples[name]) this._sample(name, { vol: (o.vol ?? 1) * fall * 0.35, delay: delay + 0.18 + Math.min(0.6, d / 900), rate: 0.94 }); } finally { this.sfx = saved; }
     setTimeout(() => { try { pan.disconnect(); lp.disconnect(); } catch (e) {} }, 9000); }
@@ -72,7 +72,7 @@ export class GameAudio {
   play(name, o = {}) {
     if (o.at && GUNSND.has(name) && this.ctx && this.ctx.state === 'running' && this.listener) return this._gunAt(name, o);
     if (o.at && this.ctx && this.ctx.state === 'running' && this.listener) { const L = this.listener(); if (L) { const dx = o.at[0] - L.eye[0], dz = o.at[2] - L.eye[2]; const d = Math.hypot(dx, dz); const max = o.max || 60; if (d > max) return; const fall = Math.pow(1 - d / max, 1.3);
-      const ang = Math.atan2(dx, dz) - L.yaw; const pan = this.ctx.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, -Math.sin(ang) * Math.min(1, d / 3))); pan.connect(this.sfx); const saved = this.sfx; this.sfx = pan;
+      const pan = this._mkPan(); this._aimPan(pan, o.at, false); pan.connect(this.sfx); const saved = this.sfx; this.sfx = pan;
       try { this._play(name, { ...o, at: null, vol: (o.vol ?? 1) * fall }); } finally { this.sfx = saved; } setTimeout(() => { try { pan.disconnect(); } catch (e) {} }, 6000); return; } }
     return this._play(name, o);
   }
@@ -231,11 +231,17 @@ export class GameAudio {
   }
   // Atualiza camadas ambientais contínuas
   // som em laço preso a um lugar (fogueira acesa, colmeia, drone voando): chamado todo quadro enquanto deve tocar; some sozinho quando para de ser chamado
+  // som 3D de verdade (HRTF): sai do lugar da coisa — esquerda/direita E frente/trás (o "stereo" simples só sabia esquerda/direita)
+  _mkPan() { const c = this.ctx; try { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.refDistance = 1; p.maxDistance = 10000; p.rolloffFactor = 0; p.coneInnerAngle = 360; return p; } catch (e) { return c.createStereoPanner(); } }
+  _aimPan(p, at, smooth) { const L = this.listener && this.listener(); if (!L || !at) return; const c = this.ctx; const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], dy = (at[1] ?? L.eye[1]) - L.eye[1]; const h = Math.hypot(dx, dz), d = Math.hypot(h, dy) || 1; const ang = Math.atan2(dx, dz) - L.yaw; const k = Math.min(1, d / 2.5);
+    const x = -Math.sin(ang) * h / d * k, z = -Math.cos(ang) * h / d * k, y = dy / d * k * 0.6; // ouvinte parado na origem olhando para -z: posição relativa à câmera
+    if (p.pan) { p.pan.setTargetAtTime(Math.max(-1, Math.min(1, x)), c.currentTime, smooth ? 0.08 : 0.005); return; }
+    if (p.positionX) { const t = c.currentTime, tc = smooth ? 0.08 : 0.005; p.positionX.setTargetAtTime(x, t, tc); p.positionY.setTargetAtTime(y, t, tc); p.positionZ.setTargetAtTime(z || -0.001, t, tc); } else p.setPosition(x, y, z || -0.001); }
   loopAt(key, name, at, o = {}) { const c = this.ctx; if (!c || c.state !== 'running' || !this.samples || !this.samples[name] || !this.listener) return; const L = this.listener(); if (!L) return;
     const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], d = Math.hypot(dx, dz, (at[1] || 0) - (L.eye[1] || 0)), max = o.max || 40; const vol = d >= max ? 0 : Math.pow(1 - d / max, 1.4) * (o.vol ?? 1) * (this.sampleGain[name] || 1);
     const t = c.currentTime; let s = (this._loops || (this._loops = new Map())).get(key);
-    if (!s) { if (vol <= 0.001) return; const src = c.createBufferSource(); src.buffer = this.samples[name]; src.loop = true; const g = c.createGain(); g.gain.value = 0; const pan = c.createStereoPanner(); src.connect(g); g.connect(pan); pan.connect(this.sfx); src.start(t, Math.random() * src.buffer.duration); s = { src, g, pan }; this._loops.set(key, s); }
-    s.seen = t; const ang = Math.atan2(dx, dz) - L.yaw; s.g.gain.setTargetAtTime(vol, t, 0.2); s.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, -Math.sin(ang) * Math.min(1, d / 3))), t, 0.1); if (o.rate) s.src.playbackRate.setTargetAtTime(o.rate, t, 0.2); }
+    if (!s) { if (vol <= 0.001) return; const src = c.createBufferSource(); src.buffer = this.samples[name]; src.loop = true; const g = c.createGain(); g.gain.value = 0; const pan = this._mkPan(); src.connect(g); g.connect(pan); pan.connect(this.sfx); src.start(t, Math.random() * src.buffer.duration); s = { src, g, pan }; this._loops.set(key, s); }
+    s.seen = t; s.g.gain.setTargetAtTime(vol, t, 0.2); this._aimPan(s.pan, at, true); if (o.rate) s.src.playbackRate.setTargetAtTime(o.rate, t, 0.2); }
   _loopsTick() { if (!this._loops) return; const t = this.ctx.currentTime; for (const [k, s] of this._loops) if (t - s.seen > 0.35) { s.g.gain.setTargetAtTime(0, t, 0.15); try { s.src.stop(t + 0.7); } catch (e) { /* ok */ } this._loops.delete(k); } }
   update(dt, e) {
     if (!this.ctx || this.ctx.state !== 'running') return; this._loopsTick();

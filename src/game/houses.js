@@ -219,7 +219,9 @@ function clearDoorways(dhs, list) { const dry = { mb: new MeshBuilder() }; const
     if (ok) keep.push(p); }
   list.length = 0; list.push(...keep); }
 function placeFurniture(kit, list, r) {
-  for (const p of list) { const box = fur(kit, p, r); if (!box) continue; const s = Math.abs(Math.sin(p.f)) > 0.7; kit.col(p.u, p.v, (p.y0 || 0) + 0.12, (p.y0 || 0) + 0.12 + box[1], (s ? box[2] : box[0]) / 2, (s ? box[0] : box[2]) / 2); }
+  for (const p of list) { const box = fur(kit, p, r);
+    if (p.k === 'reception') { const R = 2.2, n = 9, cf = Math.cos(p.f || 0), sf = Math.sin(p.f || 0); for (let k = 0; k < n; k++) { const am = Math.PI * (0.05 + 0.9 * (k + 0.5) / n); const x = Math.cos(am) * R, z = Math.sin(am) * R; kit.col(p.u + x * cf + z * sf, p.v - x * sf + z * cf, (p.y0 || 0) + 0.12, (p.y0 || 0) + 1.15, 0.4, 0.4); } continue; } // balcão curvo da recepção: agora tem física
+    if (!box) continue; const s = Math.abs(Math.sin(p.f)) > 0.7; kit.col(p.u, p.v, (p.y0 || 0) + 0.12, (p.y0 || 0) + 0.12 + box[1], (s ? box[2] : box[0]) / 2, (s ? box[0] : box[2]) / 2); }
 }
 
 // ---------------- casa de subúrbio ----------------

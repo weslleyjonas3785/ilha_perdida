@@ -98,6 +98,7 @@ export class Firearms {
     if (act.ammoNext) this.cycleAmmo();
     const trig = gun.auto ? act.useHeld : act.use;
     if (trig && gun.grapple && g.grapple.busy) { if (act.use) g.grapple.release(); }
+    else if (trig && !this.aiming && !gun.grapple) { if (act.use) { const t = g.env.elapsed || 0; if (!(this._aimTip > t)) { this._aimTip = t + 6; g.ui.toast('🎯 Segure o botão DIREITO (mirar) para poder atirar', 'info'); } } } // só atira mirando
     else if (trig && !this.reloading && this.cool <= 0) {
       if (g.hasMag && !g.hasMag(id)) { if (act.use) { g.audio.play('dryfire'); g.ui.toast('Sem pente! Botão direito na arma (inventário) → Verificar para encaixar um', 'warn'); } this.cool = 0.4; }
       else if (this.mag(id) <= 0) { if (act.use) { g.audio.play('dryfire'); if (this.reserve(id) > 0) this.reload(); else g.ui.toast(`Sem munição (${ITEMS[gun.ammo].name})`, 'warn'); } this.cool = 0.25; }

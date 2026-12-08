@@ -296,7 +296,7 @@ export class CreatureManager {
     const hostileNow = def.hostile || c.angry > 0;
     let moveSpeed = 0, faceYaw = null, targetAlt = c.flyer ? gh + (def.alt || 4) + Math.sin(g.env.elapsed * 1.3 + c.uid) * 0.4 : null;
     // audição: correr faz barulho, agachado é silencioso
-    const hearR = def.robot ? (P.sprinting ? 24 : Math.hypot(P.vel[0], P.vel[2]) > 2.5 ? 11 : P.crouch ? 0 : 5) * (def.hearMul || 1) : 0;
+    const hearR = def.robot ? (P.sprinting ? 24 : Math.hypot(P.vel[0], P.vel[2]) > 2.5 ? 11 : P.crouch || Math.hypot(P.vel[0], P.vel[2]) < 0.3 ? 0 : 5) * (def.hearMul || 1) : 0;
     if (hostileNow && !c.hive && !P.dead && !P.invis && dist < hearR && (c.state === 'wander' || c.state === 'search' || c.state === 'return') && !(def.ambush && c.state === 'ambush')) { c.alerted = Math.max(c.alerted, 5); c.lastSeen = [pp[0], pp[2]]; if (c.state !== 'search') { c.state = 'chase'; c.alertT = 0; } else c.timer = Math.max(c.timer, 5); }
     // emboscada (aranhas): ficam imóveis e escondidas até o jogador chegar muito perto
     if (def.ambush && c.state === 'wander' && !aware && Math.random() < dt * 0.15) { c.state = 'ambush'; c.timer = 25 + Math.random() * 20; }
@@ -364,6 +364,7 @@ export class CreatureManager {
         if (P.dead) { c.state = 'return'; c.goal = null; break; }
         // longe demais da origem ou do jogador: perde de vista e volta
         if (!c.hive && (Math.hypot(c.pos[0] - c.origin[0], c.pos[2] - c.origin[1]) > (def.leash || 130) || dist > Math.max(60, detect * 3))) { c.state = 'return'; c.alerted = 0; c.goal = null; break; }
+        if (!canSee && c.flyer && (c.seenT || 0) > 12) { c.state = 'return'; c.alerted = 0; c.goal = null; c.lastSeen = null; break; } // voador também esquece se perdeu você de vista
         if (!canSee && !c.flyer) { // vai até a última posição em que viu o jogador
           const L = c.lastSeen; if (!L) { c.state = 'search'; c.timer = 8; break; } const dl = Math.hypot(L[0] - c.pos[0], L[1] - c.pos[2]);
           if (c.progD === undefined || dl < c.progD - 0.5) { c.progD = dl; c.progT = 0; } else c.progT = (c.progT || 0) + dt; // sem progresso (bloqueado): passa a procurar

@@ -104,7 +104,7 @@ export class Admin {
   say(msg) { this.g.ui.toast(msg, 'ok'); this.log.unshift(msg); this.log.length = Math.min(this.log.length, 40); const el = $('admLog'); if (el) el.innerHTML = this.log.map(esc).join('<br>'); }
 
   render() {
-    const g = this.g, N = g.net; if (!this.isOpen) return;
+    const g = this.g, N = g.net; if (!this.isOpen) return; { const L = $('admList'); if (L) this._listScroll = L.scrollTop; } // dropar não volta a lista para o 1º item
     $('admId').textContent = `[ID: ${N ? N.pid() : 'local'}]`; $('admStatus').textContent = N && N.host ? `HOSPEDANDO "${N.worldName}" · ${1 + N.peers.size} jogador(es)` : 'MUNDO LOCAL (solo)';
     for (const b of document.querySelectorAll('.admSide button')) b.classList.toggle('on', b.dataset.page === this.page);
     const M = $('admMain');
@@ -137,7 +137,8 @@ export class Admin {
     const el = $('admList'); if (!el) return; const C = CATS.find((c) => c[0] === this.cat); const q = this.search.trim().toLowerCase(); let rows = [];
     if (C[2]) rows = Object.entries(ITEMS).filter(([, it]) => C[2](it)).map(([id]) => id).concat(C[4] ? C[4]() : []); else if (C[4]) rows = C[4](); else rows = Object.entries(DEFS).filter(([k, d]) => k !== 'avatar' && C[3](d)).map(([k]) => 'c:' + k);
     if (q) rows = rows.filter((id) => this._name(id).toLowerCase().includes(q) || id.includes(q));
-    el.innerHTML = rows.map((id) => `<button data-item="${id}" class="${id === this.sel ? 'on' : ''}"><span class="ic">${this._ic(id)}</span><span>${esc(this._name(id))}</span><small>${id.replace('c:', '')}</small></button>`).join('') || '<div class="muted small">Nada encontrado</div>';
+    const keep = this._listScroll || 0; this._listScroll = 0;
+    el.innerHTML = rows.map((id) => `<button data-item="${id}" class="${id === this.sel ? 'on' : ''}"><span class="ic">${this._ic(id)}</span><span>${esc(this._name(id))}</span><small>${id.replace('c:', '')}</small></button>`).join('') || '<div class="muted small">Nada encontrado</div>'; if (keep && !q) el.scrollTop = keep;
   }
   _name(id) { if (id === 'x:jerryfull') return 'Galão de combustível CHEIO (20 L)'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].name + ' (completo, tanque cheio)'; if (id.startsWith('b:')) return PIECES[id.slice(2)].name; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d ? d.name : id; } return ITEMS[id] ? ITEMS[id].name : id; }
   _ic(id) { if (id === 'x:jerryfull') id = 'jerrycan'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].moto ? '🏍️' : '🚗'; if (id.startsWith('b:')) return PIECES[id.slice(2)].icon || '🧱'; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d.ai === 'npc' ? '🧍' : d.robot ? '🤖' : '🐾'; } try { return this.g.ui._icon(id); } catch (e) { return ITEMS[id] ? ITEMS[id].icon : '?'; } }

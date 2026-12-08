@@ -368,7 +368,7 @@ body.scoped #prompt { display: none; }
 #invHotbar .slot.gapL { margin-left: 12px; }
 
 /* granada de luz: tela branca */
-#flashOv { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 250; }
+#flashOv { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 2147483000; }
 
 /* fogueira */
 .fire .fslots{grid-template-columns:repeat(4,58px)!important}
@@ -729,3 +729,6 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #createWorldPanel .box.cw { max-height: calc(100vh - 40px); overflow: auto; width: min(760px, 94vw); }
 #createWorldPanel .cwgrid { grid-template-columns: 1fr 1fr 1fr; }
 #createWorldPanel .wlock { margin: 4px 0; }
+
+#clockTemp{margin-left:10px;padding-left:10px;border-left:1px solid rgba(255,255,255,.18);font-variant-numeric:tabular-nums}
+#clockTemp.cold{color:#7cc8ff}#clockTemp.hot{color:#ff8a5a}

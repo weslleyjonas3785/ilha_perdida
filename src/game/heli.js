@@ -148,6 +148,9 @@ export class Helis {
     }
     if (h.state !== 'circle') h.door = Math.max(0, h.door - dt * 0.4);
     // voo: vira com taxa limitada (inclina na curva), acelera, sobe/desce para a altitude acima do terreno
+    { const w = this.g.world; const ahead = (a, L) => w.toxicAt(h.pos[0] + Math.sin(a) * L, h.pos[2] + Math.cos(a) * L); // nunca entra na zona tóxica (a tripulação morreria): desvia antes
+      if (w.toxicAt(h.pos[0], h.pos[2]) > 0 || ahead(want, 140) > 0 || ahead(want, 70) > 0) { let best = want, bv = 9; for (let k = 1; k <= 8; k++) for (const sg of [1, -1]) { const a = want + sg * k * 0.39; const v = ahead(a, 140) + ahead(a, 70); if (v < bv) { bv = v; best = a; } if (bv === 0) break; } want = best;
+        if (h.state === 'circle') { const P = this.g.player; if (w.toxicAt(P.pos[0], P.pos[2]) > 0) h.lost = (h.lost || 0) + dt * 3; } } }
     const dy = angleDiff(h.yaw, want); const turn = clamp(dy, -0.75 * dt, 0.75 * dt); h.yaw += turn; h.roll += (clamp(-dy * 1.2, -0.45, 0.45) - h.roll) * Math.min(1, dt * 2);
     h.speed += clamp(speed - h.speed, -6 * dt, 5 * dt); h.pitch += ((h.speed / 38) * 0.12 - h.pitch) * Math.min(1, dt * 2);
     const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw); h.pos[0] += fx * h.speed * dt; h.pos[2] += fz * h.speed * dt;

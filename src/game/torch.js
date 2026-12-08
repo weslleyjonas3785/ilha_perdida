@@ -105,7 +105,9 @@ export class Torch {
     for (const [p, tr] of this.trails) { const xx = Math.cos(p.rot), xz = -Math.sin(p.rot), nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (let i = 0; i < tr.pts.length; i += 1) { const [u, v, t0] = tr.pts[i]; const age = (now - t0) / 1000; const heat = Math.max(0.25, 1 - age / 20);
         for (const sd of [-1, 1]) items.push({ mesh: ms.dot, model: mat4.compose([p.x + xx * u + nx * sd * 0.07, p.y + v, p.z + xz * u + nz * sd * 0.07], p.rot), sphere: [p.x, p.y + 1.5, p.z, 3], emissive: 1 + heat * 3, tint: [1, 0.25 + heat * 0.3, 0.05, 1], shadow: false }); } }
     for (const d of this.deb) items.push({ mesh: ms.plate, model: mat4.mul(mat4.create(), mat4.compose(d.at, d.rot, 1, d.ang, 0), mat4.compose([0, 0, 0], 0, [d.w, d.h, d.gate ? 1 : 0.6])), sphere: [d.at[0], d.at[1], d.at[2], 2], tint: d.t < 6 ? [1.6, 0.6, 0.35, 1] : undefined });
-    if (this.active && this._tip && this._hand) { const h = this._hand, t = this._tip; const yaw = Math.atan2(t[0] - h[0], t[2] - h[2]); items.push({ mesh: ms.flame, model: mat4.compose([t[0] - Math.sin(yaw) * 0.12, t[1], t[2] - Math.cos(yaw) * 0.12], yaw), sphere: [t[0], t[1], t[2], 1], emissive: 4, alpha: 0.85, shadow: false }); } }
-  light() { return this.active && this._tip ? { pos: this._tip, range: 6, col: [1.2, 1.4, 2.2] } : null; }
+    if (this.active && this.g.player.toolModel) { const TM = this.g.player.toolModel; const t = mat4.transformPoint(TM, [0, 0.2, 0.31]); const fl = 0.9 + Math.random() * 0.35; // a chama sai do bico do maçarico (na mão)
+      items.push({ mesh: ms.flame, model: mat4.mul(mat4.create(), TM, mat4.compose([0, 0.2, 0.31], 0, [1, 1, fl])), sphere: [t[0], t[1], t[2], 1], emissive: 4, alpha: 0.85, shadow: false });
+      items.push({ mesh: ms.flame, model: mat4.mul(mat4.create(), TM, mat4.compose([0, 0.2, 0.31], 0, [0.55, 0.55, fl * 0.6])), sphere: [t[0], t[1], t[2], 1], emissive: 7, tint: [1, 1, 1.4, 1], shadow: false }); } }
+  light() { if (!this.active) return null; const TM = this.g.player.toolModel; const p = TM ? mat4.transformPoint(TM, [0, 0.2, 0.45]) : this._tip; return p ? { pos: p, range: 6, col: [1.2, 1.4, 2.2] } : null; }
 }
 export const TORCH_CUTS = CUT_TYPES; export { STYPES };
