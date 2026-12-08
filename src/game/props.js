@@ -43,6 +43,8 @@ function branches(mb, r, n, y0, y1, len, rad, col) {
     mb.cylinder(M(0, y, 0, -a, 1, 0, 0.75 + r() * 0.5), rad, rad * 0.35, len * (0.8 + r() * 0.4), 5, col, false); }
 }
 
+// móveis vazados (camas, mesas, cadeiras, prateleiras abertas…): a bala passa pelos vãos em vez de bater numa "parede invisível"
+const OPEN_FURN = new Set(['bed', 'dbed', 'bunk', 'table', 'rtable', 'desk', 'chair', 'armchair', 'shelf', 'screen', 'cart', 'exam', 'sofa', 'hsofa', 'labbench', 'night', 'tv', 'plant', 'bench']);
 export function treeMesh(type, seed = 1, lod = false) {
   if (type === 'cactus') return cactusMesh(seed);
   const mb = vb(); const r = rng(seed);
@@ -244,7 +246,7 @@ export function buildingMesh(b) {
       mb.setColor(shade(base, 1.08), 0.93); mb.box(M(cx, 1.42, cz), along ? len : 0.14, 2.6, along ? 0.14 : len, shade(base, 1.08)); const [wx, wz] = toW(cx, cz);
       colliders.push({ type: 'box', x: wx, z: wz, y0: b.y, y1: b.y + 2.72, hx: (along ? len : 0.14) / 2, hz: (along ? 0.14 : len) / 2, rot: b.rot }); }
     for (const p of pcs) { if (p.k === 'ratsuit') continue; const [lx, lz] = F.L(p.u, p.v); const T = M(lx, 0.12, lz, F.yaw + p.f); const box = furniture(mb, p, T, r);
-      if (box) { const [wx, wz] = toW(lx, lz); const ang = F.yaw + p.f; const swap = Math.abs(Math.sin(ang)) > 0.7; colliders.push({ type: 'box', x: wx, z: wz, y0: b.y, y1: b.y + 0.12 + box[1], hx: (swap ? box[2] : box[0]) / 2, hz: (swap ? box[0] : box[2]) / 2, rot: b.rot }); } }
+      if (box) { const [wx, wz] = toW(lx, lz); const ang = F.yaw + p.f; const swap = Math.abs(Math.sin(ang)) > 0.7; colliders.push({ type: 'box', x: wx, z: wz, y0: b.y, y1: b.y + 0.12 + box[1], hx: (swap ? box[2] : box[0]) / 2, hz: (swap ? box[0] : box[2]) / 2, rot: b.rot, shotThru: OPEN_FURN.has(p.k) }); } }
     mb.flex = 0.93; }
   // placas: cruz vermelha (hospital), cruz verde (farmácia), faixa de risco biológico (laboratório)
   if (['hospital', 'pharmacy', 'lab'].includes(b.style)) { const dwl = walls[doorWall], ax = dwl.axis === 'x'; const nz = (ax ? Math.sign(dwl.cz) : Math.sign(dwl.cx)) * (T / 2 + 0.06); const sx0 = ax ? 0 : dwl.cx + nz, sz0 = ax ? dwl.cz + nz : 0; const yS = Math.min(b.floors * FH - 0.9, 3.3);

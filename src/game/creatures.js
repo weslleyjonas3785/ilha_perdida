@@ -246,7 +246,9 @@ export class CreatureManager {
     const g = this.game; const N = g.net && g.net.active ? g.net : null; if (!g.netClient) this.populate(dt); this.updateHives(dt); this.alarmToastT -= dt;
     const P0 = g.player, multi = N && N.host && N.peers.size;
     for (const c of this.list) {
+      if (c.playerBody) continue; // corpo de jogador: quem cuida é o sistema de corpos
       if (c.net) { if (N) N.stepProxy(c, dt); continue; } if (g.netClient) continue;
+      if (c.def.robot && !c.dead && c.hp < (c.def.hp || 50) * 0.3 && Math.random() < dt * 5 && Math.abs(c.pos[0] - P0.pos[0]) < 60 && Math.abs(c.pos[2] - P0.pos[2]) < 60) { g.fx.burst([c.pos[0] + (Math.random() - 0.5) * 0.6 * c.def.scale, c.pos[1] + (0.4 + Math.random() * 0.8) * c.def.scale, c.pos[2] + (Math.random() - 0.5) * 0.6 * c.def.scale], 5, [3, 2.4, 1.2], 3, 0.25, 0.02, 6); if (Math.random() < 0.3) g.audio.play('spark', { at: c.pos, vol: 0.4, max: 25 }); } // robô quase morrendo: soltando faísca
       if (c.mount) { g.helis.crewStep(c, dt); c.anim.update(dt); this._matrices(c); g.helis.crewModel(c); if (c.npc) g.npcs.rigStep(c, dt); continue; } // tripulação do helicóptero
       const d = multi ? N.minDist(c.pos) : Math.hypot(c.pos[0] - g.player.pos[0], c.pos[2] - g.player.pos[2]);
       if (d > (c.convoy ? 260 : 130) && !c.dead) { this._matrices(c); continue; } // LOD de IA: congela longe (o comboio continua andando)

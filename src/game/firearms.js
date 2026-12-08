@@ -211,7 +211,7 @@ export class Firearms {
       const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
       if (y < w.height(x, z)) { let a = t - step, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (o[1] + d[1] * m < w.height(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m; } return { t: b, p: [o[0] + d[0] * b, o[1] + d[1] * b, o[2] + d[2] * b], surf: w.caveAt(x, z) ? 'stone' : g.surfaceAt([x, y, z]) }; }
       for (const c of ph.query(x, z, 0.3)) {
-        if (c.ghost || (c.dyn && !c.vehicle) || c.creature || c.player) continue; if (y < c.y0 || y > c.y1) continue; if (!ph.insideXZ(c, x, z, 0)) continue;
+        if (c.ghost || (c.dyn && !c.vehicle) || c.creature || c.player || c.shotThru || c.camOnly) continue; if (y < c.y0 || y > c.y1) continue; if (!ph.insideXZ(c, x, z, 0)) continue; /* só bate onde tem material: vãos de móveis, beliches e aberturas deixam a bala passar */
         if (c.vehicle) { if (c.vehicle === g.vehicles.driving) continue; return { t, p: [x, y, z], col: c, veh: c.vehicle, surf: 'metal' }; }
         if (c.glass) { if (!this._dryTrace) g.breakGlass(c.glass, [x, y, z]); continue; } // vidro quebra e a bala segue
         return { t, p: [x, y, z], col: c, surf: c.tree ? 'wood' : c.rock ? 'stone' : c.piece ? (c.piece.type === 'wall' || c.piece.type === 'door' || c.piece.type === 'floor' || c.piece.type === 'chest' ? 'wood' : 'stone') : 'metal' };
@@ -227,6 +227,7 @@ export class Firearms {
     else if (s === 'stone') { g.fx.burst(h.p, 8, [0.6, 0.58, 0.55], 3, 0.5, 0.035); g.fx.burst(h.p, 3, [2.5, 2, 1.2], 4, 0.12, 0.02, 6); g.audio.play('impactMetal', { vol: vol * 0.5 }); }
     else { g.fx.burst(h.p, 10, [0.42, 0.34, 0.24], 2.5, 0.7, 0.04); g.fx.burst(h.p, 4, [0.5, 0.45, 0.38], 0.8, 1.0, 0.09, -0.3); g.audio.play('impactDirt', { vol }); }
     // árvores e rochas recebem dano leve de tiro (não derruba, mas marca)
+    if (h.col && !h.veh && !(h.col.tree) && h.t !== undefined) { const L = g.bulletHoles || (g.bulletHoles = []); L.push([h.p[0], h.p[1], h.p[2], s === 'metal' ? 1 : 0, (g.env.elapsed || 0)]); if (L.length > 220) L.shift(); } // furo de bala fica marcado na parede/construção
   }
 }
 

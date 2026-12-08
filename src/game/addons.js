@@ -4,4 +4,5 @@ import { RadWash } from './radwash.js';
 import { Synth } from './synth.js';
 import { WireHand } from './wirehand.js';
 import { Trench } from './trench.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench];
+import { Bodies } from './bodies.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies];

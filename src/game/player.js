@@ -156,7 +156,7 @@ export class Player {
     return best; }
   _tryVault() { const g = this.game, ph = g.physics, b = this.windowNear(); if (!b) return false; const W = b.W, p = this.pos;
     const tx = W.x - b.nx * b.side * 0.75 + (-b.nz) * 0 , tz = W.z - b.nz * b.side * 0.75; const [gy] = ph.ground(tx, tz, RAD, W.y0 + 0.3, 1.5); const ty = Math.max(gy, W.y0 - 1.6);
-    const t = [tx, ty + 0.02, tz]; ph.resolve(t, RAD, H_STAND, 0.05); if (Math.hypot(t[0] - tx, t[2] - tz) > 0.2) return false;
+    const t = [tx, ty + 0.02, tz]; ph.resolve(t, RAD, H_STAND, 0.05); if (Math.hypot(t[0] - tx, t[2] - tz) > 0.2) return false; if (gy > W.y0 - 0.25 && gy > g.world.height(tx, tz) + 0.3) return false; for (const k of [0.3, 0.55]) if (ph.pointBlocked(W.x - b.nx * b.side * k, W.y0 + 0.45, W.z - b.nz * b.side * k, 0.12, null, { seeGlass: true })) return false; // janela tapada (armário/móvel na frente): não dá para pular por ela
     // vidro inteiro no caminho: quebra ao atravessar
     for (const bk of g.stream.buckets.values()) if (bk.glass) for (const gp of bk.glass) if (!gp.broken && Math.hypot(gp.x - W.x, gp.z - W.z) < 0.3 && Math.abs(gp.y - (W.y0 + W.y1) / 2) < 0.6) { g.breakGlass(gp); }
     this.yaw = Math.atan2(-b.nx * b.side, -b.nz * b.side); this.climb = { from: p.slice(), to: [t[0], ty, t[2]], t: 0, dur: 0.7, arc: Math.max(0.25, W.y0 + 0.35 - Math.max(p[1], ty)) * 0.9 };
