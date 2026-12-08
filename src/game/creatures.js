@@ -107,7 +107,7 @@ export const DEFS = {
   spidertank: { name: 'Aranha-tanque', robot: true, hostile: true, ai: 'ranged', hp: 220, dmg: 16, walk: 1.1, run: 3.2, detect: 30, range: 2.2, rig: 'bug', scale: 1.25, radius: 0.95, shoot: { min: 6, max: 28, cd: 2.2, dmg: 14, speed: 95, y: 1.25 }, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
   fly: { name: 'Libélula de ataque', robot: true, hostile: true, ai: 'flyer', hp: 20, dmg: 6, walk: 3.0, run: 6.5, detect: 22, range: 1.2, rig: 'bug', scale: 0.8, radius: 0.35, alt: 2.4, loot: [['circuit', 0, 1], ['scrap', 0, 1]] },
   wasp: { name: 'Abelha cibernética', robot: true, hostile: true, ai: 'flyer', bee: true, hp: 14, dmg: 5, walk: 3.0, run: 8.5, detect: 24, range: 1.0, rig: 'bug', scale: 0.55, radius: 0.25, alt: 3.0, loot: [['scrap', 1, 1], ['circuit', 0, 1]] },
-  butterfly: { name: 'Borboleta solar', robot: true, hostile: true, ai: 'sentinel', flyerSentinel: true, hp: 40, dmg: 0, walk: 1.6, run: 3.6, detect: 30, range: 0, rig: 'bug', scale: 1.0, radius: 0.9, alt: 3.5, loot: [['solarpanel', 2, 4], ['circuit', 0, 1]] },
+  butterfly: { name: 'Borboleta solar', robot: true, hostile: false, ai: 'flee', flee: true, noAttack: true, hp: 40, dmg: 0, walk: 1.6, run: 3.6, detect: 30, range: 0, rig: 'bug', scale: 1.0, radius: 0.9, alt: 3.5, loot: [['solarpanel', 2, 4], ['circuit', 0, 1]] },
   // humanos (NPCs): saqueadores dos acampamentos e soldados das bases militares
   bandit: { name: 'Saqueador', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 12, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   avatar: { name: 'Jogador', human: true, hostile: false, ai: 'net', hp: 100, dmg: 0, walk: 1.4, run: 5, detect: 0, range: 0, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
@@ -120,6 +120,7 @@ export const DEFS = {
   raven: { name: 'Corvo mecânico', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 35, dmg: 9, walk: 3.5, run: 8.5, detect: 28, range: 1.3, rig: 'bird', scale: 1.0, radius: 0.45, alt: 5.0, loot: [['scrap', 1, 2]] },
   eagle: { name: 'Águia de aço', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 70, dmg: 15, walk: 4.0, run: 10, detect: 34, range: 1.6, rig: 'bird', scale: 1.6, radius: 0.6, alt: 7.0, loot: [['scrap', 2, 3], ['circuit', 1, 1]] },
 };
+export const LAMP_R = 42, LAMP_A = 0.3, LAMP_PITCH = -0.2;
 const FLYERS = new Set(['drone', 'fly', 'wasp', 'butterfly', 'raven', 'eagle']);
 
 export function buildCreatureAssets(renderer) {
@@ -248,7 +249,7 @@ export class CreatureManager {
     for (const c of this.list) {
       if (c.playerBody) continue; // corpo de jogador: quem cuida é o sistema de corpos
       if (c.net) { if (N) N.stepProxy(c, dt); continue; } if (g.netClient) continue;
-      if (c.def.robot && !c.dead && c.hp < (c.def.hp || 50) * 0.3 && Math.random() < dt * 5 && Math.abs(c.pos[0] - P0.pos[0]) < 60 && Math.abs(c.pos[2] - P0.pos[2]) < 60) { g.fx.burst([c.pos[0] + (Math.random() - 0.5) * 0.6 * c.def.scale, c.pos[1] + (0.4 + Math.random() * 0.8) * c.def.scale, c.pos[2] + (Math.random() - 0.5) * 0.6 * c.def.scale], 5, [3, 2.4, 1.2], 3, 0.25, 0.02, 6); if (Math.random() < 0.3) g.audio.play('spark', { at: c.pos, vol: 0.4, max: 25 }); } // robô quase morrendo: soltando faísca
+      if (c.def.robot && !c.dead && (c.hp < (c.def.hp || 50) * 0.3 || c.grounded) && Math.random() < dt * 5 && Math.abs(c.pos[0] - P0.pos[0]) < 60 && Math.abs(c.pos[2] - P0.pos[2]) < 60) { g.fx.burst([c.pos[0] + (Math.random() - 0.5) * 0.6 * c.def.scale, c.pos[1] + (0.4 + Math.random() * 0.8) * c.def.scale, c.pos[2] + (Math.random() - 0.5) * 0.6 * c.def.scale], 5, [3, 2.4, 1.2], 3, 0.25, 0.02, 6); if (Math.random() < 0.3) g.audio.play('spark', { at: c.pos, vol: 0.4, max: 25 }); } // robô quase morrendo: soltando faísca
       if (c.mount) { g.helis.crewStep(c, dt); c.anim.update(dt); this._matrices(c); g.helis.crewModel(c); if (c.npc) g.npcs.rigStep(c, dt); continue; } // tripulação do helicóptero
       const d = multi ? N.minDist(c.pos) : Math.hypot(c.pos[0] - g.player.pos[0], c.pos[2] - g.player.pos[2]);
       if (d > (c.convoy ? 260 : 130) && !c.dead) { this._matrices(c); continue; } // LOD de IA: congela longe (o comboio continua andando)
@@ -293,6 +294,10 @@ export class CreatureManager {
     if (canSee && (dist > 2.2 || (def.blindBack && P.crouch)) && !c.hive) { const fov = def.fov || (def.robot ? 1.15 : 1.35); const engaged = (c.state === 'chase' || c.state === 'attack' || c.state === 'firing') && (c.seenT || 0) < 1.2;
       if (!engaged && Math.abs(angleDiff(c.yaw, toP)) > fov) canSee = false;
       else { c.losT2 = (c.losT2 || 0) - dt; if (c.losT2 <= 0) { c.losT2 = 0.2 + Math.random() * 0.1; c.losOK = this._los(c); } if (c.losOK === false) canSee = false; } }
+    if (c.kind === 'mecha' && !c.dead) { /* sentinela: holofote amarelo varre o terreno; só vê o jogador se a luz pegar 80% do corpo (agachado ou escondido escapa) */
+      const eng = ['chase', 'attack', 'firing', 'spinup'].includes(c.state) && (c.seenT || 0) < 3;
+      c.lampYaw = eng ? dampAngle(c.lampYaw ?? c.yaw, toP, 4, dt) : dampAngle(c.lampYaw ?? c.yaw, c.yaw + Math.sin(g.env.elapsed * 0.7 + c.uid) * 0.75, 3, dt);
+      if (!eng) { canSee = !P.dead && !P.invis && !P.sleeping && (this._lampSees(c) || (dist < 3 && !P.crouch)); if (canSee) c.lampAlert = 1; } }
     if (canSee) { c.lastSeen = [pp[0], pp[2]]; c.seenT = 0; } else c.seenT = (c.seenT || 0) + dt;
     const aware = canSee || (c.alerted > 0 && !P.dead && c.state !== 'wander' && c.state !== 'search' && c.state !== 'return' && (c.seenT || 0) < 0.6);
     const hostileNow = def.hostile || c.angry > 0;
@@ -328,6 +333,7 @@ export class CreatureManager {
         faceYaw = toP; c.fireT -= dt; c.heat = Math.min(1, c.heat + dt / 2.8);
         if (!this._los(c)) c.losT += dt; else c.losT = 0;
         if (c.fireT <= 0 && Math.abs(angleDiff(c.yaw, toP)) < 0.5) { c.fireT = 0.085; this._gunShot(c); }
+        if (c.kind === 'tiger') { if ((c.dodgeCd || 0) <= 0 && Math.random() < dt * 0.6) { c.dodgeT = 0.5; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 2; } if (dist < 6) { c.state = 'chase'; c.gunCd = 1.2; } }
         if (c.heat >= 1) { c.state = 'chase'; c.overheated = true; c.gunCd = 6; g.audio.play('steam', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); g.fx.burst(this.gunMuzzle(c), 20, [0.75, 0.75, 0.78], 1.5, 1.2, 0.09, -1); }
         else if (c.losT > 1.2 || dist > (def.gunRange ? def.gunRange + 6 : 32) || P.dead) { c.state = 'chase'; c.gunCd = c.kind === 'mecha' ? 1.6 : 3; }
         break; }
@@ -384,7 +390,16 @@ export class CreatureManager {
         if (c.hive && !(c.hive.angry > 0)) { c.state = 'guard'; break; }
         if (def.missile && c.missileCd <= 0 && dist > 9 && dist < 40 && this._los(c)) { this._roar(c); break; }
         if (c.kind === 'mecha' && c.missileCd <= 0 && dist > 10 && dist < 70 && this._los(c)) this._mechaMissiles(c);
-        if (def.gatling && !c.overheated && c.gunCd <= 0 && dist > (c.kind === 'mecha' ? 4 : 7) && dist < (def.gunRange || 26) && this._los(c)) { c.state = 'spinup'; c.timer = 1.0; g.audio.play('spinup', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); break; }
+        if (def.gatling && c.kind !== 'tiger' && !c.overheated && c.gunCd <= 0 && dist > (c.kind === 'mecha' ? 4 : 7) && dist < (def.gunRange || 26) && this._los(c)) { c.state = 'spinup'; c.timer = 1.0; g.audio.play('spinup', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); break; }
+        if (c.kind === 'tiger') { /* tigre-canhão: mantém distância, ruge, gira as metralhadoras; se o jogador chega perto, recua */
+          c.roarCd = (c.roarCd || 0) - dt;
+          if (dist < 4.5) { faceYaw = toP + Math.PI + 0.5 * c.strafe; moveSpeed = def.run; if ((c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = c.strafe; c.dodgeCd = 1.5; } }
+          else if (dist < 9) { faceYaw = toP; c.moveBack = true; moveSpeed = def.walk * 2.4; } /* recua de frente para o jogador */
+          else if (dist > 20) { faceYaw = toP; moveSpeed = def.run * 0.8; }
+          else { faceYaw = toP + Math.PI / 2 * c.strafe; moveSpeed = def.walk * 1.8; if (Math.random() < dt * 0.35) c.strafe *= -1;
+}
+          if (dist >= 9 && dist < 26 && c.roarCd <= 0 && !c.overheated && c.gunCd <= 0 && this._los(c)) { c.roarCd = 4 + Math.random() * 3; this._roar(c); }
+          break; }
         const shoot = def.shoot;
         if (c.kind === 'spidertank') { if (canSee && shoot && dist > 4 && dist < shoot.max && c.shootCd <= 0 && !(c.webAim > 0)) c.webAim = 1.6; if (c.webAim > 0) { c.webAim -= dt; faceYaw = toP + Math.PI; moveSpeed = def.walk * 0.3; if (Math.abs(angleDiff(c.yaw, toP + Math.PI)) < 0.35) { this._web(c); c.webAim = 0; } else if (c.webAim <= 0) c.shootCd = 1; } } // vira a traseira e atira teia
         else if (shoot && dist > shoot.min && dist < shoot.max && c.shootCd <= 0 && this._los(c)) { this._shoot(c); }
@@ -443,14 +458,18 @@ export class CreatureManager {
       if (g.world.heightFast(c.pos[0] + Math.sin(c.yaw) * 6, c.pos[2] + Math.cos(c.yaw) * 6) < -12) c.yaw += Math.PI; // não voa para o mar aberto
     } else {
       if (moveSpeed > 0) {
-        let yaw = c.state === 'charge' ? c.chargeYaw : c.yaw; const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.4 * def.scale, z = c.pos[2] + Math.cos(yw) * 1.4 * def.scale; if (w.height(x, z) < WATER + 0.4) return true;
+        let yaw = c.state === 'charge' ? c.chargeYaw : c.yaw + (c.moveBack ? Math.PI : 0); const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.4 * def.scale, z = c.pos[2] + Math.cos(yw) * 1.4 * def.scale; if (w.height(x, z) < WATER + 0.4) return true;
           if (w.normal(x, z)[1] < 0.6) return true; for (const k of g.physics.query(x, z, 1)) if (!k.dyn && !k.ghost && !k.camOnly && k.y1 > c.pos[1] + 0.6 && k.y0 < c.pos[1] + 1.2 && g.physics.insideXZ(k, x, z, def.radius * 0.8)) return true; return false; };
         if (c.state === 'charge') { if (blocked(yaw)) { c.state = 'stun'; c.timer = 1.6; c.chargeCd = 7; g.audio.play('rockbreak', { vol: 0.6 }); g.fx.burst([c.pos[0] + Math.sin(yaw) * def.radius * def.scale, c.pos[1] + 0.8, c.pos[2] + Math.cos(yaw) * def.radius * def.scale], 16, [1, 0.8, 0.4], 4, 0.4, 0.04); moveSpeed = 0; } }
-        else if (blocked(yaw)) { let found = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; found = true; break; } if (!found) moveSpeed = 0; c.yaw = dampAngle(c.yaw, yaw, 10, dt); }
+        else if (blocked(yaw)) { let found = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; found = true; break; } if (!found) moveSpeed = 0; if (!c.moveBack) c.yaw = dampAngle(c.yaw, yaw, 10, dt); }
         c._mv = [Math.sin(yaw) * moveSpeed * dt, Math.cos(yaw) * moveSpeed * dt];
       }
+      if (c.dodgeT > 0) { c.dodgeT -= dt; const sy = c.yaw + Math.PI / 2 * (c.dodgeDir || 1), nx = c.pos[0] + Math.sin(sy) * 2, nz = c.pos[2] + Math.cos(sy) * 2; if (w.height(nx, nz) > WATER + 0.4) { const m = c._mv || [0, 0]; c._mv = [m[0] + Math.sin(sy) * 8 * dt, m[1] + Math.cos(sy) * 8 * dt]; } else c.dodgeT = 0; }
+      c.dodgeCd = (c.dodgeCd || 0) - dt;
+      c.moveBack = false;
       const r = Math.max(def.radius, (c.flyer ? 0.2 : 0.3) * def.scale); c.collider.ghost = true; { const mv = c._mv || [0, 0]; c._mv = null; const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(mv[0], mv[1]) / 0.12))); for (let k = 0; k < n; k++) { c.pos[0] += mv[0] / n; c.pos[2] += mv[1] / n; g.physics.resolve(c.pos, r, 1.3, 0.6); } } c.collider.ghost = false;
-      if (!c.airborne) { const [gy] = g.physics.ground(c.pos[0], c.pos[2], r * 0.5, c.pos[1] + 0.3, 0.6); c.pos[1] += (gy - c.pos[1]) * Math.min(1, 15 * dt); }
+      if (c.bfFall) { c.vy = (c.vy || 0) - 20 * dt; c.pos[1] += c.vy * dt; const [gy] = g.physics.ground(c.pos[0], c.pos[2], r * 0.5, c.pos[1] + 4, 8); if (c.pos[1] <= gy) { c.pos[1] = gy; c.bfFall = false; c.vy = 0; g.fx.burst([c.pos[0], gy + 0.3, c.pos[2]], 14, [3, 2.2, 1], 4, 0.4, 0.03, 6); g.audio.play('metalHit', { at: c.pos }); } }
+      else if (!c.airborne) { const [gy] = g.physics.ground(c.pos[0], c.pos[2], r * 0.5, c.pos[1] + 0.3, 0.6); c.pos[1] += (gy - c.pos[1]) * Math.min(1, 15 * dt); }
     }
     // não atravessa o jogador
     const dpx = c.pos[0] - pp[0], dpz = c.pos[2] - pp[2], dp = Math.hypot(dpx, dpz), minD = def.radius + 0.36;
@@ -477,6 +496,8 @@ export class CreatureManager {
     if (c.state === 'charge') sp *= 1.4;
     c.anim.play(clip, 0.25, Math.max(0.3, Math.min(sp, 2.5)));
   }
+  /* borboleta com a asa atingida: cai no chão e passa a andar soltando faísca */
+  groundButterfly(c) { if (c.grounded || c.dead) return; c.grounded = true; c.flyer = false; c.bfFall = true; c.vy = 0; c.state = 'flee'; c.timer = 8; c.def = Object.assign({}, c.def, { run: 1.8, walk: 0.9, alt: 0 }); const g = this.game; g.fx.burst([c.pos[0], c.pos[1], c.pos[2]], 18, [3, 2.2, 1], 5, 0.3, 0.03, 6); g.audio.play('metalHit', { at: c.pos }); }
   _roar(c) {
     const g = this.game, P = g.player, C = c.clips, def = c.def; const d = Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]);
     c.state = 'roar'; c.timer = 1.35; c.alertT = 0; c.alerted = Math.max(c.alerted, 8);
@@ -486,6 +507,11 @@ export class CreatureManager {
   _boneP(c, bone, local) { return mat4.transformPoint(mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index[bone]]), local); }
   hornTip(c) { return this._boneP(c, 'head', [0, 0.08, 0.42]); }
   gunMuzzle(c) { if (c.kind === 'mecha') { c._gs = -(c._gs || 1); return this._boneP(c, 'chest', [c._gs * 0.6, -0.1, 1.06]); } return this._boneP(c, 'chest', [0, 0.32, 0.5]); }
+  lampDir(c) { const y = c.lampYaw ?? c.yaw, pt = LAMP_PITCH; return [Math.sin(y) * Math.cos(pt), Math.sin(pt), Math.cos(y) * Math.cos(pt)]; }
+  _lampSees(c) { const g = this.game, P = g.player; const lp = mat4.transformPoint(this.mechaLamp(c), [0, 0, 0.3]); const dir = this.lampDir(c); const H = P.crouch ? 1.0 : 1.8; let hit = 0; const gh0 = c.collider.ghost; c.collider.ghost = true;
+    for (const f of [0.06, 0.28, 0.5, 0.72, 0.94]) { const y = 1.8 * f; if (y > H) continue; const pt = [P.pos[0], P.pos[1] + y, P.pos[2]]; const v = [pt[0] - lp[0], pt[1] - lp[1], pt[2] - lp[2]]; const L = Math.hypot(v[0], v[1], v[2]); if (L > LAMP_R || L < 0.1) continue;
+      if ((v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / L < Math.cos(LAMP_A)) continue; if (g.physics.rayFree(lp, pt, 0.02, null, { seeGlass: true }) < 0.97) continue; hit++; }
+    c.collider.ghost = gh0; c.lampHit = hit / 5; return hit >= 4; }
   mechaLamp(c) { return mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]), mat4.fromTRS(mat4.create(), [0, 0.08, 0.33], [0, 0, 0, 1], [1.3, 1.3, 1.3])); }
   // mecha: dois mísseis, um de cada casulo dos ombros
   _mechaMissiles(c) { const g = this.game, P = g.player; c.missileCd = 9 + Math.random() * 4; for (const s of [-1, 1]) setTimeout(() => { if (c.dead || P.dead) return; const from = this._boneP(c, 'chest', [s * 0.5, 0.44, 0.24]); g.spawnMissile(from, [P.pos[0], P.pos[1] + 1.0, P.pos[2]], c); g.fx.burst(from, 16, [1, 0.6, 0.2], 3, 0.4, 0.06); g.audio.play('missileLaunch', { at: from, max: 90 }); }, s < 0 ? 0 : 350); }
@@ -585,8 +611,9 @@ export class CreatureManager {
   damage(c, dmg, fromYaw, kind) {
     if (c.net) { if (this.game.net) this.game.net.onDamage(c, dmg, fromYaw, kind); return; }
     if (c.dead || c.def.invuln) return; const g = this.game;
+    if (c.kind === 'tiger' && (c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 1.2; }
     if (c.def.heavyArmor) { // mecha: só C4 (3), foguete (2) ou granada de fragmentação (14) o derrubam
-      const per = { c4: c.def.hp / 3 + 0.5, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || 0;
+      const per = { c4: c.def.hp / 3 + 0.5, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || Math.min(dmg * 0.3, 14);
       if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Só C4 (3), lança-foguetes (2) ou lança-granadas (14) derrubam o mecha.', 'warn'); }
         if (c.state === 'wander' || c.state === 'search' || c.state === 'return') { c.state = 'chase'; c.lastSeen = [g.player.pos[0], g.player.pos[2]]; } return; }
       dmg = per; }

@@ -49,6 +49,7 @@ export function tkHeadMesh() {
 }
 // tampa da lente (fechada enquanto não arma) e feixe de luz (cilindro aberto, aceso)
 export function tkLidMesh() { const mb = new MeshBuilder(); const pl = hex(PLATE), ru = hex(RUST); mb.setColor(pl, MET); mb.cylinder(M(0, 0, 0), 0.27, 0.25, 0.04, 8, pl); mb.setColor(ru, MET); for (let k = 0; k < 4; k++) mb.box(M(0, 0.042, 0, k * Math.PI / 4), 0.5, 0.01, 0.03, ru); return mb.build(); }
+export function coneMesh() { const mb = new MeshBuilder(); const c = hex(0xffffff); mb.setColor(c, GLOW); mb.cylinder(M(0, 0, 0), 0.03, 1, 1, 18, c, false); return mb.build(); }
 export function beamMesh() { const mb = new MeshBuilder(); const c = hex(0xbfe8ff); mb.setColor(c, GLOW); mb.cylinder(M(0, 0, 0), 1, 0.7, 1, 12, c, false); return mb.build(); }
 
 // ---------- baús (frente = +Z; tranca em [0, 0.47, 0.3]) ----------

@@ -8,6 +8,24 @@ import { suburbPlan, hospitalPlan } from './houses.js';
 // corredor de descontaminação do laboratório (logo depois da porta da frente), no espaço da porta (u ao longo da parede, v para a frente)
 export function labCorridor(b) { const F = doorFrame(b); const bays = Math.max(2, Math.round(F.Wu / 3)), bl = F.Wu / bays, db = Math.floor(bays / 2); const off = -F.Wu / 2 + bl * (db + 0.5);
   const u = F.dw === 1 || F.dw === 2 ? -off : off; return { F, u, v0: F.Dv / 2 - 5.6, v1: F.Dv / 2, hw: 1.55 }; }
+// escada interna dos prédios de vários andares (lances em zigue-zague junto a uma parede sem porta); coordenadas locais do prédio
+const NO_STAIRS = new Set(['warehouse', 'hangar', 'barracks', 'suburb', 'hospital2', 'church', 'shop', 'garage']);
+export function stairSpec(b) {
+  if (!(b.floors >= 2) || NO_STAIRS.has(b.style) || b.w < 11 || b.d < 8) return null;
+  const FH = 4.0, W = b.w, D = b.d, dw = b.doorWall ?? 0; const zs = dw === 1 ? 1 : -1;
+  const n = 16, Lr = Math.min(5.2, W - 4.4), run = Lr / n, rise = FH / n, bw = 1.2, x0 = -W / 2 + 1.6, x1 = x0 + Lr, zw = D / 2 - 0.16;
+  const band = (k) => { const a = k === 'A' ? zw : zw - bw - 0.12, c = a - bw; return zs > 0 ? [c, a] : [-a, -c]; };
+  const fStart = b.style === 'lab' ? 1 : 0; /* laboratório: o térreo (área da tarefa) é separado; a escada liga só o 1º andar ao teto */
+  const fEnd = b.roof === 'gable' ? b.floors - 1 : b.floors; if (fEnd - fStart < 1) return null;
+  const flights = []; for (let f = fStart; f < fEnd; f++) { const k = (f - fStart) % 2 === 0 ? 'A' : 'B'; flights.push({ f, k, dir: k === 'A' ? 1 : -1, z: band(k) }); }
+  const zf = band('B'), za = band('A'); const Z0 = Math.min(zf[0], za[0]), Z1 = Math.max(zf[1], za[1]);
+  return { FH, n, run, rise, bw, x0, x1, zs, X0: x0 - 1.4, X1: x1 + 1.4, Z0, Z1, band, flights, fStart, divZ: zs > 0 ? (za[0] + zf[1]) / 2 : (za[1] + zf[0]) / 2 };
+}
+function clipLayout(b, F, P, walls) { const S = stairSpec(b); if (!S || S.fStart > 0) return; const m = 0.45; const ins = (x, z) => x > S.X0 - m && x < S.X1 + m && z > S.Z0 - m && z < S.Z1 + m;
+  for (let i = P.length - 1; i >= 0; i--) { const [lx, lz] = F.L(P[i].u, P[i].v); if (ins(lx, lz)) P.splice(i, 1); }
+  const out = []; for (const w of walls) { const [ax, az] = F.L(w.u0, w.v0), [bx, bz] = F.L(w.u1, w.v1); const N = 40; let cur = null;
+    for (let k = 0; k <= N; k++) { const t = k / N; const inside = ins(ax + (bx - ax) * t, az + (bz - az) * t); if (!inside && cur === null) cur = t; if ((inside || k === N) && cur !== null) { const t1 = inside ? (k - 1) / N : 1; if (t1 - cur > 0.02) out.push({ u0: w.u0 + (w.u1 - w.u0) * cur, v0: w.v0 + (w.v1 - w.v0) * cur, u1: w.u0 + (w.u1 - w.u0) * t1, v1: w.v0 + (w.v1 - w.v0) * t1 }); cur = null; } } }
+  walls.length = 0; walls.push(...out); }
 export function doorFrame(b) {
   const dw = b.doorWall ?? 0; const Wu = dw < 2 ? b.w : b.d, Dv = dw < 2 ? b.d : b.w;
   const L = [(u, v) => [u, v], (u, v) => [-u, -v], (u, v) => [v, -u], (u, v) => [-v, u]][dw];
@@ -70,6 +88,7 @@ export function interiorLayout(b) {
   // sala (frente)
   const vm = (vA + hv) / 2; add('rug', -hu / 2 + 0.6, vm, 0); add('sofa', -hu + 0.5, vm, Math.PI / 2); add('ctable', -hu + 1.75, vm, 0); add('tvstand', hu - 0.3, vm, -Math.PI / 2); add('shelf', hu * 0.2, vA + 0.22, 0, 'shelf');
   if (r() < 0.6) add('lamp', -hu + 0.35, hv - 0.35, 0);
+  clipLayout(b, F, P, walls);
   return { F, P, walls };
 }
 // pontos de loot dos móveis em coordenadas de mundo

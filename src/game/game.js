@@ -1622,6 +1622,7 @@ export class Game {
           let dmgC = a.dmg * mult * fall * (this.admin ? this.admin.dmgMul(c) : 1);
           if (c.def.robot && !(this.admin && this.admin.on && this.admin.on.oneShot)) { const cal = Math.min(1.4, 0.55 + a.dmg / 90); dmgC = Math.min(dmgC * 0.7 * cal, (c.def.hp || 50) * (0.22 + cal * 0.16)); } // robôs blindados: nenhum morre com 1 tiro (nem na cabeça); calibre maior faz mais estrago
           this.creatures.damage(c, dmgC, Math.atan2(d[0], d[2]));
+          if (hit.region === 'wing' && c.kind === 'butterfly' && !c.dead) this.creatures.groundButterfly(c);
           if (a.arrow) this.audio.play('arrowHit'); else if (c.def.robot) this.fx.burst(hit.p, 8, [3, 2.2, 1], 5, 0.25, 0.025, 6); else this.fx.burst(hit.p, 10, [0.55, 0.04, 0.04], 2.5, 0.5, 0.04);
           this.guns.hitMark = 0.18; this.guns.hitKill = c.dead; this.guns.lastHitRegion = hit.region; this.audio.play('hitmark');
           if (a.arrow && Math.random() < 0.5) { const gy = this.world.height(a.p[0], a.p[2]); keep.push({ p: [a.p[0], gy + 0.05, a.p[2]], v: [d[0], -0.3, d[2]], stuck: true, arrow: true, life: 120 }); }
@@ -1788,6 +1789,9 @@ export class Game {
       if (c.kind === 'mecha') { if (!this.mechaGun) { this.mechaGun = r.createMesh(MECHA.mechaGunMesh()); this.mechaLampM = r.createMesh(MECHA.mechaLampMesh()); } const h = c.heat;
         for (const sd of [-1, 1]) items.push({ mesh: this.mechaGun, model: this.creatures.gunMatrix(c, sd), sphere: [c.pos[0], c.pos[1] + 3, c.pos[2], 3], smooth: true, tint: [1 + h * 2.6, 1 - h * 0.85, 1 - h * 0.9, 1], emissive: h * h * 1.1 });
         if (!c.dead) { const lm = this.creatures.mechaLamp(c); const red = c.engaged; items.push({ mesh: this.mechaLampM, model: lm, sphere: [c.pos[0], c.pos[1] + 3, c.pos[2], 1], tint: red ? [1, 0.12, 0.08, 1] : [1, 0.85, 0.55, 1], emissive: 1 });
+          { if (!this.lampCone) this.lampCone = r.createMesh(BM.coneMesh()); const lp0 = mat4.transformPoint(lm, [0, 0, 0.3]); const dr = this.creatures.lampDir(c); const R = 26, rw = Math.tan(0.3) * R;
+            const yy = Math.atan2(dr[0], dr[2]); const cm = mat4.compose(lp0, yy, [rw, R, rw], Math.PI / 2 - Math.asin(dr[1])); const tn = red ? [1.0, 0.15, 0.1, 1] : [1.0, 0.85, 0.3, 1];
+            items.push({ mesh: this.lampCone, model: cm, alpha: 0.12, tint: tn, shadow: false, cull: false, fogMul: 0.3, sphere: [lp0[0] + dr[0] * R / 2, lp0[1] + dr[1] * R / 2, lp0[2] + dr[2] * R / 2, R] }); }
           if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) < 90) { const lp = mat4.transformPoint(lm, [0, 0, 0.3]); this._mechaLights = this._mechaLights || []; this._mechaLights.push({ pos: lp, range: 16, col: red ? [6, 0.4, 0.25] : [4, 3, 1.6] }); } } }
       else if (c.def.gatling && c.kind === 'tiger') { if (!this.tigerGunMesh) this.tigerGunMesh = r.createMesh(TIGERGUN()); const h = c.heat; for (const sd of [-1, 1]) items.push({ mesh: this.tigerGunMesh, model: this.creatures.gunMatrix(c, sd), sphere: [c.pos[0], c.pos[1] + 1.5, c.pos[2], 2], smooth: true, tint: [1 + h * 2.2, 1 - h * 0.85, 1 - h * 0.9, 1], emissive: h * h * 0.9 }); }
       else if (c.def.gatling) { const h = c.heat; items.push({ mesh: this.gatlingMesh, model: this.creatures.gunMatrix(c), sphere: [c.pos[0], c.pos[1] + 1.5, c.pos[2], 2], smooth: true, tint: [1 + h * 2.2, 1 - h * 0.85, 1 - h * 0.9, 1], emissive: h * h * 0.9 }); } }

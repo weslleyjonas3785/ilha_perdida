@@ -1,7 +1,7 @@
 // Modelos 3D procedurais do cenário, ferramentas e construções (malhas reais, com faces e normais).
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { rng, mat4 } from '../engine/math.js';
-import { interiorLayout } from './interiors.js';
+import { interiorLayout, stairSpec } from './interiors.js';
 import { suburbHouseMesh, hospitalMesh } from './houses.js';
 import { facadeExtras, ladderSpec, ladderMesh } from './town.js';
 
@@ -155,6 +155,7 @@ export function buildingMesh(b) {
   panel(0, -0.6, 0, W + 0.4, 0.8, D + 0.4, shade(base, 0.7));
   const walls = [{ cx: 0, cz: D / 2, len: W, axis: 'x' }, { cx: 0, cz: -D / 2, len: W, axis: 'x' }, { cx: W / 2, cz: 0, len: D, axis: 'z' }, { cx: -W / 2, cz: 0, len: D, axis: 'z' }];
   const doorWall0 = Math.floor(r() * 4); const doorWall = b.doorWall ?? doorWall0;
+  const SS = stairSpec({ ...b, doorWall }); const labSolid = b.style === 'lab'; /* laboratório: térreo sem janelas (só a porta da tarefa) */
   walls.forEach((wl, wi) => {
     const bays = Math.max(2, Math.round(wl.len / 3)); const bl = wl.len / bays; const doorBay = Math.floor(bays / 2);
     for (let k = 0; k < bays; k++) {
@@ -174,6 +175,7 @@ export function buildingMesh(b) {
           const side = (bl - 1.6) / 2; const so = (bl - side) / 2;
           const sp = (d) => { const ox = wl.axis === 'x' ? d : 0, oz = wl.axis === 'x' ? 0 : d; const ssx = wl.axis === 'x' ? side : T, ssz = wl.axis === 'x' ? T : side; mb.box(M(lx + ox, y0 + (yTop - y0) / 2, lz + oz), ssx, yTop - y0, ssz, c); };
           sp(so); sp(-so); seg(y0 + 2.4, FH - 2.4);
+        } else if (labSolid && f === 0) { seg(y0, FH);
         } else {
           seg(y0, 0.95); seg(y0 + 2.3, FH - 2.3);
           // pilares laterais da janela
@@ -202,19 +204,45 @@ export function buildingMesh(b) {
         const winW = bl * 0.45, pw = (bl - winW) / 2, po = (bl - pw) / 2, ax = wl.axis === 'x';
         for (const d of [po, -po]) { const [cx, cz] = toW(ax ? lx + d : lx, ax ? lz : lz + d); colliders.push({ type: 'box', x: cx, z: cz, y0: b.y - 1, y1: b.y + hTop, hx: (ax ? pw : T) / 2 + 0.02, hz: (ax ? T : pw) / 2 + 0.02, rot: b.rot }); }
         for (let f = 0; f < b.floors; f++) { const y0 = f * FH; if (y0 >= hTop) break; const top = Math.min(hTop, y0 + FH);
+          if (labSolid && f === 0) { colliders.push({ type: 'box', x: wx, z: wz, y0: b.y - 1, y1: b.y + top, hx: (ax ? winW : T) / 2 + 0.02, hz: (ax ? T : winW) / 2 + 0.02, rot: b.rot }); continue; }
           colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + (f ? y0 : -1), y1: b.y + Math.min(top, y0 + 0.95), hx: (ax ? winW : T) / 2 + 0.02, hz: (ax ? T : winW) / 2 + 0.02, rot: b.rot, sill: true });
           if (top > y0 + 2.3) colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + y0 + 2.3, y1: b.y + top, hx: (ax ? winW : T) / 2 + 0.02, hz: (ax ? T : winW) / 2 + 0.02, rot: b.rot });
           else if (top > y0 + 0.95) colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + y0 + 0.95, y1: b.y + top, hx: (ax ? winW : T) / 2 + 0.02, hz: (ax ? T : winW) / 2 + 0.02, rot: b.rot }); }
       }
     }
   });
-  // lajes
+  // lajes (com o vão da escada interna, quando tem)
+  const subRect = (R, Hh) => { if (!Hh || Hh[0] >= R[1] || Hh[1] <= R[0] || Hh[2] >= R[3] || Hh[3] <= R[2]) return [R]; const o = [];
+    const mx0 = Math.max(R[0], Hh[0]), mx1 = Math.min(R[1], Hh[1]); o.push([R[0], mx0, R[2], R[3]], [mx1, R[1], R[2], R[3]], [mx0, mx1, R[2], Math.max(R[2], Hh[2])], [mx0, mx1, Math.min(R[3], Hh[3]), R[3]]);
+    return o.filter((q) => q[1] - q[0] > 0.02 && q[3] - q[2] > 0.02); };
   for (let f = 1; f <= b.floors; f++) {
     const y = f * FH; const holes = r() < b.decay + 0.2;
     const roofF = f === b.floors; // a laje do teto é sempre inteira (e dá para andar em cima); as de entre andares podem ter buracos
+    const fl = SS && SS.flights.find((q) => q.f === f - 1); const hole = fl ? [SS.x0, SS.x1, fl.z[0], fl.z[1]] : null;
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { if (!roofF && holes && r() < 0.45) continue; if (roofF) r();
-      panel((i - 0.5) * W / 2, y - (roofF ? 0.35 : 0.25), (j - 0.5) * D / 2, W / 2 + (roofF ? 0.02 : 0), roofF ? 0.35 : 0.25, D / 2 + (roofF ? 0.02 : 0), shade(base, 0.75));
-      const [qx, qz] = toW((i - 0.5) * W / 2, (j - 0.5) * D / 2); colliders.push({ type: 'box', x: qx, z: qz, y0: b.y + y - 0.3, y1: b.y + y, hx: W / 4, hz: D / 4, rot: b.rot, camOnly: !roofF || b.roof === 'gable', platform: roofF && b.roof !== 'gable' }); }
+      for (const [a0, a1, c0, c1] of subRect([(i - 1) * W / 2, i * W / 2, (j - 1) * D / 2, j * D / 2], hole)) { const cx = (a0 + a1) / 2, cz = (c0 + c1) / 2, sxq = a1 - a0, szq = c1 - c0;
+        panel(cx, y - (roofF ? 0.35 : 0.25), cz, sxq + (roofF ? 0.02 : 0), roofF ? 0.35 : 0.25, szq + (roofF ? 0.02 : 0), shade(base, 0.75));
+        const [qx, qz] = toW(cx, cz); colliders.push({ type: 'box', x: qx, z: qz, y0: b.y + y - 0.3, y1: b.y + y, hx: sxq / 2, hz: szq / 2, rot: b.rot, camOnly: SS ? false : (!roofF || b.roof === 'gable'), platform: SS ? true : (roofF && b.roof !== 'gable') }); } }
+  }
+  if (SS) { // escada interna: lances de 16 degraus em zigue-zague, parede entre os lances, guarda-corpo nos vãos e casinha com porta no teto
+    const stA = shade(base, 0.78), stB = shade(base, 0.86), metC = hex(0x8a8e92);
+    const rail = (xa, xb, za, zb, y) => { const cx = (xa + xb) / 2, cz = (za + zb) / 2, sxr = Math.max(0.06, xb - xa), szr = Math.max(0.06, zb - za); mb.setColor(metC, 0.5); mb.box(M(cx, y + 0.97, cz), sxr, 0.06, szr, metC);
+      const L = Math.max(sxr, szr), nP = Math.max(2, Math.round(L / 0.5)); for (let k = 0; k <= nP; k++) { const t = k / nP; mb.box(M(xa + (xb - xa) * t, y + 0.48, za + (zb - za) * t), 0.04, 0.96, 0.04, metC); } mb.setColor(base, 0.93);
+      const [wx, wz] = toW(cx, cz); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + y, y1: b.y + y + 1.0, hx: sxr / 2, hz: szr / 2, rot: b.rot }); };
+    for (const fl of SS.flights) { const yb = fl.f * FH, zc = (fl.z[0] + fl.z[1]) / 2, sw = fl.z[1] - fl.z[0];
+      for (let i = 0; i < SS.n; i++) { const x = fl.dir > 0 ? SS.x0 + (i + 0.5) * SS.run : SS.x1 - (i + 0.5) * SS.run, yt = yb + (i + 1) * SS.rise, ys = fl.f === 0 ? 0.12 : yb;
+        panel(x, ys, zc, SS.run + 0.01, yt - ys, sw, i % 2 ? stA : stB); const [wx, wz] = toW(x, zc); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + ys, y1: b.y + yt, hx: SS.run / 2 + 0.005, hz: sw / 2, rot: b.rot, platform: true }); }
+      const yA = (fl.f + 1) * FH, far = fl.dir > 0 ? SS.x0 : SS.x1; rail(far, far, fl.z[0], fl.z[1], yA);
+      if (fl.k === 'B') { const zin = SS.zs > 0 ? fl.z[0] : fl.z[1]; rail(SS.x0, SS.x1, zin, zin, yA); } }
+    const last = SS.flights[SS.flights.length - 1], yd0 = SS.fStart * FH + (SS.fStart ? 0 : 0.12), yd1 = (last.f + 1) * FH;
+    panel((SS.x0 + SS.x1) / 2, yd0, SS.divZ, SS.x1 - SS.x0, yd1 - yd0, 0.12, shade(base, 1.02)); { const [wx, wz] = toW((SS.x0 + SS.x1) / 2, SS.divZ); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + yd0, y1: b.y + yd1, hx: (SS.x1 - SS.x0) / 2, hz: 0.07, rot: b.rot }); }
+    if (last.f + 1 === b.floors) { const yt = b.floors * FH, HH = 2.7, hc = shade(base, 0.82); const zIn = SS.zs > 0 ? SS.Z0 - 0.1 : SS.Z1 + 0.1, zOut = SS.zs * (D / 2 - 0.1);
+      const xd = last.dir > 0 ? SS.x1 + 0.7 : SS.x0 - 0.7; const wallB = (xa, xb, za, zb) => { const cx = (xa + xb) / 2, cz = (za + zb) / 2, sxw = Math.max(0.2, Math.abs(xb - xa)), szw = Math.max(0.2, Math.abs(zb - za)); panel(cx, yt, cz, sxw, HH, szw, hc); const [wx, wz] = toW(cx, cz); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + yt, y1: b.y + yt + HH, hx: sxw / 2, hz: szw / 2, rot: b.rot }); };
+      wallB(SS.X0, SS.X1, zOut, zOut); wallB(SS.X0, SS.X0, zIn, zOut); wallB(SS.X1, SS.X1, zIn, zOut); wallB(SS.X0, xd - 0.55, zIn, zIn); wallB(xd + 0.55, SS.X1, zIn, zIn);
+      panel(xd, yt + 2.25, zIn, 1.1, HH - 2.25, 0.2, hc); { const [wx, wz] = toW(xd, zIn); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + yt + 2.25, y1: b.y + yt + HH, hx: 0.55, hz: 0.1, rot: b.rot }); }
+      const hzc = (zIn + zOut) / 2, hzs = Math.abs(zOut - zIn) + 0.3; panel((SS.X0 + SS.X1) / 2, yt + HH, hzc, SS.X1 - SS.X0 + 0.3, 0.16, hzs, shade(hc, 0.85)); { const [wx, wz] = toW((SS.X0 + SS.X1) / 2, hzc); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + yt + HH, y1: b.y + yt + HH + 0.16, hx: (SS.X1 - SS.X0 + 0.3) / 2, hz: hzs / 2, rot: b.rot, platform: true }); }
+      const dc = hex(0x5a6a72); mb.setColor(dc, 0.5); const hingeX = xd - 0.5 * last.dir, out = -SS.zs; mb.box(M(hingeX, yt + 1.06, zIn + out * 0.55), 0.05, 2.12, 0.95, dc); mb.box(M(hingeX + 0.04 * last.dir, yt + 1.0, zIn + out * 0.9), 0.06, 0.06, 0.12, hex(0xc8c8c8));
+      for (const sgn of [-1, 1]) mb.box(M(xd + sgn * 0.52, yt + 1.12, zIn), 0.06, 2.24, 0.24, hex(0x3a3c3e)); mb.box(M(xd, yt + 2.24, zIn), 1.1, 0.06, 0.24, hex(0x3a3c3e)); mb.setColor(base, 0.93); }
   }
   if (b.roof === 'gable') { // telhado de duas águas com oitões
     const th = 0.55, half = D / 2 + 0.5, rise = half * Math.tan(th), yb = b.floors * FH; mb.flex = 0.93; const tile = [hex(0x8a3f2a), hex(0x6e4a36), hex(0x5a5a5e)][Math.floor(r() * 3)];
@@ -224,7 +252,7 @@ export function buildingMesh(b) {
     mb.flex = 0.93; { const N = Math.max(4, Math.min(10, Math.ceil(rise / 0.3))); for (const sgn of [-1, 1]) for (let k = 0; k < N; k++) { const a0 = half * k / N, a1 = half * (k + 1) / N; const [qx, qz] = toW(0, sgn * (a0 + a1) / 2); colliders.push({ type: 'box', x: qx, z: qz, y0: b.y + yb + 0.05, y1: b.y + yb + rise * (1 - (k + 0.5) / N) + 0.12, hx: W / 2 + 0.4, hz: (a1 - a0) / 2 + 0.01, rot: b.rot, roof: true, platform: true }); } } // telhado sólido (gancho e dá para subir)
   }
   else if (b.style !== 'warehouse' && b.style !== 'hangar') { const yt = b.floors * FH; // teto plano: platibanda, laje com acabamento e casa de máquinas/caixa d'água
-    if (b.floors >= 2 || W * D > 90) { const cc = shade(base, 0.82); const hw = Math.min(2.6, W * 0.22), hd = Math.min(2.4, D * 0.22); const hx0 = -W / 2 + hw / 2 + 1.0, hz0 = -D / 2 + hd / 2 + 1.0;
+    if (!SS && (b.floors >= 2 || W * D > 90)) { const cc = shade(base, 0.82); const hw = Math.min(2.6, W * 0.22), hd = Math.min(2.4, D * 0.22); const hx0 = -W / 2 + hw / 2 + 1.0, hz0 = -D / 2 + hd / 2 + 1.0;
       panel(hx0, yt, hz0, hw, 2.3, hd, cc); panel(hx0, yt + 2.3, hz0, hw + 0.25, 0.15, hd + 0.25, shade(cc, 0.8)); mb.box(M(hx0 + hw / 2 + 0.02, yt + 1.0, hz0), 0.05, 2.0, 0.9, hex(0x4a4a48));
       const [hwx, hwz] = toW(hx0, hz0); colliders.push({ type: 'box', x: hwx, z: hwz, y0: b.y + yt, y1: b.y + yt + 2.45, hx: hw / 2, hz: hd / 2, rot: b.rot });
       const tx = W / 2 - 1.6, tz = D / 2 - 1.6; for (const [px, pz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) mb.box(M(tx + px, yt + 0.55, tz + pz), 0.1, 1.1, 0.1, hex(0x5a5a58));
@@ -257,7 +285,7 @@ export function buildingMesh(b) {
       mb.setColor(hex(0xf0c419), 0.93); mb.box(M(sx0, 3.0, sz0), ax ? 1.1 : 0.06, 1.1, ax ? 0.06 : 1.1, hex(0xf0c419)); mb.setColor(hex(0x111111), 0.93); for (let k = 0; k < 3; k++) { const a = k * 2.094 + Math.PI / 2; mb.box(M(sx0 + (ax ? Math.cos(a) * 0.22 : 0), 3.0 + Math.sin(a) * 0.22, sz0 + (ax ? 0 : Math.cos(a) * 0.22)), ax ? 0.2 : 0.07, 0.2, ax ? 0.07 : 0.2, hex(0x111111)); } }
     mb.flex = 0.93; }
   if (b.style === 'shop' || b.style === 'garage' || b.style === 'church') for (const [lx, lz, hx, hz, top] of facadeExtras(mb, b, FH)) { const [wx, wz] = toW(lx, lz); colliders.push({ type: 'box', x: wx, z: wz, y0: b.y - 1, y1: b.y + top, hx, hz, rot: b.rot }); }
-  { const LS = ladderSpec(b); if (LS) { ladderMesh(mb, LS); colliders.push({ type: 'box', x: b.x, z: b.z, y0: b.y + LS.top - 0.3, y1: b.y + LS.top, hx: W / 2, hz: D / 2, rot: b.rot, platform: true }); } }
+  { const LS = ladderSpec(b); if (LS) { ladderMesh(mb, LS); if (!SS) colliders.push({ type: 'box', x: b.x, z: b.z, y0: b.y + LS.top - 0.3, y1: b.y + LS.top, hx: W / 2, hz: D / 2, rot: b.rot, platform: true }); } }
   if (b.style === 'apartment' && b.decay < 0.3) { // sacadas com guarda-corpo na frente dos prédios
     const dwl = walls[doorWall], ax = dwl.axis === 'x'; const sg = ax ? Math.sign(dwl.cz) : Math.sign(dwl.cx); const L = ax ? W : D; const n = Math.max(1, Math.floor(L / 4.5));
     for (let f = 1; f < b.floors; f++) for (let k = 0; k < n; k++) { if (tops[0] < (f + 1) * FH - 0.5) continue; const c = -L / 2 + (k + 0.5) * L / n; const o = (ax ? D : W) / 2 + 0.65; const px = ax ? c : sg * o, pz = ax ? sg * o : c;

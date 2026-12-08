@@ -201,6 +201,11 @@ export class Firearms {
         const ex = bx - d[0] * tb, ey = by - d[1] * tb, ez = bz - d[2] * tb; const d2 = ex * ex + ey * ey + ez * ez; if (d2 > r * r) continue;
         const th = tb - Math.sqrt(r * r - d2); if (th < (best ? best.t : range)) best = { t: th, p: [o[0] + d[0] * th, o[1] + d[1] * th, o[2] + d[2] * th], c, region: reg };
       }
+      if (c.kind === 'butterfly' && !c.grounded && best && best.c === c && best.region !== 'head') { const ex = best.p[0] - c.pos[0], ez = best.p[2] - c.pos[2]; if (Math.abs(ex * Math.cos(c.yaw) - ez * Math.sin(c.yaw)) > 0.22) best.region = 'wing'; }
+      if (c.kind === 'butterfly' && !c.grounded && !(best && best.c === c)) { /* asas: placas finas dos lados do corpo */
+        const ccx = c.pos[0] - o[0], ccy = c.pos[1] + 0.15 - o[1], ccz = c.pos[2] - o[2]; const t2 = ccx * d[0] + ccy * d[1] + ccz * d[2];
+        if (t2 > 0 && t2 < (best ? best.t : range)) { const ex = d[0] * t2 - ccx, ey = d[1] * t2 - ccy, ez = d[2] * t2 - ccz; const lat = Math.abs(ex * Math.cos(c.yaw) - ez * Math.sin(c.yaw)), fw = Math.abs(ex * Math.sin(c.yaw) + ez * Math.cos(c.yaw));
+          if (lat > 0.1 && lat < 0.95 && Math.abs(ey) < 0.45 && fw < 0.55) best = { t: t2, p: [o[0] + d[0] * t2, o[1] + d[1] * t2, o[2] + d[2] * t2], c, region: 'wing' }; } }
     }
     if (g.helis && g.helis.list.length) { const h = g.helis.trace(o, d, best ? best.t : range); if (h && (!best || h.t < best.t)) best = h; }
     return best;
