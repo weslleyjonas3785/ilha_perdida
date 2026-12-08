@@ -67,7 +67,7 @@ export class Thrower {
       if (spd > 4) for (const c of CM.list) { if (c.dead || c.avatar || n.hit.has(c)) continue; const r = (c.def.radius || 0.5) * (c.def.scale || 1) + 0.25; const dy = np[1] - c.pos[1];
         if (dy < -0.2 || dy > (c.def.height || 1.8) * (c.def.scale || 1) + 0.2) continue; if (Math.hypot(np[0] - c.pos[0], np[2] - c.pos[2]) > r) continue;
         n.hit.add(c); const it = ITEMS[n.id]; const k = DMG_K[it.tool] || 0.8; CM.damage(c, spd * k, Math.atan2(n.v[0], n.v[2]), 'player'); g.audio.play('hit', { at: np, vol: 0.6 }); n.v[0] *= 0.25; n.v[2] *= 0.25; }
-      const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05) { np[1] = gy + 0.05; n.v[1] = Math.abs(n.v[1]) * 0.25; n.v[0] *= 0.5; n.v[2] *= 0.5; if (Math.hypot(...n.v) < 0.7) n.rest = true; }
+      const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05) { np[1] = gy + 0.05; if (Math.abs(n.v[1]) > 1.2) { const it0 = ITEMS[n.id] || {}; const met = it0.tool === 'gun' || it0.tool === 'axe' || it0.tool === 'pickaxe' || it0.tool === 'knife' || /iron|steel|scrap|can|metal/.test(n.id); g.audio.play(met ? 'metalHit' : 'impactDirt', { at: np, vol: Math.min(0.7, 0.15 + Math.abs(n.v[1]) * 0.06), max: 40 }); g.noise && g.noise(np, 8, 'objeto caindo'); } n.v[1] = Math.abs(n.v[1]) * 0.25; n.v[0] *= 0.5; n.v[2] *= 0.5; if (Math.hypot(...n.v) < 0.7) n.rest = true; }
       n.p = np; n.spin += dt * (6 + spd); if (n.life <= 0) n.rest = true;
       if (n.rest) { g.dropItem(n.id, 1, [n.p[0], n.p[1] + 0.3, n.p[2]]); n.done = true; } // fica no chão: pega com E
     }

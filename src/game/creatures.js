@@ -254,9 +254,15 @@ export class CreatureManager {
       const d = multi ? N.minDist(c.pos) : Math.hypot(c.pos[0] - g.player.pos[0], c.pos[2] - g.player.pos[2]);
       if (d > (c.convoy ? 260 : 130) && !c.dead) { this._matrices(c); continue; } // LOD de IA: congela longe (o comboio continua andando)
       if (multi && !c.dead) { const T = N.nearestTarget(c); g.player = T; try { this._think(c, dt, Math.hypot(c.pos[0] - T.pos[0], c.pos[2] - T.pos[2])); c.anim.update(dt); } finally { g.player = P0; } this._matrices(c); if (c.kind === 'hunter' || c.kind === 'soldier') g.npcs.robotRig(c, dt); continue; } // eventos da animação (golpe) também acertam o alvo certo
-      else { this._think(c, dt, d); c.anim.update(dt); } this._matrices(c); if (c.npc) g.npcs.rigStep(c, dt); else if (c.kind === 'hunter' || c.kind === 'soldier') g.npcs.robotRig(c, dt);
+      else { const nt = this._npcTarget(c, d, dt); if (nt) { const px = this._npcProxy(nt); g.player = px; try { this._think(c, dt, Math.hypot(c.pos[0] - px.pos[0], c.pos[2] - px.pos[2])); c.anim.update(dt); } finally { g.player = P0; } } else { this._think(c, dt, d); c.anim.update(dt); } } this._matrices(c); if (c.npc) g.npcs.rigStep(c, dt); else if (c.kind === 'hunter' || c.kind === 'soldier') g.npcs.robotRig(c, dt);
     }
   }
+  // robôs (animais metálicos, androides e sentinelas) também atacam NPCs que estão mais perto que o jogador;
+  // a sentinela não ataca os soldados da base militar onde ela fica
+  _npcTarget(c, dP, dt) { if (!c.def.robot || !c.def.hostile || c.npc || c.def.noAttack || c.dead) return null; c._ntT = (c._ntT || 0) - dt; if (c._ntT > 0) return c._nt && !c._nt.dead && this.list.includes(c._nt) ? c._nt : null; c._ntT = 1;
+    let best = null, bd = Math.min(32, dP - 3); for (const n of this.list) { if (!n.npc || n.dead || n.playerBody || n.mount) continue; if (c.kind === 'mecha' && n.kind === 'milsoldier') continue; const dd = Math.hypot(n.pos[0] - c.pos[0], n.pos[2] - c.pos[2]); if (dd < bd) { bd = dd; best = n; } }
+    c._nt = best; return best; }
+  _npcProxy(n) { const px = n._prox || (n._prox = { npcProxy: true, npc: n, vel: [0, 0, 0], crouch: false, sleeping: false, sprinting: false, inCave: null, seat: null, fainted: 0, onGround: true, speed: 0, stats: { hp: 100 }, push() {} }); px.pos = n.pos; px.yaw = n.yaw; px.dead = n.dead; px.stats.hp = n.hp; return px; }
   // tiros fazem barulho: androides hostis no raio vão investigar/atacar; fauna foge
   hearShot(pos, radius) {
     for (const c of this.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - pos[0], c.pos[2] - pos[2]); if (d > radius) continue;
@@ -268,7 +274,7 @@ export class CreatureManager {
     const g = this.game; let n = 0;
     for (const c of this.list) if (c !== src && !c.dead && c.def.robot && Math.hypot(c.pos[0] - src.pos[0], c.pos[2] - src.pos[2]) < 70) { c.alerted = 12; if (c.state === 'wander') c.state = c.def.ai === 'sentinel' ? 'alarm' : 'chase'; n++; }
     g.audio.play('alarm', { vol: 0.8, at: src.pos });
-    if (this.alarmToastT <= 0 && !g.player.remote) { this.alarmToastT = 20; g.ui.toast(`⚠ ${src.def.name} detectou você e alertou ${n} androide${n === 1 ? '' : 's'}!`, 'warn'); }
+    if (this.alarmToastT <= 0 && !g.player.remote && !g.player.npcProxy) { this.alarmToastT = 20; g.ui.toast(`⚠ ${src.def.name} detectou você e alertou ${n} androide${n === 1 ? '' : 's'}!`, 'warn'); }
   }
   _think(c, dt, dist) {
     const g = this.game, P = g.player, def = c.def, C = c.clips, w = g.world;
@@ -298,6 +304,7 @@ export class CreatureManager {
       const eng = ['chase', 'attack', 'firing', 'spinup'].includes(c.state) && (c.seenT || 0) < 3;
       c.lampYaw = eng ? dampAngle(c.lampYaw ?? c.yaw, toP, 4, dt) : dampAngle(c.lampYaw ?? c.yaw, c.yaw + Math.sin(g.env.elapsed * 0.7 + c.uid) * 0.75, 3, dt);
       if (!eng) { canSee = !P.dead && !P.invis && !P.sleeping && (this._lampSees(c) || (dist < 3 && !P.crouch)); if (canSee) c.lampAlert = 1; } }
+    if (canSee && g.inSmoke && g.inSmoke(P.pos)) canSee = false; /* jogador dentro da fumaça: oculto para bichos, robôs e sentinelas */
     if (canSee) { c.lastSeen = [pp[0], pp[2]]; c.seenT = 0; } else c.seenT = (c.seenT || 0) + dt;
     const aware = canSee || (c.alerted > 0 && !P.dead && c.state !== 'wander' && c.state !== 'search' && c.state !== 'return' && (c.seenT || 0) < 0.6);
     const hostileNow = def.hostile || c.angry > 0;
@@ -314,7 +321,7 @@ export class CreatureManager {
     else if (def.ai === 'sentinel' && canSee && c.state === 'wander') { c.state = 'alarm'; c.alarmCd = 0; }
     else if (c.hive && c.state !== 'guard' && !(c.hive.angry > 0) && !c.dead) { c.state = 'guard'; }
     else if ((def.missile || def.gatling) && !def.noRoar && aware && c.state === 'wander') { this._roar(c); }
-    else if (hostileNow && def.ai !== 'sentinel' && !c.hive && canSee && (c.state === 'wander' || c.state === 'search' || c.state === 'return')) { c.state = 'chase'; c.alertT = 0; if (def.robot) g.audio.play('servo', { vol: clamp(1 - dist / 40, 0.15, 1) }); }
+    else if (hostileNow && def.ai !== 'sentinel' && !c.hive && canSee && (c.state === 'wander' || c.state === 'search' || c.state === 'return')) { c.state = 'chase'; c.alertT = 0; if (def.robot) g.audio.play('servo', { at: c.pos, max: 120, vol: clamp(1 - dist / 40, 0.15, 1) }); }
     if (c.soundT <= 0) { c.soundT = 5 + Math.random() * 9; if (dist < 40 && def.robot) g.audio.play(c.kind === 'hauler' ? 'engine' : c.flyer && c.kind !== 'raven' && c.kind !== 'eagle' ? 'buzz' : 'servo', { vol: clamp(1 - dist / 40, 0.08, 0.6) }); }
     if (c.hive && c.hive.angry > 0 && (c.state === 'guard' || c.state === 'wander')) { c.state = 'chase'; c.alerted = 30; }
     // os que só revidam (pássaros, javali, transportador) se acalmam quando a raiva passa
@@ -327,14 +334,14 @@ export class CreatureManager {
     // granada barulhenta: corre até a sirene (a não ser que esteja vendo o jogador de perto)
     if (c.hornT > 0 && c.hornGoal && !(canSee && dist < 18)) { c.hornT -= dt; const hx = c.hornGoal[0] - c.pos[0], hz = c.hornGoal[1] - c.pos[2], hd = Math.hypot(hx, hz); faceYaw = Math.atan2(hx, hz); moveSpeed = hd > 11 ? def.run : 0; if (c.hornT <= 0) { c.state = 'search'; c.lastSeen = c.hornGoal.slice(); c.timer = 8; c.hornGoal = null; } c.state = c.state === 'firing' ? 'chase' : c.state; }
     else switch (c.state) {
-      case 'roar': faceYaw = toP; if (c.timer <= 0) { if (def.gatling && !c.overheated) { c.state = 'spinup'; c.timer = 1.1; g.audio.play('spinup', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); } else c.state = 'chase'; } break;
+      case 'roar': faceYaw = toP; if (c.timer <= 0) { if (def.gatling && !c.overheated) { c.state = 'spinup'; c.timer = 1.1; g.audio.play('spinup', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); } else c.state = 'chase'; } break;
       case 'spinup': faceYaw = toP; if (c.timer <= 0) { c.state = 'firing'; c.fireT = 0; c.losT = 0; } break;
       case 'firing': {
         faceYaw = toP; c.fireT -= dt; c.heat = Math.min(1, c.heat + dt / 2.8);
         if (!this._los(c)) c.losT += dt; else c.losT = 0;
         if (c.fireT <= 0 && Math.abs(angleDiff(c.yaw, toP)) < 0.5) { c.fireT = 0.085; this._gunShot(c); }
         if (c.kind === 'tiger') { if ((c.dodgeCd || 0) <= 0 && Math.random() < dt * 0.6) { c.dodgeT = 0.5; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 2; } if (dist < 6) { c.state = 'chase'; c.gunCd = 1.2; } }
-        if (c.heat >= 1) { c.state = 'chase'; c.overheated = true; c.gunCd = 6; g.audio.play('steam', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); g.fx.burst(this.gunMuzzle(c), 20, [0.75, 0.75, 0.78], 1.5, 1.2, 0.09, -1); }
+        if (c.heat >= 1) { c.state = 'chase'; c.overheated = true; c.gunCd = 6; g.audio.play('steam', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); g.fx.burst(this.gunMuzzle(c), 20, [0.75, 0.75, 0.78], 1.5, 1.2, 0.09, -1); }
         else if (c.losT > 1.2 || dist > (def.gunRange ? def.gunRange + 6 : 32) || P.dead) { c.state = 'chase'; c.gunCd = c.kind === 'mecha' ? 1.6 : 3; }
         break; }
       case 'guard': { // abelhas: patrulham em volta da colmeia
@@ -390,7 +397,7 @@ export class CreatureManager {
         if (c.hive && !(c.hive.angry > 0)) { c.state = 'guard'; break; }
         if (def.missile && c.missileCd <= 0 && dist > 9 && dist < 40 && this._los(c)) { this._roar(c); break; }
         if (c.kind === 'mecha' && c.missileCd <= 0 && dist > 10 && dist < 70 && this._los(c)) this._mechaMissiles(c);
-        if (def.gatling && c.kind !== 'tiger' && !c.overheated && c.gunCd <= 0 && dist > (c.kind === 'mecha' ? 4 : 7) && dist < (def.gunRange || 26) && this._los(c)) { c.state = 'spinup'; c.timer = 1.0; g.audio.play('spinup', { vol: clamp(1.3 - dist / 40, 0.3, 1) }); break; }
+        if (def.gatling && c.kind !== 'tiger' && !c.overheated && c.gunCd <= 0 && dist > (c.kind === 'mecha' ? 4 : 7) && dist < (def.gunRange || 26) && this._los(c)) { c.state = 'spinup'; c.timer = 1.0; g.audio.play('spinup', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); break; }
         if (c.kind === 'tiger') { /* tigre-canhão: mantém distância, ruge, gira as metralhadoras; se o jogador chega perto, recua */
           c.roarCd = (c.roarCd || 0) - dt;
           if (dist < 4.5) { faceYaw = toP + Math.PI + 0.5 * c.strafe; moveSpeed = def.run; if ((c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = c.strafe; c.dodgeCd = 1.5; } }
@@ -403,9 +410,9 @@ export class CreatureManager {
         const shoot = def.shoot;
         if (c.kind === 'spidertank') { if (canSee && shoot && dist > 4 && dist < shoot.max && c.shootCd <= 0 && !(c.webAim > 0)) c.webAim = 1.6; if (c.webAim > 0) { c.webAim -= dt; faceYaw = toP + Math.PI; moveSpeed = def.walk * 0.3; if (Math.abs(angleDiff(c.yaw, toP + Math.PI)) < 0.35) { this._web(c); c.webAim = 0; } else if (c.webAim <= 0) c.shootCd = 1; } } // vira a traseira e atira teia
         else if (shoot && dist > shoot.min && dist < shoot.max && c.shootCd <= 0 && this._los(c)) { this._shoot(c); }
-        if (def.leap && (c.leapCd || 0) <= 0 && dist > 3.5 && dist < 9 && Math.abs(pp[1] - c.pos[1]) < 2 && this._los(c) && (!def.gatling || c.overheated || c.gunCd > 0)) { c.state = 'leap'; c.leapYaw = toP; c.vy = 5.2; c.hitDone = false; g.audio.play('tigerRoar', { vol: clamp(1.2 - dist / 30, 0.3, 1) }); break; }
+        if (def.leap && (c.leapCd || 0) <= 0 && dist > 3.5 && dist < 9 && Math.abs(pp[1] - c.pos[1]) < 2 && this._los(c) && (!def.gatling || c.overheated || c.gunCd > 0)) { c.state = 'leap'; c.leapYaw = toP; c.vy = 5.2; c.hitDone = false; g.audio.play('tigerRoar', { at: c.pos, max: 120, vol: clamp(1.2 - dist / 30, 0.3, 1) }); break; }
         if (def.tactical && c.hp < def.hp * 0.45 && (c.coverCd || 0) <= 0 && !c.usedCover) { c.usedCover = true; this._takeCover(c, false); break; }
-        if (def.charge && c.chargeCd <= 0 && dist > 5 && dist < 18 && this._los(c) && this._chargeClear(c, toP, dist)) { c.charges = (c.charges || 0) + 1; c.state = 'charge'; c.timer = 2.4; c.chargeYaw = toP; c.hitDone = false; g.audio.play('servo', { vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.15); break; }
+        if (def.charge && c.chargeCd <= 0 && dist > 5 && dist < 18 && this._los(c) && this._chargeClear(c, toP, dist)) { c.charges = (c.charges || 0) + 1; c.state = 'charge'; c.timer = 2.4; c.chargeYaw = toP; c.hitDone = false; g.audio.play('servo', { at: c.pos, max: 80, vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.15); break; }
         if (def.ai === 'ranged' && dist > def.range + 0.6) { // mantém distância de tiro e se move lateralmente
           if (dist > 15) moveSpeed = def.run; else if (dist < 6) { faceYaw = toP + Math.PI; moveSpeed = def.walk * 1.4; } else { faceYaw = toP + Math.PI / 2 * c.strafe; moveSpeed = def.walk; if (Math.random() < dt * 0.3) c.strafe *= -1; }
           if (C.aim && !c.anim.busy && dist < shoot.max) c.anim.playAction(C.aim, { mask: C.masks.upper, fadeIn: 0.2, fadeOut: 0.2 });
@@ -425,7 +432,7 @@ export class CreatureManager {
       case 'stun': if (c.timer <= 0) c.state = 'chase'; break;
       case 'ambush': { // parada, rente ao chão; ataca de surpresa com um salto
         moveSpeed = 0; c.hidden = true;
-        if (!P.dead && dist < 6.5 && !P.sleeping) { c.hidden = false; c.state = 'leap'; c.timer = 0.9; c.leapYaw = toP; c.vy = 5.5; c.hitDone = false; g.audio.play('servo', { vol: 1 }); }
+        if (!P.dead && dist < 6.5 && !P.sleeping) { c.hidden = false; c.state = 'leap'; c.timer = 0.9; c.leapYaw = toP; c.vy = 5.5; c.hitDone = false; g.audio.play('servo', { at: c.pos, max: 80, vol: 1 }); }
         else if (c.timer <= 0) { c.hidden = false; c.state = 'wander'; }
         break; }
       case 'leap': { // salto de ataque (tigre/aranha)
@@ -605,16 +612,17 @@ export class CreatureManager {
       if (c.dead) return; const P = g.player; const d = Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]);
       const ang = Math.abs(angleDiff(c.yaw, Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2])));
       if (d < c.def.range * Math.max(1, c.def.scale * 0.8) + 0.6 && ang < 1.1 && Math.abs(P.pos[1] - c.pos[1]) < 1.8 && this._los(c)) { const landed = g.playerHit(c.def.dmg, c, c.def.drill ? { pierce: true } : null); if (c.def.scale > 1.4) g.knockback(c.yaw, 5); if (landed && g.addStatus) { if (c.def.poison && Math.random() < 0.6) g.addStatus('poison', c.def.poison); if (c.def.drill || c.kind === 'tiger' || c.kind === 'hunter') g.addStatus('bleed', c.def.drill ? 14 : 8); } }
-      else g.audio.play('swing');
+      else g.audio.play('swing', { at: c.pos });
     });
   }
   damage(c, dmg, fromYaw, kind) {
     if (c.net) { if (this.game.net) this.game.net.onDamage(c, dmg, fromYaw, kind); return; }
     if (c.dead || c.def.invuln) return; const g = this.game;
+    if (c.def.robot && !c.def.heavyArmor && !kind && dmg > 0) dmg *= c.def.bulletRes ?? (c.def.scale >= 1.6 || (c.def.hp || 0) >= 200 ? 0.4 : 0.6); /* robôs aguentam bala (os grandes mais) */
     if (c.kind === 'tiger' && (c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 1.2; }
     if (c.def.heavyArmor) { // mecha: só C4 (3), foguete (2) ou granada de fragmentação (14) o derrubam
-      const per = { c4: c.def.hp / 3 + 0.5, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || Math.min(dmg * 0.3, 14);
-      if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Só C4 (3), lança-foguetes (2) ou lança-granadas (14) derrubam o mecha.', 'warn'); }
+      const per = { c4: c.def.hp + 1, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || Math.min(dmg * 0.2, 10); /* sentinela: a mais resistente a bala; cai com 1 C4 */
+      if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Bala quase não faz dano: 1 C4, 2 foguetes ou 14 granadas derrubam a sentinela.', 'warn'); }
         if (c.state === 'wander' || c.state === 'search' || c.state === 'return') { c.state = 'chase'; c.lastSeen = [g.player.pos[0], g.player.pos[2]]; } return; }
       dmg = per; }
     // humano desmaiado levando mais dano: é finalizado (bruços, mexe os braços, poça de sangue)

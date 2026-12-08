@@ -29,10 +29,11 @@ export class UI {
     // painéis
     for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => this.closePanels();
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => this.tab(t.dataset.tab);
-    $('btnNew').onclick = () => { this.click(); this.showServers('lan'); }; /* Novo jogo: por enquanto só LAN (mundos oficiais desativados) */
+    $('btnNew').onclick = () => { this.click(); this.showCreateWorld(); }; /* CRIAR NOVO MUNDO */
+    if ($('btnJoinIp')) $('btnJoinIp').onclick = () => { this.click(); this.showMulti(); }; /* ENTRAR COM IP */
     this._bindServers();
     this._bindCreator();
-    $('btnContinue').onclick = () => { this.click(); game.continueGame(); };
+    $('btnContinue').onclick = () => { this.click(); this.showWorlds(); }; /* CONTINUAR: lista todos os mundos salvos */
     $('btnSettings').onclick = $('btnSettings2').onclick = () => { this.click(); this.showSettings(); };
     $('btnControls').onclick = $('btnControls2').onclick = () => { this.click(); this.menuStack('controlsPanel'); };
     $('btnQuit').onclick = () => { this.click(); game.quit(); };
@@ -67,10 +68,21 @@ export class UI {
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
   // ---------- Menus ----------
-  hideMenus() { for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'serverPanel', 'createWorldPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
+  // CONTINUAR: todos os mundos e salvamentos deste navegador (dia, quando foi salvo, se está na nuvem)
+  showWorlds() { const g = this.game; this.hideMenus(); let el = $('worldsPanel'); if (!el) { el = document.createElement('div'); el.id = 'worldsPanel'; el.className = 'menu dim'; document.body.appendChild(el); }
+    el.classList.remove('hidden'); const L = g.worlds(); const fmt = (t) => { try { return new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    el.innerHTML = `<div class="box mp"><h2>Continuar</h2><p class="muted small">Seus mundos salvos. O tempo continua passando enquanto você está fora: o armário gasta material, a comida estraga e o canteiro apodrece.</p><div class="wlist" style="display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto"></div><div class="cbtns"><button class="wback">Voltar</button></div></div>`;
+    const box = el.querySelector('.wlist'); if (!L.length) box.innerHTML = '<div class="muted">Nenhum mundo salvo ainda — crie um em CRIAR NOVO MUNDO.</div>';
+    for (const w of L) { const r = document.createElement('div'); r.className = 'srow big'; r.style.cssText = 'display:flex;align-items:center;gap:8px'; r.innerHTML = `<span style="flex:1"><b>${(w.name || 'Mundo').replace(/</g, '&lt;')}</b>${w.cloud ? ' ☁️' : ''}<small style="display:block" class="muted">Dia ${w.day || 1} · salvo em ${fmt(w.at)}${w.guest ? ' · mundo de amigo' : ''}</small></span>`;
+      const play = document.createElement('button'); play.className = 'pri'; play.textContent = 'Jogar'; play.onclick = () => { this.click(); el.classList.add('hidden'); g.continueWorld(w.id); };
+      const cl = document.createElement('button'); cl.textContent = w.cloud ? '☁️ Nuvem: ligada' : '☁️ Nuvem: desligada'; cl.title = 'Com a nuvem ligada, os amigos entram pelo seu IP mesmo com você offline (precisa do Firebase configurado)'; cl.onclick = () => { const LL = g.worlds(); const q = LL.find((x) => x.id === w.id); if (q) { q.cloud = !q.cloud; g._setWorlds(LL); } this.showWorlds(); };
+      const del = document.createElement('button'); del.textContent = '🗑'; del.title = 'Apagar este mundo'; del.onclick = () => this.ask(`Apagar o mundo "${w.name}" para sempre?`, () => { g.deleteWorld(w.id); this.showWorlds(); });
+      r.append(play, cl, del); box.appendChild(r); }
+    el.querySelector('.wback').onclick = () => { this.click(); el.classList.add('hidden'); this.showMain && this.showMain(); }; }
+  hideMenus() { { const wp = $('worldsPanel'); if (wp) wp.classList.add('hidden'); } for (const id of ['mainMenu', 'pauseMenu', 'settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'serverPanel', 'createWorldPanel', 'deathScreen', 'quitScreen', 'loading']) $(id).classList.add('hidden'); }
   showMain() {
     this.hideMenus(); this.closePanels(true); $('hud').classList.add('hidden'); $('mainMenu').classList.remove('hidden'); this.prev = 'mainMenu';
-    const info = this.game.saveInfo(); $('btnContinue').disabled = !info;
+    const info = this.game.saveInfo(); $('btnContinue').disabled = !(this.game.worlds && this.game.worlds().length) && !info;
     $('saveInfo').textContent = info ? `Salvamento: Dia ${info.day} · ${new Date(info.at).toLocaleString('pt-BR')}` : (this.game.storageOk ? 'Nenhum jogo salvo ainda.' : 'Armazenamento local indisponível: o progresso não poderá ser salvo neste navegador.');
   }
   showPause() { this.hideMenus(); this.closePanels(true); $('pauseMenu').classList.remove('hidden'); this.prev = 'pauseMenu'; this.updatePauseInfo(); }
@@ -80,9 +92,9 @@ export class UI {
     const sel = { cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' };
     $('cwOpen').onclick = () => { this._cwLocked = false; this._cwPaint(); }; $('cwLock').onclick = () => { this._cwLocked = true; this._cwPaint(); };
     $('cwBack').onclick = () => { this.click(); this.showServers('lan'); };
-    $('cwNext').onclick = () => { this.click(); const c = this.worldCfg(), g = this.game; c.name = $('cwName').value.trim() || c.name; c.pass = $('cwPass').value; c.locked = !!this._cwLocked; c.wcfg = {}; for (const [id, k] of Object.entries(sel)) c.wcfg[k] = +$(id).value; g._saveJSON && g._saveJSON('ilhaperdida_settings_v1', g.settings); this.hideMenus(); g.openCreator(); }; }
+    $('cwNext').onclick = () => { this.click(); const c = this.worldCfg(), g = this.game; c.name = $('cwName').value.trim() || c.name; c.pass = $('cwPass').value; c.cloud = !!($('cwCloud') && $('cwCloud').checked); c.locked = !!this._cwLocked; c.wcfg = {}; for (const [id, k] of Object.entries(sel)) c.wcfg[k] = +$(id).value; g._saveJSON && g._saveJSON('ilhaperdida_settings_v1', g.settings); this.hideMenus(); g.openCreator(); }; }
   _cwPaint() { $('cwOpen').classList.toggle('on', !this._cwLocked); $('cwLock').classList.toggle('on', !!this._cwLocked); }
-  showCreateWorld() { const c = this.worldCfg(), w = c.wcfg || {}; this.hideMenus(); $('createWorldPanel').classList.remove('hidden'); $('cwName').value = c.name; $('cwPass').value = c.pass || ''; this._cwLocked = !!c.locked; this._cwPaint();
+  showCreateWorld() { const c = this.worldCfg(), w = c.wcfg || {}; this.hideMenus(); $('createWorldPanel').classList.remove('hidden'); $('cwName').value = c.name; $('cwPass').value = c.pass || ''; if ($('cwCloud')) $('cwCloud').checked = !!c.cloud; this._cwLocked = !!c.locked; this._cwPaint();
     for (const [id, k] of Object.entries({ cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' })) if (w[k] !== undefined) $(id).value = String(w[k]); }
   async officialCfg() { if (this._ofc) return this._ofc; try { const r = await fetch('assets/oficiais.json', { cache: 'no-store' }); this._ofc = await r.json(); } catch (e) { this._ofc = { servidor: '', mundos: 5 }; } return this._ofc; }
   async showServers(tab) { const g = this.game; tab = 'lan'; /* mundos oficiais desativados por enquanto */ this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
@@ -115,6 +127,10 @@ export class UI {
   _mpAddr() { let ip = $('mpIp').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\s+/g, ''); if (!ip) return null; if (!/:\d+$/.test(ip)) ip += ':8790'; return ip; }
   // Multiplayer: IP do amigo → Buscar → entra direto (se o mundo tiver senha, pede a senha antes)
   async mpFind() { const g = this.game, addr = this._mpAddr(); if (!addr) return this.toast('Digite o IP do seu amigo', 'warn'); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; g.settings.lastIp = $('mpIp').value.trim(); g._saveJSON && g._saveJSON('ilha_settings', g.settings);
+    // mundo na nuvem: se o dono está offline, entra na cópia da nuvem
+    { const C = g.cloud; if (C && (await C.config())) { $('mpStatus').textContent = 'Procurando na nuvem…'; const cw = await C.find($('mpIp').value.trim()).catch(() => null);
+        if (cw && !cw.online) { $('mpFound').classList.remove('hidden'); $('mpFound').innerHTML = `<b>☁️ ${String(cw.name).replace(/</g, '&lt;')}</b> — dia ${cw.day}<br>O dono (${String(cw.owner || '?').replace(/</g, '&lt;')}) está offline, mas o mundo está na nuvem.`; const b = document.createElement('button'); b.className = 'pri'; b.textContent = 'Entrar no mundo (nuvem)';
+          b.onclick = () => { if (cw.pass && $('mpPass').value !== cw.pass) { $('mpPassRow').classList.remove('hidden'); $('mpStatus').textContent = 'Esse mundo tem senha — digite e clique de novo.'; return; } this.hideMenus(); g.joinCloudWorld(cw); }; $('mpFound').appendChild(b); $('mpStatus').textContent = 'Mundo encontrado na nuvem.'; return; } } }
     // a página do GitHub (https) não pode falar direto com o PC do amigo (http): abre o jogo servido pelo próprio dono
     if (location.protocol === 'https:' || (location.host !== addr && !this.mpServed())) { $('mpStatus').innerHTML = `Abrindo o jogo pelo PC do seu amigo (<b>http://${addr}</b>)…<br>Se aparecer <b>“conexão recusada”</b>: o amigo precisa estar com o <b>Hospedar mundo.bat</b> aberto e ter clicado em <b>Sim/Permitir</b> no aviso do Firewall; confira também se os dois estão conectados na mesma rede da VPN.`; setTimeout(() => { location.href = `http://${addr}/#mp=${encodeURIComponent(addr)}`; }, 2200); return; }
     $('mpStatus').textContent = 'Procurando…'; $('mpFound').classList.add('hidden'); $('mpJoin').classList.add('hidden'); $('mpPassRow').classList.add('hidden');
@@ -223,14 +239,14 @@ export class UI {
         const info = cont ? `CONTAMINADO — tome o remédio antirradiação · morte em ${mmss((100 - rad) / (0.11 + (g.radRate || 0)))}` : ex ? `Exposto! Saia da área em ${mmss((50 - rad) / Math.max(1e-4, g.radRate))}` : 'Fora da área — a radiação está baixando';
         if (info !== this._radInfo) { this._radInfo = info; $('radInfo').textContent = info; } } }
     // símbolos das doenças acima das barras (cor = comprimido que cura)
-    const C = [['poison', '☠', 'green', 'Toxinas / veneno / enjoo — comprimido verde'], ['fever', '🌡', 'orange', 'Febre / inflamação — comprimido laranja'], ['fatigue', '⚡', 'yellow', 'Fadiga / fraqueza — comprimido amarelo'], ['hypo', '❄', 'blue', 'Hipotermia — comprimido azul'], ['breath', '🫁', 'blue', 'Falta de ar — comprimido azul'], ['rad', '☢', 'white', 'Radiação — remédio antirradiação (frasco branco)'], ['bleed', '🩸', 'red', 'Sangramento — bandagem']];
-    const ch = C.filter(([k]) => (k === 'rad' ? (st.rad || 0) >= 50 : (st[k] || 0) > 0.5)).map(([k, ic, col, tip]) => `<span class="cond ${col}" title="${tip}">${ic}${k === 'rad' ? `<small>${Math.round(st.rad)}</small>` : ''}</span>`).join('');
+    const C = [['poison', '☠', 'green', 'Toxinas / veneno / enjoo — comprimido verde'], ['fever', '🌡', 'orange', 'Febre / inflamação — comprimido laranja'], ['fatigue', '⚡', 'yellow', 'Fadiga / fraqueza — comprimido amarelo'], ['hypo', '❄', 'blue', 'Hipotermia — comprimido azul'], ['breath', '🫁', 'blue', 'Falta de ar — comprimido azul'], ['rad', '☢', 'white', 'Radiação — remédio antirradiação (frasco branco)'], ['bleed', '🩸', 'red', 'Sangramento — bandagem'], ['flu', '🤧', 'green', 'Gripe — chá de ervas ou antibiótico (em 4 dias vira pneumonia)'], ['pneu', '🫁', 'red', 'Pneumonia — só o antibiótico cura'], ['gut', '🤮', 'green', 'Infecção do estômago (mão suja) — chá de ervas, comprimido verde ou antibiótico'], ['blood', '🖐', 'red', 'Sujo de sangue — lave-se na água (segure E na beira → Se lavar)'], ['wet', '💧', 'blue', 'Roupa molhada — esfria o corpo; pendure no varal da fogueira']];
+    const ch = C.filter(([k]) => (k === 'rad' ? (st.rad || 0) > 0.5 : k === 'wet' ? (st.wet || 0) > 35 : k === 'blood' ? (st.blood || 0) > 10 : (st[k] || 0) > 0.5)).map(([k, ic, col, tip]) => `<span class="cond ${col}${k === 'rad' ? ' blink' : ''}" title="${tip}">${ic}${k === 'rad' ? `<small>${Math.round(st.rad)}</small>` : ''}</span>`).join('');
     if (ch !== this._cdHtml) { this._cdHtml = ch; $('conds').innerHTML = ch; }
     const html = tags.join(''); if (html !== this._stHtml) { this._stHtml = html; $('status').innerHTML = html; }
     for (const el of [...$('dmgDir').children]) { const t = (+el.dataset.t) - 1 / 60; el.dataset.t = t; el.style.opacity = Math.max(0, t); if (t <= 0) el.remove(); }
   }
   // indicador de direção do dano (ângulo relativo à câmera)
-  damageFrom(rel) { const box = $('dmgDir'); if (!box) return; const el = document.createElement('i'); el.dataset.t = 1.2; el.style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(1)}deg)`; box.appendChild(el); if (box.children.length > 6) box.firstChild.remove(); }
+  damageFrom(rel) { return; /* sem seta: a direção do tiro se descobre pelo som (gemido + estampido de onde veio) */ const box = $('dmgDir'); if (!box) return; const el = document.createElement('i'); el.dataset.t = 1.2; el.style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(1)}deg)`; box.appendChild(el); if (box.children.length > 6) box.firstChild.remove(); }
   setBuildMode(type) {
     document.body.classList.toggle('building', !!type); $('buildHint').classList.toggle('hidden', !type);
     if (type) this.closePanels();

@@ -19,10 +19,13 @@ export class SmokeSignals {
     if (!v) { const b = g.world.bldAt && g.world.bldAt(p.x, p.z); if (b) { const dx = p.x - b.x, dz = p.z - b.z, cr = Math.cos(b.rot), sr = Math.sin(b.rot); const lx = dx * cr - dz * sr, lz = dx * sr + dz * cr; if (Math.abs(lx) < b.w / 2 - 0.15 && Math.abs(lz) < b.d / 2 - 0.15) v = true; } }
     this.cov.set(p, { t: now, v }); return v;
   }
+  // árvores em volta da fogueira (0–1): a copa esconde a fumaça (fica "camuflada")
+  treeCover(p) { const k = 'T' + Math.round(p.x) + ',' + Math.round(p.z), c = this.cov.get(k); if (c && this.t - c.t < 5) return c.v; let n = 0; for (const t of this.g.world.trees || []) { if (t.felled || Math.abs(t.x - p.x) > 7 || Math.abs(t.z - p.z) > 7) continue; if (Math.hypot(t.x - p.x, t.z - p.z) < 7) n++; } const v = Math.min(1, n / 3); this.cov.set(k, { t: this.t, v }); return v; }
   sources() {
     const g = this.g, out = [];
-    for (const p of g.build.pieces) if (p.type === 'campfire' && p.lit) out.push({ x: p.x, y: p.y, z: p.z, cov: this.covered(p), seed: (p.x * 13.1 + p.z * 7.7) % 1, own: p });
+    for (const p of g.build.pieces) if (p.type === 'campfire' && p.lit) out.push({ x: p.x, y: p.y, z: p.z, cov: this.covered(p), seed: (p.x * 13.1 + p.z * 7.7) % 1, own: p, trees: this.treeCover(p) });
     if (g.helis) for (const w of g.helis.smokeSources()) out.push(w);
+    if (g.events) for (const w of g.events.smokeSources()) out.push(w); /* container (amarela) e satélite (coluna enorme) */
     for (const c of g.world.camps || []) out.push({ x: c.x, y: g.world.height(c.x, c.z), z: c.z, cov: false, seed: (c.id * 0.37) % 1, camp: c });
     return out;
   }
@@ -36,11 +39,11 @@ export class SmokeSignals {
     for (const s of this.sources()) {
       const d = Math.hypot(s.x - eye[0], s.z - eye[2]);
       if (!s.cov && d < SMOKE_FAR) {
-        for (let k = 0; k < PUFFS; k++) { const ph = (this.t / 18 + k / PUFFS + s.seed) % 1; const lowK = s.camp ? 0.36 : 1; const h = ph * SMOKE_H * lowK; /* acampamentos: coluna baixa (uns 20 m) */ const drift = Math.pow(ph, 1.6) * (6 + wind * 9);
+        for (let k = 0; k < PUFFS; k++) { const ph = (this.t / 18 + k / PUFFS + s.seed) % 1; const lowK = s.big ? s.big : s.camp ? 0.36 : s.own ? 0.32 * (1 - (s.trees || 0) * 0.55) : 1; /* fogueira do jogador: fumaça baixa (~17 m); perto de árvores ainda mais baixa e rala */ const h = ph * SMOKE_H * lowK; /* acampamentos: coluna baixa (uns 20 m) */ const drift = Math.pow(ph, 1.6) * (6 + wind * 9);
           const x = s.x + wx * drift + Math.sin(ph * 9 + k) * 0.6, z = s.z + wz * drift + Math.cos(ph * 7 + k) * 0.6, y = s.y + 1 + h;
-          const sz = 0.7 + ph * 8.5 * (s.camp ? 0.55 : 1); const a = 0.75 * Math.min(1, ph * 8) * Math.pow(1 - ph, 0.7) * (d < 6 ? d / 6 : 1) * (d > 300 ? 1.25 : 1);
+          const sz = (0.7 + ph * 8.5 * (s.camp ? 0.55 : 1)) * (s.big ? Math.max(1, s.big * 0.8) : 1); const a = (s.own ? 0.75 * (1 - (s.trees || 0) * 0.6) : 0.75) * Math.min(1, ph * 8) * Math.pow(1 - ph, 0.7) * (d < 6 ? d / 6 : 1) * (d > 300 ? 1.25 : 1);
           const lit = dark > 0.25 ? Math.max(0, 1 - ph * 3.2) * (dark - 0.25) * 1.3 : 0; // à noite a base da fumaça fica alaranjada pela luz do fogo
-          if (a < 0.02) continue; items.push({ mesh: this.puff, model: mat4.compose([x, y, z], k, [sz, sz * 0.8, sz]), alpha: Math.min(0.85, a), tint: lit > 0 ? [tone + lit * 1.2, tone + lit * 0.5, tone + lit * 0.15, 1] : tint, emissive: 0.12 * (1 - dark) + lit * 0.9, shadow: false, fogMul: d > 200 ? 0.3 : 0.55, sphere: [x, y, z, sz] }); } }
+          if (a < 0.02) continue; items.push({ mesh: this.puff, model: mat4.compose([x, y, z], k, [sz, sz * 0.8, sz]), alpha: Math.min(0.85, a), tint: s.col ? s.col : lit > 0 ? [tone + lit * 1.2, tone + lit * 0.5, tone + lit * 0.15, 1] : tint, emissive: 0.12 * (1 - dark) + lit * 0.9, shadow: false, fogMul: d > 200 ? 0.3 : 0.55, sphere: [x, y, z, sz] }); } }
       // brilho à noite (não aparece perto, onde a luz da fogueira já ilumina)
       if (dark > 0.25 && d > 25 && d < GLOW_FAR) { const sz = 0.7 + d * 0.006; const fl = 0.85 + 0.15 * Math.sin(this.t * 11 + s.seed * 40);
         items.push({ mesh: this.glow, model: mat4.compose([s.x, s.y + 1.2 + Math.min(4, d * 0.004), s.z], 0, sz), alpha: Math.min(0.9, (dark - 0.25) * 1.6) * fl, emissive: 3, shadow: false, fogMul: 0.12, sphere: [s.x, s.y, s.z, sz] }); }

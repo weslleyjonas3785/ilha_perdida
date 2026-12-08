@@ -3,25 +3,28 @@
 // contador Geiger. Para limpar: jogue na água (rio/lago), segure o sabonete, mire nos itens e aperte E → Lavar (5 s
 // agachado). Eles ficam na água e a radiação vai baixando até zerar.
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
-import { RADV } from './items.js';
+import { RADV, ITEMS } from './items.js';
 import { WATER } from './world.js';
 
-const WASH_T = 5;
+const WASH_T = 4, USES = 5; /* sabonete na mão: mira num item contaminado e lava UM de cada vez (4 s); cada sabonete lava 5 itens */
 export class RadWash {
   constructor(g) { this.g = g; this.key = 'radwash'; this._t = 0; this._sp = 0; this.job = null;
     const mb = new MeshBuilder(); const b = hex(0x3aa0c8), c = hex(0xe8e8e8); mb.setColor(b, 0.3); mb.cylinder(M(0, -0.06, 0), 0.035, 0.035, 0.13, 8, b); mb.setColor(c, 0.4); mb.cylinder(M(0, 0.07, 0), 0.012, 0.012, 0.04, 6, c); mb.box(M(0.015, 0.1, 0), 0.04, 0.01, 0.012, c); g.tools.soap = g.renderer.createMesh(mb.build());
     g.regInteract((p) => { if (g.equip.hand !== 'soap' || g.inv.count('soap') < 1 || this.job) return []; const out = [];
-      for (const d of g.drops) { if (Math.abs(d.x - p[0]) > 3 || Math.abs(d.z - p[2]) > 3 || d.wash || !this.inWater(d) || !d.items.some((it) => it[2])) continue; out.push({ x: d.x, y: d.y, z: d.z, r: 2.6, prio: 2, label: '🧼 Lavar os itens na água (5 s)', use: () => this.start(d) }); } return out; });
+      for (const d of g.drops) { if (Math.abs(d.x - p[0]) > 3 || Math.abs(d.z - p[2]) > 3) continue; const it = d.items.find((q) => q[2] && RADV(q[2]) > 0); if (!it) continue; const nm = ITEMS[it[0]] ? ITEMS[it[0]].name : it[0];
+        out.push({ x: d.x, y: d.y + 0.15, z: d.z, r: 2.6, prio: 2, label: `🧼 Lavar ${nm} (☢ ${Math.round(RADV(it[2]))}%)`, use: () => this.start(d, it) }); } return out; });
     g.regSave('radwash', { save: () => null, load: () => { this.job = null; } }); }
   inWater(d) { const w = this.g.world; return d.y < WATER - 0.05 || w.height(d.x, d.z) < WATER - 0.1 || (w.pondWater && w.pondWater(d.x, d.z) !== null); }
-  start(d) { const g = this.g, P = g.player; this.job = { d, t: 0 }; P.crouch = true; P.yaw = Math.atan2(d.x - P.pos[0], d.z - P.pos[2]); g.audio.play('wash'); g.audio.play('splash', { vol: 0.5 }); }
+  start(d, it) { const g = this.g, P = g.player; this.job = { d, it, t: 0, a: 0 }; P.crouch = true; P.yaw = Math.atan2(d.x - P.pos[0], d.z - P.pos[2]); g.audio.play('wash'); }
   update(dt) { const g = this.g, P = g.player, inv = g.inv;
-    if (this.job) { const J = this.job; const far = Math.hypot(J.d.x - P.pos[0], J.d.z - P.pos[2]) > 3 || !g.drops.includes(J.d) || P.dead || g.equip.hand !== 'soap';
-      if (far) { this.job = null; g.ui.readProgress(null); } else { J.t += dt; P.crouch = true; P.vel[0] = P.vel[2] = 0; if (Math.random() < dt * 6) g.fx.burst([J.d.x, Math.max(J.d.y, WATER) + 0.05, J.d.z], 2, [0.9, 0.95, 1], 1.5, 0.5, 0.03, -2); if (Math.random() < dt * 0.9) g.audio.play('splash', { vol: 0.25 });
-        g.ui.readProgress(Math.min(1, J.t / WASH_T), 'Lavando'); if (J.t >= WASH_T) { g.ui.readProgress(null); this.job = null; J.d.wash = true; inv.remove('soap', 1); g.audio.play('wash'); g.ui.toast('🧼 Lavado! Deixe os itens na água — a radiação vai baixando até zerar (mire o Geiger para conferir)', 'ok'); if (inv.count('soap') < 1) g.equip.hand = null; } } }
-    // itens lavados dentro da água: radiação vai saindo
-    for (const d of g.drops) { if (!d.wash) continue; if (!this.inWater(d)) { d.wash = false; continue; } let any = false; for (const it of d.items) if (it[2]) { const v = RADV(it[2]) - dt * 4; if (v <= 0) it.length = 2; else { it[2] = v; any = true; } }
-      if (!any) { d.wash = false; if (Math.hypot(d.x - P.pos[0], d.z - P.pos[2]) < 30) g.ui.toast('✅ Os itens lavados na água estão limpos (0% de radiação)', 'ok'); } }
+    if (this.job) { const J = this.job; const far = Math.hypot(J.d.x - P.pos[0], J.d.z - P.pos[2]) > 3 || !g.drops.includes(J.d) || !J.d.items.includes(J.it) || P.dead || g.equip.hand !== 'soap';
+      if (far) { this.job = null; g.ui.readProgress(null); } else { J.t += dt; J.a -= dt; P.crouch = true; P.vel[0] = P.vel[2] = 0; P.yaw = Math.atan2(J.d.x - P.pos[0], J.d.z - P.pos[2]);
+        if (J.a <= 0 && !P.anim.busy) { J.a = 0.7; P.doAction('pickup', null, { faceCam: false, cost: 0 }); } /* esfregando */
+        if (Math.random() < dt * 8) g.fx.burst([J.d.x, J.d.y + 0.12, J.d.z], 2, [0.95, 0.97, 1], 1.2, 0.5, 0.025, -1.5); if (Math.random() < dt * 0.8) g.audio.play('wash', { vol: 0.4, at: [J.d.x, J.d.y, J.d.z] });
+        g.ui.readProgress(Math.min(1, J.t / WASH_T), 'Lavando'); if (J.t >= WASH_T) { g.ui.readProgress(null); this.job = null; J.it.length = 2; const e = g.equip; e.soapUses = (e.soapUses ?? USES) - 1; if (e.soapUses <= 0) { inv.remove('soap', 1); e.soapUses = USES; }
+          g.audio.play('splash', { vol: 0.4 }); g.ui.toast(`🧼 ${ITEMS[J.it[0]] ? ITEMS[J.it[0]].name : 'Item'} lavado: 0% de radiação (sabonete: ${inv.count('soap') ? `${e.soapUses} lavagem(ns) restante(s) neste frasco` : 'acabou'})`, 'ok'); if (inv.count('soap') < 1) g.equip.hand = null; } } }
+    // itens lavados antes (sistema antigo) dentro da água: radiação vai saindo
+    for (const d of g.drops) { if (!d.wash) continue; if (!this.inWater(d)) { d.wash = false; continue; } let any = false; for (const it of d.items) if (it[2]) { const v = RADV(it[2]) - dt * 4; if (v <= 0) it.length = 2; else { it[2] = v; any = true; } } if (!any) d.wash = false; }
     this._t -= dt; if (this._t > 0) return; this._t = 1; if (P.dead) return;
     // zona tóxica: tudo o que está com você vai se contaminando
     const tox = g.world.toxicAt(P.pos[0], P.pos[2]); if (tox > 0) for (const e of inv.items) e.rad = Math.min(100, RADV(e.rad) + 1 + tox * 3);

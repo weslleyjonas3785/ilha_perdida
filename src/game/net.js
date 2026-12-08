@@ -65,11 +65,13 @@ export class Net {
       case 'cargo': if (g.torch) g.torch.setCargo(o.cid, o.st, true); break;
       case 'env': if (this.client) { g.env.load(o.env); if (g.trains && typeof o.tr === 'number' && Math.abs(g.trains.T - o.tr) > 1) g.trains.T = o.tr; } break;
       case 'hit': if (o.to === this.id) this._takeHit(o); break;
+      case 'radTouch': if (o.to === this.id) { const st = g.player.stats; if ((st.rad || 0) < o.v) { st.rad = Math.min(100, (st.rad || 0) + Math.min(5, o.v)); g.ui.toast('☢️ Você encostou em alguém contaminado — pegou radiação!', 'warn'); } } break;
       case 'chit': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c && !c.dead) { const P0 = g.player; const pr = this.peers.get(o.from); c.lastHitBy = o.from; g.creatures.damage(c, o.dmg, o.yaw, o.kind); if (pr && c.npc && !c.dead) { c.target = 'player'; c.netTarget = o.from; } void P0; } } break;
       case 'cloot': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c) { if (o.butch) { g.creatures.remove(c); break; } if (o.searched) { c.searched = true; if (c.loadout) { c.loadout.weapon = []; c.loadout.misc = []; } } else c.looted = true; } } break;
       case 'shot': this._remoteShot(o); break;
       case 'noise': if (this.host) { const pr = this.peers.get(o.from); const P0 = g.player; const px = pr && this.proxyFor(pr); if (px) g.player = px; try { g.noise(o.p, o.r, o.k); } finally { g.player = P0; } } break;
       case 'vc': if (g.voice) g.voice.onRemote(o); break;
+      case 'sfxAt': if (o.n === 'static' && Array.isArray(o.p)) g.audio.play('static', { at: o.p, vol: o.v || 0.6, max: 25 }); break; /* rádio de outro jogador chiando perto */
       case 'sfx': if (o.n === 'risada' && Array.isArray(o.p)) g.kuruLaughAt(o.p, false); break;
       case 'sleep': case 'sleepN': case 'dawn': if (g.rest) g.rest.onNet(o); break;
       case 'boom': g.explode(o.p, null, { ...o.o, fxOnly: true }); break;

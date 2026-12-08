@@ -61,7 +61,7 @@ export class Grenades {
     for (const n of this.list) {
       if (!n.rest) { n.v[1] -= 9.8 * dt; const np = [n.p[0] + n.v[0] * dt, n.p[1] + n.v[1] * dt, n.p[2] + n.v[2] * dt];
         const free = g.physics.rayFree(n.p, np, 0.05); if (free < 0.99) { n.v[0] *= -0.35; n.v[2] *= -0.35; np[0] = n.p[0]; np[2] = n.p[2]; g.audio.play('metalHit', { at: n.p, vol: 0.25 }); }
-        const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05) { np[1] = gy + 0.05; if (Math.abs(n.v[1]) > 1.5) g.audio.play('metalHit', { at: np, vol: 0.2 }); n.v[1] = Math.abs(n.v[1]) * 0.3; n.v[0] *= 0.55; n.v[2] *= 0.55; if (Math.hypot(n.v[0], n.v[1], n.v[2]) < 0.6) n.rest = true; }
+        const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05) { np[1] = gy + 0.05; if (Math.abs(n.v[1]) > 1.0) { g.audio.play('metalHit', { at: np, vol: Math.min(0.6, 0.15 + Math.abs(n.v[1]) * 0.05), max: 40 }); g.audio.play('impactDirt', { at: np, vol: 0.3, max: 30 }); } n.v[1] = Math.abs(n.v[1]) * 0.3; n.v[0] *= 0.55; n.v[2] *= 0.55; if (Math.hypot(n.v[0], n.v[1], n.v[2]) < 0.6) n.rest = true; }
         n.p = np; n.spin += dt * 9; }
       n.fuse -= dt; if (n.fuse <= 0 && !n.done) { n.done = true; this._activate(n); }
       if (n.horn) this._hornTick(n, dt);

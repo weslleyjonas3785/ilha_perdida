@@ -16,6 +16,7 @@ import { Trains } from './trains.js';
 import { Torch, blowtorchMesh } from './torch.js';
 import { PipeSystem, PIPE_ITEMS, pipeHandMesh } from './pipes.js';
 import { ADDONS } from './addons.js';
+import { Cloud } from './cloud.js';
 import { Storms } from './storms.js';
 import { GroundLoot } from './groundloot.js';
 import { Labs } from './labs.js';
@@ -74,7 +75,8 @@ import { UI } from './ui.js';
 import { loadModelOverride } from '../engine/gltf.js';
 
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(''); const OFFICIAL_ROOM = /^oficial[1-9]$/.test(URLQ.get('room') || '') && URLQ.get('oficial') === '1' ? URLQ.get('room') : null;
-const SAVE_KEY = OFFICIAL_ROOM ? 'ilhaperdida_save_' + OFFICIAL_ROOM : 'ilhaperdida_save_v1', SET_KEY = 'ilhaperdida_settings_v1';
+const WORLDS_KEY = 'ilhaperdida_worlds', PERSONAL = ['player', 'inv', 'quick', 'equip', 'skills', 'look', 'jerryFuel'];
+let SAVE_KEY = OFFICIAL_ROOM ? 'ilhaperdida_save_' + OFFICIAL_ROOM : 'ilhaperdida_save_v1', SET_KEY = 'ilhaperdida_settings_v1';
 // configuração do mundo (Criar mundo): dificuldade, robôs, NPCs, loot, duração do dia, fome/sede
 export const WCFG_DEFAULT = { diff: 1, robots: 1, npcs: 1, loot: 1, day: 1, hunger: 1 };
 const CELL = 64;
@@ -163,7 +165,7 @@ export class Game {
     this._buildScenery();
     await step(0.8, 'Preparando sistemas…');
     this.map = new WorldMap(this);
-    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.power = new PowerSystem(this); this.pipes = new PipeSystem(this); this.addons = ADDONS.map((C) => new C(this)); for (const a of this.addons) if (a.key) this[a.key] = a; this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
+    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.cloud = new Cloud(this); this.power = new PowerSystem(this); this.pipes = new PipeSystem(this); this.addons = ADDONS.map((C) => new C(this)); for (const a of this.addons) if (a.key) this[a.key] = a; this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
     this.applySettings();
     this.stream.flush([w.spawn.x, w.spawn.y, w.spawn.z]);
     this.resetWorld(); this.player.setPosition(w.spawn.x, w.spawn.y, w.spawn.z);
@@ -239,6 +241,7 @@ export class Game {
   }
   _dirtyAll() { for (const g of Object.values(this.groups)) for (const gg of (Array.isArray(g) ? g : [g])) for (const c of gg.cells.values()) c.dirty = true; }
   newGame() {
+    if (!OFFICIAL_ROOM && !this.dedicated && !this.netClient) { const wc = this.ui.worldCfg(); this.newWorldSlot(wc.name, !!wc.cloud); } this._guest = null;
     this.applyWorldCfg(this.dedicated ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; if (this.missions) this.missions.reset(); this.homeBed = null; this.stats = { built: 0, kills: 0 };
     const sp = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? { ...this.world.spawn, biome: 'forest' } : this.world.randomSpawn(); this.spawnAt = sp; this._clearSpawnArea(sp); this.player.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(this.player.stats, { hunger: 85, thirst: 80, energy: 90 });
     this.player.revive(); this.player.yaw = Math.PI * 0.9; this.cam.yaw = this.player.yaw; this.cam.pivot = null; this.cam.pitch = 0.22;
@@ -249,7 +252,7 @@ export class Game {
     this.ui.toast({ forest: 'Você acordou no meio da floresta…', desert: 'Você acordou no deserto, sob o sol forte…', snow: 'Você acordou na neve. Procure abrigo e fogo!', swamp: 'Você acordou num pântano úmido…' }[this.spawnAt.biome] || 'Você acordou num lugar desconhecido…', 'info');
     setTimeout(() => this.ui.toast('Colete <b>galhos, pedras e fibras</b> (E) e fabrique um <b>machado</b> (Tab → Fabricação).', 'info'), 2500);
   }
-  continueGame() { this.audio.init(); const s = this._loadJSON(SAVE_KEY); if (!s) { this.ui.toast('Nenhum salvamento encontrado', 'warn'); return; } try { this.applySave(s); } catch (e) { console.error(e); this.ui.toast('Salvamento corrompido — iniciando novo jogo', 'warn'); this.newGame(); return; } this.start(); this.ui.toast('Jogo carregado', 'ok'); }
+  continueGame() { this.audio.init(); const s = this._loadJSON(SAVE_KEY); if (!s) { this.ui.toast('Nenhum salvamento encontrado', 'warn'); return; } const away = (Date.now() - (s.at || Date.now())) / 1000; const W = this.curWorld(); this._guest = null; if (W && W.guest) { const me = this.look.name; this._myLook = { ...this.look }; this._guest = { me, host: Object.fromEntries(PERSONAL.filter((k) => k in s).map((k) => [k, s[k]])), others: { ...(s.guests || {}) } }; const mine = this._guest.others[me]; delete this._guest.others[me]; if (mine) Object.assign(s, mine); this._guestNew = !mine; } try { this.applySave(s); if (this._guest && this._myLook) { this.look = { ...this._myLook }; this.applyLook && this.applyLook(); } if (this._guestNew) { this._guestNew = false; this.inv.load([]); this.equip = this.freshEquip(); this._applyBack(); this.quick = Array(8).fill(null); this.freshBody && this.freshBody(); this.skills = new Set(['carpintaria']); this.player.stats.hp = 100; this.ui.toast(`☁️ Você entrou no mundo de ${(W && W.name) || 'um amigo'} (o dono está offline)`, 'info'); } if (away > 120 && !this.netClient) this.offlineCatchup(away); } catch (e) { console.error(e); this.ui.toast('Salvamento corrompido — iniciando novo jogo', 'warn'); this.newGame(); return; } this.start(); this.ui.toast('Jogo carregado', 'ok'); }
   start() { this._safeT = 120; { const S = this.player.stats; if (S) { S.temp = Math.max(S.temp ?? 37, 36.8); S.wet = 0; } } this.input.wantLock = true; this.state = 'playing'; this.ui.showHUD(); this.autoHost(); this.ui.closePanels(true); this.build.cancel(); this.input.enabled = true; this.saveT = 60; }
   pause() { if (this.state !== 'playing' || this.dedicated) return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
   // dono rodando pelo Hospedar mundo.bat: com o mundo aberto (Configurações do mundo), já abre para os amigos ao entrar no jogo
@@ -259,6 +262,27 @@ export class Game {
   toMenu() { if (this.net && this.net.active) this.net.leave(); this.state = 'menu'; this.input.exitLock(); this.ui.showMain(); }
   quit() { this.saveGameIfAny(); this.state = 'menu'; this.ui.showQuit(); }
   saveGameIfAny() { if (this.playTime > 0) this.saveGame(false); }
+  // ---------- vários mundos salvos ----------
+  worlds() { let L = this._loadJSON(WORLDS_KEY); if (!Array.isArray(L)) { L = []; if (!OFFICIAL_ROOM) { const old = this._loadJSON('ilhaperdida_save_v1'); if (old) L.push({ id: 'v1', name: (this.settings.world && this.settings.world.name) || 'Meu mundo', key: 'ilhaperdida_save_v1', day: old.env ? old.env.day : 1, at: old.at || Date.now() }); } this._saveJSON(WORLDS_KEY, L); } return L; }
+  _setWorlds(L) { this._saveJSON(WORLDS_KEY, L); }
+  curWorld() { return this.worlds().find((w) => w.key === SAVE_KEY) || null; }
+  useWorld(id) { const w = this.worlds().find((q) => q.id === id); if (w) { SAVE_KEY = w.key; this.worldId = id; } return w; }
+  newWorldSlot(name, cloud) { const id = Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36); const L = this.worlds(); const w = { id, name: name || 'Novo mundo', key: 'ilhaperdida_world_' + id, day: 1, at: Date.now(), cloud: !!cloud }; L.unshift(w); this._setWorlds(L); SAVE_KEY = w.key; this.worldId = id; return w; }
+  deleteWorld(id) { const L = this.worlds(); const w = L.find((q) => q.id === id); if (!w) return; try { localStorage.removeItem(w.key); } catch (e) { /* bloqueado */ } this._setWorlds(L.filter((q) => q !== w)); }
+  async continueWorld(id) { const w = this.useWorld(id); if (!w) return; if (w.cloud && this.cloud && (await this.cloud.config())) { const r = await this.cloud.fetchWorld(w.cloudId || w.id); const loc = this._loadJSON(w.key);
+      if (r && r.data && (!loc || (r.at || 0) > (loc.at || 0) + 5000)) { try { const s = JSON.parse(r.data); s.at = r.at; this._saveJSON(w.key, s); setTimeout(() => this.ui.toast('☁️ Carregada a versão mais nova do mundo (alguém jogou nele pela nuvem)', 'info'), 1500); } catch (e) { /* cópia ruim */ } } }
+    this.continueGame(); }
+  joinCloudWorld(cw) { const id = 'c_' + cw.id; const L = this.worlds(); let w = L.find((q) => q.id === id); if (!w) { w = { id, name: cw.name + ' ☁', key: 'ilhaperdida_world_' + id, day: cw.day, at: cw.at, cloud: true, cloudId: cw.id, guest: true }; L.unshift(w); this._setWorlds(L); }
+    let s = null; try { s = JSON.parse(cw.data); s.at = cw.at; } catch (e) { return this.ui.toast('Mundo da nuvem corrompido', 'warn'); } this._saveJSON(w.key, s); SAVE_KEY = w.key; this.worldId = id; this.continueGame(); }
+  // o tempo passou com o jogo fechado: o mundo avança, o armário gasta material, a comida estraga e o canteiro apodrece
+  offlineCatchup(sec) { const L = this.env.dayLength || 960; sec = Math.min(sec, L * 30); const days = sec / L; const t = this.env.time + days; this.env.day += Math.floor(t); this.env.time = t % 1;
+    let upk = 0; try { let left = sec; while (left > 0 && upk < 800) { const st = Math.min(left, L / 24); this.territory._upkeepTick(st); left -= st; upk++; } } catch (e) { /* sem território */ }
+    const perish = (id) => { const it = ITEMS[id]; return it && it.type === 'food' && /meat|fish|fillet|berry|fruit|egg|cooked|mushroom|apple|bread/.test(id) && !/canned|dried|jerky|salt|spoiled/.test(id); };
+    const pRot = Math.min(1, days / 2.5); let rot = 0; const spoil = (arr, get, set) => { if (!arr) return; for (let i = 0; i < arr.length; i++) { const q = arr[i]; if (!q) continue; const id = get(q); if (perish(id) && Math.random() < pRot) { set(arr, i, q); rot++; } } };
+    for (const p of this.build.pieces) if (Array.isArray(p.items)) spoil(p.items, (q) => q[0], (a, i, q) => { a[i] = ['spoiledfood', q[1]]; });
+    for (const d of this.drops) spoil(d.items, (q) => q[0], (a, i, q) => { a[i] = ['spoiledfood', q[1]]; });
+    for (const q of this.inv.items || []) if (q && perish(q.id) && Math.random() < pRot) { q.id = 'spoiledfood'; rot++; } this.inv._changed && this.inv._changed();
+    const h = Math.round(sec / 3600 * 10) / 10; setTimeout(() => this.ui.toast(`⏳ Você ficou fora ${h >= 1 ? h + ' h' : Math.round(sec / 60) + ' min'} (≈${days.toFixed(1)} dia(s) no jogo): o armário gastou material${rot ? `, ${rot} comida(s) estragaram` : ''} e o canteiro sem colher pode ter apodrecido.`, 'info'), 2500); }
   saveInfo() { const s = this._loadJSON(SAVE_KEY); return s ? { day: s.env.day, at: s.at } : null; }
   unstuck() {
     const p = this.player.pos; const w = this.world;
@@ -278,7 +302,10 @@ export class Game {
       inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, RADV(e.rad)] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
       world: this._worldState(), ext: this._saveExt(),
       cards: this.cards, pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
+    if (this._guest) { const me = {}; for (const k of PERSONAL) if (k in s) me[k] = s[k]; s.guests = { ...this._guest.others, [this._guest.me]: me }; Object.assign(s, this._guest.host); } /* mundo de amigo: o personagem do dono fica guardado */
     const ok = this._saveJSON(SAVE_KEY, s);
+    if (!OFFICIAL_ROOM && !this.netClient && ok) { const L = this.worlds(); const w = L.find((q) => q.key === SAVE_KEY); if (w) { w.day = s.env ? s.env.day : w.day; w.at = s.at; this._setWorlds(L);
+      if (w.cloud && this.cloud && (manual || Date.now() - this.cloud.last > 90000)) this.cloud.publish(s, { id: w.cloudId || w.id, name: String(w.name).replace(/ ☁$/, ''), day: w.day, owner: this._guest ? (this._guest.host.look && this._guest.host.look.name) || '' : this.look.name, host: !!(this.net && this.net.host) || !this._guest, pass: (this.settings.world || {}).pass, code: w.cloudId || w.id }).then((r) => { if (manual && r) this.ui.toast('☁️ Mundo salvo na nuvem', 'ok'); }); } }
     if (manual) this.ui.toast(ok ? '💾 Jogo salvo' : 'Não foi possível salvar (armazenamento bloqueado)', ok ? 'ok' : 'warn');
     return ok;
   }
@@ -348,7 +375,7 @@ export class Game {
     try {
       this.frameCount = (this.frameCount || 0) + 1; this.simTime = (this.simTime || 0) + dt;
       if (this.state === "playing") this.update(dt);
-      else if (this.state === 'paused' && this.net.active) { this._idleUpd = true; try { this.update(dt); } finally { this._idleUpd = false; } }
+      else if (this.state === 'paused') { this._idleUpd = true; /* ESC não pausa o mundo: tudo continua rodando, só abre o menu para quem apertou */ try { this.update(dt); } finally { this._idleUpd = false; } }
       if (this.net.active) this.net.update(dt);
       else if (this.state === 'menu') this._menuCamera(dt);
       else if (this.state === 'create') this._createCamera(dt);
@@ -516,7 +543,7 @@ export class Game {
     if (!P.dead) for (const sl of ['shirt', 'pants', 'vest', 'hat']) { const id = this.equip[sl]; if (!id || id === 'nvg') continue; const it = ITEMS[id]; const life = it.life || (it.mil ? 21600 : sl === 'vest' && it.armor ? 0 : 10800); if (life) this.wear(sl, dt * (it.dur || 1000) / life * (P.sleeping ? 0.5 : 1) * (P.swimming ? 2 : 1)); }
     { const hs = P.onGround && !P.swimming ? Math.hypot(P.vel[0], P.vel[2]) * dt : 0; if (hs > 0) { if (this.equip.shoes) this.wear('shoes', hs * (P.sprinting ? 1.5 : 1)); else { this._bareM = (this._bareM || 0) + hs; if (this._bareM > 45) { this._bareM = 0; } /* descalço não sangra mais sozinho */ } } }
     const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const zone = P.inCave ? null : this.climateZone(), zp = this.climateProt(zone); const desert = zone === 'desert' ? 1 + 1.6 * (1 - zp) : zone === 'volcano' ? 1 + 2 * (1 - zp) : 1; // calor: a água seca mais rápido (desidrata)
-    let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; P.weightMul = kg <= CARRY_KG ? 1 : Math.max(0.45, 1 - (kg - CARRY_KG) / (MAX_KG - CARRY_KG) * 0.55);
+    let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; P.weightMul = kg <= CARRY_KG ? 1 : Math.max(0.45, 1 - (kg - CARRY_KG) / (MAX_KG - CARRY_KG) * 0.55); if (s.pneu > 0) P.weightMul = Math.min(P.weightMul, 0.62); /* pneumonia: lento mesmo sem peso */
     const hk = (this.wcfg && this.wcfg.hunger) || 1; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk);
     s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk);
     s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1));
@@ -533,9 +560,9 @@ export class Game {
     // molhado (chuva/natação) e temperatura corporal
     this._updateFarm(dt);
     const rainV = (this.env.cur && this.env.cur.rain) || 0; if ((this._shT = (this._shT || 0) - dt) <= 0) { this._shT = 0.3; this._shP = this.sheltered(P.pos); this._shE = this.cam && this.cam.eye ? this.sheltered(this.cam.eye) || this._shP : this._shP; } const rainHere = rainV > 0.2 && !P.inCave && !this._shP && !(this.nearPiece && this.nearPiece('shelter', 2.2));
-    s.wet = Math.max(0, Math.min(100, (s.wet || 0) + (P.swimming ? 40 : rainHere ? 4 * rainV : -(this.nearFire(P.pos[0], P.pos[2], 4.5) ? 6 : 1.2)) * dt));
-    const amb = this.ambientTemp() - (s.wet || 0) * 0.08; const warm = this.warmVal();
-    const hotZ = zone === 'desert' || zone === 'volcano'; const target = 37 + Math.max(-6, Math.min(hotZ ? 4 : 3, (amb + (hotZ ? 0 : warm) - 16) * 0.12)) + (P.sprinting ? 0.6 : 0);
+    s.wet = this.health ? this.health.wetTick(dt, P, rainHere, this.nearFire(P.pos[0], P.pos[2], 3)) : Math.max(0, Math.min(100, (s.wet || 0) + (P.swimming ? 40 : rainHere ? 4 * rainV : -(this.nearFire(P.pos[0], P.pos[2], 4.5) ? 6 : 1.2)) * dt));
+    const amb = this.ambientTemp() - (s.wet || 0) * 0.12; const warm = this.warmVal(); const fireB = this.health ? this.health.tempBoost(dt, P, zone) : 0;
+    const hotZ = zone === 'desert' || zone === 'volcano'; const target = 37 + Math.max(-6, Math.min(hotZ ? 4 : 3, (amb + (hotZ ? 0 : warm) - 16) * 0.12)) + (P.sprinting ? 0.6 : 0) + fireB;
     s.temp = (s.temp ?? 37) + (target - (s.temp ?? 37)) * Math.min(1, dt / 40);
     if (s.temp < 35) { this.damage(0.25 * dt * (35 - s.temp + 0.5), 'hipotermia', true); s.energy = Math.max(0, s.energy - dt * 0.05); }
     if (s.temp > 39.2) s.thirst = Math.max(0, s.thirst - dt * 0.15);
@@ -572,7 +599,7 @@ export class Game {
   // defesa (botão direito) só com armas brancas; tiros e explosões não podem ser defendidos
   canBlock() { const h = this.equip.hand && ITEMS[this.equip.hand]; return !!(h && ['knife', 'axe', 'pickaxe', 'spear'].includes(h.tool)); }
   playerHit(dmg, src, opt) {
-    const P = this.player; if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return; if (this.missions && this.missions.inSafe(P.pos) && src && src !== P) return; /* área segura do Arthur */
+    const P = this.player; if (P.npcProxy) { const n = P.npc; if (n && !n.dead) this.creatures.damage(n, dmg * 0.8, src && src.pos ? Math.atan2(n.pos[0] - src.pos[0], n.pos[2] - src.pos[2]) : 0); return; } /* robô atacando um NPC */ if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return; if (this.missions && this.missions.inSafe(P.pos) && src && src !== P) return; /* área segura do Arthur */
     if (src && src.pos) this.ui.damageFrom && this.ui.damageFrom(Math.atan2(src.pos[0] - P.pos[0], src.pos[2] - P.pos[2]) - this.cam.yaw);
     if (P.sleeping) this.wake();
     let d = dmg * (this.settings.enemyMul >= 1.5 ? 1.3 : this.settings.enemyMul < 1 ? 0.7 : 1);
@@ -617,11 +644,14 @@ export class Game {
     if (h && Math.hypot(h.p[0] - piv[0], h.p[1] - piv[1], h.p[2] - piv[2]) <= 3.5) return { ok: true, p: h.p, c: h.c || null, piece: h.col && h.col.piece, yaw: Math.atan2(d[0], d[2]) };
     const p = h ? h.p : [o[0] + d[0] * 3, o[1] + d[1] * 3, o[2] + d[2] * 3]; return { ok: false, p, yaw: Math.atan2(d[0], d[2]) }; }
   placeC4() { if (this.player.anim.busy || this.inv.count('c4') < 1) return; const a = this.c4Aim(); if (!a.ok) { this.ui.toast('Longe demais para colocar o C4 (máx 3,5 m)', 'warn'); this.audio.play('error'); return; }
-    this.player.doAction('pickup', null); this.inv.remove('c4', 1); const b = { p: a.p.slice(), yaw: a.yaw, t: 1e9, beep: 0, remote: true }; if (a.c) { b.c = a.c; b.off = [a.p[0] - a.c.pos[0], a.p[1] - a.c.pos[1], a.p[2] - a.c.pos[2]]; }
-    this.c4s.push(b); this.audio.play('c4arm'); if (this.countAll('c4_remote') < 1) this.give('c4_remote', 1, true); this.equip.hand = 'c4_remote'; this.equip.debugHand = false; this.syncQuick && this.syncQuick();
+    this.player.doAction('pickup', null); this.inv.remove('c4', 1); const b = { p: a.p.slice(), yaw: a.yaw, t: 1e9, beep: 0, remote: true, id: 'c4' + Date.now().toString(36) + Math.floor(Math.random() * 1e5) }; if (a.c) { b.c = a.c; b.off = [a.p[0] - a.c.pos[0], a.p[1] - a.c.pos[1], a.p[2] - a.c.pos[2]]; }
+    this.c4s.push(b); this.audio.play('c4arm'); (this.c4Links = this.c4Links || []).push(b.id); this.give('c4_remote', 1, true); /* cada C4 implantado vem com o seu controle */ this.equip.hand = 'c4_remote'; this.equip.debugHand = false; this.syncQuick && this.syncQuick();
     this.ui.toast(a.c ? `🧨 C4 grudado em ${a.c.def.name}! Afaste-se e aperte F no controle` : '🧨 C4 colocado — afaste-se e aperte F com o controle na mão para explodir', 'warn'); }
-  detonateC4() { const P = this.player; const mine = this.c4s.filter((b) => b.remote && !b.done && Math.hypot(b.p[0] - P.pos[0], b.p[2] - P.pos[2]) < 400); this.audio.play('click', { vol: 0.8 }); if (P.doAction && !P.anim.busy) P.doAction('pickup', null);
-    if (!mine.length) return this.ui.toast('📟 Nenhum C4 armado no alcance do controle', 'info'); for (const b of mine) { b.t = 0.25; b.remote = false; } this.ui.toast(`📟 Detonando ${mine.length} C4!`, 'warn'); }
+  // cada controle detona o SEU C4 (o mais antigo que ainda tem controle); usar gasta o controle
+  detonateC4() { const P = this.player; this.audio.play('click', { vol: 0.8 }); if (P.doAction && !P.anim.busy) P.doAction('pickup', null); const L = this.c4Links = (this.c4Links || []).filter((id) => this.c4s.some((b) => b.id === id && !b.done));
+    if (!L.length) { if (this.countAll('c4_remote') > 0) { this.inv.remove('c4_remote', 1); if (this.countAll('c4_remote') < 1 && this.equip.hand === 'c4_remote') this.equip.hand = null; } return this.ui.toast('📟 Este controle não tem mais C4 (foi desarmado ou já explodiu)', 'info'); }
+    const b = this.c4s.find((q) => q.id === L[0]); if (Math.hypot(b.p[0] - P.pos[0], b.p[2] - P.pos[2]) > 400) return this.ui.toast('📟 O C4 deste controle está longe demais (máx 400 m)', 'warn');
+    b.t = 0.25; b.remote = false; L.shift(); this.inv.remove('c4_remote', 1); if (this.countAll('c4_remote') < 1 && this.equip.hand === 'c4_remote') this.equip.hand = null; this.ui.toast(`📟 Detonando o C4!${L.length ? ` (restam ${L.length} controle(s))` : ''}`, 'warn'); }
   _updateC4(dt) { for (const b of this.c4s) { if (b.c) { if (b.c.dead && b.c.deadTime > 0.1) { b.c = null; } else if (b.c) { b.p = [b.c.pos[0] + b.off[0], b.c.pos[1] + b.off[1], b.c.pos[2] + b.off[2]]; } }
       b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = b.remote ? 2.2 : Math.max(0.1, b.t / 8); this.audio.play('beep', { at: b.p, max: b.remote ? 12 : 40, vol: b.remote ? 0.35 : 1 }); } if (b.t <= 0) { b.done = true; this.bigExplosion(b.p); } } this.c4s = this.c4s.filter((b) => !b.done); }
   // C4: a mais forte — 20 m: mata bichos e robôs (menos os muito resistentes), derruba árvores, quebra rochas, cava cratera e destrói construções de madeira
@@ -722,7 +752,7 @@ export class Game {
   // mãos: sem luvas, cortar/minerar/socar pode machucar e sangrar
   _handWear() { if (this.equip.gloves) return this.wear('gloves', 1); } /* sem sangramento “do nada”: trabalhar sem luvas não machuca mais */
   wearCloth(i) { const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; const k = it.slot; if (!k) return; if (this.equip.suit) return this.ui.toast('Tire a roupa R.A.T antes de vestir outra roupa', 'warn');
-    const prev = this.equip[k], pdur = this.equip.dur[k]; this.inv.takeSlot(i, 1); this.equip[k] = null; this._applyBack(); this.equip[k] = s.id; this.equip.dur[k] = it.dur; delete this.equip.dur['_w' + k]; this._applyBack(); this.applyLook();
+    const prev = this.equip[k], pdur = this.equip.dur[k]; this.inv.takeSlot(i, 1); this.equip[k] = null; this._applyBack(); this.equip[k] = s.id; this.equip.dur[k] = it.dur; delete this.equip.dur['_w' + k]; if (this.health) this.health.onEquip(k, s.id); this._applyBack(); this.applyLook();
     if (prev) { this._noBack = true; if (this.inv.add(prev, 1) < 1) this.dropNear([[prev, 1]]); this._noBack = false; } void pdur; this.audio.play('cloth'); this.ui.toast(`${it.icon} ${it.name} vestido${it.pockets ? ` (+${it.pockets[0] * it.pockets[1]} bolsos)` : ''}`, 'ok'); }
   // barra rápida: 6 atalhos que apontam para tipos de item (arraste do inventário para associar)
   // barra rápida (8): 1 e 2 armas grandes (fuzis, escopetas, machados, picaretas, lanças, arco); 3 pistola ou faca; 4–8 o resto
@@ -861,7 +891,7 @@ export class Game {
     if (slot === 'suit') return this.removeSuit();
     if (slot === 'backA' || slot === 'backB') return this.backToInv(slot);
     const id = this.equip[slot]; if (!id) return;
-    if (CLOTH_SLOTS.includes(slot)) { this.equip[slot] = null; delete this.equip.dur[slot]; this._applyBack(); this.applyLook(); this._noBack = true; if (this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Sem espaço: a roupa ficou no chão'); this._noBack = false; this.audio.play('cloth'); return; }
+    if (CLOTH_SLOTS.includes(slot)) { if (this.health) this.health.onUnequip(slot, id); this.equip[slot] = null; delete this.equip.dur[slot]; this._applyBack(); this.applyLook(); this._noBack = true; if (this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Sem espaço: a roupa ficou no chão'); this._noBack = false; this.audio.play('cloth'); return; }
     if (slot === 'back') { this.equip.back = null; this._applyBack(); if (this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Sem espaço: a mochila ficou no chão'); this.audio.play('cloth'); return; }
     if (this.inv.add(id, 1) < 1) { this.ui.toast('Inventário cheio', 'warn'); return; } this.equip[slot] = null; this.audio.play('cloth');
   }
@@ -871,7 +901,7 @@ export class Game {
   consume(i) {
     const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; const P = this.player, st = P.stats;
     const overfull = it.type === 'food' && st.hunger >= 99; let after = null; // comer de barriga cheia: vomita e desmaia
-    if (it.type === 'drink' && st.thirst > 97) return this.ui.toast('Você não está com sede', 'info');
+    if (it.type === 'drink' && st.thirst > 97 && !(it.cure || []).some((k) => (st[k] || 0) > 0.5)) return this.ui.toast('Você não está com sede', 'info');
     const cures = (it.cure || []).some((k) => (st[k] || 0) > 0.5); if (it.type === 'medical' && !cures && !(it.heal && st.hp < 100) && !(it.energy && st.energy < 95)) return this.ui.toast(it.pill || it.bottle ? 'Você não precisa desse remédio agora' : 'Vida já está cheia', 'info');
     if (P.anim.action && P.anim.action.clip === P.clips.cough) P.anim.action = null; // tossir não impede de tomar o remédio
     if (P.anim.busy || this._consuming) return;
@@ -887,9 +917,10 @@ export class Game {
         if (overfull) after = () => this.vomit('🤢 Você comeu demais e vomitou…', () => this.faintPlayer(10, '💫 Você desmaiou de tanto comer'));
         if (it.burnt && !it.human && !st.burntSick) st.burntSick = this._clock() + 10 / 1440;
       }
+      if ((it.type === 'food' || it.type === 'drink') && (st.blood || 0) > 10 && Math.random() < 0.7 && !(st.gut > 0)) { st.gut = 1; after = after || (() => this.ui.toast('🤮 Você comeu com a mão suja de sangue — infecção no estômago! Lave-se na água. Cura: chá de ervas, comprimido verde ou antibiótico.', 'warn')); }
       if (it.food) st.hunger = Math.min(100, st.hunger + it.food); if (it.water) st.thirst = Math.min(100, st.thirst + it.water); if (it.heal) st.hp = Math.min(100, st.hp + it.heal); if (it.energy) st.energy = Math.min(100, st.energy + it.energy);
       if (it.cure) for (const k of it.cure) if ((st[k] || 0) > 0) { if (k === 'rad') { st.rad = Math.max(0, st.rad - 60); if (st.rad > 0) { this.ui.toast(st.rad >= 50 ? `☢️ Radiação reduzida para ${Math.round(st.rad)}% — ainda contaminado, tome mais um` : `☢️ Contaminação curada (${Math.round(st.rad)}% restante, o corpo elimina o resto)`, st.rad >= 50 ? 'warn' : 'ok'); continue; } } else st[k] = 0; if (k === 'fever') st.infect = 0; if (k === 'hypo') st.temp = Math.max(st.temp ?? 37, 36.6);
-        this.ui.toast({ bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada' }[k] || 'Curado', 'ok'); }
+        this.ui.toast({ bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada', flu: '🤧 Gripe curada', pneu: '🫁 Pneumonia curada', gut: '🤮 Infecção do estômago curada' }[k] || 'Curado', 'ok'); }
       if (it.cure && it.cure.includes('hypo')) { st.breath = 0; st.temp = Math.max(st.temp ?? 37, 36.6); }
       if (rad) { this.addStatus('rad', 15); this.ui.toast('☢️ Você consumiu algo contaminado!', 'warn'); }
       if (it.risk && Math.random() < it.risk) { this.addStatus('poison', 25); st.thirst = Math.max(0, st.thirst - 10); this.ui.toast(it.riskMsg || '🤢 Intoxicação! Asse a carne na fogueira.', 'warn'); }
@@ -1007,7 +1038,7 @@ export class Game {
     { const v = this.vehicles.near(p, 2.6); if (v) { const s = this.vehicles.near(p, 2.6) ? 0.5 : 9; if (s < bestS) { bestS = s; best = { o: v, kind: 'vehicle' }; } } const tv = this.vehicles.nearTrunk(p, P.yaw); if (tv && !this.vehicles.driving) { const q = this.vehicles.trunkPoint(tv); const d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d - 0.4 < bestS) { bestS = d - 0.4; best = { o: tv, kind: 'trunk' }; } } const q = this.vehicles.nearPump(p); if (q) consider(q, 'pump', q.x, q.z, 2.2, q.y); }
     for (const b of this.books || []) if (!b.taken && Math.abs(b.x - p[0]) < 3 && Math.abs(b.z - p[2]) < 3) { const sc = score(b.x, b.z, 2.0, b.y); if (sc !== null && sc - 1.5 < bestS) { bestS = sc - 1.5; best = { o: b, kind: 'book' }; } }
     for (const q of this.rest.houseBeds(p, 3)) consider(q, 'housebed', q.x, q.z, 2.2, q.y);
-    for (const prov of this._interact || []) for (const t of prov(p) || []) { const sc = score(t.x, t.z, t.r || 2.0, t.y); if (sc !== null && sc - (t.prio || 0) < bestS) { bestS = sc - (t.prio || 0); best = { o: t, kind: 'ext' }; } } // sistemas novos (armadilha de fio, panela, sintetizador…)
+    for (const prov of this._interact || []) for (const t of prov(p) || []) { if (t.aimOnly) { const q = [t.x - ce[0], t.y - ce[1], t.z - ce[2]]; const k = q[0] * cv[0] + q[1] * cv[1] + q[2] * cv[2]; const pr = k > 0 ? Math.hypot(q[0] - cv[0] * k, q[1] - cv[1] * k, q[2] - cv[2] * k) : 9; if (pr > 0.2 || Math.hypot(t.x - p[0], t.z - p[2]) > 2.6) continue; const sc = -4 - (t.prio || 0) + pr; if (sc < bestS) { bestS = sc; best = { o: t, kind: 'ext' }; } continue; } /* só quando o ponto branco está em cima (comida na grelha) */ const sc = score(t.x, t.z, t.r || 2.0, t.y); if (sc !== null && sc - (t.prio || 0) < bestS) { bestS = sc - (t.prio || 0); best = { o: t, kind: 'ext' }; } } // sistemas novos (armadilha de fio, panela, sintetizador…)
     for (const hv of this.world.hives) if (hv.honey && Math.abs(hv.x - p[0]) < 4 && Math.abs(hv.z - p[2]) < 4 && hv.y - p[1] < 5) consider(hv, 'hive', hv.x, hv.z, 2.6);
     for (const l of this.logs) { consider(l, 'log', l.x, l.z, 2.4, l.y); const s = score(l.x, l.z, 2.4, l.y); if (s !== null && s < toolS) { toolS = s; tool = { o: l, kind: 'log' }; } }
     for (const a of this.arrows) if (a.stuck && a.arrow) consider(a, 'arrow', a.p[0], a.p[2], 2.2, a.p[1]);
@@ -1115,10 +1146,10 @@ export class Game {
       case 'log': pick(() => { const i = this.logs.indexOf(o); if (i < 0) return; if (this.inv.room('wood') < 1) return this.ui.toast('Inventário cheio', 'warn'); this.logs.splice(i, 1); this.give('wood', Math.round(4 * (1 + ((o.yield || 1) - 1) * 0.5))); if (Math.random() < 0.5) this.give('stick', 1); this.audio.play('pickup'); }, o.x, o.z); break;
       case 'corpse': if (o.npc) { this._useHumanCorpse(o); break; } if (!o.def.robot) { if (!this.sharpInHand()) { this.ui.toast('🔪 Para estripar o animal segure uma faca ou machado na mão', 'warn'); break; } if (!this._butcher) { this._butcher = { c: o, t: 0, T: o.def.small ? 1.6 : 3.5, hit: 0, animal: true }; this.ui.toast('🔪 Estripando… (fique perto)', 'info'); } break; } pick(() => { if (o.looted) return; o.looted = true; this.net.onLoot(o); for (const [id, a, b] of o.def.loot) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) this.give(id, n); } for (const [id, p] of o.def.lootChance || []) if (Math.random() < p) this.give(id, 1); if (o.extraLoot) for (const [id, n] of o.extraLoot) this.give(id, n); this.audio.play('pickup'); }, o.pos[0], o.pos[2]); break;
       case 'firefood': { if (P.anim.busy) return; const fo = o, k = t.k; P.doAction('pickup', (n) => { if (n !== 'grab') return; const c = fo.data && fo.data.cook[k]; if (!c) return; const nm = ITEMS[c.id].name; if (this.fires.take(fo, 'cook', k)) this.ui.toast(`🍖 Pegou ${nm}`, 'ok'); }); break; }
-      case 'water': {
+      case 'water': { if (!t.eDone && !t.salt) { const tt = t; if (!this._eAlt) this._eAlt = { o: null, t: 0, tap: () => { const keep = this._cur; this._cur = { ...tt, eDone: true }; this.interact(); this._cur = keep; }, hold: () => this.ui.choose('💧 Água', [['🥤 Beber', () => { const keep = this._cur; this._cur = { ...tt, eDone: true }; this.interact(); this._cur = keep; }], ['🫙 Coletar água (garrafa)', () => this.fillBottleHere ? this.fillBottleHere() : this.useAction()], ['🧼 Se lavar', () => this.washSelf()]]) }; break; }
         const st = P.stats;
         if (t.salt) { st.thirst = Math.max(0, st.thirst - 4); if (Math.random() < 0.3) this.addStatus('poison', 10); this.ui.toast('Água salgada não mata a sede! Procure rios e lagos (e ferva a água).', 'warn'); this.audio.play('drink'); return; }
-        pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
+        pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if ((st.blood || 0) > 10 && !(st.gut > 0) && Math.random() < 0.6) { st.gut = 1; this.ui.toast('🤮 Bebeu com a mão suja de sangue — infecção no estômago!', 'warn'); } if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
       case 'piece': this._usePiece(o); break;
       case 'hdoor': if (o.bkIdx !== undefined && !o.open) { if (o.bkPend) break; if (this._bkInside(o)) { this.bunkerOpen(o); break; } this.ui.toast(`🔒 Porta trancada — passe o cartão ${BK_COR[o.bkIdx]} no leitor ao lado da porta`, 'warn'); this.audio.play('click', { at: [o.x, o.y + 1, o.z] }); break; } this.toggleHouseDoor(o); break;
       case 'arthur': this.missions.openBook(); break;
@@ -1265,8 +1296,9 @@ export class Game {
   sharpInHand() { const it = this.equip.hand && ITEMS[this.equip.hand]; return !!(it && (it.tool === 'knife' || it.tool === 'axe' || it.sharp)); }
   _updateButcher(dt) { const B = this._butcher; if (!B) return; const P = this.player, c = B.c;
     if (P.dead || !this.creatures.list.includes(c) || Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]) > 3 || !(this.equip.hand && ['knife', 'axe'].includes(ITEMS[this.equip.hand].tool))) { this._butcher = null; this.ui.readProgress(null); return; }
-    B.t += dt; P.yaw = Math.atan2(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]); if (!P.anim.busy) P.doAction(ITEMS[this.equip.hand].tool === 'axe' ? 'chop' : 'thrust', (n) => { if (n === 'hit') { this.audio.play('butcher', { at: c.pos }); this.fx.burst([c.pos[0], c.pos[1] + 0.3, c.pos[2]], 16, [0.55, 0.04, 0.04], 2.5, 0.6, 0.05); this.noise(P.pos, 8, 'picotar'); } }, { faceCam: false, cost: 0 });
+    B.t += dt; P.yaw = Math.atan2(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]); if (B.crouch0 === undefined) B.crouch0 = !!P.crouch; P.crouch = true; P.vel[0] = P.vel[2] = 0; /* agachado cortando */ P.stats.blood = Math.min(100, (P.stats.blood || 0) + dt * 20); if (!P.anim.busy) P.doAction(ITEMS[this.equip.hand].tool === 'axe' ? 'chop' : 'thrust', (n) => { if (n === 'hit') { this.audio.play('butcher', { at: c.pos }); this.fx.burst([c.pos[0], c.pos[1] + 0.3, c.pos[2]], 16, [0.55, 0.04, 0.04], 2.5, 0.6, 0.05); this.noise(P.pos, 8, 'picotar'); } }, { faceCam: false, cost: 0 });
     this.ui.readProgress(Math.min(1, B.t / B.T), B.animal ? 'Estripando' : 'Picotando'); if (B.t < B.T) return;
+    P.crouch = !!B.crouch0; P.stats.blood = 100; if (!this._bloodTip) { this._bloodTip = true; setTimeout(() => this.ui.toast('🩸 Você ficou sujo de sangue: lave-se num rio ou lago (segure E na beira da água → Se lavar). Não coma nem beba com a mão suja!', 'warn'), 1500); }
     if (B.animal) { this._butcher = null; this.ui.readProgress(null); this._gutDrop(c); return; }
     this._butcher = null; this.ui.readProgress(null); const L = c.loadout || { weapon: [], clothes: [], misc: [] }; const gy = this.world.height(c.pos[0], c.pos[2]); const at = (k) => { const a = c.yaw + k * 1.25; return [c.pos[0] + Math.sin(a) * 0.7, gy, c.pos[2] + Math.cos(a) * 0.7]; };
     const drop = (items, k, look) => { items = items.filter(([id]) => ITEMS[id]); if (!items.length) return; const [x, y, z] = at(k); this.drops.push({ items, x, y, z, look, rot: Math.random() * 6 }); };
@@ -1303,6 +1335,9 @@ export class Game {
   // risada de quem tem kuru: todos por perto ouvem (no multiplayer também)
   kuruLaughAt(pos, mine) { this.audio.play('risada', { at: mine ? null : pos, max: 70 }); if (mine) { this.noise(pos, 30, 'risada'); this.ui.toast('😆 Você solta a risada do kuru… quem estiver perto ouviu.', 'info'); this.cam.shake = Math.max(this.cam.shake || 0, 0.25); if (this.net && this.net.active) this.net.send({ to: 'all', t: 'sfx', n: 'risada', p: pos.map((v) => +v.toFixed(1)) }); } }
   kuruShake() { const st = this.player && this.player.stats; return st && st.kuruSym ? 1 : 0; }
+  fillBottleHere() { const P = this.player; if (this.inv.room('dirtywater') < 1) return this.ui.toast('Inventário cheio', 'warn'); P.doAction('pickup', (n) => { if (n === 'grab') { this.give('dirtywater', 1); this.audio.play('splash', { vol: 0.5 }); } }); }
+  // se lavar na beira da água: tira o sangue (e molha a roupa)
+  washSelf() { if (this.health) this.health.startWash(); }
   vomit(reason, then, lose) { const P = this.player, st = P.stats; if (P.dead) return; if (lose) { st.hunger = Math.max(0, st.hunger - lose); st.thirst = Math.max(0, st.thirst - lose); } else { st.hunger = Math.floor(st.hunger * 0.5); st.thirst = Math.floor(st.thirst * 0.5); } this.audio.play('vomit'); this.noise(P.pos, 14, 'vomito');
     if (reason) this.ui.toast(reason, 'warn'); P.anim.action = null; P.prop = null;
     const spew = () => { const hp = P.handWorldPos ? P.pos : P.pos; const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; this.fx.burst([P.pos[0] + f[0] * 0.45, P.pos[1] + 1.25, P.pos[2] + f[1] * 0.45], 22, [0.45, 0.42, 0.12], 2.2, 0.9, 0.06, -2); void hp; };
@@ -1324,10 +1359,12 @@ export class Game {
   // ---------- canteiro, coletor de chuva e composteira ----------
   _hrs(dc) { const h = Math.max(0, dc) * 24; return h >= 1 ? `${Math.ceil(h)} h` : `${Math.max(1, Math.ceil(h * 60))} min`; }
   _planterText(o, parts, k) { const d = o.data || (o.data = { grow: this._clock() + 0.25 }); const left = d.grow - this._clock();
+    if (left <= -2) return 'Canteiro apodrecido (limpar e plantar de novo)';
     if (left <= 0) { if (d.fert) parts.push(`<span class="sub">🌿 adubado: colheita farta (${d.fert}×)</span>`); return 'Colher frutas'; }
     if (!d.fert && this.inv.count('adubo') > 0) { parts.push(`<span class="sub">crescendo · faltam ~${this._hrs(left)} do jogo</span>`); return 'Adubar o canteiro (1 adubo)'; }
     parts.push(`<span class="sub">${d.fert ? '🌿 adubado · ' : 'sem adubo · '}faltam ~${this._hrs(left)} do jogo</span>`); return 'Canteiro crescendo'; }
   _usePlanter(p) { const d = p.data || (p.data = { grow: this._clock() + 0.25 }); const now = this._clock();
+    if (now >= d.grow + 2) { d.grow = now + 0.25; this.audio.play('cloth'); this.ui.toast('🥀 As frutas apodreceram no canteiro (ficaram mais de 2 dias sem colher). Plantou de novo.', 'warn'); return; }
     if (now >= d.grow) { const n = d.fert ? 6 + Math.floor(Math.random() * 4) : 3 + Math.floor(Math.random() * 3); this.give('berry', n); if (Math.random() < (d.fert ? 0.6 : 0.35)) this.give('mushroom', 1); if (d.fert) d.fert--; d.grow = now + (d.fert ? 0.125 : 0.25); this.audio.play('pickup'); this.ui.toast(`🫐 Colheu ${n} frutas do canteiro${d.fert ? ` (adubo: mais ${d.fert} colheita${d.fert > 1 ? 's' : ''})` : ''}`, 'ok'); return; }
     if (!d.fert && this.inv.count('adubo') > 0) { this.inv.remove('adubo', 1); d.fert = 3; d.grow = now + (d.grow - now) / 2; this.audio.play('pickup'); this.fx.burst([p.x, p.y + 0.5, p.z], 14, [0.35, 0.28, 0.16], 1.5, 0.6, 0.06); this.ui.toast('🌿 Canteiro adubado: cresce no dobro da velocidade e rende mais nas próximas 3 colheitas', 'ok'); return; }
     this.ui.toast(`🌱 Ainda crescendo: faltam ~${this._hrs(d.grow - now)} do jogo${d.fert ? '' : ' · use adubo da composteira para acelerar'}`, 'info'); }
@@ -1402,9 +1439,9 @@ export class Game {
     this.projectiles.push({ p: from.slice(), v: d.map((x) => (x / l) * 13), dmg: 34, src, life: 5, missile: true, age: 0 });
   }
   explode(p, src, o = {}) {
-    const P = this.player; if (!o.fxOnly && this.net && this.net.active && !(src && src.netProxy)) this.net.onBoom(p, o); this.audio.play('explosion', { vol: Math.max(0.3, 1 - Math.hypot(p[0] - P.pos[0], p[2] - P.pos[2]) / 60) });
+    const P = this.player; if (!o.fxOnly && this.net && this.net.active && !(src && src.netProxy)) this.net.onBoom(p, o); this.audio.play('explosion', { at: p, max: 700, vol: 1.2 }); /* estampido vem de onde explodiu */
     const big = o.vis === 'c4'; if (o.vis && this.blasts) { this.blasts.boom(o.vis, p); this.fx.burst(p, big ? 40 : 18, [1, 0.7, 0.3], big ? 14 : 9, 0.5, 0.06, 6); } else { this.fx.burst(p, 40, [1, 0.55, 0.15], 7, 0.6, 0.14, 4); this.fx.burst(p, 25, [0.3, 0.3, 0.3], 3, 1.6, 0.25, -1.5); this.fx.burst(p, 16, [0.35, 0.3, 0.25], 5, 1.0, 0.06); }
-    if (big) this.audio.play('explosion', { vol: 1 }); const d = Math.hypot(p[0] - P.pos[0], p[1] - (P.pos[1] + 0.9), p[2] - P.pos[2]);
+    if (big) this.audio.play('explosion', { at: p, max: 900, vol: 1 }); const d = Math.hypot(p[0] - P.pos[0], p[1] - (P.pos[1] + 0.9), p[2] - P.pos[2]);
     this.cam.shake = Math.max(this.cam.shake, Math.max(0, (big ? 1.6 : o.vis ? 1.2 : 1) - d / (big ? 70 : o.vis ? 35 : 25)));
     this.blastLight = o.vis ? { pos: [p[0], p[1] + 1.5, p[2]], t: big ? 0.9 : 0.5, max: big ? 0.9 : 0.5, range: big ? 70 : 34, col: big ? [14, 7, 2.2] : [9, 4.8, 1.5] } : { pos: p.slice(), t: 0.35 };
     if (o.flash || big) this.boomFlash(p, big ? 1 : 0.75);
@@ -1454,6 +1491,7 @@ export class Game {
     if (e.src === 'arrow') { const i = this.arrows.indexOf(e.a); if (i < 0 || this.inv.room('arrow') < 1) return 0; this.arrows.splice(i, 1); this.give('arrow', 1, quiet); return 1; }
     return 0; }
   // dentro da fumaça densa a tela fica cinza (não dá para ver nada)
+  inSmoke(p) { if (!this.blasts || !this.blasts.clouds.length || !p) return false; return Math.max(this.blasts.densityAt(p[0], p[1] + 0.5, p[2]), this.blasts.densityAt(p[0], p[1] + 1.4, p[2])) > 0.35; }
   _smokeOv() { const e = this.cam.eye; if (!e || !this.blasts) return; const d = this.blasts.clouds.length ? this.blasts.densityAt(e[0], e[1], e[2]) : 0; let el = this._sov; if (!el) { el = document.createElement('div'); el.id = 'smokeOv'; document.body.appendChild(el); this._sov = el; } const o = (d * 0.94).toFixed(2); if (el._o !== o) { el._o = o; el.style.opacity = o; } }
   // clarão da explosão na tela (quem está olhando, sem nada na frente)
   boomFlash(p, s) { const P = this.player, e = this.cam.eye || [P.pos[0], P.pos[1] + 1.6, P.pos[2]]; const d = Math.hypot(p[0] - e[0], p[2] - e[2]); if (d > 90 * s) return;

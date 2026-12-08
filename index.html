@@ -141,8 +141,9 @@
   <div id="mainMenu" class="menu hidden">
     <div class="title"><h1>ILHA PERDIDA</h1><p>Sobreviva. Explore. Construa.</p></div>
     <div class="mbtns">
-      <button id="btnNew">Novo jogo</button>
-      <button id="btnContinue">Continuar</button>
+      <button id="btnNew">CRIAR NOVO MUNDO</button>
+      <button id="btnContinue">CONTINUAR</button>
+      <button id="btnJoinIp">ENTRAR COM IP</button>
       <button id="btnSettings">Configurações</button>
       <button id="btnControls">Controles</button>
       <button id="btnQuit">Sair</button>
@@ -150,7 +151,7 @@
     <div id="saveInfo" class="muted"></div>
   </div>
   <div id="pauseMenu" class="menu hidden dim">
-    <h2>Pausado</h2>
+    <h2>Menu</h2><p class="muted" style="margin-top:-6px">O mundo continua rodando enquanto você está aqui.</p>
     <div class="mbtns">
       <button id="btnResume">Continuar</button>
       <button id="btnSave">Salvar jogo</button>
@@ -190,6 +191,7 @@
     <label>Nome do mundo <input id="cwName" maxlength="30" autocomplete="off"></label>
     <div class="wlock"><button id="cwOpen" data-lock="0">🔓 Aberto para amigos</button><button id="cwLock" data-lock="1">🔒 Trancado (só eu)</button></div>
     <label>Senha (opcional) <input id="cwPass" autocomplete="off" placeholder="vazio = entra sem senha"></label>
+    <label class="cwcloud" style="display:flex;gap:8px;align-items:center"><input id="cwCloud" type="checkbox" style="width:auto"> ☁️ Mundo na nuvem (Firebase): os amigos entram pelo seu IP mesmo com você offline</label>
     <div class="cwgrid">
     <label>Dificuldade <select id="cwDiff"><option value="0.6">Fácil</option><option value="1" selected>Normal</option><option value="1.5">Difícil</option></select></label>
     <label>Robôs e criaturas <select id="cwRobots"><option value="0.4">Poucos</option><option value="1" selected>Normal</option><option value="1.6">Muitos</option><option value="2.2">Infestado</option></select></label>
@@ -201,7 +203,7 @@
     <p class="muted small">Você é o dono: o painel de ADM (Ctrl+Shift+F1) funciona só no seu mundo. Quem entrar no seu mundo não tem ADM.</p>
     <div class="cbtns"><button id="cwBack">Voltar</button><button id="cwNext" class="pri">Próximo: personagem ▶</button></div></div></div>
   <div id="multiPanel" class="menu hidden dim"><div class="box mp"><h2>Entrar no mundo de um amigo</h2>
-    <p class="muted small">Coloque o IP do seu amigo (o dono do mundo) e clique em <b>Buscar</b>. Vocês precisam estar na mesma VPN (ex.: Radmin VPN) ou na mesma rede.</p>
+    <p class="muted small">Coloque o IP do seu amigo (o dono do mundo) e clique em <b>Buscar</b>. Online: entra direto no PC dele (mesma VPN, ex.: Radmin VPN, ou mesma rede). Offline: se o mundo dele estiver na nuvem (Firebase), você entra assim mesmo.</p>
     <label>IP do amigo <input id="mpIp" placeholder="ex.: 26.12.34.56" autocomplete="off"></label>
     <label>Seu nome <input id="mpName" maxlength="20" autocomplete="off"></label>
     <button id="mpFind" class="pri">Buscar</button>

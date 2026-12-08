@@ -102,6 +102,7 @@ export class NPCManager {
     return out; }
   // ---------- percepção ----------
   _visible(c, tp, maxD, lookYaw) {
+    if (this.g.inSmoke && this.g.inSmoke(tp)) return false; /* dentro da fumaça da granada ninguém vê */
     const g = this.g, d = Math.hypot(tp[0] - c.pos[0], tp[2] - c.pos[2]); if (d > maxD) return false;
     if (lookYaw !== null && d > 3 && Math.abs(angleDiff(c.yaw, Math.atan2(tp[0] - c.pos[0], tp[2] - c.pos[2]))) > 1.35) return false;
     if (g.smokeBlocks && g.smokeBlocks([c.pos[0], c.pos[1] + 1.5, c.pos[2]], [tp[0], tp[1] + 1.3, tp[2]])) return false;

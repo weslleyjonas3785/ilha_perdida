@@ -19,6 +19,7 @@ const isLocal = (s) => { const a = (s.remoteAddress || '').replace('::ffff:', ''
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x'); res.setHeader('Access-Control-Allow-Origin', '*');
   if (url.pathname === '/mp/info') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(info(roomOf(url.searchParams.get('room') || 'lan')))); }
+  if (url.pathname === '/mp/ips') { const ips = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: true, ips, port: PORT })); } /* IPs deste PC: o jogo registra o mundo na nuvem com eles */
   if (url.pathname === '/mp/rooms') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: true, game: 'ilha_perdida', rooms: [...rooms.values()].map(info) })); }
   let p = decodeURIComponent(url.pathname); if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p)); if (!file.startsWith(ROOT) || /server\.m?js$|\.bat$|\.sh$/.test(file)) { res.writeHead(403); return res.end('proibido'); }
