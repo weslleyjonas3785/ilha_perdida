@@ -738,3 +738,6 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #o2Bar.low i{background:#ff3b30}#o2Bar.low{animation:o2blink .7s steps(2) infinite;color:#ff8a80}#o2Bar.empty{color:#ff3b30}
 @keyframes o2blink{50%{background:rgba(160,0,0,.75)}}
 .firePot{margin:6px 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.firePot .muted{flex-basis:100%}
+
+.pumpDiag{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:6px;margin:6px 0 8px}.pumpDiag .pd{border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px;font-size:12px;text-align:center;line-height:1.35;background:rgba(255,255,255,.04)}
+.pumpDiag .pdok{border-color:#3c8a4a;background:rgba(60,160,80,.12)}.pumpDiag .pdno{border-color:#8a3c3c;background:rgba(160,60,60,.12)}.pumpDiag .pdbody{background:rgba(42,106,176,.15);border-color:#2a6ab0}

@@ -1060,7 +1060,7 @@ export class Game {
     else if (this.player.hang) parts.push(k('E', this.player.hang.face ? 'Escalar' : 'Subir'), '<kbd>Espaço</kbd>Soltar');
     if (!this.player.hang && this.player.onGround && this.player.windowNear()) parts.unshift(`<kbd>${this.input.touchActive ? '⤒' : 'Espaço'}</kbd>Pular a janela`);
     else if (this.equip.hand && ITEMS[this.equip.hand].tool === 'knife' && this.wormSpot()) { const ws = this.wormSpot(); parts.push(ws.ok ? k('F', 'Tirar minhocas', '(cavar a terra com a faca)') : `<span class="sub">🪱 ${ws.why}</span>`); }
-    else if (this.equip.hand && ITEMS[this.equip.hand].canal && this.player.onGround && !this.player.swimming) { const v = this.digTarget(); const hp = this.digHp && this.digHp.get(v.gi + ',' + v.gj); parts.push(k('🖱', 'Cavar o chão (clique)', `${hp ? `bloco ${hp.n}/${hp.need} · ` : ''}${v.d > 0 ? `buraco ${v.d.toFixed(1)} m · máx. 12 m` : 'mire onde quer cavar'}${this.inv.count('dirt') >= 2 && v.d > 0 ? ' · botão direito: tapar com terra' : ''}`)); }
+    else if (this.equip.hand && ITEMS[this.equip.hand].canal && !this._handAddon() && this.player.onGround && !this.player.swimming) { const v = this.digTarget(); const hp = this.digHp && this.digHp.get(v.gi + ',' + v.gj); parts.push(k('🖱', 'Cavar o chão (clique)', `${hp ? `bloco ${hp.n}/${hp.need} · ` : ''}${v.d > 0 ? `buraco ${v.d.toFixed(1)} m · máx. 12 m` : 'mire onde quer cavar'}${this.inv.count('dirt') >= 2 && v.d > 0 ? ' · botão direito: tapar com terra' : ''}`)); }
     if (this.pipes && this.pipes.holding()) parts.unshift(this.pipes.promptHtml()); { const ad = this._handAddon(); if (ad && ad.promptHtml) { const h = ad.promptHtml(); if (h) parts.unshift(h); } }
     this.ui.prompt(parts.join('&nbsp;&nbsp;&nbsp;'));
   }
