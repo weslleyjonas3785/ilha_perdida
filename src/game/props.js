@@ -491,6 +491,8 @@ export function pieceMesh(type) {
       for (let i = 0; i < 6; i++) mb.box(mat4.mul(mat4.create(), M(0, 2.15, -1.3 + i * 0.52), M(0, 0, 0, 0, 1, -0.4)), 3.3, 0.06, 0.12, shade(leaf, 0.85));
       for (let i = 0; i < 6; i++) mb.cylinder(M(-1.5, 0.15 + i * 0.42, -1.45, 0, 1, 0, -Math.PI / 2), 0.1, 0.1, 3.0, 6, i % 2 ? wood : woodD);
       mb.box(M(0, 0.05, -0.5), 1.0, 0.1, 2.0, leaf); break;
+    case 'wallgate': { /* portão do muro: dois troncos grossos, travessa em cima; a folha (que abre) é desenhada à parte */
+      for (const x of [-1.38, 1.38]) { mb.cylinder(M(x, -0.1, 0), 0.2, 0.19, 4.3, 8, woodD); mb.cylinder(M(x, 4.2, 0), 0.19, 0.01, 0.5, 8, shade(woodD, 1.1)); } mb.box(M(0, 3.75, 0), 3.0, 0.24, 0.3, woodD); break; }
     case 'wall': { /* muro de madeira (paliçada): troncos em pé, mais alto, com a ponta afiada em cima; duas travessas por trás */
       const n = 10, hs = [3.6, 3.75, 3.5, 3.8, 3.62, 3.7, 3.55, 3.78, 3.6, 3.68];
       for (let i = 0; i < n; i++) { const x = -1.5 + 0.15 + i * 0.3, h = hs[i], c = i % 2 ? wood : shade(wood, 0.88); mb.cylinder(M(x, -0.1, 0), 0.15, 0.145, h + 0.1, 8, c); mb.cylinder(M(x, h, 0), 0.145, 0.01, 0.5, 8, shade(c, 1.08)); }
@@ -681,3 +683,6 @@ export function milCrateMesh() {
   mb.box(M(0, 1.01, 0), 1.62, 0.04, 0.92, od); mb.setColor(st, 0.5); for (const x of [-0.35, 0.35]) mb.box(M(x, 0.75, 0.455), 0.12, 0.1, 0.02, st);
   mb.setColor(hex(0xd8d4b0), 0.83); mb.box(M(0, 0.45, 0.452), 0.5, 0.12, 0.01, hex(0xd8d4b0)); return mb.build();
 }
+// folha do portão do muro (tábuas com travessas; dobradiça no lado esquerdo)
+export function gateLeafMesh() { const mb = new MeshBuilder(); const w = hex(0x7a5232), d = hex(0x4a3020); mb.setColor(w, 0.85); for (let i = 0; i < 8; i++) { const x = -1.2 + 0.15 + i * 0.3; mb.box(M(x, 1.7, 0), 0.28, 3.3, 0.12, i % 2 ? w : shade(w, 0.9)); mb.cylinder(M(x, 3.35, 0), 0.13, 0.01, 0.3, 6, w); }
+  mb.setColor(d, 0.85); for (const y of [0.6, 1.7, 2.8]) mb.box(M(0, y, -0.1), 2.4, 0.16, 0.08, d); mb.setColor(hex(0x2a2a2a), 0.5); mb.box(M(0.9, 1.5, 0.08), 0.08, 0.3, 0.06, hex(0x2a2a2a)); return mb.build(); }

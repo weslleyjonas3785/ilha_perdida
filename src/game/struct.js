@@ -38,7 +38,7 @@ export const STYPES = {
 };
 export const isStruct = (t) => !!STYPES[t];
 // também no projeto: muro de madeira e armadilhas (colocados direto com os materiais, sem kit)
-export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 } } }; /* armadilhas saíram do projeto; o muro é o único que não precisa de fundação */
+export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 } }, wallgate: { name: 'Portão de muro', cost: { wood: 6, fiber: 2 } } }; /* armadilhas saíram do projeto; o muro é o único que não precisa de fundação */
 // toda peça do projeto precisa de uma entrada em PIECES (nome/ícone na tela de construção e no uso); faltava a parede com janela, a grade e o portão — o jogo travava ao escolher a parede com janela
 for (const [k, d] of Object.entries(STYPES)) if (!PIECES[k]) PIECES[k] = { hidden: true, name: d.name, icon: d.icon, cost: d.fixed ? { ...d.fixed } : { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 0.15, h: d.h || 3 } };
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]
@@ -70,12 +70,16 @@ const L = (x, z, rot) => (lx, lz) => [x + lx * Math.cos(rot) + lz * Math.sin(rot
 export function panelRects(holes) { const us = [-1.5, 1.5]; for (const h of holes || []) us.push(h[0], h[2]); us.sort((a, b) => a - b); const out = [];
   for (let i = 0; i < us.length - 1; i++) { const a = us[i], b = us[i + 1]; if (b - a < 0.02) continue; const m = (a + b) / 2; const cut = (holes || []).filter((h) => m > h[0] && m < h[2]).map((h) => [h[1], h[3]]).sort((p, q) => p[0] - q[0]); let v = 0;
     for (const [v0, v1] of cut) { if (v0 > v + 0.02) out.push([a, v, b, v0]); v = Math.max(v, v1); } if (v < 2.98) out.push([a, v, b, 3]); } return out; }
+// fundação: pernas de madeira em cada canto, cada uma até o chão (ou até a fundação de baixo, quando empilhada na água)
+export const LEG_MAX = 3.4, STACK_H = 2.0;
+export const legPts = (type) => (type === 's_tfound' ? TRI_PTS.map(([a, b]) => [a * 0.8, b * 0.8]) : SQ_PTS.map(([a, b]) => [a * 0.87, b * 0.87]));
+function legShapes(type, data, box) { const L0 = data && data.legs; if (!L0) return []; return legPts(type).map(([lx, lz], i) => { const len = Math.max(0, L0[i] || 0); return box(lx, lz, 0.13, 0.13, -0.32 - len, -0.32, { noClimb: true, leg: true }); }).filter((b) => b.y1 - b.y0 > 0.05); }
 export function structShapes(type, x, y, z, rot, data) {
   const W = L(x, z, rot); const box = (lx, lz, hx, hz, y0, y1, extra = {}) => { const [px, pz] = W(lx, lz); return { type: 'box', x: px, z: pz, hx, hz, rot, y0: y + y0, y1: y + y1, ...extra }; };
   const triSlices = (y0, y1) => { const out = [], N = 5, z0 = -TRI_IN, z1 = TRI_CR; for (let k = 0; k < N; k++) { const a = z0 + (z1 - z0) * k / N, b = z0 + (z1 - z0) * (k + 1) / N, m = (a + b) / 2; const hw = 1.5 * (TRI_CR - m) / (TRI_CR + TRI_IN); out.push(box(0, m, Math.max(0.08, hw), (b - a) / 2, y0, y1, { platform: true })); } return out; };
   switch (type) {
-    case 's_found': return [box(0, 0, 1.5, 1.5, -3, 0, { platform: true })];
-    case 's_tfound': return triSlices(-3, 0);
+    case 's_found': return [box(0, 0, 1.5, 1.5, -0.45, 0, { platform: true }), ...legShapes(type, data, box)];
+    case 's_tfound': return [...triSlices(-0.45, 0), ...legShapes(type, data, box)];
     case 's_wall': return [box(0, 0, 1.5, 0.15, 0, 3, { noClimb: true })];
     case 's_halfwall': return [box(0, 0, 1.5, 0.15, 0, 1.5)];
     case 's_window': return [box(-1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(0, 0, 0.6, 0.15, 0, 1.0), box(0, 0, 0.6, 0.15, 2.1, 3), box(0, 0, 0.6, 0.05, 1.0, 2.1, { leaf: true, noClimb: true })]; /* folha da janela (só bloqueia com a janela colocada e fechada) */
@@ -102,8 +106,8 @@ function prism(mb, pts, y0, y1, c) { // polígono convexo extrudado (pts no sent
   for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; const ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez) || 1; const nrm = [ez / l, 0, -ex / l];
     const v0 = mb.vert([a[0], y0, a[1]], nrm, c), v1 = mb.vert([b[0], y0, b[1]], nrm, c), v2 = mb.vert([b[0], y1, b[1]], nrm, c), v3 = mb.vert([a[0], y1, a[1]], nrm, c); mb.tri(v0, v2, v1); mb.tri(v0, v3, v2); }
 }
-const TRI_PTS = [[-1.5, -TRI_IN], [0, TRI_CR], [1.5, -TRI_IN]];
-const SQ_PTS = [[-1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [1.5, -1.5]];
+var TRI_PTS = [[-1.5, -TRI_IN], [0, TRI_CR], [1.5, -TRI_IN]];
+var SQ_PTS = [[-1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [1.5, -1.5]];
 const ROUGH = [0.9, 0.85, 0.95, 0.45];
 // painel vertical (parede) com o acabamento do nível nas duas faces
 function wallPanel(mb, tier, cx, w, y0, y1, t, c) {
@@ -140,8 +144,8 @@ export function metalPanelMesh(type, holes) { const mb = new MeshBuilder(); cons
 export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal) return metalPanelMesh(type, null);
   const mb = new MeshBuilder(); const c = hex(TIERS[tier].col); const S = (col) => mb.setColor(col, ROUGH[tier]); const dk = shade(c, 0.7);
   switch (type) {
-    case 's_found': S(c); prism(mb, SQ_PTS, -0.32, 0, c); S(shade(c, 0.78)); prism(mb, [[-1.42, -1.42], [-1.42, 1.42], [1.42, 1.42], [1.42, -1.42]], -3, -0.32, shade(c, 0.78)); floorTop(mb, tier, SQ_PTS, 0, c); break;
-    case 's_tfound': S(c); prism(mb, TRI_PTS, -0.32, 0, c); S(shade(c, 0.78)); prism(mb, TRI_PTS.map(([x, z]) => [x * 0.94, z * 0.94]), -3, -0.32, shade(c, 0.78)); floorTop(mb, tier, TRI_PTS, 0, c); break;
+    case 's_found': S(c); prism(mb, SQ_PTS, -0.32, 0, c); S(shade(c, 0.7)); for (const sg of [-1, 1]) { mb.box(M(sg * 1.3, -0.42, 0), 0.18, 0.2, 2.9, shade(c, 0.7)); mb.box(M(0, -0.42, sg * 1.3), 2.9, 0.2, 0.18, shade(c, 0.7)); } floorTop(mb, tier, SQ_PTS, 0, c); break; // tábuas em cima de vigas; as 4 pernas são desenhadas à parte (cada uma até o chão)
+    case 's_tfound': S(c); prism(mb, TRI_PTS, -0.32, 0, c); S(shade(c, 0.7)); prism(mb, TRI_PTS.map(([x, z]) => [x * 0.85, z * 0.85]), -0.5, -0.32, shade(c, 0.7)); floorTop(mb, tier, TRI_PTS, 0, c); break;
     case 's_wall': wallPanel(mb, tier, 0, 3, 0, 3, 0.3, c); break;
     case 's_halfwall': wallPanel(mb, tier, 0, 3, 0, 1.5, 0.3, c); break;
     case 's_window': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 0, 1.0, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.1, 3, 0.3, c); break;
@@ -235,9 +239,12 @@ export class StructSystem {
     if (d.kind === 'floor' || d.kind === 'ceil') {
       for (const q of near) { if (!plat(q.type)) continue; const sameLevelOk = d.kind === 'floor' ? STYPES[q.type].kind === 'floor' : STYPES[q.type].kind === 'ceil';
         if (sameLevelOk) for (const e of edges(q)) { const r = inr(d.shape); out.push({ x: e.mx + e.nx * r, z: e.mz + e.nz * r, y: q.y, rot: Math.atan2(e.nx, e.nz), sup: q }); }
-        if (d.kind === 'ceil' && STYPES[q.type].shape === d.shape) out.push({ x: q.x, z: q.z, y: q.y + WALL_H, rot: q.rot, sup: q, above: true }); }
+        if (d.kind === 'ceil' && STYPES[q.type].shape === d.shape) out.push({ x: q.x, z: q.z, y: q.y + WALL_H, rot: q.rot, sup: q, above: true });
+        if (d.kind === 'floor' && STYPES[q.type].kind === 'floor' && STYPES[q.type].shape === d.shape) out.push({ x: q.x, z: q.z, y: q.y + STACK_H, rot: q.rot, sup: q, stack: true }); } // fundação em cima de outra (na água: empilha até sair da água)
     } else if (d.kind === 'wall') { for (const q of near) if (plat(q.type)) for (const e of edges(q)) out.push({ x: e.mx, z: e.mz, y: q.y, rot: e.ang, sup: q }); }
-    else if (d.kind === 'cell') { for (const q of near) if (plat(q.type) && STYPES[q.type].shape === 'sq') for (let k = 0; k < 4; k++) out.push({ x: q.x, z: q.z, y: q.y, rot: q.rot + (k + this.rot) * Math.PI / 2, sup: q, k }); }
+    else if (d.kind === 'cell') { for (const q of near) if (plat(q.type) && STYPES[q.type].shape === 'sq') { for (let k = 0; k < 4; k++) out.push({ x: q.x, z: q.z, y: q.y, rot: q.rot + (k + this.rot) * Math.PI / 2, sup: q, k });
+        // do CANTO da fundação para BAIXO: a escada/rampa fica do lado de fora, subindo até a borda (todas as direções; R troca)
+        for (const e of edges(q)) { const cx = e.mx + e.nx * 1.5, cz = e.mz + e.nz * 1.5; for (let k = 0; k < 4; k++) out.push({ x: cx, z: cz, y: q.y - WALL_H, rot: q.rot + k * Math.PI / 2, sup: q, k: 0, down: true }); } } }
     else if (d.kind === 'ladder') { for (const q of near) { const s = STYPES[q.type]; if (s.kind === 'wall' && !s.door) for (const sd of [1, -1]) { const nx = Math.sin(q.rot) * sd, nz = Math.cos(q.rot) * sd; out.push({ x: q.x + nx * 0.2, z: q.z + nz * 0.2, y: q.y, rot: Math.atan2(nx, nz), sup: q, h: s.h }); }
       if (s.hatch) { const nx = Math.sin(q.rot), nz = Math.cos(q.rot); out.push({ x: q.x - nx * 0.5, z: q.z - nz * 0.5, y: q.y - WALL_H, rot: Math.atan2(nx, nz), sup: q, h: WALL_H, hatch: true }); } } }
     return out;
@@ -246,7 +253,7 @@ export class StructSystem {
     const g = this.g, P = g.player, type = this.mode; if (!type) { this.ghost = null; if (act.use && !this._hint) { this._hint = true; g.ui.toast('Segure o botão direito com o projeto na mão para escolher a peça', 'info'); } return; }
     const d = STYPES[type], ray = this._ray(); let best = null; const tHit = this._hitT(ray);
     // encaixes livres perto da mira, do mais perto para o mais longe; R passa para o próximo encaixe (até acertar o lugar) — sem encaixe, R gira a peça
-    const socks = []; for (const c of this.candidates(type)) { if (d.kind === 'cell' && c.k !== 0) continue; const anchor = [c.x, c.y + (d.kind === 'wall' ? 1.4 : d.kind === 'ladder' ? 1.5 : d.kind === 'cell' ? 1.0 : 0), c.z]; const [dist, t] = this._rayDist(ray, anchor); if (t > 12 || t > tHit + (d.kind === 'ceil' ? 3 : 2.4)) continue; if (dist < 4.5 && !this.occupied(type, c.x, c.y, c.z, c.rot)) socks.push({ c, dist }); }
+    const socks = []; for (const c of this.candidates(type)) { if (d.kind === 'cell' && c.k !== 0) continue; const anchor = [c.x, c.y + (d.kind === 'wall' ? 1.4 : d.kind === 'ladder' ? 1.5 : d.kind === 'cell' ? (c.down ? WALL_H - 0.6 : 1.0) : 0), c.z]; const [dist, t] = this._rayDist(ray, anchor); if (t > 12 || t > tHit + (d.kind === 'ceil' ? 3 : 2.4)) continue; if (dist < 4.5 && !this.occupied(type, c.x, c.y, c.z, c.rot)) socks.push({ c, dist }); }
     socks.sort((a, b) => a.dist - b.dist); const sig = type + ':' + socks.map((q) => Math.round(q.c.x * 2) + ',' + Math.round(q.c.z * 2) + ',' + Math.round(q.c.y) + ',' + Math.round(q.c.rot * 10)).sort().join('|');
     if (sig !== this._sockSig) { /* mudou o conjunto de encaixes: tenta manter o escolhido */ const prev = this._sockSel; this._sockSig = sig; this.sockIdx = 0; if (prev) { const k = socks.findIndex((q) => Math.abs(q.c.x - prev.x) < 0.1 && Math.abs(q.c.z - prev.z) < 0.1 && Math.abs(q.c.y - prev.y) < 0.1 && Math.abs(q.c.rot - prev.rot) < 0.05); if (k >= 0 && socks[0].dist < 1.9) this.sockIdx = k; } }
     const near = socks.length && socks[0].dist < 1.9;
@@ -256,7 +263,7 @@ export class StructSystem {
     if (!best && d.kind === 'floor') { // fundação solta no terreno
       const f = g.cam.forward(); const x = P.pos[0] + f[0] * 4.2, z = P.pos[2] + f[1] * 4.2, rot = Math.round((g.cam.yaw + this.rot * Math.PI / 4) / (Math.PI / 12)) * Math.PI / 12; const w = g.world;
       const pts = (d.shape === 'tri' ? TRI_PTS : SQ_PTS).concat([[0, 0]]).map(([lx, lz]) => L(x, z, rot)(lx * 0.95, lz * 0.95)); let hmin = 1e9, hmax = -1e9; for (const [px, pz] of pts) { const h = w.height(px, pz); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
-      best = { x, z, y: hmax + 0.25, rot, free: true }; if (hmax - hmin > 2.4) reason = 'Terreno muito inclinado'; if (hmin < 0.3) reason = 'Não pode construir na água';
+      best = { x, z, y: hmax + 0.45, rot, free: true }; if (hmax - hmin > LEG_MAX - 0.6) reason = 'Terreno muito inclinado (as pernas não alcançam o chão)';
       if (!reason) for (const s of structShapes(type, x, best.y, z, rot)) { const hit = g.physics.overlaps({ ...s, hx: s.hx * 0.95, hz: s.hz * 0.95, y0: hmin + 0.1 }, (c) => c.dyn || c.isPlayer || (c.piece && plat(c.piece.type))); if (hit) { reason = 'Sem espaço (obstáculo)'; break; } } }
     if (!best) { this.ghost = null; g.ui.buildStatus && g.ui.buildStatus({ type, reason: d.kind === 'wall' ? 'Mire na borda de uma fundação ou telhado' : d.kind === 'ceil' ? 'Mire em cima das paredes ou na borda de outro telhado' : d.kind === 'ladder' ? 'Mire numa parede ou alçapão' : 'Mire numa fundação ou telhado', valid: false, struct: true }); return; }
     if (!reason && !this.ownFlagAt(best.x, best.z)) reason = this.flags().length ? 'Fora da área da sua bandeira' : 'Coloque uma Bandeira de território primeiro';
@@ -264,18 +271,22 @@ export class StructSystem {
     if (!reason && !best.free && d.kind !== 'ladder') for (const s of structShapes(type, best.x, best.y, best.z, best.rot)) { if (s.leaf) continue; const sh = { ...s, hx: s.hx ? s.hx * 0.9 : s.hx, hz: s.hz ? s.hz * 0.9 : s.hz, y0: s.y0 + 0.08, y1: s.y1 - 0.08 };
       const hit = g.physics.overlaps(sh, (c) => c.dyn || c.isPlayer || (c.piece && STYPES[c.piece.type] && compat(type, c.piece.type))); if (hit) { this._lastHit = hit; reason = 'Sem espaço'; break; }
       if (sh.type === 'box' && g.physics.insideXZ({ ...sh, cos: Math.cos(sh.rot), sin: Math.sin(sh.rot) }, P.pos[0], P.pos[2], 0.36) && sh.y1 > P.pos[1] + 0.1 && sh.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; } }
+    if (d.kind === 'floor') { best.legs = this.legsFor(type, best); if (!reason && Math.max(...best.legs) > LEG_MAX) reason = 'As pernas não alcançam o chão (alto demais) — na água, empilhe uma fundação em cima da outra'; }
     const cost = costOf(type, placeTier(type)), kitId = this.kitFor(type), afford = !!kitId || g.inv.has(cost);
-    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free, sockInfo: this._sockInfo || '' };
+    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free, sockInfo: this._sockInfo || '', legs: best.legs, stack: !!best.stack, down: !!best.down };
     g.ui.buildStatus && g.ui.buildStatus(this.ghost);
     if (act.use) this.place();
   }
   // kit fabricado na bancada (ex.: Parede de madeira): a peça sai pronta no nível do kit, sem gastar material
+  legsFor(type, b) { const g = this.g, w = g.world; const c = Math.cos(b.rot), s = Math.sin(b.rot); return legPts(type).map(([lx, lz]) => { const px = b.x + lx * c + lz * s, pz = b.z - lx * s + lz * c; let gy = w.height(px, pz);
+      for (const q of this.structs()) { if (STYPES[q.type].kind !== 'floor' || q.y > b.y - 0.5 || Math.hypot(q.x - px, q.z - pz) > 2.2) continue; for (const cl of q.colliders || []) if (cl.platform && g.physics.insideXZ(cl, px, pz, 0) && cl.y1 <= b.y - 0.4) gy = Math.max(gy, cl.y1); }
+      return +Math.max(0, b.y - 0.32 - gy).toFixed(3); }); }
   kitFor(type) { const g = this.g; let best = null; for (const [id, it] of Object.entries(ITEMS)) if (it.kit && it.kit.type === type && g.inv.count(id) > 0 && (!best || it.kit.tier > ITEMS[best].kit.tier)) best = id; return best; }
   place() {
     const g = this.g, gh = this.ghost, P = g.player; if (!gh) return; if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; } if (P.anim.busy) return;
     const kit = this.kitFor(gh.type); let tier = placeTier(gh.type), cost = costOf(gh.type, tier); if (kit) { g.inv.remove(kit, 1); tier = Math.max(tier, Math.min(3, ITEMS[kit].kit.tier || 0)); cost = costOf(gh.type, tier); } else if (!g.inv.pay(cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
     if ((gh.type === 's_found' || gh.type === 's_tfound') && g._dropGrass) g._dropGrass(gh.x, gh.z, 3);
-    const p = g.build.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: { empty: gh.type === 's_doorway' || gh.type === 's_window' ? true : undefined /* vão aberto: a porta/janela é feita na bancada de carpinteiro e colocada depois */, tier, hp: maxHp(gh.type, tier), owner: this.myId(), h: gh.h, hatchLadder: !!gh.hatch, spent: cost } });
+    const p = g.build.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: { empty: gh.type === 's_doorway' || gh.type === 's_window' ? true : undefined /* vão aberto: a porta/janela é feita na bancada de carpinteiro e colocada depois */, tier, hp: maxHp(gh.type, tier), owner: this.myId(), h: gh.h, hatchLadder: !!gh.hatch, spent: cost, legs: gh.legs, stack: gh.stack || undefined, down: gh.down || undefined } });
     if (kit) g.ui.toast(`🧰 ${ITEMS[kit].name} usado: ${STYPES[gh.type].name} já em ${TIERS[STYPES[gh.type].fixed ? 1 : tier].name.toLowerCase()}`, 'ok');
     this.grow.set(p, 0); this.onAdded(p);
     P.doAction(P.clips.blueprint ? 'blueprint' : 'use', null, { speed: 1, faceCam: true }); g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 20, [0.55, 0.45, 0.32], 2.5, 0.8, 0.08); g.noise && g.noise(P.pos, 25, 'construção');
@@ -329,14 +340,15 @@ export class StructSystem {
   // peças sem apoio caem: fundações apoiam paredes e escadas; paredes apoiam telhados; telhados apoiam telhados vizinhos e paredes
   supported() {
     const S = this.structs(), ok = new Set(); const near = (a, b, t = 0.35) => Math.hypot(a[0] - b[0], a[1] - b[1]) < t;
-    for (const p of S) if (STYPES[p.type].kind === 'floor') ok.add(p);
+    for (const p of S) if (STYPES[p.type].kind === 'floor' && !(p.data && p.data.stack)) ok.add(p); // fundação com pernas no chão = base; empilhada precisa da de baixo
     let changed = true, guard = 0; while (changed && guard++ < 60) { changed = false;
       for (const p of S) { if (ok.has(p)) continue; const k = STYPES[p.type].kind; let sup = false;
         if (k === 'wall') sup = S.some((q) => ok.has(q) && plat(q.type) && Math.abs(q.y - p.y) < 0.3 && edges(q).some((e) => near([e.mx, e.mz], [p.x, p.z])));
-        else if (k === 'cell') sup = S.some((q) => ok.has(q) && plat(q.type) && Math.abs(q.y - p.y) < 0.3 && near([q.x, q.z], [p.x, p.z]));
+        else if (k === 'cell') sup = S.some((q) => ok.has(q) && plat(q.type) && ((Math.abs(q.y - p.y) < 0.3 && near([q.x, q.z], [p.x, p.z])) || (p.data && p.data.down && Math.abs(q.y - (p.y + WALL_H)) < 0.3 && Math.hypot(q.x - p.x, q.z - p.z) < 3.4)));
         else if (k === 'ladder') sup = S.some((q) => ok.has(q) && Math.hypot(q.x - p.x, q.z - p.z) < 1.2 && (STYPES[q.type].kind === 'wall' || STYPES[q.type].hatch));
         else if (k === 'ceil') { const E = edges(p); sup = S.some((q) => ok.has(q) && ((STYPES[q.type].kind === 'wall' && Math.abs(q.y + STYPES[q.type].h - p.y) < 0.3 && E.some((e) => near([e.mx, e.mz], [q.x, q.z]))) || (STYPES[q.type].kind === 'ceil' && Math.abs(q.y - p.y) < 0.3 && edges(q).some((e) => E.some((f) => near([e.mx, e.mz], [f.mx, f.mz]))))));
           if (!sup) sup = S.some((q) => ok.has(q) && STYPES[q.type].kind === 'cell' && Math.abs(q.y + WALL_H - p.y) < 0.3 && Math.hypot(q.x - p.x, q.z - p.z) < 1.6); }
+        if (k === 'floor' && p.data && p.data.stack) sup = S.some((q) => ok.has(q) && STYPES[q.type].kind === 'floor' && Math.abs(q.x - p.x) < 0.3 && Math.abs(q.z - p.z) < 0.3 && Math.abs(q.y + STACK_H - p.y) < 0.3);
         if (sup) { ok.add(p); changed = true; } } }
     return ok;
   }
@@ -407,12 +419,15 @@ export class StructSystem {
   // ---------- desenho ----------
   modelOf(p) { const t = this.grow.get(p); const base = mat4.fromTRS(mat4.create(), [p.x, p.y, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]); if (t === undefined) return base;
     const k = STYPES[p.type].kind; const e = 1 - Math.pow(1 - t, 3); if (k === 'floor') return mat4.fromTRS(mat4.create(), [p.x, p.y - (1 - e) * 1.2, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]); return mat4.mul(mat4.create(), base, mat4.fromTRS(mat4.create(), [0, k === 'ceil' ? -(1 - e) * 0.25 : 0, 0], [0, 0, 0, 1], [1, Math.max(0.02, e), 1])); }
-  render(items, eye) { this._debRender(items);
+  render(items, eye) { this._debRender(items); if (!this.legM) { const mb = new MeshBuilder(); mb.setColor([1, 1, 1], 0.9); mb.box(M(0, 0, 0), 1, 1, 1, [1, 1, 1]); for (const y of [-0.3, 0.3]) mb.box(M(0, y, 0), 1.08, 0.06, 1.08, [0.8, 0.8, 0.8]); this.legM = this.g.renderer.createMesh(mb.build()); }
     const g = this.g, B = g.build; if (!this.flagM) { this.flagM = g.renderer.createMesh(flagMesh()); this.flagF = g.renderer.createMesh(flagMesh(0x2a6ac0)); this.leafM = g.renderer.createMesh((() => { const mb = new MeshBuilder(); const c = hex(0x6a4a2c); mb.setColor(c, 0.8); mb.box(M(0, 1.1, 0), 1.18, 2.18, 0.08, c); mb.setColor(hex(0x2a2a2a), 0.5); mb.box(M(0.45, 1.1, 0.06), 0.06, 0.06, 0.05, hex(0x2a2a2a)); return mb.build(); })()); this.winM = g.renderer.createMesh(winLeafMesh(0x7a5634)); this.winM2 = g.renderer.createMesh(winLeafMesh(0x6c737a)); this.lidM = g.renderer.createMesh((() => { const mb = new MeshBuilder(); const c = hex(0x6a4a2c); mb.setColor(c, 0.8); mb.box(M(0, -0.06, 0.6), 1.18, 0.1, 1.18, c); mb.setColor(hex(0x3a3a3a), 0.5); mb.box(M(0, 0.0, 1.05), 0.3, 0.04, 0.06, hex(0x3a3a3a)); return mb.build(); })()); }
     const me = this.myId();
     for (const p of B.pieces) {
       if (p.type === 'flag') continue; // Territoritek: desenhado pelo sistema de território
       if (!STYPES[p.type]) continue; const d = p.data || {}; const dist = Math.hypot(p.x - eye[0], p.z - eye[2]); if (dist > 400) continue;
+      if (!d.legs && STYPES[p.type].kind === 'floor' && p.data) { d.legs = this.legsFor(p.type, p); this.rebuildCols(p); } // fundações antigas: ganham pernas até o chão
+      if (d.legs && dist < 220) { if (!this.legM) { const mb = new MeshBuilder(); mb.setColor([1, 1, 1], 0.9); mb.box(M(0, 0, 0), 1, 1, 1, [1, 1, 1]); for (const y of [-0.3, 0.3]) mb.box(M(0, y, 0), 1.08, 0.06, 1.08, [0.8, 0.8, 0.8]); this.legM = this.g.renderer.createMesh(mb.build()); } // as 4 pernas de madeira até o chão
+        const c = Math.cos(p.rot), sn = Math.sin(p.rot), col = hex(TIERS[Math.min(2, d.tier || 0) === 0 ? 0 : 1].col); const tint = [col[0] * 1.1, col[1] * 1.1, col[2] * 1.1, 1]; legPts(p.type).forEach(([lx, lz], i) => { const len = d.legs[i] || 0; if (len < 0.05) return; const px = p.x + lx * c + lz * sn, pz = p.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, p.y - 0.32 - len / 2, pz], p.rot, [0.24, len, 0.24]), sphere: [px, p.y - len / 2, pz, len / 2 + 0.3], tint }); }); }
       let m = this.modelOf(p); const dmg = d.hp !== undefined ? d.hp / maxHp(p.type, d.tier || 0) : 1; if ((d.tier || 0) >= 3 && !STYPES[p.type].fixed && dmg < 0.97) { const k = 1 - dmg, sg = (p.id || 0) % 2 ? 1 : -1; m = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(sg * k * 0.22, sg * k * 0.12, k * 0.16), [1, 1 - k * 0.1, 1])); } /* metal amassado: vai retorcendo com o dano */ items.push({ mesh: this.meshFor(p), model: m, sphere: [p.x, p.y + 1, p.z, 3], tint: dmg < 0.5 ? [0.75 + dmg * 0.5, 0.7 + dmg * 0.5, 0.65 + dmg * 0.5, 1] : undefined });
       if (p.type === 's_doorway' && d.blown) { for (const c of p.colliders || []) if (c.leaf && !c.ghost) c.ghost = true; // folha arrancada pela C4: caída e torta no chão
         const k = p._blowT ? Math.min(1, (performance.now() - p._blowT) / 650) : 1, f = k * k, sd = d.blown; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0.12 * sd * f, 0.1 * f, -sd * (0.15 + 0.4 * f)], quat.fromEuler(-sd * f * 1.36, 0.35 * f * sd, 0.2 * f), [1, 1, 1]));
@@ -423,7 +438,7 @@ export class StructSystem {
       if (p.type === 's_hatch') { const a = (p.openAng || 0) * 1.05; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-a, 0, 0), [1, 1, 1])); items.push({ mesh: this.lidM, model: lm, sphere: [p.x, p.y, p.z, 2] }); }
     }
     // prévia
-    const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }
+    const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); if (gh.legs && this.legM) { const c = Math.cos(gh.rot), sn = Math.sin(gh.rot); legPts(gh.type).forEach(([lx, lz], i) => { const len = gh.legs[i] || 0; if (len < 0.05) return; const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, gh.y - 0.32 - len / 2, pz], gh.rot, [0.24, len, 0.24]), sphere: [px, gh.y, pz, len + 1], alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.6, 0.4, 0.35, 1] }); }); } items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }
     // limite da área da bandeira (estacas) com o projeto na mão
     if (g.equip.hand === 'blueprint' || g.equip.hand === 'hammer' || (g.build.mode === 'flag')) { if (!this.postM) { const mb = new MeshBuilder(); const c = hex(0xffd040); mb.setColor(c, 0.5); mb.box(M(0, 0.6, 0), 0.12, 1.2, 0.12, c); this.postM = g.renderer.createMesh(mb.build()); }
       const P = g.player; for (const f of this.flags()) { if (Math.hypot(f.x - P.pos[0], f.z - P.pos[2]) > FLAG_R + 40) continue; const own = (f.data && f.data.owner) === me; for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, x = f.x + Math.cos(a) * FLAG_R, z = f.z + Math.sin(a) * FLAG_R, y = g.world.height(x, z); items.push({ mesh: this.postM, model: mat4.fromTRS(mat4.create(), [x, y, z], [0, 0, 0, 1], [1, 1, 1]), tint: own ? [0.6, 1.4, 0.6, 1] : [1.6, 0.5, 0.4, 1], emissive: 0.4, shadow: false, alpha: 0.75, sphere: [x, y, z, 1] }); } } }

@@ -324,6 +324,12 @@ export class Game {
   }
   // sistemas novos guardam o próprio estado aqui (armadilhas de fio, panelas, sintetizadores, eventos…): { chave: { save(), load(d) } }
   _handAddon() { const h = this.equip.hand; if (!h || !this.addons) return null; return this.addons.find((a) => a.wantsHand && a.wantsHand(h)) || null; }
+  // tirou o que estava embaixo (fundação, chão…): o que estava em cima sem apoio se desfaz e vira o kit no chão (o que tinha dentro se perde)
+  checkSupport() { if (this._inSup) return; this._inSup = true; try { if (this.struct) this.struct.collapse(); const w = this.world, ph = this.physics; let n = 0;
+      for (const p of [...this.build.pieces]) { const D = PIECES[p.type]; if (!D || STR.STYPES[p.type] || p.type === 'flag' || D.legacy && p.type !== 'campfire' && !D.kit) continue; const t = w.height(p.x, p.z); if (p.y < t + 0.35) continue;
+        const own = new Set(p.colliders || []); let sup = false; for (const c of ph.query(p.x, p.z, 1.2)) { if (own.has(c) || c.ghost || c.camOnly || c.y1 < p.y - 0.35 || c.y1 > p.y + 0.3) continue; if (ph.insideXZ(c, p.x, p.z, 0.3)) { sup = true; break; } } if (sup) continue;
+        const kit = (typeof D.kit === 'string' && D.kit) || Object.keys(ITEMS).find((k) => ITEMS[k].place === p.type) || (D.cost && Object.keys(D.cost).find((k) => ITEMS[k] && ITEMS[k].place)); const gy = Math.max(t, ph.ground(p.x, p.z, 0.2, p.y - 0.4, 0)[0]); p.items = null; this.build.remove(p, false); n++; if (kit && ITEMS[kit]) this.dropItem(kit, 1, [p.x, gy + 0.1, p.z]); this.fx.burst([p.x, p.y + 0.4, p.z], 14, [0.45, 0.4, 0.32], 3, 0.8, 0.08); }
+      if (n) this.ui.toast(`🧱 ${n} coisa(s) sem apoio caíram e se desmontaram — pegue o kit no chão e coloque de novo (o que tinha dentro se perdeu)`, 'warn'); } finally { this._inSup = false; } }
   regInteract(fn) { (this._interact || (this._interact = [])).push(fn); }
   regSave(key, o) { (this._ext || (this._ext = new Map())).set(key, o); }
   _saveExt() { const out = {}; for (const [k, o] of this._ext || []) { try { out[k] = o.save(); } catch (e) { console.warn('save', k, e); } } return out; }
@@ -970,8 +976,12 @@ export class Game {
   _targets() {
     const P = this.player, p = P.pos, w = this.world; const f = [Math.sin(this.cam.yaw), Math.cos(this.cam.yaw)]; const fy = [Math.sin(P.yaw), Math.cos(P.yaw)];
     let best = null, bestS = 1e9, tool = null, toolS = 1e9;
+    const ce = this.cam.eye, ct = this.cam.target; let cv = [ct[0] - ce[0], ct[1] - ce[1], ct[2] - ce[2]]; { const l = Math.hypot(...cv) || 1; cv = cv.map((q) => q / l); }
     const score = (x, z, maxD, y) => { const dx = x - p[0], dz = z - p[2]; const d = Math.hypot(dx, dz); if (d > maxD) return null; if (y !== undefined && Math.abs(y - p[1]) > 2.2) return null;
-      const dot = d < 0.6 ? 1 : (dx * f[0] + dz * f[1]) / d; const dot2 = d < 0.6 ? 1 : (dx * fy[0] + dz * fy[1]) / d; const fd = Math.max(dot, dot2); if (fd < 0.2) return null; return d - fd * 1.2; };
+      const dot = d < 0.6 ? 1 : (dx * f[0] + dz * f[1]) / d; const dot2 = d < 0.6 ? 1 : (dx * fy[0] + dz * fy[1]) / d; const fd = Math.max(dot, dot2); if (fd < 0.2) return null;
+      // o que está bem embaixo da mira (ponto branco) ganha prioridade: é nele que o E vai agir
+      let aim = 0; if (y !== undefined) { const q = [x - ce[0], y + 0.6 - ce[1], z - ce[2]]; const k = q[0] * cv[0] + q[1] * cv[1] + q[2] * cv[2]; if (k > 0) { const pr = Math.hypot(q[0] - cv[0] * k, q[1] - cv[1] * k, q[2] - cv[2] * k); if (pr < 0.9) aim = 2.5 - pr * 2; } }
+      return d - fd * 1.2 - aim; };
     const consider = (o, kind, x, z, maxD, y) => { const s = score(x, z, maxD, y); if (s !== null && s < bestS) { bestS = s; best = { o, kind }; } };
     for (const c of this.physics.query(p[0], p[2], 3.5)) {
       if (c.tree && !c.tree.felled) { const s = score(c.x, c.z, 1.6 + c.r); if (s !== null && s < toolS) { toolS = s; tool = { o: c.tree, kind: 'tree' }; } }
@@ -998,7 +1008,7 @@ export class Game {
     for (const l of this.logs) { consider(l, 'log', l.x, l.z, 2.4, l.y); const s = score(l.x, l.z, 2.4, l.y); if (s !== null && s < toolS) { toolS = s; tool = { o: l, kind: 'log' }; } }
     for (const a of this.arrows) if (a.stuck && a.arrow) consider(a, 'arrow', a.p[0], a.p[2], 2.2, a.p[1]);
     for (const c of this.creatures.list) if (c.dead && !c.looted) consider(c, 'corpse', c.pos[0], c.pos[2], 2.4, c.pos[1]);
-    for (const q of this.build.pieces) if ((['campfire', 'tent', 'shelter', 'bed', 'door', 'chest', 'chest_wi', 'chest_iron', 'cabinet', 'bench', 'bench_mech', 'bench_guns', 'furnace', 'collector', 'composter', 'planter', 's_doorway', 's_hatch', 'flag'].includes(q.type) && !(q.type === 's_doorway' && q.data && q.data.blown) || q.data || (PIECES[q.type] && (PIECES[q.type].bench || (PIECES[q.type].deco && !PIECES[q.type].deco.walk)))) && !(STR.STYPES[q.type] && q.type !== 's_doorway' && q.type !== 's_window' && q.type !== 's_hatch')) consider(q, 'piece', q.x, q.z, q.type === 'shelter' || q.type === 'waterwheel' ? 3 : q.data && q.data.empty ? 3.5 : 2.4, q.y);
+    for (const q of this.build.pieces) if ((['campfire', 'tent', 'shelter', 'bed', 'door', 'wallgate', 'chest', 'chest_wi', 'chest_iron', 'cabinet', 'bench', 'bench_mech', 'bench_guns', 'furnace', 'collector', 'composter', 'planter', 's_doorway', 's_hatch', 'flag'].includes(q.type) && !(q.type === 's_doorway' && q.data && q.data.blown) || q.data || (PIECES[q.type] && (PIECES[q.type].bench || (PIECES[q.type].deco && !PIECES[q.type].deco.walk)))) && !(STR.STYPES[q.type] && q.type !== 's_doorway' && q.type !== 's_window' && q.type !== 's_hatch')) consider(q, 'piece', q.x, q.z, q.type === 'shelter' || q.type === 'waterwheel' ? 3 : q.data && q.data.empty ? 3.5 : 2.4, q.y);
     if (!P.ladder) { const L = w.ladderNear(p[0], p[2], p[1], 1.5); if (L && Math.abs(p[1] - L.y0) < 1.2) { if (0.2 < bestS) { bestS = 0.2; best = { o: L, kind: 'ladder' }; } }
       else for (const L2 of w.ladders) if (Math.hypot(L2.ex - p[0], L2.ez - p[2]) < 1.6 && Math.abs(p[1] - L2.y1) < 0.8) { if (0.2 < bestS) { bestS = 0.2; best = { o: L2, kind: 'ladder', top: true }; } break; } }
     // água à frente
@@ -1204,7 +1214,7 @@ export class Game {
     switch (p.type) {
       case 'campfire': FIRE.fireData(p); this.ui.openPanel('fire', { piece: p }); this.audio.play('cloth', { vol: 0.5 }); break;
       case 's_window': case 's_doorway': if (p.data && p.data.empty) { this.installInHole(p); break; } if (p.type === 's_window') { this.territory.access(p, () => this.build.toggleDoor(p)); break; } // fallthrough
-      case 'door': case 's_hatch': if (p.data && p.data.blown) { this.ui.toast('💥 A porta foi arrancada pela explosão — o vão ficou aberto', 'info'); break; } if (p.open) this.build.toggleDoor(p); else this.territory.access(p, () => this.build.toggleDoor(p)); break;
+      case 'wallgate': case 'door': case 's_hatch': if (p.data && p.data.blown) { this.ui.toast('💥 A porta foi arrancada pela explosão — o vão ficou aberto', 'info'); break; } if (p.open) this.build.toggleDoor(p); else this.territory.access(p, () => this.build.toggleDoor(p)); break;
       case 'flag': { const r = this.territory.daysLeft(p); this.ui.toast(`📡 Territoritek: área de construção de 32 m. ${r.cab ? (Object.keys(r.need).length ? `Manutenção: ${isFinite(r.days) ? r.days.toFixed(1) + ' dia(s)' : 'ok'}` : 'Sem construções para manter') : 'Sem Armário de território: as construções vão perder vida'}`, 'info'); break; }
       case 'planter': this._usePlanter(p); break;
       case 'collector': this._useCollector(p); break;

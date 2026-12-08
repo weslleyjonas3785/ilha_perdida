@@ -1,7 +1,7 @@
 // Sistema de construção: prévia transparente, encaixe em grade (pisos/paredes/portas), validação
 // de espaço/terreno/recursos, colisores reais e interação com as peças construídas.
 import { PIECES, ITEMS , SKILL_OF } from './items.js';
-import { pieceMesh } from './props.js';
+import { pieceMesh, gateLeafMesh } from './props.js';
 import { mat4, quat } from '../engine/math.js';
 import { WATER } from './world.js';
 import * as MX from './machines.js';
@@ -17,7 +17,7 @@ let PID = 1;
 export class BuildSystem {
   constructor(game) {
     this.game = game; this.pieces = []; this.meshes = {}; this.mode = null; this.rotStep = 0; this.ghost = null;
-    for (const t of ['campfire', 'tent', 'shelter', 'wall', 'floor', 'bench', 'door', 'planter', 'collector', 'composter', 'gtrap']) this.meshes[t] = game.renderer.createMesh(pieceMesh(t === 'door' ? 'doorframe' : t));
+    for (const t of ['campfire', 'tent', 'shelter', 'wall', 'wallgate', 'floor', 'bench', 'door', 'planter', 'collector', 'composter', 'gtrap']) this.meshes[t] = game.renderer.createMesh(pieceMesh(t === 'door' ? 'doorframe' : t));
     // baús, armário e Territoritek: o desenho fica no sistema de território (aqui só para a prévia)
     for (const [t, k] of Object.entries(CHESTS)) this.meshes[t] = game.renderer.createMesh(BM.chestMesh(k.kind)); this.meshes.cabinet = game.renderer.createMesh(BM.cabinetMesh()); this.meshes.flag = game.renderer.createMesh(BM.tkBaseMesh()); this.meshes.bed = game.renderer.createMesh(BM.bedMesh()); this.meshes.bench = game.renderer.createMesh(BM.benchCommonMesh()); this.meshes.bench_mech = game.renderer.createMesh(BM.benchMechMesh()); this.meshes.bench_guns = game.renderer.createMesh(BM.benchGunsMesh()); this.meshes.furnace = game.renderer.createMesh(BM.furnaceMesh());
     this.doorLeaf = game.renderer.createMesh(pieceMesh('door'));
@@ -48,6 +48,9 @@ export class BuildSystem {
       for (const [dx, dz] of [[G, 0], [-G, 0], [0, G], [0, -G]]) { const n = this._floorAtCell(x + dx, z + dz); if (n && n.y >= hmax - 0.05 && n.y - hmax < 1.5) { y = n.y; break; } }
       if (y - hmin > 2.9) reason = 'Desnível grande demais';
       if (hmin < WATER - 0.6) reason = 'Água profunda';
+    } else if (def.snap === 'free') { // muro e portão de muro: ficam livres e giram junto com o mouse (R soma 45°)
+      x = tx; z = tz; rot = cam.yaw + this.rotStep * Math.PI / 4; const c0 = Math.cos(rot), s0 = Math.sin(rot); let hmin = 1e9, hmax = -1e9; for (const k of [-1.4, 0, 1.4]) { const h = w.height(x + k * c0, z - k * s0); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
+      y = hmin - 0.05; if (hmax - hmin > 1.4) reason = 'Terreno muito inclinado'; if (hmin < WATER) reason = 'Não pode construir na água';
     } else if (def.snap === 'edge') {
       const along = (Math.round(this.rotStep) % 2 === 0) === (Math.abs(f[0]) < Math.abs(f[1]));
       // parede ao longo de X (rot 0) quando olhando para Z, e vice-versa; R alterna
@@ -107,6 +110,7 @@ export class BuildSystem {
       case 'bed': return [box(0, 0.05, 0.86, 1.1, -0.1, 0.5), box(0, -1.08, 0.88, 0.07, 0.5, 1.28, { noClimb: true }), box(0, 1.08, 0.88, 0.07, 0.5, 0.76), box(1.24, -0.9, 0.25, 0.21, -0.1, 0.55)];
       case 'shelter': return [box(0, -1.45, 1.55, 0.18, -0.1, 2.6, { noClimb: true }), box(0, 0, 1.6, 1.65, 1.75, 2.9, { camOnly: true }), ...[[-1.4, 1.4], [1.4, 1.4]].map(([lx, lz]) => { const [px, pz] = L(lx, lz); return { type: 'cyl', x: px, z: pz, r: 0.13, y0: y, y1: y + 1.4 }; })];
       case 'wall': return [box(0, 0, 1.5, 0.25, -0.05, 4.1, { noClimb: true })];
+      case 'wallgate': return [box(-1.38, 0, 0.17, 0.27, -0.05, 4.3, { noClimb: true }), box(1.38, 0, 0.17, 0.27, -0.05, 4.3, { noClimb: true }), box(0, 0, 1.22, 0.12, 0, 3.4, { leaf: true, noClimb: true })];
       case 'floor': return [box(0, 0, 1.5, 1.5, -3, 0.2, { platform: true })];
       case 'door': return [box(-1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(0, 0, 0.65, 0.22, 2.3, 2.7), box(0, 0, 0.6, 0.1, 0, 2.25, { leaf: true, noClimb: true })];
       case 'chest': case 'chest_wi': case 'chest_iron': return [box(0, 0, 0.45, 0.29, -0.05, 0.66)];
@@ -149,6 +153,7 @@ export class BuildSystem {
     if (refund && piece.type === 'campfire' && piece.data && Array.isArray(piece.data.cook)) { const d = piece.data; for (const s of [...d.fuel, ...d.out]) if (s && s.qty > 0) g.dropItem(s.id, s.qty, [piece.x, piece.y, piece.z]); for (const c of d.cook) if (c) g.dropItem(c.id, 1, [piece.x, piece.y, piece.z]); piece.data = null; }
     if (refund) { for (const [id, n] of Object.entries(PIECES[piece.type].cost)) { const k = Math.ceil(n / 2); const added = g.inv.add(id, k); if (added < k) g.dropItem(id, k - added, [piece.x, piece.y, piece.z]); } }
     if (piece.items) for (const s of piece.items) if (s) g.dropItem(s[0], s[1], [piece.x, piece.y + 0.3, piece.z]);
+    if (!this._supChk) { this._supChk = true; try { g.checkSupport && g.checkSupport(); } finally { this._supChk = false; } }
   }
   demolishAim() {
     const g = this.game, P = g.player; const f = g.cam.forward(); let best = null, bd = 4;
@@ -157,12 +162,13 @@ export class BuildSystem {
   }
   toggleDoor(p) { if (p.data && (p.data.blown || p.data.empty)) { p.open = false; return; } p.open = !p.open; for (const c of p.colliders) if (c.leaf) c.ghost = p.open; this.game.audio.play('door');
     if (!p.open) { const P = this.game.player; for (const c of p.colliders) if (c.leaf && this.game.physics.insideXZ(c, P.pos[0], P.pos[2], 0.36)) { p.open = true; c.ghost = true; this.game.ui.toast('Saia da porta para fechá-la', 'warn'); } } }
-  update2(dt) { for (const p of this.pieces) if (p.type === 'door' || p.type === 's_doorway' || p.type === 's_hatch' || p.type === 's_window') { const t = p.open ? 1.6 : 0; p.openAng += (t - p.openAng) * Math.min(1, dt * 6); } }
+  update2(dt) { for (const p of this.pieces) if (p.type === 'door' || p.type === 'wallgate' || p.type === 's_doorway' || p.type === 's_hatch' || p.type === 's_window') { const t = p.open ? 1.6 : 0; p.openAng += (t - p.openAng) * Math.min(1, dt * 6); } }
   renderItems(items) {
     const g = this.game, r = g.renderer;
     for (const p of this.pieces) {
       if (!r.visible(p.x, p.y + 1, p.z, 4) && g.renderer.shadowsEnabled === false) continue;
       if (!this.meshes[p.type] || isContainer(p.type) || p.type === 'flag') continue; items.push({ mesh: this.meshes[p.type], model: p.model, sphere: [p.x, p.y + 1, p.z, 4] });
+      if (p.type === 'wallgate') { const m = mat4.mul(mat4.create(), p.model, mat4.fromTRS(mat4.create(), [-1.22, 0, 0], quat.fromEuler(0, -(p.openAng || 0), 0), [1, 1, 1])); mat4.mul(m, m, mat4.fromTRS(mat4.create(), [1.22, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: this.gateLeaf || (this.gateLeaf = g.renderer.createMesh(gateLeafMesh())), model: m, sphere: [p.x, p.y + 1.7, p.z, 3] }); }
       if (p.type === 'door') { const m = mat4.mul(mat4.create(), p.model, mat4.fromTRS(mat4.create(), [-0.52, 0, 0], quat.fromEuler(0, -p.openAng, 0), [1, 1, 1])); mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0.52, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: this.doorLeaf, model: m, sphere: [p.x, p.y + 1, p.z, 3] }); }
     }
     if (this.mode && this.ghost) {
