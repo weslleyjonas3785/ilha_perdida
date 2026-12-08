@@ -247,7 +247,7 @@ export class UI {
   get anyOpen() { return !!this.open; }
   openPanel(name, opts = {}) {
     this.closePanels(true); this.open = name; this.game.input.exitLock();
-    if (name === 'inv') { this.craftAt = opts.at || null; $('invPanel').classList.remove('hidden'); this.tab(opts.tab || 'inv'); }
+    if (name === 'inv') { this.craftAt = opts.at || null; this._craftQ = ''; $('invPanel').classList.remove('hidden'); this.tab(opts.tab || 'inv'); }
     if (name === 'build') { $('buildPanel').classList.remove('hidden'); this.renderBuild(); }
     if (name === 'chest') { this.chest = opts.piece; $('chestPanel').classList.remove('hidden'); this.renderChest(); }
     if (name === 'fire') { this.fire = opts.piece; $('firePanel').classList.remove('hidden'); this.renderFire(); }
@@ -260,9 +260,16 @@ export class UI {
   refresh() { if (this.open === 'inv') { if (this.curTab === 'inv') this.renderInv(); if (this.curTab === 'craft') this.renderCraft(); if (this.curTab === 'equip') this.renderEquip(); if (this.curTab === 'skills') this.renderSkills(); } if (this.open === 'chest') this.renderChest(); if (this.open === 'build') this.renderBuild(); if (this.open === 'power') this.renderPower(true); }
   // caixa de pergunta Sim/Não dentro do jogo
   // pergunta com várias opções (cada uma [rótulo, ação, desativada?]); sempre tem "Cancelar"
-  choose(text, opts) { document.querySelector('.askbox')?.remove(); const d = document.createElement('div'); d.className = 'askbox choose'; d.innerHTML = `<div class="askin"><p>${text}</p><div class="acts col"></div></div>`; const acts = d.querySelector('.acts');
-    for (const [label, fn, off] of opts) { const b = document.createElement('button'); b.innerHTML = label; if (off) { b.disabled = true; b.title = off; } b.onclick = () => { d.remove(); fn && fn(); this.refresh(); }; acts.appendChild(b); }
-    const c = document.createElement('button'); c.className = 'n'; c.textContent = 'Cancelar'; c.onclick = () => d.remove(); acts.appendChild(c); d.onclick = (e) => { if (e.target === d) d.remove(); }; document.body.appendChild(d); return d; }
+  choose(text, opts) { document.querySelector('.askbox')?.remove(); const g = this.game; g.input.exitLock(); /* solta o mouse: a setinha aparece para escolher */ const d = document.createElement('div'); d.className = 'askbox choose'; d.innerHTML = `<div class="askin"><p>${text}</p><div class="acts col"></div></div>`; const acts = d.querySelector('.acts');
+    const end = (fn) => { d.remove(); fn && fn(); this.refresh(); if (!this.open && !document.querySelector('.askbox')) g.onPanelClosed && g.onPanelClosed(); };
+    for (const [label, fn, off] of opts) { const b = document.createElement('button'); b.innerHTML = label; if (off) { b.disabled = true; b.title = off; } b.onclick = () => end(fn); acts.appendChild(b); }
+    const c = document.createElement('button'); c.className = 'n'; c.textContent = 'Cancelar'; c.onclick = () => end(null); acts.appendChild(c); d.onclick = (e) => { if (e.target === d) end(null); }; document.body.appendChild(d); return d; }
+  // caixa para digitar um texto (ex.: nome do baú)
+  askText(title, value, then) { document.querySelector('.askbox')?.remove(); const g = this.game; g.input.exitLock(); const d = document.createElement('div'); d.className = 'askbox choose';
+    d.innerHTML = `<div class="askin"><p>${title}</p><input class="askInput" maxlength="24" style="width:100%;padding:6px 8px;font-size:15px;margin:6px 0 10px"><div class="acts"><button class="y">Salvar</button><button class="n">Cancelar</button></div></div>`;
+    const inp = d.querySelector('input'); inp.value = value || ''; const end = (ok) => { d.remove(); if (ok) then(inp.value.trim()); this.refresh(); if (!this.open) g.onPanelClosed && g.onPanelClosed(); };
+    d.querySelector('.y').onclick = () => end(true); d.querySelector('.n').onclick = () => end(false); inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); }; inp.onkeyup = (e) => e.stopPropagation();
+    document.body.appendChild(d); setTimeout(() => { inp.focus(); inp.select(); }, 30); return d; }
   // clique numa bateria: onde colocar
   cellMenu(i) { const g = this.game, T = g.cellTargets(); if (!T.length) return this.toast('🔋 Nenhum aparelho para essa bateria (serve no óculos de visão noturna e na lanterna)', 'info'); const bid = g.inv.slots[i] && g.inv.slots[i].id;
     this.choose('🔋 Colocar a bateria? Escolha o aparelho:', T.map((t) => [t.has ? `${t.label} — trocar a bateria atual` : t.label, () => { const k = g.inv.slots[i] && g.inv.slots[i].id === bid ? i : g.inv.slots.findIndex((e) => e && e.id === bid); if (k >= 0) g.attachCell(k, t.id); }])); }
@@ -399,11 +406,16 @@ export class UI {
     if (!BD) {
       note('Não existe mais fabricação na mão: tudo é feito nas bancadas. Construa uma bancada (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
       head('Estações (posicionar no chão)');
-      for (const type of HAND_PIECES_UI) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
+      for (const type of [...HAND_PIECES_UI].sort((a, b) => ((PIECES[a] || {}).name || '').localeCompare((PIECES[b] || {}).name || '', 'pt'))) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
         el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;
         const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type, 0, hc || null); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
       return; }
-    const mine = RECIPES.filter((r) => r.station === st); const tierOf = (r) => (BENCH_TIER[r.id] || [0, 0])[1];
+    const q0 = (this._craftQ || '').trim(), norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    { const sb = document.createElement('div'); sb.className = 'craftSearch'; sb.style.cssText = 'display:flex;align-items:center;gap:6px;margin:4px 0 8px'; sb.innerHTML = '<span style="font-size:17px">🔍</span><input id="craftQ" placeholder="Pesquisar item pelo nome" style="flex:1;padding:6px 8px;font-size:14px;border-radius:6px;border:1px solid #556;background:#1c1f24;color:#eee">'; list.appendChild(sb);
+      const inp = sb.querySelector('input'); inp.value = this._craftQ || ''; inp.oninput = () => { this._craftQ = inp.value; const pos = inp.selectionStart; this.renderCraft(); const ni = $('craftQ'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (e) { /* */ } } };
+      inp.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); }; inp.onkeyup = (e) => e.stopPropagation(); }
+    /* itens em ordem alfabética; a lupa filtra pelo nome (sem ligar para acento) */
+    const mine = RECIPES.filter((r) => r.station === st && (!q0 || norm(ITEMS[r.out].name).includes(norm(q0)))).sort((a, b) => ITEMS[a.out].name.localeCompare(ITEMS[b.out].name, 'pt')); if (q0 && !mine.length) note(`Nenhum item com “${q0}” nesta bancada.`); const tierOf = (r) => (BENCH_TIER[r.id] || [0, 0])[1];
     for (const lv of [0, 1, 2, 3]) { const rs = mine.filter((r) => tierOf(r) === lv); if (!rs.length) continue;
       const open = lv === 0 || lvOf(sk) >= lv; head(lv === 0 ? 'Básico (livre)' : `Nível ${lv} — ${open ? '✔ liberado' : `🔒 leia o Livro de ${g.skillName(sk)} Nv. ${lv}`}`);
       for (const r of rs) { const it = ITEMS[r.out]; const skOk = g.hasSkillFor(r.id); const can = skOk && g.inv.has(r.cost);
@@ -592,7 +604,7 @@ export class UI {
   }
   renderChest() {
     const g = this.game, p = this.chest; if (!p) return; const T = g.territory; const box = new Inventory(T ? T.cap(p) : 16); box.load(p.items); const cab = p.type === 'cabinet';
-    { const h = $('chestPanel').querySelector('h2'); if (h) h.textContent = p.title || (PIECES[p.type] || PIECES.chest).name; }
+    { const h = $('chestPanel').querySelector('h2'); if (h) h.textContent = (p.data && p.data.name) || p.title || (PIECES[p.type] || PIECES.chest).name; }
     // armário: só materiais de manutenção; mostra o gasto por dia e quantos dias o estoque aguenta
     { let info = $('chestInfo'); if (!info) { info = document.createElement('div'); info.id = 'chestInfo'; $('chestGrid').parentNode.insertBefore(info, $('chestGrid')); }
       const L = T && T.lockOf(p); let html = '';

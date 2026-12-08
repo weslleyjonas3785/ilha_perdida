@@ -24,13 +24,14 @@ export const GOD = [
   ['esp', 'Esqueletos dos jogadores', 'Vê o esqueleto, o nome e o ID dos jogadores e dos Andarilhos através das paredes (clique na etiqueta do Andarilho para ir até ele)'],
   ['espn', 'Esqueletos dos NPCs e robôs', 'Vê NPCs, soldados e robôs através das paredes'],
   ['espa', 'Esqueletos dos animais', 'Vê os animais por perto através das paredes'],
-  ['easy', 'Criar fácil', 'Constrói e fabrica sem gastar materiais (e sem precisar dos livros)'],
+  ['easy', 'Criar fácil', 'Constrói e fabrica sem gastar materiais (os livros continuam valendo)'],
   ['items', 'Itens no mapa', 'Loot no chão, caixas, carros e baús aparecem no mapa'],
   ['regen', 'Regeneração rápida', 'Vida volta rápido e as doenças somem'],
   ['env', 'Proteção ambiental', 'Sem frio, calor, névoa tóxica ou radiação'],
 ];
 // categorias do DROPAR
 const CATS = [
+  ['all', 'Todos os itens', null, null, () => [...Object.keys(ITEMS).filter((k) => !ITEMS[k].legacy), 'x:jerryfull', ...Object.keys(VTYPES).map((k) => 'v:' + k), ...Object.keys(PIECES).filter((k) => !k.startsWith('s_')).map((k) => 'b:' + k), ...Object.entries(DEFS).filter(([k]) => k !== 'avatar').map(([k]) => 'c:' + k)]],
   ['guns', 'Armas de fogo', (it) => it.type === 'tool' && it.tool === 'gun'],
   ['melee', 'Armas brancas e ferramentas', (it) => it.type === 'tool' && !['gun', 'grenade', 'c4'].includes(it.tool)],
   ['explo', 'Granadas e explosivos', (it) => it.type === 'tool' && ['grenade', 'c4'].includes(it.tool)],
@@ -52,7 +53,7 @@ const CATS = [
 export class Admin {
   constructor(game) {
     this.g = game; this.on = Object.fromEntries(GOD.map(([k]) => [k, false])); this.isOpen = false; this.tab = 'drop'; this.page = 'geral';
-    this.cat = 'guns'; this.sel = null; this.qty = 1; this.dest = 'me'; this.cart = []; this.tpMode = false; this.search = ''; this.log = [];
+    this.cat = 'all'; this.sel = null; this.qty = 1; this.dest = 'me'; this.cart = []; this.tpMode = false; this.search = ''; this.log = [];
     window.addEventListener('keydown', (e) => { if (e.code === 'F1' && e.ctrlKey && e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.toggle(); } else if (e.code === 'F1') e.preventDefault(); }, true);
   }
   // só o dono do mundo: jogo solo ou quem hospeda (amigos conectados não têm o painel)
@@ -136,7 +137,7 @@ export class Admin {
   _renderList() {
     const el = $('admList'); if (!el) return; const C = CATS.find((c) => c[0] === this.cat); const q = this.search.trim().toLowerCase(); let rows = [];
     if (C[2]) rows = Object.entries(ITEMS).filter(([, it]) => C[2](it)).map(([id]) => id).concat(C[4] ? C[4]() : []); else if (C[4]) rows = C[4](); else rows = Object.entries(DEFS).filter(([k, d]) => k !== 'avatar' && C[3](d)).map(([k]) => 'c:' + k);
-    if (q) rows = rows.filter((id) => this._name(id).toLowerCase().includes(q) || id.includes(q));
+    if (q) rows = rows.filter((id) => this._name(id).toLowerCase().includes(q) || id.includes(q)); if (this.cat === 'all') rows.sort((a, b) => this._name(a).localeCompare(this._name(b), 'pt'));
     const keep = this._listScroll || 0; this._listScroll = 0;
     el.innerHTML = rows.map((id) => `<button data-item="${id}" class="${id === this.sel ? 'on' : ''}"><span class="ic">${this._ic(id)}</span><span>${esc(this._name(id))}</span><small>${id.replace('c:', '')}</small></button>`).join('') || '<div class="muted small">Nada encontrado</div>'; if (keep && !q) el.scrollTop = keep;
   }
