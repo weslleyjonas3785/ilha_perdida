@@ -732,3 +732,9 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 
 #clockTemp{margin-left:10px;padding-left:10px;border-left:1px solid rgba(255,255,255,.18);font-variant-numeric:tabular-nums}
 #clockTemp.cold{color:#7cc8ff}#clockTemp.hot{color:#ff8a5a}
+
+#o2Bar{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:4px 10px;border-radius:8px;background:rgba(10,20,24,.72);color:#cfe;font:600 12px system-ui;z-index:40;pointer-events:none}
+#o2Bar div{width:160px;height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#o2Bar i{display:block;height:100%;background:linear-gradient(90deg,#4fd1ff,#8ff);transition:width .3s}
+#o2Bar.low i{background:#ff3b30}#o2Bar.low{animation:o2blink .7s steps(2) infinite;color:#ff8a80}#o2Bar.empty{color:#ff3b30}
+@keyframes o2blink{50%{background:rgba(160,0,0,.75)}}
+.firePot{margin:6px 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.firePot .muted{flex-basis:100%}

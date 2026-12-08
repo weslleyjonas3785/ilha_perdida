@@ -47,7 +47,7 @@ export class Campfires {
         s.qty--; d.burn = FUEL[s.id].t; d.burnId = s.id; if (s.qty <= 0) d.fuel[d.fuel.indexOf(s)] = null; }
       d.burn -= dt; if (d.burn <= 0) { const o = FUEL[d.burnId] && FUEL[d.burnId].out; if (o) this._addTo(d.out, o, 1, ITEMS[o].stack || 30); d.burn = 0; d.burnId = null; }
       // grelha
-      for (let i = 0; i < COOK_SLOTS; i++) { const c = d.cook[i]; if (!c) continue; const to = COOK[c.id] || BURN[c.id]; if (!to) continue; c.t += dt; const need = COOK[c.id] ? COOK_T : BURN_T;
+      for (let i = 0; i < COOK_SLOTS; i++) { const c = d.cook[i]; if (!c) continue; const to = COOK[c.id] || BURN[c.id]; if (!to) continue; c.t += dt * (d.pot ? 2.2 : d.stand ? 1.3 : 1); /* panela no suporte: cozinha bem mais rápido e ferve a água */ const need = COOK[c.id] ? COOK_T : BURN_T;
         if (c.t >= need) { const was = c.id; c.id = to; c.t = 0; const fp = foodPos(p, i); if (COOK[was]) { g.audio.play('cooked', { at: fp, max: 30 }); } else g.audio.play('sizzle', { at: fp, max: 25, vol: 1.2 }); }
         if (!sizzle || Math.hypot(p.x - P.pos[0], p.z - P.pos[2]) < Math.hypot(sizzle.x - P.pos[0], sizzle.z - P.pos[2])) sizzle = p; } }
     if (sizzle && this.sizzleT <= 0) { this.sizzleT = 1.4 + Math.random() * 0.8; g.audio.play('sizzle', { at: [sizzle.x, sizzle.y + 0.5, sizzle.z], max: 22, vol: 0.8, noNoise: true }); }
@@ -56,7 +56,14 @@ export class Campfires {
     const g = this.g, r = g.renderer; if (!this.meshes) { const steak = new MeshBuilder(); steak.setColor([1, 1, 1], 0.86); steak.roundBox(M(0, 0.025, 0), 0.2, 0.05, 0.13, [1, 1, 1], 0.02, 1); steak.roundBox(M(0.07, 0.03, 0.03), 0.07, 0.04, 0.07, [1, 1, 1], 0.02, 1);
         const grill = new MeshBuilder(); const st = hex(0x3a3c40); grill.setColor(st, 0.5); for (let k = 0; k < 7; k++) grill.box(M(0, 0.5, -0.2 + k * 0.066), 0.62, 0.018, 0.018, st); for (const sx of [-0.31, 0.31]) grill.box(M(sx, 0.5, 0), 0.02, 0.02, 0.46, st); for (const [sx, sz] of [[-0.3, -0.22], [0.3, -0.22], [-0.3, 0.22], [0.3, 0.22]]) grill.box(M(sx, 0.25, sz), 0.025, 0.5, 0.025, st);
         this.meshes = { steak: r.createMesh(steak.build()), grill: r.createMesh(grill.build()) }; }
-    const eye = g.cam.eye; for (const p of g.build.pieces) { if (p.type !== 'campfire' || !p.data || !Array.isArray(p.data.cook) || !p.data.cook.some(Boolean)) continue; if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue;
+    if (!this.meshes.stand) { const sb = new MeshBuilder(), st = hex(0x2e3034); sb.setColor(st, 0.5); for (let k = 0; k < 3; k++) { const a = k * 2.094; sb.cylinder(M(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42, 0, 1, 0, Math.cos(a + Math.PI / 2) * 0.32), 0.015, 0.015, 1.05, 5, st); } sb.cylinder(M(0, 0.98, 0), 0.03, 0.03, 0.06, 6, st); sb.cylinder(M(0, 0.78, 0), 0.006, 0.006, 0.2, 4, st);
+      const pb = new MeshBuilder(), pc = hex(0x5a5e64), dk = hex(0x1e2024); pb.setColor(pc, 0.4); pb.cylinder(M(0, 0.48, 0), 0.2, 0.17, 0.26, 14, pc); pb.setColor(dk, 0.6); pb.cylinder(M(0, 0.735, 0), 0.205, 0.205, 0.02, 14, dk); pb.cylinder(M(0, 0.76, 0), 0.006, 0.006, 0.02, 4, dk); pb.box(M(0, 0.78, 0), 0.42, 0.006, 0.006, dk);
+      const wb = new MeshBuilder(), wc = hex(0x7a9aa8); wb.setColor(wc, 0.1); wb.cylinder(M(0, 0.7, 0), 0.19, 0.19, 0.012, 14, wc);
+      this.meshes.stand = r.createMesh(sb.build()); this.meshes.pot = r.createMesh(pb.build()); this.meshes.potWater = r.createMesh(wb.build()); }
+    const eye = g.cam.eye;
+    for (const p of g.build.pieces) { if (p.type !== 'campfire' || !p.data || Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue; const d = p.data; if (d.stand) items.push({ mesh: this.meshes.stand, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.6, p.z, 1.2] });
+      if (d.pot) { items.push({ mesh: this.meshes.pot, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.6, p.z, 0.6] }); const boiling = p.lit && Array.isArray(d.cook) && d.cook.some((c) => c && COOK[c.id]); if (boiling && Math.random() < 0.25) g.fx.burst([p.x, p.y + 0.78, p.z], 1, [0.8, 0.8, 0.8], 0.5, 1.6, 0.06, -0.8); } }
+    for (const p of g.build.pieces) { if (p.type !== 'campfire' || !p.data || !Array.isArray(p.data.cook) || !p.data.cook.some(Boolean) || p.data.pot) continue; if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue;
       items.push({ mesh: this.meshes.grill, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.5, p.z, 1] });
       p.data.cook.forEach((c, k) => { if (!c) return; const fp = foodPos(p, k); items.push({ mesh: this.meshes.steak, model: mat4.compose(fp, p.rot + k * 0.7, 1), tint: foodTint(c.id), sphere: [fp[0], fp[1], fp[2], 0.3] });
         if (p.lit && (COOK[c.id] || BURN[c.id]) && Math.random() < 0.12) g.fx.burst([fp[0], fp[1] + 0.05, fp[2]], 1, [0.55, 0.55, 0.55], 0.4, 1.2, 0.04, -0.6); }); }

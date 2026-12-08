@@ -3,6 +3,7 @@
 // tóxica ainda não revistados e a própria mochila contaminada. Leitura 0..1 (≈ 0–10 mSv/h no mostrador).
 import { mat4 } from '../engine/math.js';
 import { geigerNeedleMesh } from './machines.js';
+import { ITEMS, RADV } from './items.js';
 
 export class Geiger {
   constructor(game) { this.g = game; this.reading = 0; this.raw = 0; this.src = ''; this.t = 0; this.needle = game.renderer.createMesh(geigerNeedleMesh()); }
@@ -17,7 +18,8 @@ export class Geiger {
     // objetos contaminados num cone à frente
     const cone = (x, y, z, str, range, label) => { const v = [x - p0[0], y - p0[1], z - p0[2]], dist = Math.hypot(...v); if (dist > range || dist < 0.01) return; const c = (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dist; if (c < 0.82) return;
       const k = str * (1 - dist / range) * ((c - 0.82) / 0.18) * focus; if (k > best) { best = k; src = `${label} a ${dist.toFixed(1)} m`; } };
-    for (const dr of g.drops) { const n = dr.items.reduce((a, it) => a + (it[2] ? 1 : 0), 0); if (n) cone(dr.x, dr.y + 0.3, dr.z, Math.min(1, 0.45 + n * 0.12), 22, 'Itens contaminados'); }
+    for (const dr of g.drops) { const rads = dr.items.filter((it) => it[2]); const clean = dr.items.length - rads.length; if (!rads.length) continue; const mx = Math.max(...rads.map((it) => RADV(it[2]))); // mirando no item: diz QUAL está contaminado e quanto
+      const lab = '☢ ' + rads.map((it) => `${ITEMS[it[0]] ? ITEMS[it[0]].name : it[0]} ${Math.max(1, Math.round(RADV(it[2])))}%`).join(' · ') + (clean ? ` · ${clean} limpo(s)` : '') + (dr.wash ? ' (lavando…)' : '') + ' —'; cone(dr.x, dr.y + 0.3, dr.z, Math.min(1, 0.25 + mx / 100 * 0.75), 22, lab); }
     for (const c of w.crates) if (c.toxic && !c.looted && Math.abs(c.x - p0[0]) < 22 && Math.abs(c.z - p0[2]) < 22) cone(c.x, c.y + 0.6, c.z, 0.6, 20, 'Objeto contaminado');
     for (const o of w.specials || []) if (!o.taken && w.toxicAt(o.x, o.z) > 0 && Math.abs(o.x - p0[0]) < 22 && Math.abs(o.z - p0[2]) < 22) cone(o.x, o.y + 0.5, o.z, 0.5, 20, 'Objeto contaminado');
     // mochila contaminada: leitura de fundo

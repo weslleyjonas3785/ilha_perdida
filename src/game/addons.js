@@ -1,0 +1,5 @@
+// sistemas novos ligados ao jogo (cada um: update/render/input opcionais; registram E e salvamento sozinhos)
+import { Tripwires } from './tripwire.js';
+import { RadWash } from './radwash.js';
+import { Synth } from './synth.js';
+export const ADDONS = [Tripwires, RadWash, Synth];

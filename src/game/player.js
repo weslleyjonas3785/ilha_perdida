@@ -45,6 +45,9 @@ export class Player {
     if (this.ladder) return this._ladderStep(dt, act);
     // ----- pendurado na beirada (gancho): E sobe, Espaço solta -----
     if (this.hang) { this._hangStep(dt, act); this._lean(dt, 0); this.anim.update(dt); this._matrices(); return; }
+    // pulou na direção de uma beirada (contêiner, muro, telhado baixo, caixa…): agarra e fica pendurado; W ou E sobe, Espaço solta
+    this._noGrabT = Math.max(0, (this._noGrabT || 0) - dt);
+    if (!this.onGround && !this.swimming && !this.grapple && !this.climb && !this.dead && !(this.fainted > 0) && this.airTime > 0.08 && act.mz > 0.3 && this.vel[1] < 3 && !(this._noGrabT > 0) && !this.game.vehicles?.driving && this._tryGrab()) { this.anim.update(dt); this._matrices(); return; }
     // ----- puxado pelo gancho (deitado, voando na direção da corda) -----
     if (this.grapple) { this._grappleStep(dt, act); this.anim.update(dt); this._matrices(); return; }
     // ----- entrada de movimento relativa à câmera -----
@@ -193,15 +196,20 @@ export class Player {
     const auto = !!stand && hp[1] > top - 0.35; // sem lugar para ficar em pé em cima (telhado, beiral): só se pendura // o gancho cravou em cima da beirada: já sobe de uma vez
     return { top, fx, fz, stand, auto, hangAt: [hp[0] - fx * 0.38, top - 1.95, hp[2] - fz * 0.38], hook: hp.slice() };
   }
+  _tryGrab() { const g = this.game, ph = g.physics, p = this.pos; const cy = g.cam ? g.cam.yaw : this.yaw; const fx = Math.sin(cy), fz = Math.cos(cy);
+    for (const k of [0.45, 0.65]) { const x = p[0] + fx * k, z = p[2] + fz * k; const [top, col] = ph.ground(x, z, 0.08, p[1] + 2.35, 0); if (!col || col.noClimb || col.tree || col.ghost || col.water) continue;
+      const rise = top - p[1]; if (rise < 1.15 || rise > 2.35) continue; const [here] = ph.ground(p[0], p[2], 0.2, p[1] + 0.3, 0.3); if (top - here < 1.0) continue;
+      const L = this.findLedge([x, top, z], [fx, 0, fz], col); if (!L || L.face) continue; L.auto = false; this.startHang(L); this.hang.grab = true; return true; } return false; }
   startHang(L) { this.anim.setOverlay(null, null, 0.1); this.hang = { ...L, t: 0 }; this.yaw = Math.atan2(L.fx, L.fz); this.vel = [0, 0, 0]; this.onGround = false; this.crouch = false; this.slide = null; this.anim.play(this.clips.ladder, 0.15, 0); this.game.audio.play('climb', { vol: 0.6 });
-    this.game.ui.toast(L.face ? 'Agarrado no paredão — E escala, Espaço solta' : 'Pendurado na beirada — E sobe, Espaço solta', 'info'); }
+    if (!(this._hangTip > 1)) { this._hangTip = (this._hangTip || 0) + 1; this.game.ui.toast(L.face ? 'Agarrado no paredão — E escala, Espaço solta' : 'Pendurado na beirada — W ou E sobe, Espaço solta', 'info'); } }
   _ledgeClimb(L) { this.hang = null; const p = this.pos; this.yaw = Math.atan2(L.fx, L.fz); this.climb = { from: p.slice(), to: L.stand.slice(), t: 0, dur: Math.max(0.75, Math.min(1.2, (L.stand[1] - p[1]) * 0.45)) };
     this.anim.playAction(this.clips.climb, { fadeIn: 0.08, fadeOut: 0.15 }); this.fullBodyAction = true; this.game.audio.play('climb'); return true; }
   _hangStep(dt, act) {
     const H = this.hang, g = this.game, p = this.pos; H.t += dt; this.onGround = false; this.sprinting = false; this.airTime = 0; this.lastGroundY = p[1]; this.vel = [0, 0, 0];
     p[0] = H.hangAt[0]; p[1] = H.hangAt[1]; p[2] = H.hangAt[2]; this.yaw = Math.atan2(H.fx, H.fz);
-    if (act.jump && H.t > 0.25) { this.hang = null; this.vel = [-H.fx * 1.5, 0, -H.fz * 1.5]; this.anim.play(this.clips.fall || this.clips.idle, 0.2); return; }
-    if ((act.interact || (act.mz > 0.5 && H.t > 0.4)) && H.t > 0.2) {
+    if (act.jump && H.t > 0.25) { this.hang = null; this._noGrabT = 0.7; this.vel = [-H.fx * 1.5, 0, -H.fz * 1.5]; this.anim.play(this.clips.fall || this.clips.idle, 0.2); return; }
+    if (H.grab && !(act.mz > 0.3)) H.released = true; // agarrou pulando com W: solta o W e aperta de novo para subir
+    if ((act.interact || (act.mz > 0.5 && H.t > 0.4 && (!H.grab || H.released))) && H.t > 0.2) {
       if (H.face) { // paredão: escala um pedaço por vez seguindo o terreno
         const w = g.world, x = H.hook[0] + H.fx * 0.6, z = H.hook[2] + H.fz * 0.6, th = w.height(x, z);
         if (th - H.hook[1] < 1.9 && th >= H.hook[1] - 0.3) { const tgt = [x + H.fx * 0.4, w.height(x + H.fx * 0.4, z + H.fz * 0.4), z + H.fz * 0.4]; return this._ledgeClimb({ ...H, stand: tgt }); }

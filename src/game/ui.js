@@ -1,4 +1,4 @@
-import { BATT } from './items.js';
+import { BATT, RADV } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
@@ -208,6 +208,8 @@ export class UI {
     if ((st.wet || 0) > 25) tags.push('<span class="st">💧 Molhado</span>');
     { let seen = false, hunted = false; for (const c of g.creatures.list) { if (c.dead || !(c.def.hostile || c.angry > 0)) continue; if (Math.abs(c.pos[0] - P.pos[0]) > 60 || Math.abs(c.pos[2] - P.pos[2]) > 60) continue; if ((c.seenT ?? 99) < 0.3 && c.state !== 'wander') seen = true; else if (c.state === 'chase' || c.state === 'search') hunted = true; }
       if (seen) tags.push('<span class="st bad">👁 Visto</span>'); else if (hunted) tags.push('<span class="st">❓ Procurando você</span>'); else if (P.crouch) tags.push('<span class="st ok">🥷 Furtivo</span>'); }
+    { let ob = $('o2Bar'); if (!ob) { ob = document.createElement('div'); ob.id = 'o2Bar'; ob.innerHTML = '<span>🫁 O₂ R.A.T</span><div><i></i></div><b></b>'; document.body.appendChild(ob); } const on = g.equip.suit === 'ratsuit'; ob.style.display = on ? 'flex' : 'none';
+      if (on) { const o = g.equip.suitO2 ?? 40; ob.querySelector('i').style.width = o.toFixed(1) + '%'; ob.querySelector('b').textContent = Math.round(o) + '%'; ob.classList.toggle('low', o <= 20); ob.classList.toggle('empty', o <= 0); } } // barra de oxigênio da roupa R.A.T
     if (g.equip.suit === 'ratsuit') tags.push('<span class="st suit">☣ R.A.T</span>'); { const tx = g.world.toxicAt(P.pos[0], P.pos[2]); if (tx > 0) tags.push(`<span class="st bad">☣ Zona tóxica ${Math.round(tx * 100)}%</span>`); }
     { const nc = g.inv.contaminated(); if (nc) tags.push(`<span class="st bad">☢ ${nc} item(ns) contaminado(s)</span>`); }
     // contador Geiger na mão: mostrador + barra da leitura na direção apontada
@@ -282,7 +284,7 @@ export class UI {
   // inventário em grade: bolsos + mochila; cada item ocupa células conforme o tamanho
   // "Próximo": o que está no chão perto do jogador (loot largado, mochilas, galhos, pedras…). Clique pega; "Pegar tudo" pega o que couber
   renderNear(force) {
-    const g = this.game, box = $('invNear'); if (!box) return; const L = g.nearLoot(); const sig = L.map((e) => e.id + ':' + e.n + ':' + (e.rad ? 1 : 0)).join('|');
+    const g = this.game, box = $('invNear'); if (!box) return; const L = g.nearLoot(); const sig = L.map((e) => e.id + ':' + e.n + ':' + (e.rad ? RADV(e.rad) : 0)).join('|');
     if (!force && box._sig === sig) return; box._sig = sig;
     box.innerHTML = `<h3 class="hbtitle">Próximo <span class="muted">— no chão perto de você${L.length ? ' · clique para pegar' : ''}</span>${L.length > 1 ? '<button class="nearAll">Pegar tudo</button>' : ''}</h3>`;
     const grid = document.createElement('div'); grid.className = 'nearGrid';
@@ -377,7 +379,7 @@ export class UI {
         const inPanel = t && t.closest && t.closest('#invPanel, #chestPanel');
         if (q) { if (g.bindQuick(e0.id, +q.dataset.quick, i)) g.audio.play('ui'); }
         else if (BATT[e0.id] && ((eq && eq.dataset.eq === 'hat' && g.equip.hat === 'nvg') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'nvg'))) this.askAttachCell(i);
-        else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') { g.invToBack(i, k); g.syncQuick(); } else if (k === 'hand') g.takeToHand(i); else if ( (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
+        else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') { g.invToBack(i, k); g.syncQuick(); } else if (k === 'hand') g.takeToHand(i); else if (k === 'suit' && e0.id === 'charcoal_pills' && g.equip.suit) g.chargeSuit(i); else if ( (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
         else if (!inPanel) { if (this.multi.has(i) && this.multi.size > 1) this.dropMany(); else { g.dropFromSlot(i, e0.qty); this.multi.clear(); } this.sel = null; }
         else if (gr) { const rc = gr.getBoundingClientRect(); const x = Math.floor((ev.clientX - Math.min(off[0], 20) - rc.left + C / 2) / C), y = Math.floor((ev.clientY - Math.min(off[1], 20) - rc.top + C / 2) / C);
           if (inv.moveTo(i, +gr.dataset.cont, x, y, rot)) { g.audio.play('ui'); this.sel = null; } else this.toast('Não cabe aí', 'warn'); }
@@ -558,6 +560,13 @@ export class UI {
   renderFire() {
     const g = this.game, p = this.fire; if (!p || !g.build.pieces.includes(p)) { this.fire = null; return; } const d = FIRE.fireData(p);
     const lit = $('fireLit'); lit.textContent = p.lit ? '🔥 Apagar' : '🔥 Acender'; lit.onclick = () => { g.fires.setLit(p, !p.lit); this.renderFire(); };
+    { let bar = $('firePot'); if (!bar) { bar = document.createElement('div'); bar.id = 'firePot'; bar.className = 'firePot'; lit.parentElement.insertAdjacentElement('afterend', bar); } // suporte de cozimento + panela
+      const btn = (id, txt, ok) => `<button id="${id}" ${ok ? '' : 'disabled'}>${txt}</button>`; const nS = g.inv.count('cookstand'), nP = g.inv.count('pot');
+      bar.innerHTML = `<div class="muted">${d.pot ? '🍲 <b>Panela no fogo</b>: cozinha 2× mais rápido e ferve a água suja (vira água potável).' : d.stand ? '🔩 Suporte montado — coloque a panela.' : 'Monte o <b>suporte de cozimento</b> e coloque a <b>panela</b> (bancada do ferreiro) para cozinhar mais rápido e ferver água.'}</div>`
+        + (!d.stand ? btn('fpStand', `🔩 Montar suporte (${nS})`, nS > 0) : !d.pot ? btn('fpPot', `🍲 Colocar panela (${nP})`, nP > 0) + btn('fpUnS', 'Tirar suporte', true) : btn('fpUnP', 'Tirar panela', true));
+      const on = (id, fn) => { const e = $(id); if (e) e.onclick = () => { fn(); g.audio.play('metalHit', { vol: 0.4 }); this.renderFire(); }; };
+      on('fpStand', () => { if (g.inv.count('cookstand') > 0) { g.inv.remove('cookstand', 1); d.stand = true; } }); on('fpPot', () => { if (g.inv.count('pot') > 0) { g.inv.remove('pot', 1); d.pot = true; } });
+      on('fpUnP', () => { if (g.inv.add('pot', 1) > 0) d.pot = false; }); on('fpUnS', () => { if (g.inv.add('cookstand', 1) > 0) d.stand = false; }); }
     const tot = d.burnId ? FIRE.FUEL[d.burnId].t : 1; $('fireBurn').firstElementChild.style.width = (p.lit && d.burnId ? Math.max(0, d.burn / tot) * 100 : 0).toFixed(1) + '%';
     const fill = (el, arr, area) => { el.innerHTML = ''; arr.forEach((s, i) => { const v = s ? { id: s.id, qty: s.qty || 1 } : null; const sl = this._slotEl(v, -1, () => { if (!s) return; g.fires.take(p, area, i); this.renderFire(); });
         if (area === 'cook' && s) { const raw = !!FIRE.COOK[s.id], ck = !!FIRE.BURN[s.id], bt = ITEMS[s.id].burnt; const f = raw ? s.t / FIRE.COOK_T : ck ? s.t / FIRE.BURN_T : 1; const b = document.createElement('div'); b.className = 'cookbar' + (raw ? '' : bt ? ' burnt' : ' done'); b.innerHTML = `<i style="width:${(Math.min(1, f) * 100).toFixed(0)}%"></i>`; sl.style.position = 'relative'; sl.appendChild(b); sl.title = ITEMS[s.id].name + (raw ? ' — assando' : ck ? ' — pronta (vai queimar se ficar)' : ''); }

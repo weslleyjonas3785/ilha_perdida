@@ -1,5 +1,7 @@
 import { BENCHES, BENCH_COST, NEW_ITEMS, DECO, BENCH_RECIPES } from './benches.js';
 // Itens, receitas de fabricação/construção e inventário com capacidade limitada.
+// radiação de cada item em % (1–100). Salvamentos antigos tinham só 'true'/1: vira 30%.
+export const RADV = (r) => (r === true ? 30 : Math.max(0, Math.min(100, +r || 0)));
 export const ITEMS = {
   wood: { img: 'wood', name: 'Madeira', icon: '🪵', stack: 40, type: 'resource', desc: 'Obtida derrubando árvores.' },
   sand: { img: 'sand', name: 'Areia', icon: '🟫', stack: 60, type: 'resource', kg: 0.3, desc: 'Cavada do chão com a picareta. Cave buracos fundos para fazer uma base embaixo da terra.' },
@@ -209,7 +211,7 @@ export const ITEMS = {
   pill_yellow: { name: 'Comprimido amarelo', icon: '💊', img: 'pill_yellow', stack: 10, type: 'medical', pill: true, cure: ['fatigue'], energy: 25, desc: 'Fadiga, fraqueza e sistema nervoso. +25 energia.' },
   pill_blue: { name: 'Comprimido azul', icon: '💊', img: 'pill_blue', stack: 10, type: 'medical', pill: true, cure: ['hypo'], desc: 'Hipotermia, falta de ar e mente. Aquece o corpo.' },
   radpills: { name: 'Remédio antirradiação', icon: '☢️', img: 'radpills', stack: 6, type: 'medical', bottle: true, cure: ['rad'], desc: 'Frasco de iodeto. Única cura para a contaminação por radiação. Encontrado em laboratórios e bases militares.' },
-  soap: { img: 'soap', name: 'Sabonete líquido', icon: '🧴', stack: 3, type: 'misc', desc: 'Lave itens contaminados num rio ou lago (perto da água, botão E).' },
+  soap: { img: 'soap', name: 'Sabonete líquido', icon: '🧴', stack: 3, type: 'tool', tool: 'soap', desc: 'Jogue os itens contaminados na água (rio ou lago), segure o sabonete na mão, mire neles e aperte E: Lavar (5 s agachado). A radiação vai saindo aos poucos com os itens dentro da água.' },
   antidote: { img: 'antidote', name: 'Antídoto', icon: '🧪', stack: 5, type: 'medical', heal: 5, cure: ['poison'], desc: 'Neutraliza veneno de escorpião.' },
 };
 // ícones desenhados a partir dos próprios modelos 3D (tools/gun_icons.py): armas de fogo e ferramentas/armas brancas
@@ -460,9 +462,9 @@ export class GridInventory {
   has(cost) { if (FREE.on && this.main !== false) return true; for (const [id, n] of Object.entries(cost)) if (this.count(id) < n) return false; return true; }
   room(id, rad = false) { const st = ITEMS[id].stack; let r = 0; for (const e of this.items) if (e.id === id && !!e.rad === !!rad) r += st - e.qty; const occ = this._occ(); let k = 0; while (k < 60) { const sp = this._spot(id, occ); if (!sp) break; this._mark(occ, { id, ...sp }); r += st; k++; } return r; }
   add(id, qty = 1, opt = {}) {
-    if (!ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, rad = !!opt.rad; let left = qty;
-    for (const e of this.items) { if (left <= 0) break; if (e.id === id && !!e.rad === rad && e.qty < st) { const k = Math.min(st - e.qty, left); e.qty += k; left -= k; } }
-    const occ = this._occ(); while (left > 0) { const sp = this._spot(id, occ); if (!sp) break; const k = Math.min(st, left); const e = { id, qty: k, ...sp }; if (rad) e.rad = true; this.items.push(e); this._mark(occ, e); left -= k; }
+    if (!ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, radV = RADV(opt.rad), rad = radV > 0; let left = qty;
+    for (const e of this.items) { if (left <= 0) break; if (e.id === id && !!e.rad === rad && e.qty < st) { const k = Math.min(st - e.qty, left); e.qty += k; left -= k; if (rad) e.rad = Math.max(RADV(e.rad), radV); } }
+    const occ = this._occ(); while (left > 0) { const sp = this._spot(id, occ); if (!sp) break; const k = Math.min(st, left); const e = { id, qty: k, ...sp }; if (rad) e.rad = radV; this.items.push(e); this._mark(occ, e); left -= k; }
     if (left !== qty) { this._changed(); this.onAdd && this.onAdd(id); } return qty - left;
   }
   remove(id, qty = 1) { let left = qty; for (let i = this.items.length - 1; i >= 0 && left > 0; i--) { const e = this.items[i]; if (e.id !== id) continue; const k = Math.min(e.qty, left); e.qty -= k; left -= k; if (e.qty <= 0) this.items.splice(i, 1); } if (left !== qty) this._changed(); return qty - left; }
@@ -485,9 +487,9 @@ export class GridInventory {
     this._changed(); return out;
   }
   // põe itens só no contêiner pedido (ex.: a mochila que está na mão)
-  addIn(key, id, qty = 1, opt = {}) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0 || !ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, rad = !!opt.rad; let left = qty;
+  addIn(key, id, qty = 1, opt = {}) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0 || !ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, radV = RADV(opt.rad), rad = radV > 0; let left = qty;
     for (const e of this.items) { if (left <= 0) break; if (e.c === ci && e.id === id && !!e.rad === rad && e.qty < st) { const k = Math.min(st - e.qty, left); e.qty += k; left -= k; } }
-    const occ = this._occ(); const [w, h] = itemSize(id); outer: while (left > 0) { for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) { const k = Math.min(st, left); const e = { id, qty: k, c: ci, x, y, rot }; if (rad) e.rad = true; this.items.push(e); this._mark(occ, e); left -= k; continue outer; } } break; }
+    const occ = this._occ(); const [w, h] = itemSize(id); outer: while (left > 0) { for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) { const k = Math.min(st, left); const e = { id, qty: k, c: ci, x, y, rot }; if (rad) e.rad = radV; this.items.push(e); this._mark(occ, e); left -= k; continue outer; } } break; }
     if (left !== qty) this._changed(); return qty - left; }
   itemsIn(key) { const ci = this.conts.findIndex((c) => c.key === key); return ci < 0 ? [] : this.items.filter((e) => e.c === ci); }
   clearContainer(key) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0) return []; const out = this.items.filter((e) => e.c === ci).map((e) => ({ id: e.id, qty: e.qty, rad: !!e.rad })); this.items = this.items.filter((e) => e.c !== ci); this._changed(); return out; }
@@ -499,10 +501,10 @@ export class GridInventory {
   decontaminate() { let n = 0; for (const e of this.items) if (e.rad) { delete e.rad; n++; } const merged = []; for (const e of this.items) { const m = merged.find((o) => o.id === e.id && !o.rad && o.qty < ITEMS[e.id].stack && itemSize(e.id)[0] * itemSize(e.id)[1] === 1); if (m && m !== e) { const k = Math.min(ITEMS[e.id].stack - m.qty, e.qty); m.qty += k; e.qty -= k; if (e.qty > 0) merged.push(e); } else merged.push(e); } this.items = merged; if (n) this._changed(); return n; }
   contaminated() { return this.items.filter((e) => e.rad).length; }
   _changed() { this.onChange && this.onChange(); }
-  serialize() { return { v: 2, items: this.items.map((e) => [e.id, e.qty, e.c, e.x, e.y, e.rot ? 1 : 0, e.rad ? 1 : 0]) }; }
+  serialize() { return { v: 2, items: this.items.map((e) => [e.id, e.qty, e.c, e.x, e.y, e.rot ? 1 : 0, e.rad ? Math.max(1, Math.round(RADV(e.rad))) : 0]) }; }
   load(a) {
     const AL = { ammo9: 'ammo42', ammo556: 'ammo555', ammo762: 'ammo769', backpack: 'pack_small', milpack: 'pack_large' }; this.items = [];
-    if (a && a.v === 2) { const occ = this._occ(); for (const [id0, qty, c, x, y, rot, rad] of a.items) { const id = AL[id0] || id0; if (!ITEMS[id]) continue; const e = { id, qty, c, x, y, rot }; if (rad) e.rad = true; const [w, h] = this.dims(e); if (this.fits(c, x, y, w, h, occ)) { this.items.push(e); this._mark(occ, e); } else this._pending = (this._pending || []).concat([{ id, qty, rad: !!rad }]); } }
+    if (a && a.v === 2) { const occ = this._occ(); for (const [id0, qty, c, x, y, rot, rad] of a.items) { const id = AL[id0] || id0; if (!ITEMS[id]) continue; const e = { id, qty, c, x, y, rot }; if (rad) e.rad = RADV(rad); const [w, h] = this.dims(e); if (this.fits(c, x, y, w, h, occ)) { this.items.push(e); this._mark(occ, e); } else this._pending = (this._pending || []).concat([{ id, qty, rad: !!rad }]); } }
     else for (const s of a || []) if (s) { const id = AL[s[0]] || s[0]; if (ITEMS[id]) this.add(id, s[1]); }
     for (const p of this._pending || []) this.add(p.id, p.qty, { rad: p.rad }); this._pending = null; this._changed();
   }
@@ -520,7 +522,7 @@ export class Inventory {
     for (const s of this.slots) { if (left <= 0) break; if (s && s.id === id && !!s.rad === rad && s.qty < st) { const k = Math.min(st - s.qty, left); s.qty += k; left -= k; } }
     // novos itens vão para a mochila (espaços 7+); a barra rápida (1–6) só é usada se a mochila estiver cheia
     const hb = this.hotbar; const order = [...Array(this.size).keys()].filter((i) => i >= hb).concat([...Array(hb).keys()]);
-    for (const i of order) { if (left <= 0) break; if (!this.slots[i]) { const k = Math.min(st, left); this.slots[i] = rad ? { id, qty: k, rad: true } : { id, qty: k }; left -= k; } }
+    for (const i of order) { if (left <= 0) break; if (!this.slots[i]) { const k = Math.min(st, left); this.slots[i] = rad ? { id, qty: k, rad: RADV(opt.rad) } : { id, qty: k }; left -= k; } }
     if (left !== qty) this._changed(); return qty - left; // quantidade adicionada
   }
   remove(id, qty = 1) {
@@ -538,8 +540,8 @@ export class Inventory {
   }
   used() { return this.slots.filter(Boolean).length; }
   _changed() { this.onChange && this.onChange(); }
-  serialize() { return this.slots.map((s) => (s ? (s.rad ? [s.id, s.qty, 1] : [s.id, s.qty]) : null)); }
-  load(a) { const AL = { ammo9: 'ammo42', ammo556: 'ammo555', ammo762: 'ammo769' }; this.slots = new Array(this.size).fill(null); (a || []).forEach((s, i) => { const id = s && (AL[s[0]] || s[0]); if (s && ITEMS[id] && i < this.size) this.slots[i] = s[2] ? { id, qty: s[1], rad: true } : { id, qty: s[1] }; }); this._changed(); }
+  serialize() { return this.slots.map((s) => (s ? (s.rad ? [s.id, s.qty, Math.max(1, Math.round(RADV(s.rad)))] : [s.id, s.qty]) : null)); }
+  load(a) { const AL = { ammo9: 'ammo42', ammo556: 'ammo555', ammo762: 'ammo769' }; this.slots = new Array(this.size).fill(null); (a || []).forEach((s, i) => { const id = s && (AL[s[0]] || s[0]); if (s && ITEMS[id] && i < this.size) this.slots[i] = s[2] ? { id, qty: s[1], rad: RADV(s[2]) } : { id, qty: s[1] }; }); this._changed(); }
 }
 export const costText = (cost, inv) => Object.entries(cost).map(([id, n]) => `<span class="${inv && inv.count(id) >= n ? 'ok' : 'no'}">${ITEMS[id].icon} ${inv ? inv.count(id) + '/' : ''}${n} ${ITEMS[id].name}</span>`).join(' ');
 

@@ -62,6 +62,7 @@ export class Firearms {
     const C = P.clips;
     if (g.thrower && g.thrower.ready && C.throwHold && !P.dead) { P.aiming = !!g.thrower.charge; P.anim.setOverlay(C.throwHold, C.masks.upper, 0.12); } // G: item erguido para arremessar
     else if (canUse && C.rifleHold && !P.grapple && !P.hang) { const rifle = gun.hold === 'rifle'; P.anim.setOverlay(this.aiming ? (rifle ? C.rifleAim : C.pistolAim) : (rifle ? C.rifleHold : C.pistolHold), C.masks.upper, 0.14); }
+    else if (P.torchPose && C.pistolAim && !P.dead) { P.anim.setOverlay(C.pistolAim, C.masks.upper, 0.15); } // maçarico: braço esticado segurando o bico no corte
     else if (g.equip.hand === 'geiger' && C.pistolHold && !P.dead && !P.swimming && !P.climb && !P.ladder && !P.sleeping && !g.build.mode) { const pt = !!(act.block && !blocked && !P.sprinting); P.aiming = pt; P.anim.setOverlay(pt ? C.pistolAim : C.pistolHold, C.masks.upper, 0.18); } // contador Geiger apontado como uma pistola
     else if (g.grenades && g.grenades.charge && C.throwHold && !P.dead) { P.aiming = true; P.anim.setOverlay(C.throwHold, C.masks.upper, 0.12); } // granada: braço erguido enquanto segura o botão
     else { if (P.aiming && !g.grenades?.charge) P.aiming = false; P.anim.setOverlay(null, null, 0.2); }

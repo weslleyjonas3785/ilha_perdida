@@ -78,6 +78,11 @@ export const NEW_ITEMS = {
   gps: ['GPS', '🧭', M, { stack: 1, kg: 0.2, gps: true }, 'Com ele no inventário, o mapa mostra suas coordenadas.'],
   tracker: ['Rastreador', '📍', M, { stack: 1, kg: 0.1 }, 'Pequeno transmissor. Componente de segurança.'],
   psu: ['Fonte de alimentação', '🔋', R, { stack: 5 }, 'Transforma a energia para os aparelhos.'],
+  tripwire: ['Armadilha de fio', '🪤', 'tool', { stack: 5, tool: 'tripwire', kg: 0.3 }, 'Na mão: olhe para o chão e clique (1ª estaca), estique o fio até 2 m (verde; vermelho = passou do limite) e clique de novo. Na ponta com a caixinha, E: coloque granada ou C4. Quem passar pelo fio explode na hora.'],
+  cookstand: ['Suporte de cozimento', '🔩', M, { stack: 2, kg: 1.5 }, 'Tripé de ferro que vai em cima da fogueira (E na fogueira → Montar suporte). Segura a panela.'],
+  pot: ['Panela de ferro', '🍲', M, { stack: 2, kg: 1.2 }, 'Vai no suporte de cozimento em cima da fogueira: cozinha 2× mais rápido e ferve a água suja (vira água potável).'],
+  charcoal_pills: ['Cartela de comprimidos de carvão', '💊', MED, { stack: 10, kg: 0.05 }, 'Filtro da máscara da roupa R.A.T: arraste para a roupa (ou use) para carregar o oxigênio. 2 cartelas enchem. Feita no sintetizador (carvão, folhas e água).'],
+  synthkit: ['Sintetizador de remédios', '⚗️', MA, { stack: 1, place: 'synth' }, 'Coloque no chão e aperte E: escolha o remédio; se tiver o material ele vai fazendo sozinho, um por um.'],
   pipe_s: ['Cano de ferro reto', '➖', 'tool', { stack: 20, tool: 'pipe', kg: 0.8 }, 'Encanamento. Na mão: olhe para o motor/saída da bomba ou a ponta de outro cano (fica verde) e clique. R muda o tamanho (2 m, 1 m, 0,5 m). X recolhe o último cano.'],
   pipe_l: ['Joelho de ferro', '↪️', 'tool', { stack: 20, tool: 'pipe', kg: 0.4 }, 'Curva de 90° do encanamento. Na mão: R escolhe a direção (para baixo, lados, para cima) e clique para encaixar.'],
   pipe_t: ['Conexão T de ferro', '⊤', 'tool', { stack: 20, tool: 'pipe', kg: 0.5 }, 'Junta 3 canos. Na mão: R escolhe para onde saem as duas pontas.'],
@@ -199,6 +204,7 @@ export const DECO = {
   d_alarm: { name: 'Sistema de alarme', icon: '🚨', kit: 'alarmkit', shape: { type: 'cyl', r: 0.15, h: 2.2 }, power: 'use', watts: 6 },
   d_computer: { name: 'Computador', icon: '💻', kit: 'pckit', shape: { type: 'box', hx: 0.6, hz: 0.4, h: 1.2 }, power: 'use', watts: 40 },
   d_commtower: { name: 'Torre de comunicação', icon: '🗼', kit: 'towerkit', shape: { type: 'cyl', r: 0.5, h: 12 }, power: 'use', watts: 60 },
+  synth: { name: 'Sintetizador de remédios', icon: '⚗️', kit: 'synthkit', shape: { type: 'box', hx: 0.5, hz: 0.35, h: 1.1 } },
   pump: { name: 'Bomba d\'água', icon: '⛲', kit: 'pumpkit', shape: { type: 'box', hx: 0.62, hz: 0.32, h: 0.8 }, power: 'use', watts: 80 },
   wtank: { name: 'Reservatório de água', icon: '🛢️', kit: 'tankkit', shape: { type: 'cyl', r: 0.9, h: 2.0 }, power: 'tank' },
   eswitch: { name: 'Interruptor de energia', icon: '🔘', kit: 'eswitchkit', shape: { type: 'box', hx: 0.15, hz: 0.12, h: 1.3 }, power: 'hub' },
@@ -210,7 +216,7 @@ export const DECO = {
 // [saída, quantidade, custo ('item:n item:n' ou '' = mantém o custo antigo do jogo), nível (0 livre, 1-3 livro), habilidade (opcional)]
 export const BENCH_RECIPES = {
   bench: [
-    ['plank', 2, 'wood:1', 0], ['stick', 4, 'wood:1', 0], ['stake', 2, 'stick:3', 0], ['cord', 1, 'fiber:4', 0], ['impro_fabric', 1, 'fiber:5', 0], ['rag', 2, 'cloth:1', 0],
+    ['plank', 2, 'wood:1', 0], ['stick', 4, 'wood:1', 0], ['tripwire', 1, 'stick:2 wire:1', 0], ['stake', 2, 'stick:3', 0], ['cord', 1, 'fiber:4', 0], ['impro_fabric', 1, 'fiber:5', 0], ['rag', 2, 'cloth:1', 0],
     ['fabric_sack', 1, 'impro_fabric:2 cord:1', 0], ['sandbagkit', 1, 'fabric_sack:3 sand:6', 1], ['chestkit', 1, 'plank:6 fiber:2', 0], ['boxkit', 1, 'plank:5 nail:4', 1],
     ['barrelkit', 1, 'plank:6 wire:2', 1], ['campfirekit', 1, 'stone:5 stick:4', 0], ['torch', 1, '', 0], ['bedrollkit', 1, 'stick:6 leaf:8 fiber:4', 0], ['bedkit', 1, 'plank:10 cloth:6 fiber:6', 1],
     ['chairkit', 1, 'plank:4 nail:4', 1], ['tablekit', 1, 'plank:6 nail:6', 1], ['fencekit', 1, 'stake:4 cord:2', 0],
@@ -248,7 +254,7 @@ export const BENCH_RECIPES = {
     ['solarpanel', 1, 'crystal:2 ingot_silver:1 circuit:1 sheet_iron:1', 2, 'eletrica'], ['battery', 1, '', 1, 'eletrica'], ['rbat', 1, 'nvcell:1 crystal:1 circuit:1', 2, 'eletronica'],
     ['nvcell', 1, '', 1, 'eletronica'], ['bat_m', 1, '', 2, 'eletronica'], ['bat_l', 1, '', 3, 'eletronica'], ['genkit', 1, 'smallengine:1 alternator:1 fueltank:1 cable:4', 2, 'eletrica'],
     ['windkit', 1, '', 2, 'eletrica'], ['wheelkit', 1, '', 1, 'eletrica'], ['rodkit', 1, 'iron:3 copperwire:4 stone:4', 1, 'eletrica'],
-    ['copperwire', 2, 'ingot_copper:1', 0, 'eletrica'], ['pumpkit', 1, 'iron:4 scrap:4 sheet_iron:1', 1, 'eletrica'], ['pump_motor', 1, 'copperwire:6 iron:3 circuit:1', 1, 'eletrica'], ['pump_filter', 1, 'charcoal:3 sand:2 cloth:1', 0, 'eletrica'], ['tankkit', 1, 'sheet_iron:4 iron:2', 1, 'eletrica'], ['eswitchkit', 1, 'switch:1 scrap:2 copperwire:1', 0, 'eletrica'], ['cable', 2, 'copperwire:2 leather:1', 1, 'eletrica'], ['fuse', 4, 'copperwire:1 crystal:1', 1, 'eletrica'], ['switch', 2, 'copperwire:1 scrap:1', 0, 'eletrica'],
+    ['copperwire', 2, 'ingot_copper:1', 0, 'eletrica'], ['pumpkit', 1, 'iron:4 scrap:4 sheet_iron:1', 1, 'eletrica'], ['pump_motor', 1, 'copperwire:6 iron:3 circuit:1', 1, 'eletrica'], ['pump_filter', 1, 'charcoal:3 sand:2 cloth:1', 0, 'eletrica'], ['tankkit', 1, 'sheet_iron:4 iron:2', 1, 'eletrica'], ['eswitchkit', 1, 'switch:1 scrap:2 copperwire:1', 0, 'eletrica'], ['synthkit', 1, 'sheet_iron:3 circuit:2 copperwire:4 tube_iron:2', 1, 'eletrica'], ['cable', 2, 'copperwire:2 leather:1', 1, 'eletrica'], ['fuse', 4, 'copperwire:1 crystal:1', 1, 'eletrica'], ['switch', 2, 'copperwire:1 scrap:1', 0, 'eletrica'],
     ['socket', 2, 'copperwire:1 scrap:1', 0, 'eletrica'], ['elampkit', 1, '', 1, 'eletrica'], ['autolightkit', 1, 'elampkit:1 temp_sensor:1 chip:1', 2, 'eletronica'], ['flashlight', 1, '', 1, 'eletronica'], ['solarlamp', 1, '', 1, 'eletrica'],
     ['radio', 1, 'pcb:1 antenna:1 rbat:1 scrap:2', 2, 'eletronica'], ['antenna', 1, 'wire:4 scrap:1', 1, 'eletronica'], ['ctrlpanel', 1, 'msheet:1 switch:3 pcb:1', 2, 'eletronica'],
     ['circuit', 1, '', 1, 'eletronica'], ['pcb', 1, 'circuit:1 copperwire:2', 1, 'eletronica'], ['chip', 2, 'crystal:1 ingot_gold:1', 2, 'eletronica'], ['motion_sensor', 1, 'chip:1 crystal:1 pcb:1', 2, 'eletronica'],
@@ -283,7 +289,7 @@ export const BENCH_RECIPES = {
   bench_metal: [
     ['shovel_iron', 1, 'iron:3 stick:2', 1],
     ['iron', 1, '', 0], ['bar_iron', 1, 'iron:2', 0], ['bar_steel', 1, 'iron:2 charcoal:2', 2], ['sheet_iron', 1, 'iron:2', 1], ['sheet_steel', 1, 'bar_steel:1', 2], ['wire', 4, 'iron:1', 0],
-    ['tube_iron', 1, 'iron:2', 1], ['pipe_s', 2, 'iron:1', 0], ['pipe_l', 2, 'iron:1', 0], ['pipe_t', 1, 'iron:1', 0], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
+    ['tube_iron', 1, 'iron:2', 1], ['pipe_s', 2, 'iron:1', 0], ['cookstand', 1, 'iron:1 wire:3', 0], ['pot', 1, 'iron:1 sheet_iron:1', 0], ['pipe_l', 2, 'iron:1', 0], ['pipe_t', 1, 'iron:1', 0], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
     ['kit_s_gatem', 1, 'bar_steel:3 sheet_iron:2 bolt:6', 3], ['kit_s_stairsm', 1, 'sheet_iron:3 bar_iron:2 bolt:8', 2], ['mwardrobekit', 1, 'sheet_steel:4 bolt:8', 3], ['safekit', 1, 'sheet_steel:6 bar_steel:2 bolt:10 gear:2', 3],
     ['axe_iron', 1, 'bar_iron:2 stick:2 leather:1', 1], ['pickaxe_iron', 1, 'bar_iron:3 stick:2', 1], ['knife_iron', 1, 'iron:1 leather:1', 0], ['machete', 1, 'bar_iron:1 sheet_iron:1 leather:1', 1], /* ferramentas de ferro do ferreiro */
     ['lock_iron', 1, '', 2], ['lock_gold', 1, '', 3], ['scrapaxe', 1, '', 1], ['scrapknife', 1, '', 1], ['scraparmor', 1, '', 3],

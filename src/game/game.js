@@ -15,6 +15,7 @@ import { Survivors } from './survivors.js';
 import { Trains } from './trains.js';
 import { Torch, blowtorchMesh } from './torch.js';
 import { PipeSystem, PIPE_ITEMS, pipeHandMesh } from './pipes.js';
+import { ADDONS } from './addons.js';
 import { Storms } from './storms.js';
 import { GroundLoot } from './groundloot.js';
 import { Labs } from './labs.js';
@@ -52,7 +53,7 @@ import { makeFoliageAtlas } from './textures.js';
 import { Firearms } from './firearms.js';
 import { gunMesh, GUNS, arrowMesh, scopeMesh, SCOPES, SCOPE_MOUNT, magMesh, attSlots, fits, silencerMesh, silMount, magFor } from './weapons.js';
 import { SKILLS, SKILL_OF, quickClass, slotClass, skillBase, skillLvl } from './items.js';
-import { BATT, FREE } from './items.js';
+import { BATT, FREE, RADV } from './items.js';
 import { ITEMS, Inventory, RECIPES, GridInventory, PACKS, POCKETS, PIECES, itemKg, CARRY_KG, MAX_KG, CLOTH_SLOTS, SLOT_NAMES, LARGE } from './items.js';
 import { BuildSystem } from './building.js';
 import { CreatureManager, buildCreatureAssets } from './creatures.js';
@@ -162,7 +163,7 @@ export class Game {
     this._buildScenery();
     await step(0.8, 'Preparando sistemas…');
     this.map = new WorldMap(this);
-    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.power = new PowerSystem(this); this.pipes = new PipeSystem(this); this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
+    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.power = new PowerSystem(this); this.pipes = new PipeSystem(this); this.addons = ADDONS.map((C) => new C(this)); for (const a of this.addons) if (a.key) this[a.key] = a; this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
     this.applySettings();
     this.stream.flush([w.spawn.x, w.spawn.y, w.spawn.z]);
     this.resetWorld(); this.player.setPosition(w.spawn.x, w.spawn.y, w.spawn.z);
@@ -220,7 +221,7 @@ export class Game {
   }
 
   // ---------- Estado do mundo ----------
-  resetWorld() {
+  resetWorld() { this._loadExt({});
     const w = this.world; if (this.vehicles) { if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.reset(); } if (this.survivors) this.survivors.reset(); if (this.trains) { this.trains.reset(); this.trains.T = 0; } if (this.torch) this.torch.reset(); this.jerryFuel = 0; this._xfer = null;
     for (const t of w.trees) { t.felled = false; t.hp = t.type === 'pine' ? 5 : 6; t.regrowAt = 0; t.collider.ghost = false; }
     for (const o of w.rocks) { o.mined = false; o.hp = o.rich || o.ore ? 10 : 6; o.regrowAt = 0; o.collider.ghost = false; }
@@ -274,8 +275,8 @@ export class Game {
     const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
       veh: this.vehicles.serialize(), miss: this.missions ? this.missions.serialize() : null, surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
-      inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, 1] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
-      world: this._worldState(),
+      inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, RADV(e.rad)] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
+      world: this._worldState(), ext: this._saveExt(),
       cards: this.cards, pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
     const ok = this._saveJSON(SAVE_KEY, s);
     if (manual) this.ui.toast(ok ? '💾 Jogo salvo' : 'Não foi possível salvar (armazenamento bloqueado)', ok ? 'ok' : 'warn');
@@ -319,7 +320,14 @@ export class Game {
     if (s.cam) { this.cam.yaw = s.cam[0]; this.cam.pitch = s.cam[1]; this.cam.targetDist = s.cam[2]; } this.cam.pivot = null;
     // segurança: se o salvamento colocou o jogador dentro de algo, reposiciona
     const g = this.world.height(P.pos[0], P.pos[2]); if (P.pos[1] < g - 0.5) P.pos[1] = g;
+    this._loadExt(s.ext || {});
   }
+  // sistemas novos guardam o próprio estado aqui (armadilhas de fio, panelas, sintetizadores, eventos…): { chave: { save(), load(d) } }
+  _handAddon() { const h = this.equip.hand; if (!h || !this.addons) return null; return this.addons.find((a) => a.wantsHand && a.wantsHand(h)) || null; }
+  regInteract(fn) { (this._interact || (this._interact = [])).push(fn); }
+  regSave(key, o) { (this._ext || (this._ext = new Map())).set(key, o); }
+  _saveExt() { const out = {}; for (const [k, o] of this._ext || []) { try { out[k] = o.save(); } catch (e) { console.warn('save', k, e); } } return out; }
+  _loadExt(d) { for (const [k, o] of this._ext || []) { try { o.load(d[k] ?? null); } catch (e) { console.warn('load', k, e); } } }
 
   // ---------- Laço principal ----------
   // Avança a simulação sem renderizar (usado pelos testes automatizados)
@@ -409,6 +417,7 @@ export class Game {
         else if (this.equip.hand === 'c4_remote') { P.setBlocking(false); if (act.pin || act.use) this.detonateC4(); }
         else if (LOCKS[this.equip.hand] || this.equip.hand === 'fishing_rod') { P.setBlocking(false); } // tranca na mão: o sistema de território cuida do clique
         else if (this.equip.hand && ITEMS[this.equip.hand] && ITEMS[this.equip.hand].tool === 'grenade') { P.setBlocking(false); this.grenades.input(act, dt); }
+        else if (this._handAddon()) { P.setBlocking(false); this._handAddon().input(act, dt); }
         else if (PIPE_ITEMS[this.equip.hand]) { P.setBlocking(false); this.pipes.input(act, dt); }
         else if (this.equip.hand === 'blueprint' || this.equip.hand === 'hammer') { P.setBlocking(false); this.struct.input(act, dt); }
         else if (this.equip.hand && ITEMS[this.equip.hand] && ITEMS[this.equip.hand].tool === 'pickaxe' && ITEMS[this.equip.hand].canal && this.input.mouse.rightPressed && P.onGround && !P.anim.busy && (() => { const v = this.digTarget(); return v.d > 0 && (this.inv.count('dirt') >= 2 || this.inv.count('sand') >= 2); })()) { P.setBlocking(false); const v = this.digTarget(); P.doAction('mine', (n) => { if (n === 'hit') this.fillDig(v); }, { faceYaw: Math.atan2(v.x - P.pos[0], v.z - P.pos[2]), faceCam: false, cost: 3 }); }
@@ -428,7 +437,7 @@ export class Game {
     this.cam.aimT = this.guns.aimT; this.cam.skipVeh = this.vehicles && (this.vehicles.driving || (this.vehicles.entering && this.vehicles.entering.v)) || null; this.cam.update(dt, P, this.physics);
     { const st = this.world.siteAt(P.pos[0], P.pos[2]); const k = st ? st.kind : null; if (k !== this._siteK) { this._siteK = k; if (st) this.ui.toast(`📍 ${st.name}`, 'info'); } }
     this.env.update(dt); this.furnace.update(dt);
-    { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._decoTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.pipes.update(dt); this.grapple.update(dt); this.geiger.update(dt);
+    { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._decoTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.pipes.update(dt); for (const a of this.addons) if (a.update) a.update(dt); this.grapple.update(dt); this.geiger.update(dt);
     if (this._reading) { this._reading.t += dt; this.ui.readProgress(Math.min(1, this._reading.t / this._reading.T)); if (this.player.dead) this._reading = null; }
     this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 60; this.saveGame(false); }
@@ -437,7 +446,11 @@ export class Game {
   // ---------- Sobrevivência ----------
   // doenças e condições: febre (orange), fadiga (yellow), hipotermia / falta de ar (blue), radiação (frasco branco), névoa tóxica
   _conditions(dt, s, P) {
-    const w = this.world, suit = this.equip.suit === 'ratsuit'; const tox = w.toxicAt(P.pos[0], P.pos[2]);
+    const w = this.world, tox = w.toxicAt(P.pos[0], P.pos[2]);
+    // R.A.T: a máscara só filtra com oxigênio (comprimidos de carvão). Vai secando enquanto está vestida (mais rápido na zona tóxica)
+    if (this.equip.suit === 'ratsuit') { if (this.equip.suitO2 === undefined) this.equip.suitO2 = 40; const was = this.equip.suitO2; this.equip.suitO2 = Math.max(0, was - dt * (tox > 0 ? 100 / 600 : 100 / 1800));
+      if (was > 20 && this.equip.suitO2 <= 20) this.ui.toast('🫁 Oxigênio da R.A.T acabando! Arraste comprimidos de carvão para a roupa', 'warn'); if (was > 0 && this.equip.suitO2 <= 0) this.ui.toast('☠ Oxigênio da R.A.T ACABOU — a máscara não filtra mais!', 'danger'); }
+    const suit = this.equip.suit === 'ratsuit' && this.equip.suitO2 > 0;
     // ---- radiação ----
     // Dentro da zona sem a R.A.T a dose sobe até 50% em 5 minutos (no miolo). Ao chegar em 50% você fica
     // CONTAMINADO: a dose continua subindo mesmo fora da área e, sem o remédio antirradiação, mata em 100%.
@@ -615,7 +628,7 @@ export class Game {
   playerDie(cause, finished) {
     const P = this.player; P.stats.hp = 0; P.die(finished); document.getElementById('fade').classList.remove('on'); if (finished) this.addBloodPool(P.pos[0], P.pos[2], P.yaw); this.state = 'dead'; this.build.cancel(); this.ui.closePanels(true); this.input.exitLock(); this.audio.play('death');
     // itens ficam numa mochila no local da morte
-    const deadPack = this.equip.back; const items = this.inv.items.map((e) => (e.rad ? [e.id, e.qty, 1] : [e.id, e.qty])); for (const k of ['back', 'suit', 'backA', 'backB', ...CLOTH_SLOTS]) if (this.equip[k] && !String(this.equip[k]).startsWith('rags_')) items.push([this.equip[k], 1]); if (this.equip.handPack) items.push([this.equip.handPack.id, 1]); this.equip = this.freshEquip(); this._applyBack(); this.applyLook(); this.quick = Array(8).fill(null);
+    const deadPack = this.equip.back; const items = this.inv.items.map((e) => (e.rad ? [e.id, e.qty, RADV(e.rad)] : [e.id, e.qty])); for (const k of ['back', 'suit', 'backA', 'backB', ...CLOTH_SLOTS]) if (this.equip[k] && !String(this.equip[k]).startsWith('rags_')) items.push([this.equip[k], 1]); if (this.equip.handPack) items.push([this.equip.handPack.id, 1]); this.equip = this.freshEquip(); this._applyBack(); this.applyLook(); this.quick = Array(8).fill(null);
     { const gy = this.world.height(P.pos[0], P.pos[2]); const rot = P.yaw; this.graves.push({ x: P.pos[0] - Math.sin(rot) * 0.9, y: gy, z: P.pos[2] - Math.cos(rot) * 0.9, rot, name: (this.look && this.look.name) || '' });
       if (items.length) { this.drops.push({ items, x: P.pos[0], y: gy, z: P.pos[2], death: true, pack: deadPack || 'pack_impro', rot: rot + 0.6 }); this.inv.load([]); } }
     if (/aranha|teia/i.test(String(cause)) || P.webbed > 0) this.cocoons.push({ x: P.pos[0], y: P.pos[1], z: P.pos[2], rot: P.yaw, player: true });
@@ -639,19 +652,19 @@ export class Game {
   // A mão usa o item que está no espaço selecionado da barra rápida (1–6); o item continua no espaço.
   syncHand() { const e = this.equip; if (e.hand && !e.debugHand && this.countAll(e.hand) <= 0) e.hand = null; }
   // ---------- mochila carregada na mão: aparece no TAB como mais um espaço; cheia, só vai para o chão, para as costas ou para um carro ----------
-  wearPackFrom(id, bag = []) { this.equip.back = id; this._applyBack(); const left = []; for (const q of bag) { const k = this.inv.addIn('pack', q[0], q[1], { rad: !!q[2] }); if (k < q[1]) left.push(q[2] ? [q[0], q[1] - k, 1] : [q[0], q[1] - k]); } if (left.length) this.dropNear(left, 'Não coube tudo: o resto ficou no chão'); this.audio.play('cloth'); this.ui.toast(`🎒 ${ITEMS[id].name} nas costas`, 'ok'); }
+  wearPackFrom(id, bag = []) { this.equip.back = id; this._applyBack(); const left = []; for (const q of bag) { const k = this.inv.addIn('pack', q[0], q[1], { rad: q[2] || 0 }); if (k < q[1]) left.push(q[2] ? [q[0], q[1] - k, 1] : [q[0], q[1] - k]); } if (left.length) this.dropNear(left, 'Não coube tudo: o resto ficou no chão'); this.audio.play('cloth'); this.ui.toast(`🎒 ${ITEMS[id].name} nas costas`, 'ok'); }
   isPack(id) { return !!(ITEMS[id] && ITEMS[id].type === 'backpack' && PACKS[id]); }
   handPackItems() { return this.equip.handPack ? this.inv.itemsIn('hand') : []; }
   carryPack(id, bag = []) { if (!this.isPack(id)) return false; if (this.equip.handPack) { this.ui.toast('Você já está carregando uma mochila na mão', 'warn'); return false; }
-    this.equip.handPack = { id }; this.equip.hand = id; this._applyBack(); const left = []; for (const q of bag || []) { const k = this.inv.addIn('hand', q[0], q[1], { rad: !!q[2] }); if (k < q[1]) left.push([q[0], q[1] - k]); }
+    this.equip.handPack = { id }; this.equip.hand = id; this._applyBack(); const left = []; for (const q of bag || []) { const k = this.inv.addIn('hand', q[0], q[1], { rad: q[2] || 0 }); if (k < q[1]) left.push([q[0], q[1] - k]); }
     if (left.length) this.dropNear(left, 'Parte do que estava na mochila caiu no chão'); this.audio.play('cloth'); this.ui.toast(`✋ ${ITEMS[id].name} na mão — abra o TAB para guardar coisas nela`, 'info'); return true; }
   carryFromSlot(i) { const e = this.inv.items[i]; if (!e || !this.isPack(e.id)) return; if (this.equip.handPack) return this.ui.toast('Você já está carregando uma mochila na mão', 'warn'); const t = this.inv.takeSlot(i, 1); if (t && !this.carryPack(t.id, [])) this.inv.add(t.id, 1); }
-  _takeHandPack(keepHand) { const hp = this.equip.handPack; if (!hp) return null; const bag = this.inv.clearContainer('hand').map((o) => (o.rad ? [o.id, o.qty, 1] : [o.id, o.qty])); this.equip.handPack = null; if (!keepHand && this.equip.hand === hp.id) this.equip.hand = null; this._applyBack(); return { id: hp.id, bag }; }
+  _takeHandPack(keepHand) { const hp = this.equip.handPack; if (!hp) return null; const bag = this.inv.clearContainer('hand').map((o) => (o.rad ? [o.id, o.qty, RADV(o.rad)] : [o.id, o.qty])); this.equip.handPack = null; if (!keepHand && this.equip.hand === hp.id) this.equip.hand = null; this._applyBack(); return { id: hp.id, bag }; }
   dropHandPack(keepHand) { const r = this._takeHandPack(keepHand); if (!r) return; const P = this.player, f = [Math.sin(P.yaw), Math.cos(P.yaw)]; const x = P.pos[0] + f[0] * 0.7, z = P.pos[2] + f[1] * 0.7; const [gy] = this.physics.ground(x, z, 0.2, P.pos[1] + 0.5, 0.6);
     this.drops.push({ items: [[r.id, 1]], bag: r.bag.length ? r.bag : undefined, x, y: gy, z, rot: P.yaw + 1.2, seed: Math.random() * 100 }); this.audio.play('cloth'); this.ui.toast(`⬇ ${ITEMS[r.id].name} largada no chão${r.bag.length ? ' com as coisas dentro (E pega de volta na mão)' : ''}`, 'info'); }
   handPackToInv() { if (!this.equip.handPack) return; if (this.handPackItems().length) return this.ui.toast('Com coisas dentro, a mochila não entra em outro inventário: esvazie, vista nas costas, largue no chão ou guarde num carro', 'warn'); const r = this._takeHandPack(); if (this.inv.add(r.id, 1) < 1) this.dropNear([[r.id, 1]], 'Sem espaço: a mochila ficou no chão'); this.audio.play('cloth'); }
   handPackToBack() { if (!this.equip.handPack) return; if (this.equip.suit) return this.ui.toast('Tire a roupa de proteção primeiro', 'warn'); if (this.equip.back) return this.ui.toast('Já tem uma mochila nas costas — tire ela antes', 'warn');
-    const r = this._takeHandPack(); this.equip.back = r.id; this._applyBack(); const left = []; for (const q of r.bag) { const k = this.inv.addIn('pack', q[0], q[1], { rad: !!q[2] }); if (k < q[1]) left.push([q[0], q[1] - k]); } if (left.length) this.dropNear(left, 'O que não coube caiu no chão'); this.audio.play('cloth'); this.ui.toast(`🎒 ${ITEMS[r.id].name} nas costas`, 'ok'); }
+    const r = this._takeHandPack(); this.equip.back = r.id; this._applyBack(); const left = []; for (const q of r.bag) { const k = this.inv.addIn('pack', q[0], q[1], { rad: q[2] || 0 }); if (k < q[1]) left.push([q[0], q[1] - k]); } if (left.length) this.dropNear(left, 'O que não coube caiu no chão'); this.audio.play('cloth'); this.ui.toast(`🎒 ${ITEMS[r.id].name} nas costas`, 'ok'); }
   handPackToTrunk(v) { if (!this.equip.handPack || !v) return; const r = this._takeHandPack(); if (!r.bag.length) { if (!(v.trunk || (v.trunk = [])).some((q, k) => { if (!q) { v.trunk[k] = [r.id, 1]; return true; } return false; })) v.trunk.push([r.id, 1]); } else (v.bags || (v.bags = [])).push({ id: r.id, bag: r.bag }); this.audio.play('cloth'); this.ui.toast(`🧳 ${ITEMS[r.id].name} guardada no ${v.type === 'moto' ? 'bagageiro' : 'porta-malas'}`, 'ok'); }
   trunkBagToHand(v, i) { const b = v && v.bags && v.bags[i]; if (!b) return; if (this.equip.handPack) return this.ui.toast('Suas mãos já estão com uma mochila', 'warn'); v.bags.splice(i, 1); this.carryPack(b.id, b.bag); }
   // ---------- animação do TAB: tira a mochila, agacha e abre; ao fechar levanta e põe nas costas ----------
@@ -772,6 +785,7 @@ export class Game {
     else this.useSlot(i);
   }
   useSlot(i) { const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id];
+    if (s.id === 'charcoal_pills') return this.chargeSuit(i);
     if (it.type === 'tool') { this.equip.debugHand = false; this.equip.hand = this.equip.hand === s.id ? null : s.id; this.audio.play('pickup'); }
     else if (['armor', 'backpack', 'suit'].includes(it.type)) this.equipFromSlot(i);
     else if (it.type === 'attachment') this.attachItem(i);
@@ -801,7 +815,7 @@ export class Game {
   _unloadMag(gun) { const n = this.guns.mags[gun] || 0; if (n > 0) { const G = GUNS[gun]; const k = this.inv.add(G.ammo, n); if (k < n) this.dropNear([[G.ammo, n - k]]); } this.guns.mags[gun] = 0; if (this.guns.reloading && this.guns.reloading.id === gun) this.guns.reloading = null; }
   // deixa itens no chão ao lado do jogador (um saco de itens)
   dropNear(list, label) { if (!list.length) return; const P = this.player, a = P.yaw + Math.PI / 2; const x = P.pos[0] + Math.sin(a) * 0.9, z = P.pos[2] + Math.cos(a) * 0.9; const [gy] = this.physics.ground(x, z, 0.2, P.pos[1] + 0.5, 0.6);
-    this.drops.push({ items: list.map((o) => (Array.isArray(o) ? o : o.rad ? [o.id, o.qty, 1] : [o.id, o.qty])), x, y: gy, z, bag: true }); if (label) this.ui.toast(label, 'warn'); }
+    this.drops.push({ items: list.map((o) => (Array.isArray(o) ? o : o.rad ? [o.id, o.qty, RADV(o.rad)] : [o.id, o.qty])), x, y: gy, z, bag: true }); if (label) this.ui.toast(label, 'warn'); }
   equipFromSlot(i) {
     const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id];
     if (it.slot) return this.wearCloth(i);
@@ -812,11 +826,13 @@ export class Game {
   // roupa R.A.T: as outras roupas e a mochila (com o que tinha dentro) caem no chão perto do jogador
   wearSuit(i) {
     const s = this.inv.slots[i]; if (!s || this.equip.suit) return; this.inv.takeSlot(i, 1); const fall = [];
-    for (const k of CLOTH_SLOTS) if (this.equip[k]) { for (const o of this.inv.clearContainer(k)) fall.push(o.rad ? [o.id, o.qty, 1] : [o.id, o.qty]); fall.push([this.equip[k], 1]); this.equip[k] = null; }
-    if (this.equip.back) { for (const o of this.inv.clearContainer('pack')) fall.push(o.rad ? [o.id, o.qty, 1] : [o.id, o.qty]); fall.push([this.equip.back, 1]); this.equip.back = null; }
+    for (const k of CLOTH_SLOTS) if (this.equip[k]) { for (const o of this.inv.clearContainer(k)) fall.push(o.rad ? [o.id, o.qty, RADV(o.rad)] : [o.id, o.qty]); fall.push([this.equip[k], 1]); this.equip[k] = null; }
+    if (this.equip.back) { for (const o of this.inv.clearContainer('pack')) fall.push(o.rad ? [o.id, o.qty, RADV(o.rad)] : [o.id, o.qty]); fall.push([this.equip.back, 1]); this.equip.back = null; }
     this.equip.suit = 'ratsuit'; this._applyBack(); this.applyLook(); this.audio.play('cloth');
     if (fall.length) this.dropNear(fall); this.ui.toast(`☣️ Roupa R.A.T vestida${fall.length ? ' — a roupa e a mochila ficaram no chão ao seu lado' : ''}. Protegido da névoa tóxica e da radiação.`, 'ok');
   }
+  chargeSuit(i) { const s = this.inv.slots[i]; if (!this.equip.suit) return this.ui.toast('Vista a roupa R.A.T para carregar o oxigênio', 'warn'); if (!s || s.id !== 'charcoal_pills') return; if ((this.equip.suitO2 || 0) >= 99.5) return this.ui.toast('O oxigênio da R.A.T já está cheio', 'info');
+    this.inv.takeSlot(i, 1); this.equip.suitO2 = Math.min(100, (this.equip.suitO2 || 0) + 50); this.audio.play('cloth'); this.ui.toast(`🫁 Oxigênio da R.A.T: ${Math.round(this.equip.suitO2)}% (2 cartelas enchem)`, 'ok'); this.ui.refresh && this.ui.refresh(); }
   removeSuit() { if (!this.equip.suit) return; this.equip.suit = null; this._applyBack(); this.applyLook(); if (this.inv.add('ratsuit', 1) < 1) this.dropNear([['ratsuit', 1]]); this.audio.play('cloth'); this.ui.toast('Roupa R.A.T removida', 'info'); }
   // grade do inventário: bolsos + mochila (ou a mochila da R.A.T); o que não couber cai no chão
   _applyBack() {
@@ -977,6 +993,7 @@ export class Game {
     { const v = this.vehicles.near(p, 2.6); if (v) { const s = this.vehicles.near(p, 2.6) ? 0.5 : 9; if (s < bestS) { bestS = s; best = { o: v, kind: 'vehicle' }; } } const tv = this.vehicles.nearTrunk(p, P.yaw); if (tv && !this.vehicles.driving) { const q = this.vehicles.trunkPoint(tv); const d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d - 0.4 < bestS) { bestS = d - 0.4; best = { o: tv, kind: 'trunk' }; } } const q = this.vehicles.nearPump(p); if (q) consider(q, 'pump', q.x, q.z, 2.2, q.y); }
     for (const b of this.books || []) if (!b.taken && Math.abs(b.x - p[0]) < 3 && Math.abs(b.z - p[2]) < 3) { const sc = score(b.x, b.z, 2.0, b.y); if (sc !== null && sc - 1.5 < bestS) { bestS = sc - 1.5; best = { o: b, kind: 'book' }; } }
     for (const q of this.rest.houseBeds(p, 3)) consider(q, 'housebed', q.x, q.z, 2.2, q.y);
+    for (const prov of this._interact || []) for (const t of prov(p) || []) { const sc = score(t.x, t.z, t.r || 2.0, t.y); if (sc !== null && sc - (t.prio || 0) < bestS) { bestS = sc - (t.prio || 0); best = { o: t, kind: 'ext' }; } } // sistemas novos (armadilha de fio, panela, sintetizador…)
     for (const hv of this.world.hives) if (hv.honey && Math.abs(hv.x - p[0]) < 4 && Math.abs(hv.z - p[2]) < 4 && hv.y - p[1] < 5) consider(hv, 'hive', hv.x, hv.z, 2.6);
     for (const l of this.logs) { consider(l, 'log', l.x, l.z, 2.4, l.y); const s = score(l.x, l.z, 2.4, l.y); if (s !== null && s < toolS) { toolS = s; tool = { o: l, kind: 'log' }; } }
     for (const a of this.arrows) if (a.stuck && a.arrow) consider(a, 'arrow', a.p[0], a.p[2], 2.2, a.p[1]);
@@ -1005,7 +1022,7 @@ export class Game {
         case 'pickup': t = { stick: 'Coletar galho', stone: 'Pegar pedra', fiber: 'Colher fibra vegetal', mushroom: 'Colher cogumelo', crystal: 'Pegar cristal' }[o.kind]; break;
         case 'bush': t = o.berries ? 'Colher frutas e folhas' : (o.leafT > this.env.elapsed ? '' : 'Colher folhas'); break;
         case 'hive': t = 'Coletar mel'; parts.push(this.equip.hand === 'torch' ? '<span class="sub">🔥 abelhas calmas — mas vão atacar quando você pegar</span>' : '<span class="sub">⚠ as abelhas vão atacar · segure uma tocha para acalmá-las</span>'); break;
-        case 'crate': t = o.furn ? FURN_NAMES[o.furn] || 'Revistar' : o.kind === 'milcrate' ? 'Abrir caixa militar' : o.kind === 'tentbox' ? FURN_NAMES.tentbox : 'Vasculhar caixa'; break; case 'special': t = 'Pegar Roupa R.A.T (dobrada)'; break; case 'book': t = `Pegar Livro de ${this.skillName(o.skill)}`; parts.push('<span class="sub">📖 livro raro</span>'); break; case 'car': t = 'Revistar carro'; break; case 'drop': { const pk = o.items.length === 1 && this.isPack(o.items[0][0]); t = o.death ? 'Recuperar mochila (túmulo)' : o.box ? 'Lootear caixa da aranha' : pk && !this.equip.back && !this.equip.suit ? `Vestir ${ITEMS[o.items[0][0]].name} nas costas` : o.items.length === 1 ? `Pegar ${ITEMS[o.items[0][0]].name}` : 'Pegar itens'; parts.push(`<span class="sub">segure E: pegar e ficar com ${pk ? 'ela' : 'ele'} na mão</span>`); if (this._ePend && this._ePend.o === o) parts.push(`<span class="sub">✋ ${Math.min(100, Math.round(this._ePend.t / 0.45 * 100))}%</span>`); break; } case 'log': t = 'Coletar tronco'; break; case 'arrow': t = 'Recolher flecha'; break;
+        case 'crate': t = o.furn ? FURN_NAMES[o.furn] || 'Revistar' : o.kind === 'milcrate' ? 'Abrir caixa militar' : o.kind === 'tentbox' ? FURN_NAMES.tentbox : 'Vasculhar caixa'; break; case 'special': t = 'Pegar Roupa R.A.T (dobrada)'; break; case 'ext': t = typeof o.label === 'function' ? o.label() : o.label; break; case 'book': t = `Pegar Livro de ${this.skillName(o.skill)}`; parts.push('<span class="sub">📖 livro raro</span>'); break; case 'car': t = 'Revistar carro'; break; case 'drop': { const pk = o.items.length === 1 && this.isPack(o.items[0][0]); t = o.death ? 'Recuperar mochila (túmulo)' : o.box ? 'Lootear caixa da aranha' : pk && !this.equip.back && !this.equip.suit ? `Vestir ${ITEMS[o.items[0][0]].name} nas costas` : o.items.length === 1 ? `Pegar ${ITEMS[o.items[0][0]].name}` : 'Pegar itens'; parts.push(`<span class="sub">segure E: pegar e ficar com ${pk ? 'ela' : 'ele'} na mão</span>`); if (this._ePend && this._ePend.o === o) parts.push(`<span class="sub">✋ ${Math.min(100, Math.round(this._ePend.t / 0.45 * 100))}%</span>`); break; } case 'log': t = 'Coletar tronco'; break; case 'arrow': t = 'Recolher flecha'; break;
         case 'corpse': if (o.npc) { const blade = this.equip.hand && ['knife', 'axe'].includes(ITEMS[this.equip.hand].tool); t = blade ? 'Picotar o corpo' : 'Revistar o corpo'; parts.push(`<span class="sub">${blade ? 'segure E: sobra a mochila, roupas, armas, carne e ossos' : 'pega a arma e a munição · com faca ou machado na mão dá para picotar'}</span>`); } else if (o.def.robot) t = 'Desmontar androide'; else { const blade = this.sharpInHand(); t = blade ? 'Estripar' : `${o.def.name} morto`; parts.push(`<span class="sub">${blade ? 'sobra carne, ossos e couro no chão para você pegar' : '🔪 segure uma faca ou machado na mão para estripar'}</span>`); } break;
         case 'water': t = best.salt ? 'Beber água do mar (salgada!)' : 'Beber água contaminada'; if (!best.salt) parts.push(`<span class="sub">⚠ toda água natural é contaminada: pode dar infecção — ferva na fogueira</span>`, k('F', 'Encher garrafa', '(água suja)')); if (!best.salt && this.inv.contaminated()) t = this.inv.count('soap') > 0 ? `Lavar ${this.inv.contaminated()} item(ns) contaminado(s) (gasta 1 sabonete)` : t + ' · ☢ precisa de sabonete líquido para lavar a radiação'; break;
         case 'hdoor': t = o.open ? 'Fechar porta' : o.bkIdx !== undefined && !this._bkInside(o) ? `Porta ${BK_COR[o.bkIdx]} trancada` : 'Abrir porta'; if (!o.open && o.bkIdx !== undefined && !this._bkInside(o)) parts.push(`<span class="sub">💳 passe o cartão ${BK_COR[o.bkIdx]} no leitor na parede, do lado direito da porta</span>`); break;
@@ -1044,7 +1061,7 @@ export class Game {
     if (!this.player.hang && this.player.onGround && this.player.windowNear()) parts.unshift(`<kbd>${this.input.touchActive ? '⤒' : 'Espaço'}</kbd>Pular a janela`);
     else if (this.equip.hand && ITEMS[this.equip.hand].tool === 'knife' && this.wormSpot()) { const ws = this.wormSpot(); parts.push(ws.ok ? k('F', 'Tirar minhocas', '(cavar a terra com a faca)') : `<span class="sub">🪱 ${ws.why}</span>`); }
     else if (this.equip.hand && ITEMS[this.equip.hand].canal && this.player.onGround && !this.player.swimming) { const v = this.digTarget(); const hp = this.digHp && this.digHp.get(v.gi + ',' + v.gj); parts.push(k('🖱', 'Cavar o chão (clique)', `${hp ? `bloco ${hp.n}/${hp.need} · ` : ''}${v.d > 0 ? `buraco ${v.d.toFixed(1)} m · máx. 12 m` : 'mire onde quer cavar'}${this.inv.count('dirt') >= 2 && v.d > 0 ? ' · botão direito: tapar com terra' : ''}`)); }
-    if (this.pipes && this.pipes.holding()) parts.unshift(this.pipes.promptHtml());
+    if (this.pipes && this.pipes.holding()) parts.unshift(this.pipes.promptHtml()); { const ad = this._handAddon(); if (ad && ad.promptHtml) { const h = ad.promptHtml(); if (h) parts.unshift(h); } }
     this.ui.prompt(parts.join('&nbsp;&nbsp;&nbsp;'));
   }
   interact() {
@@ -1066,6 +1083,7 @@ export class Game {
       case 'crate': ((fn, x, z) => { if (P.anim.busy) return; face(x, z); fn(); })(() => { if (o.looted) return; /* abrir armário/caixa/baú: sem agachar, abre na hora */ this._crateItems(o); this.audio.play(o.furn === 'fridge' || o.furn === 'wardrobe' ? 'door' : 'pickup');
         if (!o.lootItems.some((q) => q)) { this._crateEmptied(o); this.ui.toast(o.furn ? 'Vazio' : 'Caixa vazia', 'info'); return; } this.ui.openPanel('chest', { piece: this._crateBox(o) }); }, o.x, o.z); break;
       case 'book': pick(() => { if (o.taken) return; const id = 'book_' + skillBase(o.skill) + (skillLvl(o.skill) > 1 ? '_' + skillLvl(o.skill) : ''); if (this.inv.add(id, 1) < 1) return this.ui.toast('Inventário cheio', 'warn'); o.taken = true; o.regrowAt = day + 15; this.audio.play('pickup'); this.ui.toast(`📕 Você achou o <b>Livro de ${this.skillName(o.skill)}</b>! Leia no inventário (botão direito → Ler).`, 'ok'); }, o.x, o.z); break;
+      case 'ext': o.use(); break;
       case 'special': pick(() => { if (o.taken) return; if (this.inv.room('ratsuit') < 1) return this.ui.toast('Inventário cheio', 'warn'); o.taken = true; o.regrowAt = day + 7; this.groups.ratfold.dirty(o); this.give('ratsuit', 1); this.audio.play('cloth'); this.ui.toast('☣️ Roupa R.A.T encontrada! Vista-a para entrar na zona tóxica.', 'ok'); }, o.x, o.z); break;
       case 'drop': if (!t.eDone) { this._ePend = { o, t: 0, kind: 'drop' }; break; } pick(() => { const i = this.drops.indexOf(o); if (i < 0) return; const left = []; const mao = t.eHold;
         const pack1 = o.items.length === 1 && this.isPack(o.items[0][0]);
@@ -1074,7 +1092,7 @@ export class Game {
           if (!this.equip.back && !this.equip.suit) { this.drops.splice(i, 1); this.wearPackFrom(pid, bag); return; } // E rápido: veste nas costas
           if (!bag.length && this.inv.room(pid) >= 1) { this.drops.splice(i, 1); this.inv.add(pid, 1); this.ui.toast(`+1 ${ITEMS[pid].icon} ${ITEMS[pid].name} (no inventário: você já tem mochila nas costas)`, 'ok'); this.audio.play('cloth'); return; }
           return this.ui.toast('Você já tem mochila nas costas — segure E para carregar esta na mão', 'info'); }
-        for (let [id, n, rad] of o.items) { if (this._autoWear(id) && !--n) continue; const kb = this._backFirst(id, n); n -= kb; if (!n) continue; const k = this.inv.add(id, n, { rad: !!rad || this.world.toxicAt(o.x, o.z) > 0.2 }); if (k) this.ui.toast(`+${k} ${ITEMS[id].icon} ${ITEMS[id].name}${rad ? ' ☢' : ''}`, 'ok'); if (k < n) left.push(rad ? [id, n - k, 1] : [id, n - k]); }
+        for (let [id, n, rad] of o.items) { if (this._autoWear(id) && !--n) continue; const kb = this._backFirst(id, n); n -= kb; if (!n) continue; const k = this.inv.add(id, n, { rad: rad ? RADV(rad) : this.world.toxicAt(o.x, o.z) > 0.2 ? 30 : 0 }); if (k) this.ui.toast(`+${k} ${ITEMS[id].icon} ${ITEMS[id].name}${rad ? ' ☢' : ''}`, 'ok'); if (k < n) left.push(rad ? [id, n - k, RADV(rad)] : [id, n - k]); }
         if (o.fuel && !left.some((q) => q[0] === 'jerrycan')) { const cap = this.vehicles.jerryCap(); this.jerryFuel = Math.min(cap, this.jerryFuel + o.fuel); o.fuel = 0; this.ui.toast(`⛽ Galão cheio: ${this.jerryFuel.toFixed(0)}/${cap} L`, 'ok'); }
         if (left.length) { o.items = left; this.ui.toast('Inventário cheio — alguns itens ficaram', 'warn'); } else { this.drops.splice(i, 1); if (o.death) this.deathPos = null; } this.audio.play('pickup');
         if (mao) { const id0 = o.items[0] && o.items[0][0]; if (id0 && this.inv.count(id0) > 0 && !this.equip.handPack) { this.equip.hand = id0; this.equip.debugHand = false; this.syncHand && 0; this.ui.toast(`✋ ${ITEMS[id0].name} na mão`, 'ok'); } } }, o.x, o.z); break;
@@ -1084,7 +1102,6 @@ export class Game {
       case 'firefood': { if (P.anim.busy) return; const fo = o, k = t.k; P.doAction('pickup', (n) => { if (n !== 'grab') return; const c = fo.data && fo.data.cook[k]; if (!c) return; const nm = ITEMS[c.id].name; if (this.fires.take(fo, 'cook', k)) this.ui.toast(`🍖 Pegou ${nm}`, 'ok'); }); break; }
       case 'water': {
         const st = P.stats;
-        if (!t.salt && this.inv.contaminated() && this.inv.count('soap') > 0) { if (P.anim.busy) return; P.doAction('pickup', (n) => { if (n !== 'grab') return; this.inv.remove('soap', 1); const k = this.inv.decontaminate(); this.audio.play('wash'); this.audio.play('splash'); this.ui.toast(`🧼 ${k} item(ns) lavado(s) — radiação removida`, 'ok'); }); return; }
         if (t.salt) { st.thirst = Math.max(0, st.thirst - 4); if (Math.random() < 0.3) this.addStatus('poison', 10); this.ui.toast('Água salgada não mata a sede! Procure rios e lagos (e ferva a água).', 'warn'); this.audio.play('drink'); return; }
         pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
       case 'piece': this._usePiece(o); break;
@@ -1410,7 +1427,7 @@ export class Game {
     return out; }
   takeNear(e, quiet) { const it = ITEMS[e.id]; if (!it) return 0; if (e.src === 'jack') return 0;
     if (e.src === 'trunk') { const T = e.v.trunk, i = T.indexOf(e.ref); if (i < 0) return 0; const k = this.inv.add(e.id, e.n, { rad: e.rad }); if (!k) { if (!quiet) this.ui.toast('Inventário cheio', 'warn'); return 0; } if (k < e.n) e.ref[1] = e.n - k; else T[i] = null; if (!quiet) { this.ui.toast(`+${k} ${it.icon} ${it.name} (porta-malas)`, 'ok'); this.audio.play('pickup'); } return k; }
-    if (e.src === 'drop') { const d = e.d, i = d.items.indexOf(e.ref); if (i < 0 || !this.drops.includes(d)) return 0; if (d.bag) { if (this.equip.handPack) { if (!quiet) this.ui.toast('Suas mãos já estão com uma mochila', 'warn'); return 0; } this.drops.splice(this.drops.indexOf(d), 1); this.carryPack(d.items[0][0], d.bag); return 1; } if (this._autoWear(e.id)) { if (e.n <= 1) { d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } return 1; } e.ref[1] = e.n -= 1; } const kb = this._backFirst(e.id, e.n); if (kb) { if (kb >= e.n) { d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } return kb; } e.ref[1] = e.n -= kb; } const k = this.inv.add(e.id, e.n, { rad: e.rad || this.world.toxicAt(d.x, d.z) > 0.2 }); if (!k) { if (!quiet) this.ui.toast('Inventário cheio', 'warn'); return 0; }
+    if (e.src === 'drop') { const d = e.d, i = d.items.indexOf(e.ref); if (i < 0 || !this.drops.includes(d)) return 0; if (d.bag) { if (this.equip.handPack) { if (!quiet) this.ui.toast('Suas mãos já estão com uma mochila', 'warn'); return 0; } this.drops.splice(this.drops.indexOf(d), 1); this.carryPack(d.items[0][0], d.bag); return 1; } if (this._autoWear(e.id)) { if (e.n <= 1) { d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } return 1; } e.ref[1] = e.n -= 1; } const kb = this._backFirst(e.id, e.n); if (kb) { if (kb >= e.n) { d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } return kb; } e.ref[1] = e.n -= kb; } const k = this.inv.add(e.id, e.n, { rad: e.rad ? RADV(e.rad) : this.world.toxicAt(d.x, d.z) > 0.2 ? 30 : 0 }); if (!k) { if (!quiet) this.ui.toast('Inventário cheio', 'warn'); return 0; }
       if (k < e.n) e.ref[1] = e.n - k; else d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } if (!quiet) { this.ui.toast(`+${k} ${it.icon} ${it.name}${e.rad ? ' ☢' : ''}`, 'ok'); this.audio.play('pickup'); } this._autoQuick && this._autoQuick(e.id); return k; }
     if (e.src === 'pick') { const o = e.o; if (o.taken) return 0; if (this.inv.room(e.id) < 1) { if (!quiet) this.ui.toast('Inventário cheio', 'warn'); return 0; } const n = e.id === 'stick' ? 1 + (Math.random() < 0.4) : e.n; this.give(e.id, n, quiet); if (o.kind === 'fiber' && Math.random() < 0.4) this.give('leaf', 1, true); if (o.kind === 'fiber') this._worm();
       o.taken = true; o.regrowAt = this.env.day + (o.kind === 'crystal' ? 4 : 1); if (o._grp) o._grp.dirty(o); if (!quiet) this.audio.play('pickup'); return n; }
@@ -1694,7 +1711,7 @@ export class Game {
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
     for (const c of this.caveMeshes) items.push({ mesh: c.mesh, sphere: [c.c.x, c.c.y + 3, c.c.z, c.c.R + 8], doubleSided: true });
-    this.build.renderItems(items); this.power.render(items); this.pipes.render(items); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); if (this.installMode) this._installRender(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
+    this.build.renderItems(items); this.power.render(items); this.pipes.render(items); for (const a of this.addons) if (a.render) a.render(items, eye); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); if (this.installMode) this._installRender(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];

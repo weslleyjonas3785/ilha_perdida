@@ -6,6 +6,7 @@
 // • Barra no topo da tela mostra quanto gás ainda tem; R troca o cilindro (precisa de um cilindro de gás na mochila).
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
+import { carSpec } from './props.js';
 import { STYPES } from './struct.js';
 import { cargoDoorMesh } from './bigprops.js';
 
@@ -35,10 +36,18 @@ export class Torch {
     if (!on) { this.active = false; this.auto = null; return; }
     if (act.reload || (g.input.keys && g.input.keys.has && g.input.keys.has('KeyR') && this.fuel <= 0)) this.refill();
     // desmontando um carro velho (automático, depois do E)
-    if (this.carJob) { const a = this.carJob, car = a.car; const d = Math.hypot(car.x - P.pos[0], car.z - P.pos[2]); if (d > 6 || this.fuel <= 0) { this.carJob = null; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Desmonte interrompido', 'warn'); return; }
-      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * 0.8 * dt * 12 / CAR_T); /* gasta o gás de um desmonte (não o tempo todo em chama cheia) */ this.active = true; const k = a.t * 1.7; const at = [car.x + Math.sin(k) * 1.2, car.y + 0.7 + Math.sin(k * 1.9) * 0.25, car.z + Math.cos(k * 0.8) * 0.9]; this._flame(dt, at, true); P.yaw = Math.atan2(at[0] - P.pos[0], at[2] - P.pos[2]);
+    if (this.carJob) { const a = this.carJob, car = a.car; const d = Math.hypot(car.x - P.pos[0], car.z - P.pos[2]); if (d > 6 || this.fuel <= 0) { this.carJob = null; P.torchPose = false; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Desmonte interrompido', 'warn'); return; }
+      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * 0.8 * dt * 12 / CAR_T); /* gasta o gás de um desmonte (não o tempo todo em chama cheia) */ this.active = true;
+      // vai de um ponto para outro do carro: anda até a emenda, estica o braço e corta de ponta a ponta (porta, capô, porta-malas, rodas…)
+      if (!a.cuts) { const ry = car.rot || 0, c = Math.cos(ry), s = Math.sin(ry); const cs = carSpec(car.seed || 1); const L = cs.L / 2 + 0.05, W = cs.W / 2 + 0.08; const toW = (lx, ly, lz) => [car.x + lx * c + lz * s, (car.y ?? g.world.height(car.x, car.z)) + ly, car.z - lx * s + lz * c];
+        // comprimento do carro no eixo x local, largura no z: portas dos dois lados, capô e porta-malas
+        a.cuts = [[[-0.5, 0.9, W], [0.5, 0.45, W]], [[0.6, 0.95, W], [-0.9, 0.5, W]], [[L, 0.85, 0.5], [L, 0.85, -0.5]], [[0.5, 0.45, -W], [-0.5, 0.9, -W]], [[-0.9, 0.95, -W], [0.6, 0.5, -W]], [[-L, 0.8, -0.5], [-L, 0.8, 0.5]]].map(([p0, p1]) => { const nx = Math.abs(p0[0]) >= L - 0.01 ? Math.sign(p0[0]) : 0, nz = Math.abs(p0[2]) >= W - 0.01 ? Math.sign(p0[2]) : 0; return { a: toW(...p0), b: toW(...p1), stand: toW((p0[0] + p1[0]) / 2 + nx * 0.95, 0, (p0[2] + p1[2]) / 2 + nz * 0.95) }; }); }
+      const seg = CAR_T / a.cuts.length, i = Math.min(a.cuts.length - 1, Math.floor(a.t / seg)), u = (a.t - i * seg) / seg, C = a.cuts[i]; const walk = Math.min(1, u / 0.12), cutU = Math.max(0, (u - 0.12) / 0.88);
+      { const st = C.stand; P.pos[0] += (st[0] - P.pos[0]) * Math.min(1, dt * 3 * walk + dt); P.pos[2] += (st[2] - P.pos[2]) * Math.min(1, dt * 3 * walk + dt); P.pos[1] = g.world.height(P.pos[0], P.pos[2]); }
+      const zig = Math.sin(cutU * Math.PI * 6) * 0.05; const at = [C.a[0] + (C.b[0] - C.a[0]) * cutU, C.a[1] + (C.b[1] - C.a[1]) * cutU + zig, C.a[2] + (C.b[2] - C.a[2]) * cutU]; P.torchPose = u > 0.08; if (u > 0.1) this._flame(dt, at, true); else this.active = false; P.yaw = Math.atan2(at[0] - P.pos[0], at[2] - P.pos[2]);
+
       if (bar) { const left = Math.max(0, CAR_T - a.t); bar.querySelector('b').textContent = `🔥 Desmontando o carro… ${Math.round(Math.min(1, a.t / CAR_T) * 100)}% · falta ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · gás ${this.fuel.toFixed(0)}%`; const fi = bar.querySelector('i'); if (fi) fi.style.width = Math.min(100, a.t / CAR_T * 100) + '%'; } if ((a.clank = (a.clank || 0) - dt) <= 0) { a.clank = 1.2 + Math.random(); g.audio.play('metalHit', { at, vol: 0.5 }); }
-      if (a.t >= CAR_T) { this.carJob = null; g.dismantleCar(car); } return; }
+      if (a.t >= CAR_T) { this.carJob = null; P.torchPose = false; g.dismantleCar(car); } return; }
     // cortando a trava do contêiner (automático, depois do E)
     if (this.auto) { const a = this.auto; const p = a.p; const d = Math.hypot(p.x - P.pos[0], p.z - P.pos[2]); if (d > 5 || this.fuel <= 0) { this.auto = null; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Corte interrompido', 'warn'); return; }
       a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * dt); this.active = true; this._flame(dt, a.at); P.yaw = Math.atan2(a.at[0] - P.pos[0], a.at[2] - P.pos[2]); const st = this.stateOf(p); st.cut = Math.min(1, a.t / CARGO_T); this.cargo.set(p.cid, st);
