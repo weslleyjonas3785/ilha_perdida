@@ -26,6 +26,24 @@ export class BuildSystem {
     for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
   }
   start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.baseRot = null; this.game.ui.setBuildMode(type); }
+  // muro/portão encosta certinho na ponta de outro muro: em linha reta ou em ângulo de 90°
+  _wallSnap(type, x, z, rot) { const ad = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const my = PIECES[type].shape.hx; let best = null;
+    for (const q of this.pieces) { if (q.type !== 'wall' && q.type !== 'wallgate') continue; if (Math.hypot(q.x - x, q.z - z) > 6) continue; const hl = PIECES[q.type].shape.hx, qc = Math.cos(q.rot), qs = Math.sin(q.rot);
+      for (const sg of [-1, 1]) { const ex = q.x + sg * hl * qc, ez = q.z - sg * hl * qs;
+        for (const dr of [0, Math.PI / 2, -Math.PI / 2]) { let r2 = q.rot + dr; if (Math.abs(ad(rot - r2)) > 0.6 && Math.abs(ad(rot - r2 - Math.PI)) > 0.6) continue; const c2 = Math.cos(r2), s2 = Math.sin(r2);
+          for (const sg2 of [-1, 1]) { if (dr === 0 && sg2 !== sg) continue; const cx = ex + sg2 * my * c2, cz = ez - sg2 * my * s2; const d = Math.hypot(cx - x, cz - z);
+            if (d < 1.6 && (!best || d < best.d)) best = { d, cx, cz, r: Math.abs(ad(rot - r2)) <= Math.PI / 2 ? r2 : r2 + Math.PI }; } } } }
+    return best ? [best.cx, best.cz, best.r] : [x, z, rot]; }
+  _aimWall() { const g = this.game, cam = g.cam, P = g.player; if (!g.guns || !cam.eye || !cam.target) return null; const e = cam.eye, t = cam.target; const d = [t[0] - e[0], t[1] - e[1], t[2] - e[2]]; const L = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= L; d[1] /= L; d[2] /= L;
+    let h = null; try { h = g.guns._worldTrace(e, d, 16); } catch (x) { h = null; } if (!h || !h.col || !h.col.piece) return null; const fp = h.col.piece, k = STYPES[fp.type] ? STYPES[fp.type].kind : null;
+    if (!(k === 'wall' || fp.type === 'wall' || fp.type === 'wallgate' || fp.type === 'door')) return null; if (Math.hypot(h.p[0] - P.pos[0], h.p[2] - P.pos[2]) > 5) return null;
+    let nx = Math.sin(fp.rot), nz = Math.cos(fp.rot); if ((e[0] - h.p[0]) * nx + (e[2] - h.p[2]) * nz < 0) { nx = -nx; nz = -nz; }
+    /* encosta na face da parede: o ponto atingido já está na face; recua 2 cm para não entrar */
+    return { x: h.p[0] - nx * 0.02, z: h.p[2] - nz * 0.02, y: Math.max(h.col.y0 + 0.2, Math.min(h.col.y1 - 0.6, h.p[1] - 0.22)), rot: Math.atan2(nx, nz) }; }
+  // ponto da mira (centro da tela) em cima de uma fundação, piso ou telhado de construção, até 5,5 m do jogador
+  _aimTop(type) { const g = this.game, cam = g.cam, P = g.player; if (!g.guns || !cam.eye || !cam.target) return null; const e = cam.eye, t = cam.target; const d = [t[0] - e[0], t[1] - e[1], t[2] - e[2]]; const L = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= L; d[1] /= L; d[2] /= L;
+    let h = null; try { h = g.guns._worldTrace(e, d, 16); } catch (x) { h = null; } if (!h || !h.col || !h.col.piece) return null; const fp = h.col.piece, k = STYPES[fp.type] ? STYPES[fp.type].kind : fp.type;
+    if (!(k === 'floor' || k === 'ceil' || fp.type === 'floor')) return null; if (h.p[1] < h.col.y1 - 0.1 || Math.hypot(h.p[0] - P.pos[0], h.p[2] - P.pos[2]) > 5.5) return null; return h; }
   cancel() { this.baseRot = null; this.cost = null; this.free = 0; this.adminPlace = false; this.mode = null; this.ghost = null; this.game.ui.setBuildMode(null); }
   findAt(x, z, type, tol = 0.3) { return this.pieces.find((p) => (!type || p.type === type) && Math.abs(p.x - x) < tol && Math.abs(p.z - z) < tol); }
   _floorAtCell(cx, cz) { return this.pieces.find((p) => p.type === 'floor' && Math.abs(p.x - cx) < 0.2 && Math.abs(p.z - cz) < 0.2); }
@@ -33,7 +51,7 @@ export class BuildSystem {
   update(dt, act) {
     if (this.adminDone) { this.adminDone = false; this.cancel(); return; } // modo deus: acabaram as peças grátis
     if (!this.mode) return;
-    const g = this.game, P = g.player, cam = g.cam; const type = this.mode, def = PIECES[type];
+    const g = this.game, P = g.player, cam = g.cam; const type = this.mode, def = PIECES[type]; this._topHit = null;
     if (act.rotate) this.rotStep++;
     if (g.input.mouse.wheel && g.input.locked) { this.rotStep += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
     const f = cam.forward(); const dist = def.snap === 'cell' ? 3.2 : def.snap === 'edge' ? 2.6 : 2.4;
@@ -49,7 +67,7 @@ export class BuildSystem {
       if (y - hmin > 2.9) reason = 'Desnível grande demais';
       if (hmin < WATER - 0.6) reason = 'Água profunda';
     } else if (def.snap === 'free') { // muro e portão de muro: ficam livres e giram junto com o mouse (R soma 45°)
-      x = tx; z = tz; rot = cam.yaw + this.rotStep * Math.PI / 4; const c0 = Math.cos(rot), s0 = Math.sin(rot); let hmin = 1e9, hmax = -1e9; for (const k of [-1.4, 0, 1.4]) { const h = w.height(x + k * c0, z - k * s0); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
+      x = tx; z = tz; rot = cam.yaw + this.rotStep * Math.PI / 4; [x, z, rot] = this._wallSnap(type, x, z, rot); const c0 = Math.cos(rot), s0 = Math.sin(rot); let hmin = 1e9, hmax = -1e9; for (const k of [-1.4, 0, 1.4]) { const h = w.height(x + k * c0, z - k * s0); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
       y = hmin - 0.05; if (hmax - hmin > 1.4) reason = 'Terreno muito inclinado'; if (hmin < WATER) reason = 'Não pode construir na água';
     } else if (def.snap === 'edge') {
       const along = (Math.round(this.rotStep) % 2 === 0) === (Math.abs(f[0]) < Math.abs(f[1]));
@@ -63,6 +81,12 @@ export class BuildSystem {
       let fl = null; for (const [cx, cz] of cells) { const n = this._floorAtCell(cx, cz); if (n && (!fl || n.y > fl.y)) fl = n; }
       if (fl) y = fl.y + 0.2; else if (hmax - hmin > 1.2) reason = 'Terreno muito inclinado';
       if (!fl && hmin < WATER) reason = 'Não pode construir na água';
+    } else if (def.deco && def.deco.wallMount) { // luminária de parede: presa na face da parede para onde a mira aponta
+      const h = this._aimWall(); if (h) { x = h.x; z = h.z; y = h.y; rot = h.rot; } else { x = tx; z = tz; y = P.pos[1] + 1.2; reason = 'Mire numa parede de construção (até 5 m)'; }
+    } else if ((this._topHit = this._aimTop(type))) { // mirando em cima de uma fundação/piso/telhado: encaixa alinhado com ela (grade de 25 cm e ângulos de 90°)
+      const h = this._topHit, fp = h.col.piece, c = Math.cos(fp.rot), s = Math.sin(fp.rot), dx = h.p[0] - fp.x, dz = h.p[2] - fp.z;
+      const lx = Math.round((dx * c - dz * s) / 0.25) * 0.25, lz = Math.round((dx * s + dz * c) / 0.25) * 0.25; x = fp.x + lx * c + lz * s; z = fp.z - lx * s + lz * c;
+      rot = fp.rot + Math.round((rot - fp.rot) / (Math.PI / 2)) * (Math.PI / 2); y = h.col.y1;
     } else {
       const [gy] = g.physics.ground(x, z, 0.2, P.pos[1] + 0.6, 0.6); y = gy;
       const sh = def.shape; const ext = sh.type === 'cyl' ? [[sh.r, 0], [-sh.r, 0], [0, sh.r], [0, -sh.r]] : [[sh.hx, sh.hz], [-sh.hx, sh.hz], [sh.hx, -sh.hz], [-sh.hx, -sh.hz]];
@@ -75,7 +99,7 @@ export class BuildSystem {
     let water = false; if (type === 'waterwheel') { reason = reason === 'Terreno muito inclinado' || reason === 'Água profunda' ? '' : reason; const hc = w.height(x, z); water = hc < WATER - 0.25 && hc > WATER - 4 && !w.isSalt(x, z); if (!water && !reason) reason = hc <= WATER - 4 ? 'Água funda demais para a roda d’água' : 'A roda d’água só pode ser colocada dentro da água (rio ou lago de água doce)'; if (water) y = WATER - 1.0; }
     const shapes = this._shapes(type, x, y, z, rot);
     if (!reason) for (const s of shapes) {
-      const hit = g.physics.overlaps(s, (c) => c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
+      const hit = g.physics.overlaps(s, (c) => (this._topHit && c.piece === this._topHit.col.piece) || (def.deco && def.deco.wallMount && c.piece && (STYPES[c.piece.type] || ['wall', 'wallgate', 'door'].includes(c.piece.type))) || c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
       if (hit) { reason = hit.piece ? 'Sobreposição com construção' : 'Sem espaço (obstáculo)'; break; }
       if (g.physics.insideXZ(s.type === 'box' ? { ...s, cos: Math.cos(s.rot), sin: Math.sin(s.rot) } : s, P.pos[0], P.pos[2], 0.36) && s.y1 > P.pos[1] + 0.1 && s.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; }
     }

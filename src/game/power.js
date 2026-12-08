@@ -19,10 +19,10 @@ export const PRINTS = [
   { id: 'scope4', out: 'scope4', n: 1, cost: { filament: 2, gunparts: 1, circuit: 1 }, time: 30 },
   { id: 'scope8', out: 'scope8', n: 1, cost: { filament: 3, gunparts: 1, circuit: 2, crystal: 1 }, time: 40 },
 ];
-const MAXLINK = { printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, pump: 1, wtank: 0 };
+const MAXLINK = { printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
 const KIND = (p) => (PIECES[p.type] && PIECES[p.type].power) || null; // gen | store | hub | use
 // ponto onde o fio encosta em cada aparelho (coordenadas locais)
-const ANCHOR = { printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12] };
+const ANCHOR = { printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
 const B_IN = [-0.15, 0.62, 0], B_OUT = [0.15, 0.62, 0]; // polos da bateria: vermelho = entrada, verde = saída
 let UID = 1; const WIND_MIN = 0.45; // abaixo disso (neblina, calmaria) a turbina não gira
 
@@ -34,19 +34,23 @@ export class PowerSystem {
   static isPower(p) { return !!(PIECES[p.type] && PIECES[p.type].power); }
   // dados persistentes do aparelho
   init(p) { if (!PowerSystem.isPower(p)) return; const d = p.data = p.data || {}; d.uid = d.uid || `${Date.now().toString(36)}${(UID++).toString(36)}${Math.floor(Math.random() * 1e4)}`; d.links = d.links || [];
-    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if ((p.type === 'elamp' || p.type === 'eswitch' || p.type === 'pump') && d.on === undefined) d.on = true; if (p.type === 'pump') d.pipes = d.pipes || []; if (p.type === 'wtank') d.level = d.level || 0; if (p.type === 'generator') d.fuel = d.fuel || 0; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
+    if (p.type === 'battery') d.charge = d.charge || 0; if (p.type === 'charger') d.slots = d.slots || []; if ((p.type === 'elamp' || p.type === 'eswitch' || p.type === 'pump') && d.on === undefined) d.on = (p.type === 'eswitch' ? false : true); if (p.type === 'pump') d.pipes = d.pipes || []; if (p.type === 'wtank') d.level = d.level || 0; if (p.type === 'generator') d.fuel = d.fuel || 0; if (p.type === 'printer') { d.filament = d.filament || 0; d.tray = d.tray || []; d.job = d.job || null; } p.rotA = 0; this.dirty = true; }
   byUid(uid) { return this.g.build.pieces.find((q) => q.data && q.data.uid === uid); }
   pieces() { return this.g.build.pieces.filter((p) => PowerSystem.isPower(p)); }
   anchor(p, other) { const a = p.type === 'battery' && other ? (KIND(other) === 'gen' ? B_IN : B_OUT) : ANCHOR[p.type] || [0, 0.5, 0]; return mat4.transformPoint(p.model, a); }
   // regra das ligações: fonte → entrada da bateria; saída da bateria → painel ou aparelho; painel → até 3 aparelhos
-  rule(a, b) { const ka = KIND(a), kb = KIND(b); if (ka === 'tank' || kb === 'tank') return 'O reservatório não usa energia: ligue-o na bomba com canos de ferro'; const has = (p, k) => p.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === k).length;
-    const pair = (x, y) => (ka === x && kb === y) || (ka === y && kb === x); const of = (k) => (ka === k ? a : b);
-    if (pair('gen', 'store')) { const bt = of('store'); return has(bt, 'gen') >= 3 ? 'A ENTRADA da bateria já tem 3 fontes' : null; }
-    if (pair('store', 'hub') || pair('store', 'use')) { const bt = of('store'); return has(bt, 'hub') + has(bt, 'use') >= 1 ? 'A SAÍDA da bateria já está ligada (use um painel elétrico para ligar até 3 aparelhos)' : null; }
-    if (pair('hub', 'use')) { const hb = of('hub'); return has(hb, 'use') >= PANEL_MAX ? `O painel elétrico já tem ${PANEL_MAX} aparelhos` : null; }
+  // regra das ligações: fonte → entrada da bateria; saída da bateria → painel, interruptor/botão ou aparelho; painel → até 3 (aparelhos, portas ou interruptores);
+  // interruptor/botão → até 3 aparelhos ou portas/portões. Ex.: placa solar → bateria → painel → interruptor → máquina
+  rule(a, b) { const ka = KIND(a), kb = KIND(b); if (ka === 'tank' || kb === 'tank') return 'O reservatório não usa energia: ligue-o na bomba com canos de ferro'; const has = (p, ks) => p.data.links.map((u) => this.byUid(u)).filter((o) => o && ks.includes(KIND(o))).length;
+    const pair = (x, y) => (ka === x && kb === y) || (ka === y && kb === x); const of = (k) => (ka === k ? a : b); const isSw = (p) => p.type === 'eswitch' || p.type === 'ebutton';
+    if (pair('gen', 'store')) { const bt = of('store'); return has(bt, ['gen']) >= 3 ? 'A ENTRADA da bateria já tem 3 fontes' : null; }
     if (ka === 'gen' || kb === 'gen') return 'A fonte de energia vai na ENTRADA (polo vermelho) de uma bateria de energia';
-    if (ka === 'store' && kb === 'store') return 'Bateria não liga em bateria: ligue a SAÍDA num painel elétrico ou aparelho';
-    if (pair('hub', 'store')) return null; return 'Ligue os aparelhos na SAÍDA de uma bateria (direto ou por um painel elétrico)'; }
+    if (ka === 'store' && kb === 'store') return 'Bateria não liga em bateria: ligue a SAÍDA num painel elétrico, interruptor ou aparelho';
+    if (ka === 'store' || kb === 'store') { const bt = of('store'); return has(bt, ['hub', 'use', 'door']) >= 1 ? 'A SAÍDA da bateria já está ligada (use um painel elétrico para ligar até 3 coisas)' : null; }
+    if (ka === 'hub' && kb === 'hub') return isSw(a) || isSw(b) ? null : 'Painel não liga em painel: use um interruptor entre eles';
+    if (ka === 'hub' || kb === 'hub') { const hb = of('hub'); const up = hb.data.links.map((u) => this.byUid(u)).filter((o) => o && (KIND(o) === 'store' || KIND(o) === 'hub')).length; return hb.data.links.length - Math.min(1, up) >= PANEL_MAX ? `${PIECES[hb.type].name} já tem ${PANEL_MAX} ligações de saída` : null; }
+    if (ka === 'door' || kb === 'door') return 'A porta/portão liga num interruptor, botão ou painel (que recebe energia da bateria)';
+    return 'Ligue os aparelhos na SAÍDA de uma bateria (direto, por um painel elétrico ou por um interruptor)'; }
   dist(a, b) { const pa = this.anchor(a, b), pb = this.anchor(b, a); return Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]); }
   wiresFor(a, b) { return Math.max(1, Math.ceil(this.dist(a, b) / WIRE_PER)); }
 
@@ -101,7 +105,16 @@ export class PowerSystem {
   // raio no para-raios: carrega 25% das baterias ligadas nele e solta faíscas na ponta
   lightning(rod) { rod.data = rod.data || { links: [] }; rod.data.zap = 1.6; let n = 0; for (const u of rod.data.links || []) { const b = this.byUid(u); if (b && b.type === 'battery') { b.data.charge = Math.min(BATT_CAP, (b.data.charge || 0) + BATT_CAP * 0.25); n++; } } return n; }
   // aparelhos alimentados por uma bateria: direto na saída ou pelo painel (até 3)
-  devicesOf(b) { const out = []; for (const u of b.data.links) { const o = this.byUid(u); if (!o) continue; if (KIND(o) === 'use') out.push(o); else if (KIND(o) === 'hub' && !(o.type === 'eswitch' && o.data.on === false)) for (const u2 of o.data.links) { const d = this.byUid(u2); if (d && KIND(d) === 'use' && out.length < 1 + PANEL_MAX) out.push(d); } } return out; }
+  passes(o) { if (o.type === 'eswitch') return o.data.on !== false; if (o.type === 'ebutton') return (o.data.pulse || 0) > 0; return true; }
+  // tudo que recebe energia da SAÍDA da bateria: passa por painéis e por interruptores ligados / botões apertados
+  devicesOf(b) { const out = [], seen = new Set([b]); const q = []; for (const u of b.data.links) { const o = this.byUid(u); if (o && KIND(o) !== 'gen') q.push(o); }
+    while (q.length) { const o = q.shift(); if (seen.has(o)) continue; seen.add(o); const k = KIND(o); if (k === 'use' || k === 'door') { out.push(o); continue; } if (k !== 'hub' || !this.passes(o)) continue;
+      for (const u of o.data.links) { const d = this.byUid(u); if (d && !seen.has(d) && KIND(d) !== 'store' && KIND(d) !== 'gen') q.push(d); } }
+    return out; }
+  // E no interruptor liga/desliga; no botão manda um pulso curto
+  press(p) { const g = this.g; if (p.type === 'eswitch') { p.data.on = p.data.on === false; g.audio.play('click', { at: [p.x, p.y + 1, p.z] }); g.ui.toast(p.data.on ? '🔘 Interruptor LIGADO' : '🔘 Interruptor DESLIGADO', 'info'); }
+    else if (p.type === 'ebutton') { p.data.pulse = 1.2; g.audio.play('click', { at: [p.x, p.y + 1, p.z] }); }
+    if (g.net && g.net.sendPiece) g.net.sendPiece(p); }
   sourcesOf(b) { return b.data.links.map((u) => this.byUid(u)).filter((o) => o && KIND(o) === 'gen'); }
   batteryOf(dev) { for (const b of this.pieces()) if (b.type === 'battery' && this.devicesOf(b).includes(dev)) return b; return null; }
   // aparelhos novos (bancada tecnológica): gasto fixo; a iluminação automática só liga à noite
@@ -112,7 +125,7 @@ export class PowerSystem {
   chargerTake(p, all) { const g = this.g; const keep = []; let n = 0; for (const q of p.data.slots) { if (!all && CHARGE_T[q[0]]) { keep.push(q); continue; } if (g.inv.add(q[0], 1) < 1) { keep.push(q); continue; } n++; } p.data.slots = keep; if (n) { g.audio.play('pickup'); g.ui.toast(`🔋 ${n} bateria(s) retirada(s)`, 'ok'); } else g.ui.toast(all ? 'Nada para tirar (ou inventário cheio)' : 'Nenhuma bateria carregada ainda', 'info'); }
   update(dt) {
     if (this.dirty) this.rebuild(); const g = this.g; const all = this.pieces();
-    for (const p of all) { p.powered = false; p.out = KIND(p) === 'gen' ? this.output(p) : 0; }
+    for (const p of all) { p.powered = false; p.out = KIND(p) === 'gen' ? this.output(p) : 0; if (p.type === 'ebutton' && p.data.pulse > 0) p.data.pulse -= dt; }
     for (const b of all) { if (b.type !== 'battery') continue; const d = b.data; const gen = this.sourcesOf(b).reduce((a, q) => a + (q.out || 0), 0); const devs = this.devicesOf(b); const use = devs.reduce((a, q) => a + this.demand(q), 0);
       d.charge = Math.max(0, Math.min(BATT_CAP, (d.charge || 0) + (gen - use) * dt)); b.gen = gen; b.use = use; const ok = d.charge > 0 || gen >= use && gen > 0; for (const q of devs) if (ok) { q.powered = true; q.bat = b; } }
     for (const p of all) {
@@ -121,6 +134,10 @@ export class PowerSystem {
       if (p.type === 'rod' && p.data.zap > 0) p.data.zap -= dt;
       if (p.type === 'generator' && p.data.fuel > 0 && p.data.on !== false) { p.data.fuel = Math.max(0, p.data.fuel - dt / 240); if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 30) g.audio.loopAt && g.audio.loopAt('gen' + p.data.uid, 'carro', [p.x, p.y + 0.5, p.z], { max: 30, vol: 0.35, rate: 1.4 }); }
     }
+    // portas e portões ligados: no interruptor ficam abertos enquanto ele está ligado; no botão, cada aperto abre/fecha
+    for (const p of all) { if (KIND(p) !== 'door' || !p.data.links.length) continue; const pw = !!p.powered; if (p._pw === undefined) { p._pw = pw; continue; } if (pw === p._pw) continue; p._pw = pw;
+      const btn = p.data.links.some((u) => { const o = this.byUid(u); return o && o.type === 'ebutton'; }); if (p.data.blown || p.data.empty) continue;
+      if (btn) { if (pw) g.build.toggleDoor(p); } else if (!!p.open !== pw) g.build.toggleDoor(p); }
     // rotores giram conforme a geração
     for (const p of all) { if (p.type === 'wind') { const wd = g.env.cur.wind || 0; p.spin = (p.spin || 0) + ((wd >= WIND_MIN ? 0.5 + wd * 1.6 : 0) - (p.spin || 0)) * Math.min(1, dt * 0.6); p.rotA = (p.rotA || 0) + dt * p.spin; } if (p.type === 'waterwheel' && p.data.water) p.rotA = (p.rotA || 0) + dt * 0.55; } // sem vento a turbina para devagar; a roda d’água gira lenta
     // fio sendo puxado: arrebenta se o jogador se afastar demais
