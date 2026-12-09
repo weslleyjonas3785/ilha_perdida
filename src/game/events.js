@@ -10,6 +10,7 @@
 //    Se os sucateiros terminarem, levam as peças para o ferro-velho mais próximo.
 //  • Ferro-velho (um por região): pilhas de ~30 carros (até 5 de altura) para revistar, uma fábrica gigante que dá para
 //    entrar (com mezanino) e robôs armados de guarda.
+import { fmtGeo } from './geo.js';
 import { mat4 } from '../engine/math.js';
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { ITEMS } from './items.js';
@@ -126,11 +127,16 @@ export class WorldEvents {
     g.cam.shake = Math.max(g.cam.shake, Math.max(0.3, 1.6 - d / 60)); }
   // ---------- satélite ----------
   _startSat() { const g = this.g; const at = this.landSpot(rnd(-2500, 2500), rnd(-2500, 2500), 0, 1600, 6) || this.landSpot(0, 0, 300, 3500, 8); if (!at) return; const a = Math.random() * Math.PI * 2;
-    this.s.sat = { phase: 'sky', t0: this.clock(), at, sky: [Math.sin(a), 0.55, Math.cos(a)], parts: PARTS, fall: 0 }; this.s.lastSat = this.g.env.day;
-    g.ui.danger && g.ui.danger('🛰️ Tem um objeto estranho no céu, o que será isso?'); g.ui.toast('🛰️ Tem um objeto estranho no céu, o que será isso? (olhe para o céu)', 'warn'); }
+    const ea = Math.random() * 6.283, er = 0.5 + Math.random() * 0.5; /* erro da estimativa do local (diminui conforme o objeto se aproxima) */
+    this.s.sat = { phase: 'sky', t0: this.clock(), at, sky: [Math.sin(a), 0.55, Math.cos(a)], parts: PARTS, fall: 0, skip: 0, speed: 1, err: [Math.sin(ea) * er, Math.cos(ea) * er] }; this.s.lastSat = this.g.env.day;
+    g.ui.danger && g.ui.danger('🛰️ Algo estranho foi avistado no céu, o que será aquilo?'); g.ui.toast('🛰️ Algo estranho foi avistado no céu, o que será aquilo? (olhe para o céu — a contagem está no canto da tela)', 'warn'); }
+  // idade do objeto no céu, em dias do jogo (o modo Deus pode adiantar)
+  satAge(S) { return this.clock() - S.t0 + (S.skip || 0); }
+  // local aproximado da queda: erro de até ~600 m no começo, ~40 m perto de cair
+  satGuess(S) { const k = Math.min(1, this.satAge(S) / SAT_DAYS), R = 40 + 560 * (1 - k), e = S.err || [0, 0]; return { x: S.at[0] + e[0] * R, z: S.at[2] + e[1] * R, r: Math.round(R / 10) * 10 }; }
   _satSkyPos(S, eye, k) { const L = Math.hypot(...S.sky); const d = [S.sky[0] / L, S.sky[1] / L, S.sky[2] / L]; return [eye[0] + d[0] * 1800, eye[1] + d[1] * 1800, eye[2] + d[2] * 1800]; }
   _satTick(dt) { const g = this.g, S = this.s.sat; if (!S) return; const P = g.player;
-    if (S.phase === 'sky') { if (this.clock() - S.t0 >= SAT_DAYS) { S.phase = 'fall'; S.fall = 0; g.ui.toast('☄️ O objeto do céu está caindo! Uma bola de fogo cruza o céu…', 'danger'); } return; }
+    if (S.phase === 'sky') { { const now = this.clock(); if (S.lastC != null && (S.speed || 1) > 1) S.skip = (S.skip || 0) + (now - S.lastC) * (S.speed - 1); S.lastC = now; } if (this.satAge(S) >= SAT_DAYS) { S.phase = 'fall'; S.fall = 0; g.ui.toast('☄️ O objeto do céu está caindo! Uma bola de fogo cruza o céu…', 'danger'); } return; }
     if (S.phase === 'fall') { S.fall += dt; const k = Math.min(1, S.fall / 30); const top = [S.at[0] + S.sky[0] * 2600, S.at[1] + 2600, S.at[2] + S.sky[2] * 2600]; S.p = [top[0] + (S.at[0] - top[0]) * k, top[1] + (S.at[1] - top[1]) * k * k, top[2] + (S.at[2] - top[2]) * k];
       if (!S.passSnd && g.audio.samples && g.audio.samples.meteoro_passando) { S.passSnd = true; g.audio.play('meteoro_passando', { vol: 1 }); } if (k > 0.9 && !S.flashed) { S.flashed = true; this.flash(Math.max(0.35, 1 - Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]) / 6000)); }
       if (!S.voice || S.voice.done) S.voice = null; if ((S.rumT = (S.rumT || 0) - dt) <= 0) { S.rumT = 1.6; g.audio.play('rumble', { at: S.p, vol: 1, max: 4000 }); } if (k >= 1) this._satImpact(); return; }
@@ -180,7 +186,13 @@ export class WorldEvents {
     if (!s.drop && cl >= s.nextDrop && h > 6 && h < 19) { this._startDrop(); s.nextDrop = cl + rnd(0.15, 2.2); } /* o avião do drop passa em horários aleatórios (de algumas horas a 2 dias) */
     if (!s.sat && g.env.day % SAT_EVERY === 0 && h >= 9 && s.lastSat !== g.env.day) this._startSat();
     this._dropTick(dt); this._satTick(dt); this._yardGuards(dt); this._hudTick(); }
-  _hudTick() { const g = this.g, D = this.s.drop, P = g.player; let html = ''; if (D && (D.phase === 'open' || D.phase === 'landed') && D.timer !== undefined && Math.hypot(D.at[0] - P.pos[0], D.at[2] - P.pos[2]) < 90) { const t = Math.max(0, D.timer); html = `💣 AUTODESTRUIÇÃO DO CONTAINER <b>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}</b>${t < 30 ? ' — CORRA!' : ''}`; }
+  _satHud() { const S = this.s.sat; let html = ''; if (S && (S.phase === 'sky' || S.phase === 'fall') && !this.g.ui.open) {
+      if (S.phase === 'fall') html = '☄️ <b>O OBJETO ESTÁ CAINDO!</b>'; else { const left = Math.max(0, SAT_DAYS - this.satAge(S)) * 1440; const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = Math.floor(left % 60);
+        html = `🛰️ <b>Objeto estranho no céu</b><br>Cai em <b>${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m</b>${S.speed > 1 ? ` <span style="color:#ffcf6a">(x${S.speed})</span>` : ''}`; }
+      const q = this.satGuess(S); html += `<br><span style="opacity:.85">Local aproximado: ${fmtGeo(q.x, q.z, 3)} (±${q.r} m)</span>`; }
+    let el = this._satEl; if (!html) { if (el) el.style.display = 'none'; return; } if (!el) { el = this._satEl = document.createElement('div'); el.style.cssText = 'position:fixed;right:14px;top:64px;background:rgba(10,14,24,.82);border:1px solid #6a8cc8;color:#dfe8ff;padding:8px 12px;border-radius:8px;font:500 13px/1.45 system-ui;z-index:30;pointer-events:none;text-align:right'; document.body.appendChild(el); }
+    if (el._h !== html) { el._h = html; el.innerHTML = html; } el.style.display = ''; }
+  _hudTick() { this._satHud(); const g = this.g, D = this.s.drop, P = g.player; let html = ''; if (D && (D.phase === 'open' || D.phase === 'landed') && D.timer !== undefined && Math.hypot(D.at[0] - P.pos[0], D.at[2] - P.pos[2]) < 90) { const t = Math.max(0, D.timer); html = `💣 AUTODESTRUIÇÃO DO CONTAINER <b>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}</b>${t < 30 ? ' — CORRA!' : ''}`; }
     let el = this._hud; if (!html) { if (el) el.style.display = 'none'; return; } if (!el) { el = this._hud = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);background:rgba(40,8,6,.85);border:2px solid #e04030;color:#ffd8c8;padding:8px 16px;border-radius:8px;font:600 16px system-ui;z-index:30;pointer-events:none'; document.body.appendChild(el); }
     if (el._h !== html) { el._h = html; el.innerHTML = html; } el.style.display = ''; }
   render(items, eye) { const g = this.g, D = this.s.drop, S = this.s.sat;
@@ -191,7 +203,7 @@ export class WorldEvents {
             const SEG = { a: [0, 0.08, 0.09, 0.02], b: [0.045, 0.04, 0.02, 0.07], c: [0.045, -0.04, 0.02, 0.07], d: [0, -0.08, 0.09, 0.02], e: [-0.045, -0.04, 0.02, 0.07], f: [-0.045, 0.04, 0.02, 0.07], g: [0, 0, 0.09, 0.02] };
             const put = (x, y, w, h) => items.push({ mesh: this.M.seg, model: mat4.mul(mat4.create(), base, mat4.compose([x, 2.45 + y, 3.064], 0, [w, h, 0.01])), emissive: blink ? 1 : 3.5, shadow: false, sphere: [pp[0], pp[1] + 2.4, pp[2], 3] });
             [-0.3, -0.13, 0.13, 0.3].forEach((x, k) => { for (const ch of SEG7[dg[k]]) { const q = SEG[ch]; put(x + q[0], q[1], q[2], q[3]); } }); put(0, 0.035, 0.02, 0.02); put(0, -0.035, 0.02, 0.02); } } if (D.phase === 'fall' && c.chute) items.push({ mesh: this.M.chute, model: mat4.compose(pp, c.rot), sphere: [pp[0], pp[1] + 8, pp[2], 8] }); } }
-    if (S) { if (S.phase === 'sky') { const k = Math.min(1, (this.clock() - S.t0) / SAT_DAYS); const sp = this._satSkyPos(S, eye, k); const sz = 8 + 70 * k * k; const fire = k > 0.66; items.push({ mesh: fire ? this.M.fire : this.M.sun, model: mat4.compose(sp, 0, sz), emissive: 4, fogMul: 0, shadow: false, sphere: [sp[0], sp[1], sp[2], sz] });
+    if (S) { if (S.phase === 'sky') { const k = Math.min(1, this.satAge(S) / SAT_DAYS); const sp = this._satSkyPos(S, eye, k); const sz = 16 + 62 * k * k; const fire = k > 0.66; items.push({ mesh: fire ? this.M.fire : this.M.sun, model: mat4.compose(sp, 0, sz), emissive: 4, fogMul: 0, shadow: false, sphere: [sp[0], sp[1], sp[2], sz] });
         if (fire) for (let i = 1; i <= 6; i++) { const q = [sp[0] + S.sky[0] * sz * i * 1.4, sp[1] + sz * 0.6 * i, sp[2] + S.sky[2] * sz * i * 1.4]; items.push({ mesh: this.M.smoke, model: mat4.compose(q, i, sz * (0.6 + i * 0.25)), alpha: 0.5 - i * 0.06, fogMul: 0, shadow: false, sphere: [q[0], q[1], q[2], sz * 3] }); } }
       if (S.phase === 'fall' && S.p) { const p = S.p; items.push({ mesh: this.M.fire, model: mat4.compose(p, 0, 14), emissive: 5, fogMul: 0.1, shadow: false, sphere: [p[0], p[1], p[2], 16] }); items.push({ mesh: this.M.sat, model: mat4.compose(p, S.fall, 2), tint: [0.3, 0.2, 0.15, 1], sphere: [p[0], p[1], p[2], 8] });
         for (let i = 1; i <= 14; i++) { const q = [p[0] + S.sky[0] * i * 22, p[1] + i * 22, p[2] + S.sky[2] * i * 22]; items.push({ mesh: this.M.smoke, model: mat4.compose(q, i, 6 + i * 2.2), alpha: Math.max(0.05, 0.6 - i * 0.035), fogMul: 0.15, shadow: false, sphere: [q[0], q[1], q[2], 40] }); } }

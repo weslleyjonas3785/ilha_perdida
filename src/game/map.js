@@ -1,5 +1,6 @@
 // Mapa do mundo (tecla M): relevo, rios, estradas, cidades e sítios; zoom e arraste; clique marca um ponto.
 // As marcações aparecem no jogo (rótulo com distância na tela e na bússola) e são salvas.
+import { fmtGeo, geo, fmtLat, fmtLon } from './geo.js';
 import { NC, CC, HALF, SIZE } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ export class WorldMap {
     cv.addEventListener('mousemove', (e) => { this.hover = [e.offsetX, e.offsetY]; const d = this.drag; if (d) { const dx = e.offsetX - d.x, dy = e.offsetY - d.y; if (Math.hypot(dx, dy) > 4) d.moved = true; if (d.moved) { this.view.cx = d.cx - dx / this.view.s; this.view.cz = d.cz - dy / this.view.s; } } this.draw(); });
     window.addEventListener('mouseup', (e) => { const d = this.drag; this.drag = null; if (!d || d.moved || this.g.ui.open !== 'map' || e.target !== cv) return; const [wx, wz] = this.toWorld(e.offsetX, e.offsetY); if (d.btn === 2) this.removeNear(e.offsetX, e.offsetY, 1e9); else this.clickAt(wx, wz, e.offsetX, e.offsetY); });
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('mouseleave', () => { this.hover = null; if (this.g.ui.open === 'map') this.draw(); });
     // toque: um dedo arrasta o mapa (toque rápido marca/desmarca), dois dedos em pinça aumentam/diminuem o zoom
     const tp = new Map(); let tg = null; const rel = (t) => { const r = cv.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; };
     const pinchInfo = () => { const [a, b] = [...tp.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
@@ -50,7 +52,7 @@ export class WorldMap {
   changed() { this.draw(); this.list(); this._syncEls(); }
   load(arr) { this.marks = (arr || []).filter((m) => Number.isFinite(m.x) && Number.isFinite(m.z)).slice(0, MAX_MARKS).map((m, i) => ({ x: m.x, z: m.z, c: Number.isInteger(m.c) ? m.c : i })); this._syncEls(); }
   save() { return this.marks.map((m) => ({ x: m.x, z: m.z, c: m.c })); }
-  list() { const P = this.g.player.pos; $('mapMarks').innerHTML = this.marks.map((m, i) => `<div class="mk"><i style="background:${COLORS[m.c]}"></i>Marca ${i + 1} · ${fmtD(Math.hypot(m.x - P[0], m.z - P[2]))}<button data-i="${i}">✕</button></div>`).join('');
+  list() { const P = this.g.player.pos; $('mapMarks').innerHTML = this.marks.map((m, i) => `<div class="mk"><i style="background:${COLORS[m.c]}"></i>Marca ${i + 1} · ${fmtGeo(m.x, m.z)} · ${fmtD(Math.hypot(m.x - P[0], m.z - P[2]))}<button data-i="${i}">✕</button></div>`).join('');
     for (const b of $('mapMarks').querySelectorAll('button')) b.onclick = () => { this.marks.splice(+b.dataset.i, 1); this.changed(); }; }
   // ---------- painel ----------
   open() {
@@ -122,7 +124,14 @@ export class WorldMap {
     { const [a, b] = this.toScreen(P[0], P[2]); const yaw = g.cam.yaw; const fx = Math.sin(yaw), fz = Math.cos(yaw); c.save(); c.translate(a, b); c.rotate(Math.atan2(fx, -fz)); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     // escala
     const L = [100, 250, 500, 1000, 2000].find((l) => l * v.s > 70) || 2000; c.fillStyle = '#fff'; c.fillRect(20, this.H - 30, L * v.s, 3); c.font = '600 12px Barlow, sans-serif'; c.textAlign = 'left'; c.fillText(fmtD(L), 20, this.H - 38);
-    if (this.hover) { const [hx, hz] = this.toWorld(...this.hover); $('mapInfo').textContent = `Cursor: ${fmtD(Math.hypot(hx - P[0], hz - P[2]))} de você`; }
+    // satélite: área aproximada da queda
+    { const E = g.events, S = E && E.s.sat; if (S && (S.phase === 'sky' || S.phase === 'fall') && E.satGuess) { const q = E.satGuess(S), [a, b] = this.toScreen(q.x, q.z), [a2] = this.toScreen(q.x + q.r, q.z); c.setLineDash([6, 5]); c.strokeStyle = '#ff7a3a'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, Math.max(8, a2 - a), 0, 6.29); c.stroke(); c.setLineDash([]); c.font = '16px sans-serif'; c.textAlign = 'center'; c.fillText('🛰️', a, b + 6); } }
+    // cursor: linha de latitude (horizontal) e de longitude (vertical) cruzando, com as coordenadas
+    if (this.hover && !(this.drag && this.drag.moved)) { const [sx, sy] = this.hover, [hx, hz] = this.toWorld(sx, sy), q = geo(hx, hz);
+      c.strokeStyle = 'rgba(255,230,120,0.75)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, sy + 0.5); c.lineTo(this.W, sy + 0.5); c.moveTo(sx + 0.5, 0); c.lineTo(sx + 0.5, this.H); c.stroke();
+      c.font = '600 12px Barlow, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.fillStyle = '#ffe680';
+      const la = fmtLat(q.lat), lo = fmtLon(q.lon); c.textAlign = 'left'; c.strokeText(la, 6, sy - 5); c.fillText(la, 6, sy - 5); c.save(); c.translate(sx + 14, 8); c.textAlign = 'left'; c.textBaseline = 'top'; c.strokeText(lo, 0, 0); c.fillText(lo, 0, 0); c.restore();
+      $('mapInfo').textContent = `Cursor: ${la} ${lo} · ${fmtD(Math.hypot(hx - P[0], hz - P[2]))} de você · clique para marcar`; }
   }
   // ---------- marcações no jogo ----------
   _syncEls() {
