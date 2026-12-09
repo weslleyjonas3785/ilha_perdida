@@ -23,7 +23,7 @@ const pick = (l) => l[Math.floor(Math.random() * l.length)];
 const has = (id) => !!ITEMS[id];
 function lootOf(table, n) { const out = []; const T = table.filter(([id]) => has(id)); for (let i = 0; i < n && T.length; i++) { const [id, a, b] = pick(T); const q = a + Math.floor(Math.random() * (b - a + 1)); const s = out.find((x) => x[0] === id); if (s) s[1] += q; else out.push([id, q]); } return out; }
 const DROP_LOOT = [['rifle', 1, 1], ['sniper', 1, 1], ['pistol', 1, 1], ['ammo555', 20, 40], ['ammo769', 15, 30], ['ammo42', 20, 40], ['medkit', 1, 2], ['bandage', 2, 5], ['antibiotic', 1, 3], ['radpills', 1, 2], ['c4', 1, 1], ['gren_he', 1, 3], ['hg_frag', 1, 2], ['vest', 1, 1], ['milhelmet', 1, 1], ['scope4', 1, 1], ['gunparts', 2, 5]];
-const SAT_LOOT = [['circuit', 2, 4], ['chip', 1, 2], ['crystal', 1, 3], ['solarpanel', 1, 1], ['scrap', 4, 8], ['ingot_copper', 1, 3], ['sheet_steel', 1, 2]];
+const SAT_LOOT = [['titanium', 4, 8], ['titanium', 4, 8], ['titanium', 3, 6], ['circuit', 4, 8], ['circuit', 4, 8], ['chip', 2, 4], ['pcb', 1, 3], ['copperwire', 3, 6], ['copperwire', 2, 5], ['ingot_lead', 2, 4], ['crystal', 1, 3], ['solarpanel', 1, 1], ['scrap', 1, 3]]; /* o satélite é quase todo titânio (sucata de titânio → forno → lingote), circuitos, fios de cobre e placas de chumbo; sucata comum é pouca */
 const CAR_LOOT = [['scrap', 2, 5], ['bolt', 2, 6], ['spring', 1, 2], ['gear', 1, 2], ['carbat_dead', 1, 1], ['tire_sedan', 1, 1], ['circuit', 1, 1], ['sheet_steel', 1, 1], ['ingot_copper', 1, 1]];
 
 function planeMesh() { const mb = new MeshBuilder(); const b = hex(0x6b7262), d = shade(b, 0.7), k = hex(0x2a2c30); mb.setColor(b, 0.6);
@@ -88,9 +88,10 @@ function satPieceMeshes() { const W = hex(0x8e908c), Wd = hex(0x62645f), G = hex
   // 9 cabos soltos
   mb = new MeshBuilder(); mb.setColor(K, 0.7); for (let k = 0; k < 7; k++) mb.box(M(-0.9 + k * 0.3, 0.05, (k % 2 ? 0.2 : -0.2), k * 0.7, 1, 0, 1.5), 0.03, 0.9, 0.03, K); P.push(mb.build());
   return P; }
-// onde cada pedaço caiu: [pedaço, distância, ângulo, giro, escala] — espalhados num raio de ~8,5 m (17 m de diâmetro)
+// onde cada pedaço caiu: [pedaço, distância, ângulo, giro, escala] — 26 pedaços espalhados pela cratera (até ~13 m do centro)
 const SAT_LAYOUT = [[0, 0, 0, 0.4, 1], [1, 3.6, 0.3, 1.9, 1], [2, 4.2, 3.4, -0.6, 1], [3, 6.5, 1.5, 2.4, 1], [4, 7.6, 4.4, 0.9, 1], [5, 5.0, 5.4, 2.8, 1], [6, 8.2, 2.4, 1.2, 1],
-  [7, 3.0, 2.2, 0.7, 1], [8, 6.0, 0.9, 2.0, 1], [8, 7.2, 3.9, -1.1, 0.8], [9, 2.4, 4.9, 1.5, 1], [6, 6.8, 5.9, 0.2, 0.8], [7, 8.0, 0.0, -0.4, 0.7], [9, 5.4, 2.9, 2.6, 0.9], [8, 4.0, 6.0, 0.5, 0.7]];
+  [7, 3.0, 2.2, 0.7, 1], [8, 6.0, 0.9, 2.0, 1], [8, 7.2, 3.9, -1.1, 0.8], [9, 2.4, 4.9, 1.5, 1], [6, 6.8, 5.9, 0.2, 0.8], [7, 8.0, 0.0, -0.4, 0.7], [9, 5.4, 2.9, 2.6, 0.9], [8, 4.0, 6.0, 0.5, 0.7],
+  /* mais pedaços espalhados pela cratera inteira */ [8, 9.5, 0.6, 1.1, 0.9], [2, 11.0, 1.2, 0.3, 0.7], [9, 10.5, 1.9, 2.2, 1], [4, 12.0, 2.6, -0.8, 0.8], [6, 9.8, 3.1, 1.7, 0.9], [8, 11.6, 3.7, 0.4, 1], [3, 12.5, 4.3, 2.9, 0.7], [1, 10.2, 4.9, -1.2, 0.7], [7, 12.6, 5.5, 0.8, 0.8], [9, 9.2, 6.1, 1.9, 1], [5, 11.8, 0.1, 2.5, 0.7]];
 // caminhão dos sucateiros (cabine, carroceria com lona e rodas)
 function truckMesh() { const mb = new MeshBuilder(); const B = hex(0x5a5e48), Bd = hex(0x3a3d30), L = hex(0x6e6a50), K = hex(0x1a1a1c), Gl = hex(0x7a9ab0), Y = hex(0xd8a628);
   mb.setColor(B, 0.5); mb.roundBox(M(0, 1.55, 2.6), 2.4, 1.7, 1.8, B, 0.12, 1); mb.setColor(Gl, 0.1); mb.box(M(0, 1.95, 3.5), 2.0, 0.7, 0.04, Gl); for (const s of [-1, 1]) mb.box(M(s * 1.21, 1.95, 2.7), 0.04, 0.55, 1.0, Gl);
@@ -206,7 +207,7 @@ export class WorldEvents {
       if (!S.taken && !S.freeT && !S.guards.length && !S.scav.length && S.spawned) { S.freeT = SAT_FREE; g.ui.toast(`🛰️ Todos os robôs do satélite foram destruídos! Você tem 20 minutos para desmontar as ${S.parts} peças com o maçarico.`, 'ok'); }
       if (S.freeT > 0) { S.freeT -= dt; if (S.freeT <= 0) { S.taken = true; S.goneT = 1; g.ui.toast('🚚 Outros robôs vieram e levaram o que sobrou do satélite.', 'info'); } }
       if (S.dis) { const pd = Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]); if (pd > 6 || g.equip.hand !== 'blowtorch' || P.dead || S.parts <= 0) { S.dis = null; g.ui.readProgress(null); } else { S.dis.t += dt; if (Math.random() < dt * 14) g.fx.burst([S.at[0], S.at[1] + 1.2, S.at[2]], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); g.ui.readProgress(Math.min(1, S.dis.t / 5), 'Desmontando peça');
-          if (S.dis.t >= 5) { S.dis = null; g.ui.readProgress(null); S.parts--; for (const [id, n] of lootOf(SAT_LOOT, 2)) g.give(id, n); g.audio.play('metalHit', { at: S.at }); g.ui.toast(`🛰️ Peça desmontada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); } } }
+          if (S.dis.t >= 5) { S.dis = null; g.ui.readProgress(null); S.parts--; for (const [id, n] of [...lootOf(SAT_LOOT, 5), ['titanium', 2 + Math.floor(Math.random() * 3)], ['circuit', 2]]) g.give(id, n); g.audio.play('metalHit', { at: S.at }); g.ui.toast(`🛰️ Peça desmontada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); } } }
       if (S.goneT > 0) { S.goneT -= dt; if (S.goneT <= 0) S.wreckGone = true; }
       if (S.crater && this.clock() >= S.crater.until) { g.world.setDigs(S.crater.orig); S.crater = null; }
       if (S.wreckGone && !S.crater) { if (this._sc) { g.physics.remove(this._sc); this._sc = null; } this.s.sat = null; } } }

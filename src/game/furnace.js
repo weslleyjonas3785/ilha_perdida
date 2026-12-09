@@ -2,7 +2,7 @@
 // no fogo e vira o lingote do metal. Sucata também derrete (3 sucatas → 1 lingote de ferro).
 import { ITEMS } from './items.js';
 
-export const SMELT = { ore_iron: { out: 'iron', n: 1 }, ore_copper: { out: 'ingot_copper', n: 1 }, ore_silver: { out: 'ingot_silver', n: 1 }, ore_gold: { out: 'ingot_gold', n: 1 }, ore_lead: { out: 'ingot_lead', n: 1 }, scrap: { out: 'iron', n: 1, need: 3 } };
+export const SMELT = { ore_iron: { out: 'iron', n: 1 }, ore_copper: { out: 'ingot_copper', n: 1 }, ore_silver: { out: 'ingot_silver', n: 1 }, ore_gold: { out: 'ingot_gold', n: 1 }, ore_lead: { out: 'ingot_lead', n: 1 }, titanium: { out: 'ingot_titanium', n: 1, need: 2 }, scrap: { out: 'iron', n: 1, need: 3 } };
 export const SMELT_T = 12; const FUEL = { wood: { t: 50, out: 'charcoal' }, charcoal: { t: 90 }, stick: { t: 15 }, log: { t: 140, out: 'charcoal' } };
 const N_FUEL = 2, N_ORE = 4, N_OUT = 4, STACK = 30;
 

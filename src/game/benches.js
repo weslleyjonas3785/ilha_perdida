@@ -139,6 +139,7 @@ export const NEW_ITEMS = {
   bar_iron: ['Barra de ferro', '➖', R, { stack: 20 }, 'Barra de ferro forjada.'], bar_steel: ['Barra de aço', '➖', R, { stack: 20 }, 'Aço: ferro com carvão, mais duro.'],
   sheet_iron: ['Chapa de ferro', '⬜', R, { stack: 20 }, 'Chapa de ferro batida.'], sheet_steel: ['Chapa de aço', '⬜', R, { stack: 20 }, 'Chapa de aço.'],
   wire: ['Arame', '➰', R, { stack: 40 }, 'Arame de ferro.'], tube_iron: ['Tubo de ferro', '🧴', R, { stack: 20 }, 'Tubo de ferro.'], tube_steel: ['Tubo de aço', '🧴', R, { stack: 20 }, 'Tubo de aço.'], nail: ['Prego', '📌', R, { stack: 99 }, 'Pregos de ferro.'],
+  tsafekit: ['Cofre de titânio', '🔐', MA, { stack: 1, place: 'd_tsafe', img: 'tk_chest_titan' }, 'Cofre feito com titânio do satélite: guarda 40 tipos de itens e é o mais resistente do jogo (aguenta umas 12 cargas de C4).'],
   mwardrobekit: ['Armário metálico', '🗄️', MA, { stack: 1, place: 'd_mwardrobe' }, 'Armário de aço: guarda 24 tipos de itens e aguenta muito dano.'],
   // carpintaria e comum (móveis e defesas)
   barrelkit: ['Barril de madeira', '🛢️', MA, { stack: 2, place: 'd_barrel' }, 'Guarda 10 tipos de itens.'],
@@ -195,6 +196,7 @@ export const DECO = {
   d_box: { name: 'Caixa de armazenamento', icon: '📦', kit: 'boxkit', shape: { type: 'box', hx: 0.5, hz: 0.4, h: 0.7 }, store: { cap: 12, hp: 350, kind: 'wood' } },
   d_shelf: { name: 'Prateleira', icon: '🗄️', kit: 'shelfkit', shape: { type: 'box', hx: 0.8, hz: 0.25, h: 1.9 }, store: { cap: 12, hp: 300, kind: 'wood' } },
   d_ammobox: { name: 'Caixa de munição', icon: '📦', kit: 'ammobox', shape: { type: 'box', hx: 0.3, hz: 0.16, h: 0.35 }, store: { cap: 8, hp: 900, kind: 'iron' } },
+  d_tsafe: { name: 'Cofre de titânio', icon: '🔐', img: 'tk_chest_titan', kit: 'tsafekit', shape: { type: 'box', hx: 0.5, hz: 0.38, h: 0.9 }, store: { cap: 40, hp: 12000, kind: 'iron' } },
   d_mwardrobe: { name: 'Armário metálico', icon: '🗄️', kit: 'mwardrobekit', shape: { type: 'box', hx: 0.5, hz: 0.3, h: 2.0 }, store: { cap: 24, hp: 2400, kind: 'iron' } },
   d_chair: { name: 'Cadeira', icon: '🪑', kit: 'chairkit', shape: { type: 'box', hx: 0.25, hz: 0.25, h: 0.95 } },
   d_table: { name: 'Mesa', icon: '🪵', kit: 'tablekit', shape: { type: 'box', hx: 0.8, hz: 0.5, h: 0.8 } },
@@ -308,6 +310,7 @@ export const BENCH_RECIPES = {
     ['iron', 1, '', 0], ['bar_iron', 1, 'iron:2', 0], ['bar_steel', 1, 'iron:2 charcoal:2', 2], ['sheet_iron', 1, 'iron:2', 1], ['sheet_steel', 1, 'bar_steel:1', 2], ['wire', 4, 'iron:1', 0],
     ['tube_iron', 1, 'iron:2', 1], ['pipe_s', 2, 'iron:1', 0], ['cookstand', 1, 'iron:1 wire:3', 0], ['pot', 1, 'iron:1 sheet_iron:1', 0], ['pipe_l', 2, 'iron:1', 0], ['pipe_t', 1, 'iron:1', 0], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
     ['kit_s_gatem', 1, 'bar_steel:3 sheet_iron:2 bolt:6', 3], ['kit_s_stairsm', 1, 'sheet_iron:3 bar_iron:2 bolt:8', 2], ['mwardrobekit', 1, 'sheet_steel:4 bolt:8', 3], ['safekit', 1, 'sheet_steel:6 bar_steel:2 bolt:10 gear:2', 3],
+    ['axe_titan', 1, 'ingot_titanium:3 stick:2 leather:1', 2], ['tsafekit', 1, 'ingot_titanium:8 bolt:6', 3], ['pickaxe_titan', 1, 'ingot_titanium:4 stick:2', 2], ['armor_titan', 1, 'ingot_titanium:8 leather:3', 3],
     ['axe_iron', 1, 'bar_iron:2 stick:2 leather:1', 1], ['pickaxe_iron', 1, 'bar_iron:3 stick:2', 1], ['knife_iron', 1, 'iron:1 leather:1', 0], ['machete', 1, 'bar_iron:1 sheet_iron:1 leather:1', 1], /* ferramentas de ferro do ferreiro */
     ['lock_iron', 1, '', 2], ['lock_gold', 1, '', 3], ['scrapaxe', 1, '', 1], ['scrapknife', 1, '', 1], ['scraparmor', 1, '', 3],
   ],
