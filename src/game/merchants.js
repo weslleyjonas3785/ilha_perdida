@@ -6,6 +6,7 @@ import { mat4 } from '../engine/math.js';
 import { ITEMS } from './items.js';
 import { GUNS } from './weapons.js';
 import { fmtSaldo } from './plant.js';
+import { TOXIC, HALF } from './world.js';
 
 const SELL_K = 0.4, N_MERCH = 3, SAFE_R = 22, MOVE_MS = 40 * 60 * 1000;
 const GUN_P = { bow: 3000, bow2: 5000, crossbow: 7000, harpoon: 5000, pistol35: 8000, pistol: 10000, pistol65: 13000, shotgun: 15000, rifle540: 18000, rifle: 22000, rifle577: 26000, sniper745: 30000, sniper: 36000, sniper790: 45000, gl: 40000, rpg: 60000 };
@@ -38,13 +39,15 @@ export class Merchants {
   _mk(o) { return { ...o, y: this.g.world.height(o.x, o.z), ax: o.x + Math.sin(o.yaw) * 1.6, az: o.z + Math.cos(o.yaw) * 1.6, c: null, col: null }; }
   _despawnAll() { for (const m of this.list) this._despawn(m); }
   _despawn(m) { const g = this.g; if (m.c) { g.creatures.remove(m.c); m.c = null; } if (m.col) { g.physics.remove(m.col); m.col = null; } }
-  _spot() { const g = this.g, w = g.world, P = g.player.pos; for (let k = 0; k < 300; k++) { const a = Math.random() * 6.283, d = 250 + Math.random() * 1400; const x = P[0] + Math.cos(a) * d, z = P[2] + Math.sin(a) * d; const h = w.height(x, z);
-      if (h < 2 || h > 70 || w.toxicAt(x, z) > 0 || (w.siteAt && w.siteAt(x, z, 25)) || (w.onRoad && w.onRoad(x, z, 4)) || (w.inLake && w.inLake(x, z, 10))) continue; if (this.list.some((m) => Math.hypot(m.x - x, m.z - z) < 600)) continue;
+  // lugar sorteado em QUALQUER parte da ilha (terra firme, plano), sempre bem longe da névoa tóxica
+  _bad(x, z) { const w = this.g.world; if (Math.hypot(x - TOXIC.x, z - TOXIC.z) < TOXIC.r + 220 || w.toxicAt(x, z) > 0) return true; return w.sites.some((s) => s.toxic && Math.hypot(x - s.x, z - s.z) < (s.r || 100) + 220); }
+  _spot() { const g = this.g, w = g.world; for (let k = 0; k < 600; k++) { const x = (Math.random() * 2 - 1) * HALF * 0.92, z = (Math.random() * 2 - 1) * HALF * 0.92; if (this._bad(x, z)) continue; const h = w.height(x, z);
+      if (h < 2 || h > 70 || (w.siteAt && w.siteAt(x, z, 25)) || (w.onRoad && w.onRoad(x, z, 4)) || (w.inLake && w.inLake(x, z, 10))) continue; if (this.list.some((m) => Math.hypot(m.x - x, m.z - z) < 1500)) continue;
       const e = 2, sl = Math.abs(w.height(x + e, z) - w.height(x - e, z)) + Math.abs(w.height(x, z + e) - w.height(x, z - e)); if (sl > 1.2) continue; return [x, z]; } return null; }
   idle(c) { const g = this.g, P = g.player; c.pos[1] = g.world.height(c.pos[0], c.pos[2]); const d = Math.hypot(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); if (d < 10) { const tgt = Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); let df = tgt - c.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); c.yaw += df * 0.08; }
     if (c.clips && c.clips.idle && c.anim && c.anim.cur !== c.clips.idle && !c._idleSet) { c.anim.play(c.clips.idle, 0.3); c._idleSet = true; } }
   update(dt) { const g = this.g; if (g.state !== 'playing' || g.netClient) return; const now = Date.now(), P = g.player;
-    for (let i = this.list.length - 1; i >= 0; i--) if (now > this.list[i].until) { this._despawn(this.list[i]); this.list.splice(i, 1); }
+    for (let i = this.list.length - 1; i >= 0; i--) if (now > this.list[i].until || this._bad(this.list[i].x, this.list[i].z)) { this._despawn(this.list[i]); this.list.splice(i, 1); }
     this._t = (this._t || 0) - dt; if (this._t <= 0 && this.list.length < N_MERCH) { this._t = 3; const sp = this._spot(); if (sp) { const r = Math.random, NM = ['Mercador Zé', 'Mercadora Lia', 'Mercador Tonho', 'Mercadora Dora', 'Mercador Bento', 'Mercadora Rosa'];
         const m = this._mk({ x: sp[0], z: sp[1], yaw: r() * 6.283, until: now + MOVE_MS * (0.7 + r() * 0.6), stock: rollStock(r), name: pick(NM.filter((n) => !this.list.some((q) => q.name === n)), r) }); this.list.push(m); if (this.list.length === N_MERCH && !this._told) { this._told = true; g.ui.toast('🛒 Há mercadores pelo mapa (marcados em laranja): compre armas e itens com o seu saldo', 'info'); } } }
     for (const m of this.list) { const d = Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]);
