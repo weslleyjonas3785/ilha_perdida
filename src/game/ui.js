@@ -455,11 +455,11 @@ export class UI {
     if (!BD) {
       note('Na mão dá para fazer as ferramentas de pedra e o básico. O resto é feito nas bancadas: construa uma (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
       head('Fabricar na mão (sem bancada)');
-      for (const r of RECIPES.filter((q) => !q.station).sort((a, b) => ITEMS[a.out].name.localeCompare(ITEMS[b.out].name, 'pt'))) { const it = ITEMS[r.out]; const can = g.inv.has(r.cost); const d = document.createElement('div'); d.className = 'recipe';
+      for (const r of RECIPES.filter((q) => !q.station).sort((a, b) => (g.inv.has(b.cost) - g.inv.has(a.cost)) || ITEMS[a.out].name.localeCompare(ITEMS[b.out].name, 'pt'))) { /* o que já dá para fazer vem primeiro */ const it = ITEMS[r.out]; const can = g.inv.has(r.cost); const d = document.createElement('div'); d.className = 'recipe';
         d.innerHTML = `<div class="ic">${this._icon(r.out)}</div><div><div class="nm">${it.name}${r.n > 1 ? ` ×${r.n}` : ''}</div><div class="muted">${it.desc || ''}</div><div class="cost">${costText(r.cost, g.inv)}</div></div>`;
         const b = document.createElement('button'); b.textContent = 'Fabricar'; b.disabled = !can; b.dataset.recipe = r.id; b.onclick = () => { g.craft(r); this.refresh(); }; d.appendChild(b); list.appendChild(d); }
       head('Estações (posicionar no chão)');
-      for (const type of [...HAND_PIECES_UI].sort((a, b) => ((PIECES[a] || {}).name || '').localeCompare((PIECES[b] || {}).name || '', 'pt'))) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
+      for (const type of [...HAND_PIECES_UI].sort((a, b) => { const ok = (t) => { const pc = PIECES[t]; if (!pc) return 0; const hc = HAND_COST[t]; return (hc ? true : g.hasSkillFor(t)) && g.inv.has(hc || pc.cost) ? 1 : 0; }; return (ok(b) - ok(a)) || ((PIECES[a] || {}).name || '').localeCompare((PIECES[b] || {}).name || '', 'pt'); })) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
         el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;
         const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type, 0, hc || null); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
       return; }
@@ -469,7 +469,7 @@ export class UI {
       inp.onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); }; inp.onkeyup = (e) => e.stopPropagation(); }
     /* itens em ordem alfabética; a lupa filtra pelo nome (sem ligar para acento) */
     const mine = RECIPES.filter((r) => r.station === st && (!q0 || norm(ITEMS[r.out].name).includes(norm(q0)))).sort((a, b) => ITEMS[a.out].name.localeCompare(ITEMS[b.out].name, 'pt')); if (q0 && !mine.length) note(`Nenhum item com “${q0}” nesta bancada.`); const tierOf = (r) => (BENCH_TIER[r.id] || [0, 0])[1];
-    for (const lv of [0, 1, 2, 3]) { const rs = mine.filter((r) => tierOf(r) === lv); if (!rs.length) continue;
+    for (const lv of [0, 1, 2, 3]) { const okR = (r) => (g.hasSkillFor(r.id) && g.inv.has(r.cost)) ? 1 : 0; const rs = mine.filter((r) => tierOf(r) === lv).sort((a, b) => okR(b) - okR(a)); /* o que já dá para fazer vem primeiro (sort estável mantém a ordem alfabética) */ if (!rs.length) continue;
       const open = lv === 0 || lvOf(sk) >= lv; head(lv === 0 ? 'Básico (livre)' : `Nível ${lv} — ${open ? '✔ liberado' : `🔒 leia o Livro de ${g.skillName(sk)} Nv. ${lv}`}`);
       for (const r of rs) { const it = ITEMS[r.out]; const skOk = g.hasSkillFor(r.id); const can = skOk && g.inv.has(r.cost);
         const d = document.createElement('div'); d.className = 'recipe' + (skOk ? '' : ' locked noskill');
