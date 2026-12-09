@@ -4,7 +4,7 @@
 import { FLAG_R, flagR, isMember } from './struct.js';
 import { mat4, quat, clamp } from '../engine/math.js';
 import { GRIPS } from './gunrig.js';
-import { ITEMS } from './items.js';
+import { ITEMS, TI_DMG } from './items.js';
 import { GUNS, SCOPES, SIL_LEN, SIL_NOISE } from './weapons.js';
 
 const REGION = (name) => /head|skull|visor/i.test(name) ? 'head' : /neck/i.test(name) ? 'neck' : /hips|spine|chest|body|torso|abd|thorax|pelvis|root/i.test(name) ? 'torso' : 'limb';
@@ -20,8 +20,8 @@ export class Firearms {
   get gun() { const id = this.gunId; return id ? GUNS[id] : null; }
   mag(id = this.gunId) { if (!id) return 0; if (GUNS[id].direct) return this.g.inv.count(GUNS[id].ammo); if (this.mags[id] === undefined) this.mags[id] = 0; return this.mags[id]; }
   reserve(id = this.gunId) { return id ? this.g.inv.count(GUNS[id].ammo) : 0; }
-  save() { return { ...this.mags, _gl: GUNS.gl ? GUNS.gl.ammo : undefined }; }
-  load(m) { this.mags = m && typeof m === 'object' ? { ...m } : {}; this.reloading = null; if (GUNS.gl) GUNS.gl.ammo = this.mags._gl && ITEMS[this.mags._gl] ? this.mags._gl : 'gren_he'; delete this.mags._gl; }
+  save() { const am = {}; for (const [k, G] of Object.entries(GUNS)) if (G.ammoTypes && G.ammo !== G.ammoTypes[0]) am[k] = G.ammo; return { ...this.mags, _gl: GUNS.gl ? GUNS.gl.ammo : undefined, _ammo: am }; }
+  load(m) { this.mags = m && typeof m === 'object' ? { ...m } : {}; this.reloading = null; if (GUNS.gl) GUNS.gl.ammo = this.mags._gl && ITEMS[this.mags._gl] ? this.mags._gl : 'gren_he'; delete this.mags._gl; const am = this.mags._ammo || {}; delete this.mags._ammo; for (const [k, G] of Object.entries(GUNS)) if (G.ammoTypes && k !== 'gl') G.ammo = am[k] && G.ammoTypes.includes(am[k]) ? am[k] : G.ammoTypes[0]; }
   // T: troca o tipo de munição (lança-granadas); a granada carregada volta para a mochila
   _setAmmo(nx) { const g = this.g, gun = this.gun, id = this.gunId; if (!gun) return; if (this.mag(id) > 0) { g.inv.add(gun.ammo, this.mag(id)); this.mags[id] = 0; } gun.ammo = nx; this.reloading = null; g.audio.play('click'); g.ui.toast(`Munição: ${ITEMS[nx].name}`, 'info'); if (g.inv.count(nx) > 0) setTimeout(() => this.reload(), 120); }
   _ammoPicker(gun, act) { const g = this.g; let el = document.getElementById('ammoPick'); if (!el) { el = document.createElement('div'); el.id = 'ammoPick'; document.body.appendChild(el); }
@@ -115,7 +115,7 @@ export class Firearms {
     if (gun.direct) return; // o arco puxa a flecha direto da mochila
     if (gun.perItem && this.mag(id) >= gun.mag) { g.ui.toast(`O arpão já está com ${this.mag(id)} disparos`, 'info'); return; }
     if (g.hasMag && !g.hasMag(id)) { g.ui.toast('Sem pente encaixado nessa arma', 'warn'); return; }
-    if (this.mag(id) >= gun.mag) return; if (this.reserve(id) <= 0) { g.ui.toast(`Sem ${ITEMS[gun.ammo].name} na mochila`, 'warn'); return; }
+    if (this.mag(id) >= gun.mag) return; if (this.reserve(id) <= 0) { const alt = gun.ammoTypes && this.mag(id) <= 0 && gun.ammoTypes.find((a) => a !== gun.ammo && g.inv.count(a) > 0); if (alt) { this._setAmmo(alt); return; } /* acabou a normal: passa para a de titânio (ou o contrário) */ g.ui.toast(`Sem ${ITEMS[gun.ammo].name} na mochila`, 'warn'); return; }
     if (P.anim.busy) P.anim.stopAction(0.05);
     const C = P.clips; const clip = gun.perShell ? C.loadShell : gun.hold === 'rifle' ? C.reloadRifle : C.reloadPistol;
     this.reloading = { id };
@@ -159,7 +159,7 @@ export class Firearms {
     for (let k = 0; k < gun.pellets; k++) {
       // o projétil segue a linha da mira (sem paralaxe entre cano e câmera); só a gravidade o desvia
       const d = jitter(dir0, spread);
-      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg, arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom, btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2) }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
+      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg * (String(gun.ammo).endsWith('_ti') ? TI_DMG : 1), ti: String(gun.ammo).endsWith('_ti'), arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom, btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2) }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
     }
     if (gun.boom) { this.flash = 0.08; g.gunLight = { pos: mz, t: 0.08 }; g.fx.burst(mz, 14, [0.6, 0.6, 0.6], 1.6, 1.0, 0.12, -0.6); g.fx.burst(mz, 8, [6, 3.5, 1.2], 2.5, 0.08, 0.08, 0);
       if (gun.boom === 'rocket') { const P0 = g.player.pos, f = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)]; g.fx.burst([P0[0] - f[0] * 1.2, P0[1] + 1.4, P0[2] - f[1] * 1.2], 22, [0.7, 0.7, 0.7], 3, 1.2, 0.18, -0.5); }

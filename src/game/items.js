@@ -346,6 +346,12 @@ export const RECIPES = [
 // ---------- fabricação na mão (sem bancada) ----------
 export const HAND_RECIPES = [['arrow', 5, { stick: 2, stone: 1, feather: 1 }, 'h_arrow_pena'], ['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
   ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }]];
+// bala reforçada de titânio: junta uma caixa (30 balas) da munição normal com 1 lingote de titânio — dá mais dano e
+// atravessa melhor a blindagem; a arma escolhe qual usar segurando R
+export const TI_AMMO = ['ammo35', 'ammo42', 'ammo65', 'ammo540', 'ammo555', 'ammo577', 'ammo745', 'ammo769', 'ammo790', 'shells'], TI_DMG = 1.4;
+for (const b of TI_AMMO) { const B = ITEMS[b]; if (!B) continue; const nm = b === 'shells' ? 'Cartuchos de escopeta reforçados de titânio' : B.name + ' reforçada de titânio';
+  ITEMS[b + '_ti'] = { ...B, img: b + '_ti', name: nm, desc: `${B.desc} Ponta de titânio: 40% mais dano e fura melhor a blindagem dos robôs. Feita na mão juntando 30 da munição normal com 1 lingote de titânio.` };
+  HAND_RECIPES.push([b + '_ti', 30, { [b]: 30, ingot_titanium: 1 }]); }
 // ---------- receitas por bancada ----------
 const OLD_COST = {}; for (const r of RECIPES) if (r.station !== 'fire' && !OLD_COST[r.out]) OLD_COST[r.out] = r.cost; for (const r of RECIPES) if (!OLD_COST[r.out]) OLD_COST[r.out] = r.cost;
 const KEEP_FIRE = RECIPES.filter((r) => r.station === 'fire' && !['antidote', 'soro', 'iron'].includes(r.out));

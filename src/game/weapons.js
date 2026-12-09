@@ -31,6 +31,9 @@ export const GUNS = {
   sniper: { model: 'sniper', ammo: 'ammo769', mag: 5, dmg: 88, rate: 1.25, auto: false, pellets: 1, spread: 0.0008, hipSpread: 0.06, recoil: 0.09, range: 700, speed: 576, drag: 0.002, reload: 2.8, sound: 'sniper', muzzle: [0, 0.07, 0.95], hold: 'rifle', falloff: 400, bolt: true, scopes: ['scope4', 'scope8'] },
   sniper790: { model: 'sniper', ammo: 'ammo790', mag: 4, dmg: 108, rate: 1.5, auto: false, pellets: 1, spread: 0.0007, hipSpread: 0.065, recoil: 0.12, range: 800, speed: 621, drag: 0.0018, reload: 3.1, sound: 'sniper', pitch: 0.92, muzzle: [0, 0.07, 1.05], hold: 'rifle', falloff: 450, bolt: true, scopes: ['scope4', 'scope8'], look: { len: 1.1, wood: 0x5a5e3a } },
 };
+// armas que usam munição com versão de titânio: segurando R escolhe entre a normal e a reforçada
+for (const G of Object.values(GUNS)) if (G.ammo && /^(ammo\d+|shells)$/.test(G.ammo) && !G.ammoTypes) G.ammoTypes = [G.ammo, G.ammo + '_ti'];
+
 GUNS.bow2 = { ...GUNS.bow, model: 'bow', dmg: 62, range: 175, speed: 64 }; // arco composto: mais força
 GUNS.crossbow = { ...GUNS.bow, model: 'bow', dmg: 80, rate: 1.7, range: 190, speed: 78, spread: 0.002 }; // besta: lenta para recarregar, muito forte
 // Acessórios ("Verificar" no inventário): pente, mira e silenciador. Pistolas: pente + silenciador; escopeta e armas especiais: nenhum.
