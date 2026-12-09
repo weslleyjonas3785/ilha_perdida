@@ -89,7 +89,14 @@ export function buildChibiMesh(skel, look = {}) {
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);
   S(pants, FAB); mb.roundBox(M(0, 0.93, 0), 0.34, 0.16, 0.21, pants, 0.05);
-  S(belt, RUB); mb.box(M(0, 1.005, 0), 0.35, 0.04, 0.215, belt); S(buckle, MET); mb.box(M(0, 1.005, 0.109), 0.055, 0.035, 0.008, buckle);
+  if (L.shorts) { S(shade(pants, 0.7), FAB); mb.box(M(0, 1.0, 0), 0.35, 0.03, 0.215, shade(pants, 0.7)); S(hex(0xe8e8e8), FAB); for (const sd of [-1, 1]) mb.box(M(sd * 0.015, 0.96, 0.11, 0, 1, 0, sd * 0.2), 0.008, 0.07, 0.006, hex(0xe8e8e8)); }
+  else {   S(belt, RUB); mb.box(M(0, 1.005, 0), 0.35, 0.04, 0.215, belt); S(buckle, MET); mb.box(M(0, 1.005, 0.109), 0.055, 0.035, 0.008, buckle); }
+  if (L.bareTop) { /* sem camisa: peito e barriga de pele (personagem começa só de short) */
+    mb.setBone(I.spine); S(skin, SKIN); mb.roundBox(M(0, 1.15, 0), 0.32, 0.26, 0.2, skin, 0.07); S(skinD, SKIN); mb.box(M(0, 1.06, 0.1), 0.014, 0.018, 0.008, skinD); mb.box(M(0, 1.15, 0.101), 0.005, 0.12, 0.005, skinD);
+    for (const sd of [-1, 1]) for (const y of [1.12, 1.18]) mb.box(M(sd * 0.04, y, 0.1), 0.045, 0.005, 0.005, skinD);
+    mb.setBone(I.chest); S(skin, SKIN); mb.roundBox(M(0, 1.37, 0), 0.4, 0.26, 0.22, skin, 0.08); for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.075, 1.36, 0.075), 0.13, 0.1, 0.08, skin, 0.035);
+    S(skinD, SKIN); mb.box(M(0, 1.35, 0.112), 0.006, 0.09, 0.006, skinD); for (const sd of [-1, 1]) mb.box(M(sd * 0.075, 1.31, 0.112), 0.11, 0.006, 0.006, skinD); mb.roundBox(M(0, 1.46, -0.01), 0.26, 0.06, 0.16, skin, 0.025); }
+  else {
   // ---------- tronco: jaqueta aberta com capuz, camiseta clara em V ----------
   mb.setBone(I.spine);
   S(jacket, FAB); mb.roundBox(M(0, 1.15, 0), 0.36, 0.26, 0.22, jacket, 0.06);
@@ -132,12 +139,14 @@ export function buildChibiMesh(skel, look = {}) {
   if (st === 'longo') { for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025; spike([x, hy + 0.05, -0.08 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.15 + r() * 0.04, 0.034, i % 3 ? hair : hairD); }
     for (const sd of [-1, 1]) spike([sd * 0.095, hy + 0.05, 0.04], [sd * 0.25, -1, 0.1], 0.12, 0.028, hair); }
   if (st !== 'moicano') for (let i = 0; i < 6; i++) { const x = -0.075 + i * 0.03; spike([x, hy + 0.115, 0.075], [x * 1.4 + (r() - 0.5) * 0.4, -0.7, 1.0], (st === 'curto' ? 0.04 : 0.07) + r() * 0.02, 0.026, i % 2 ? hair : hairD); }
+  }
   // ---------- braços: manga curta da jaqueta + braço robótico com luzes azuis ----------
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1;
-    mb.setBone(I['shoulder' + sd]); S(jacket, FAB); mb.roundBox(M(x - o * 0.025, 1.44, 0), 0.14, 0.12, 0.15, jacket, 0.05);
-    mb.setBone(I['upperArm' + sd]); S(jacket, FAB); mb.cylinder(M(x, 1.31), 0.064, 0.07, 0.13, 8, jacket); S(jacketD, FAB); mb.cylinder(M(x, 1.305), 0.066, 0.066, 0.014, 8, jacketD);
+    if (L.bareTop) { mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.02, 1.43, 0), 0.07, 10, 7, skin, 1.0); mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.2), 0.05, 0.06, 0.24, 8, skin); mb.sphere(M(x, 1.31, 0.012), 0.05, 8, 6, skin, 1.4); }
+    else { mb.setBone(I['shoulder' + sd]); S(jacket, FAB); mb.roundBox(M(x - o * 0.025, 1.44, 0), 0.14, 0.12, 0.15, jacket, 0.05);
+    mb.setBone(I['upperArm' + sd]); S(jacket, FAB); mb.cylinder(M(x, 1.31), 0.064, 0.07, 0.13, 8, jacket); S(jacketD, FAB); mb.cylinder(M(x, 1.305), 0.066, 0.066, 0.014, 8, jacketD); }
     if (L.humanArms) { // NPCs: braço humano com manga comprida e mão de pele (só o jogador tem braço robótico)
-      S(jacket, FAB); mb.cylinder(M(x, 1.18), 0.058, 0.064, 0.14, 8, jacket); mb.setBone(I['foreArm' + sd]); mb.sphere(M(x, 1.17), 0.058, 8, 6, jacket); mb.cylinder(M(x, 0.95), 0.05, 0.057, 0.22, 8, jacket);
+      { const J = L.bareTop ? skin : jacket; S(J, L.bareTop ? SKIN : FAB); if (!L.bareTop) mb.cylinder(M(x, 1.18), 0.058, 0.064, 0.14, 8, J); mb.setBone(I['foreArm' + sd]); mb.sphere(M(x, 1.17), 0.05, 8, 6, J); mb.cylinder(M(x, 0.95), 0.045, 0.052, 0.22, 8, J); }
       S(jacketD, FAB); mb.cylinder(M(x, 0.945), 0.054, 0.054, 0.02, 8, jacketD); S(skinD, SKIN); mb.cylinder(M(x, 0.915), 0.038, 0.04, 0.035, 8, skinD);
       mb.setBone(I['hand' + sd]); S(skin, SKIN); mb.roundBox(M(x, 0.87, 0.005), 0.07, 0.07, 0.042, skin, 0.014);
       for (let f = 0; f < 4; f++) { const fx = x - 0.025 + f * 0.017; mb.box(M(fx, 0.815, 0.01), 0.014, 0.05, 0.015, skin); mb.box(M(fx, 0.783, 0.011), 0.013, 0.022, 0.014, skinD); }
@@ -152,10 +161,12 @@ export function buildChibiMesh(skel, look = {}) {
     mb.box(M(x - o * 0.04, 0.86, 0.02, 0, 1, 0, o * 0.5), 0.017, 0.05, 0.017, metal); }
   // ---------- pernas: calça cargo larga, bolsos, joelheira e tênis de sola clara ----------
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.1 : -0.1, o = sd === 'L' ? 1 : -1;
-    mb.setBone(I['thigh' + sd]); S(pants, FAB); mb.cylinder(M(x, 0.5), 0.074, 0.09, 0.44, 8, pants);
+    if (L.shorts) { /* short / sunga: só o alto da coxa coberto, o resto é perna */ mb.setBone(I['thigh' + sd]); S(skin, SKIN); mb.cylinder(M(x, 0.5), 0.058, 0.08, 0.3, 8, skin); S(pants, FAB); mb.cylinder(M(x, 0.74), 0.084, 0.094, 0.21, 8, pants); S(pantsD, FAB); mb.cylinder(M(x, 0.735), 0.086, 0.086, 0.018, 8, pantsD);
+      mb.setBone(I['shin' + sd]); S(skin, SKIN); mb.sphere(M(x, 0.5, 0.01), 0.058, 8, 6, skin); mb.cylinder(M(x, 0.09), 0.042, 0.058, 0.41, 8, skin); mb.sphere(M(x, 0.34, -0.02), 0.058, 8, 6, skin, 1.8); }
+    else { mb.setBone(I['thigh' + sd]); S(pants, FAB); mb.cylinder(M(x, 0.5), 0.074, 0.09, 0.44, 8, pants);
     S(pantsD, FAB); mb.roundBox(M(x + o * 0.082, 0.7, 0.005), 0.035, 0.13, 0.11, pantsD, 0.012); mb.box(M(x + o * 0.098, 0.76, 0.005), 0.014, 0.026, 0.114, shade(pants, 0.55));
     mb.setBone(I['shin' + sd]); S(pantsD, FAB); mb.roundBox(M(x, 0.5, 0.012), 0.155, 0.09, 0.16, pantsD, 0.035); S(pants, FAB); mb.cylinder(M(x, 0.1), 0.066, 0.074, 0.4, 8, pants);
-    S(pantsD, FAB); mb.roundBox(M(x - o * 0.064, 0.3, 0), 0.03, 0.1, 0.085, pantsD, 0.01); mb.cylinder(M(x, 0.095), 0.074, 0.074, 0.03, 8, pantsD);
+    S(pantsD, FAB); mb.roundBox(M(x - o * 0.064, 0.3, 0), 0.03, 0.1, 0.085, pantsD, 0.01); mb.cylinder(M(x, 0.095), 0.074, 0.074, 0.03, 8, pantsD); }
     mb.setBone(I['foot' + sd]); if (L.barefoot) { S(skin, SKIN); mb.roundBox(M(x, 0.05, 0.05), 0.1, 0.07, 0.24, skin, 0.03); for (let k = 0; k < 4; k++) mb.roundBox(M(x - 0.03 + k * 0.02, 0.03, 0.17), 0.016, 0.025, 0.03, skinD, 0.006); continue; }
     S(shoe, RUB); mb.roundBox(M(x, 0.065, 0.04), 0.12, 0.09, 0.27, shoe, 0.035);
     S(sole, RUB); mb.roundBox(M(x, 0.018, 0.04), 0.127, 0.036, 0.28, sole, 0.012); mb.roundBox(M(x, 0.055, 0.165), 0.105, 0.045, 0.03, sole, 0.01);
@@ -229,7 +240,7 @@ function femBody2(mb, I, L, r, spike) {
     mb.box(M(x - o * 0.034, 0.865, 0.018, 0, 1, 0, o * 0.5), 0.014, 0.04, 0.014, skin); }
   // pernas fortes: coxas cheias, joelhos e panturrilhas marcados
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.095 : -0.095, o = sd === 'L' ? 1 : -1;
-    mb.setBone(I['thigh' + sd]); S(skin, SKIN); mb.cylinder(M(x, 0.5), 0.058, 0.092, 0.42, 9, skin); mb.sphere(M(x + o * 0.012, 0.76, 0.0), 0.088, 10, 7, skin, 1.7); mb.sphere(M(x, 0.66, 0.025), 0.065, 8, 6, skin, 1.8);
+    mb.setBone(I['thigh' + sd]); S(skin, SKIN); mb.cylinder(M(x, 0.5), 0.058, 0.092, 0.42, 9, skin); if (L.shorts) { S(brief, FAB); mb.cylinder(M(x, 0.77), 0.095, 0.1, 0.18, 9, brief); S(briefD, FAB); mb.cylinder(M(x, 0.765), 0.097, 0.097, 0.016, 9, briefD); S(skin, SKIN); } /* short curto */ mb.sphere(M(x + o * 0.012, 0.76, 0.0), 0.088, 10, 7, skin, 1.7); mb.sphere(M(x, 0.66, 0.025), 0.065, 8, 6, skin, 1.8);
     mb.setBone(I['shin' + sd]); mb.sphere(M(x, 0.5, 0.012), 0.056, 8, 6, skin); mb.cylinder(M(x, 0.09), 0.036, 0.055, 0.41, 8, skin); mb.sphere(M(x, 0.34, -0.02), 0.058, 8, 6, skin, 1.9);
     mb.setBone(I['foot' + sd]);
     if (L.barefoot) { S(skin, SKIN); mb.cylinder(M(x, 0.05), 0.04, 0.036, 0.05, 8, skin); mb.roundBox(M(x, 0.035, 0.045), 0.08, 0.06, 0.2, skin, 0.025); for (let k = 0; k < 5; k++) mb.roundBox(M(x - o * (0.026 - k * 0.013), 0.022, 0.15 - Math.abs(k - 1) * 0.006), 0.013, 0.022, 0.026, k ? skin : skinD, 0.005); }

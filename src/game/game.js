@@ -242,8 +242,8 @@ export class Game {
   }
   _dirtyAll() { for (const g of Object.values(this.groups)) for (const gg of (Array.isArray(g) ? g : [g])) for (const c of gg.cells.values()) c.dirty = true; }
   newGame() {
-    if (!OFFICIAL_ROOM && !this.dedicated && !this.netClient && !this.officialHost) { const wc = this.ui.worldCfg(); this.newWorldSlot(wc.name, !!wc.cloud); } this._guest = null;
-    this.applyWorldCfg(this.dedicated || this.officialHost ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; if (this.missions) this.missions.reset(); this.homeBed = null; this.stats = { built: 0, kills: 0 };
+    if (!OFFICIAL_ROOM && !this.dedicated && !this.netClient && !(this.sharedHost && this._prevSaveKey)) { const wc = this.ui.worldCfg(); this.newWorldSlot(wc.name, !!wc.cloud); } this._guest = null;
+    this.applyWorldCfg(this.dedicated || (this.sharedHost && this._prevSaveKey) ? WCFG_DEFAULT : this.ui.worldCfg().wcfg); this.audio.init(); this.resetWorld(); this.equip = this.freshEquip(); this._applyBack(); this.inv.load([]); this.quick = Array(8).fill(null); this.map.load([]); this.markers.reset(); this.attach = {}; this.home = null; if (this.missions) this.missions.reset(); this.homeBed = null; this.stats = { built: 0, kills: 0 };
     const sp = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? { ...this.world.spawn, biome: 'forest' } : this.world.randomSpawn(); this.spawnAt = sp; this._clearSpawnArea(sp); this.player.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(this.player.stats, { hunger: 85, thirst: 80, energy: 90 });
     this.player.revive(); this.player.yaw = Math.PI * 0.9; this.cam.yaw = this.player.yaw; this.cam.pivot = null; this.cam.pitch = 0.22;
     this.env.time = 0.3; this.env.day = 1; this.env.setWeather('limpo'); this.env.cur.rain = 0; this.env.cur.fog = 0; this.env.cur.cloud = 0.05; this.env.weatherT = 300; this.playTime = 0;
@@ -257,12 +257,12 @@ export class Game {
   start() { this._safeT = 120; { const S = this.player.stats; if (S) { S.temp = Math.max(S.temp ?? 37, 36.8); S.wet = 0; } } this.input.wantLock = true; this.state = 'playing'; this.ui.showHUD(); this.autoHost(); this.ui.closePanels(true); this.build.cancel(); this.input.enabled = true; this.saveT = 60; }
   pause() { if (this.state !== 'playing' || this.dedicated) return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
   // dono rodando pelo Hospedar mundo.bat: com o mundo aberto (Configurações do mundo), já abre para os amigos ao entrar no jogo
-  async autoHost(force) { const N = this.net, ui = this.ui; if (this.dedicated || OFFICIAL_ROOM || this.officialHost) return; if (!N || N.active || typeof location === 'undefined') return; const c = ui.worldCfg(); if (c.locked) return;
+  async autoHost(force) { const N = this.net, ui = this.ui; if (this.dedicated || OFFICIAL_ROOM || this.sharedHost) return; if (!N || N.active || typeof location === 'undefined') return; const c = ui.worldCfg(); if (c.locked) return;
     let viaBat = location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(location.hostname); if (viaBat) { try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); viaBat = j.game === 'ilha_perdida'; } catch (e) { viaBat = false; } }
-    if (!viaBat) { /* sem o .bat: o próprio navegador hospeda (WebRTC) e o mundo aparece na aba LAN dos amigos com um código */ if (typeof RTCPeerConnection === 'undefined') return; try { await this.cloud.config(); const code = this.worldCode(); await N.startHostRtc(c.name || 'Mundo', c.pass || '', code); } catch (e) { console.warn('hospedar:', e); if (force) throw e; } return; }
+    if (!viaBat) { /* sem o .bat: o próprio navegador hospeda (WebRTC) e o mundo aparece na aba LAN dos amigos com um código */ if (typeof RTCPeerConnection === 'undefined') return; try { const code = this.worldCode(); await this.enterShared(code, c.name || 'Mundo', { owner: true, pass: c.pass || '' }); } catch (e) { console.warn('hospedar:', e); if (force) throw e; } return; } /* o mundo fica salvo na nuvem pelo código: amigos abrem mesmo com você offline */
     try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); if (j.game !== 'ilha_perdida') return; await N.startHost(c.name, c.pass || ''); } catch (e) { if (force) throw e; } }
   resume() { this.state = 'playing'; this.ui.showHUD(); }
-  toMenu() { if (this.officialHost) { this.saveGame(false); this._officialCloud(true); } if (this.net && this.net.active) this.net.leave(); this._officialOff(); this.state = 'menu'; this.input.exitLock(); this.ui.showMain(); }
+  toMenu() { if (this.sharedHost) { this.saveGame(false); this._sharedCloud(true); } if (this.net && this.net.active) this.net.leave(); this._sharedOff(); this.state = 'menu'; this.input.exitLock(); this.ui.showMain(); }
   quit() { this.saveGameIfAny(); this.state = 'menu'; this.ui.showQuit(); }
   saveGameIfAny() { if (this.playTime > 0) this.saveGame(false); }
   worldCode() { const L = this.worlds(); const w = L.find((q) => q.key === SAVE_KEY); if (w) { if (!w.code) { w.code = newCode(); this._setWorlds(L); } return w.code; } if (!this._tmpCode) this._tmpCode = newCode(); return this._tmpCode; }
@@ -308,7 +308,7 @@ export class Game {
       cards: this.cards, pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
     if (this._guest) { const me = {}; for (const k of PERSONAL) if (k in s) me[k] = s[k]; s.guests = { ...this._guest.others, [this._guest.me]: me }; Object.assign(s, this._guest.host); } /* mundo de amigo: o personagem do dono fica guardado */
     const ok = this._saveJSON(SAVE_KEY, s);
-    if (this.officialHost && ok) { this._officialSave = s; this._mpSavePlayer(); this._officialCloud(manual); return ok; } /* mundo oficial: o mundo vai para a nuvem (quem entrar depois continua dele) e o seu personagem fica no seu PC */
+    if (this.sharedHost && ok) { this._sharedSave = s; if (this._prevSaveKey) this._mpSavePlayer(); this._sharedCloud(manual); if (this._prevSaveKey) return ok; } /* mundo oficial: o mundo vai para a nuvem (quem entrar depois continua dele) e o seu personagem fica no seu PC */
     if (!OFFICIAL_ROOM && !this.netClient && ok) { const L = this.worlds(); const w = L.find((q) => q.key === SAVE_KEY); if (w) { w.day = s.env ? s.env.day : w.day; w.at = s.at; this._setWorlds(L);
       if (w.cloud && this.cloud && (manual || Date.now() - this.cloud.last > 90000)) this.cloud.publish(s, { id: w.cloudId || w.id, name: String(w.name).replace(/ ☁$/, ''), day: w.day, owner: this._guest ? (this._guest.host.look && this._guest.host.look.name) || '' : this.look.name, host: !!(this.net && this.net.host) || !this._guest, pass: (this.settings.world || {}).pass, code: w.cloudId || w.id }).then((r) => { if (manual && r) this.ui.toast('☁️ Mundo salvo na nuvem', 'ok'); }); } }
     if (manual) this.ui.toast(ok ? '💾 Jogo salvo' : 'Não foi possível salvar (armazenamento bloqueado)', ok ? 'ok' : 'warn');
@@ -398,7 +398,7 @@ export class Game {
   openCreator() { this.audio.init(); const w = this.world, sp = w.spawn; this.stream.flush([sp.x, sp.y, sp.z]); this.resetWorld(); const P = this.player; P.revive(); P.setPosition(sp.x, sp.y, sp.z); P.yaw = 0; this.creatorYaw = 0.35;
     this.look = { ...LOOK_DEFAULT, ...this.look }; this.applyLook(); this.state = 'create'; this.input.exitLock(); this.input.wantLock = false; this.ui.showCreator(); }
   // aparência das roupas vestidas (cores, chapéu/capacete, colete, descalço)
-  clothLook() { const e = this.equip || {}, o = {}; const C = { shirt: [0xb89a6a, 0x6e5a3a], parka: [0x3a5a3a, 0x5a6a4a], milshirt: [0x4e5a36, 0x5e6a42], fur_coat: [0x8a6a48, 0x6a4a30], desert_robe: [0xe2d2a6, 0xcbb888], heat_coat: [0xb4b8bc, 0x8a8e94] }; if (C[e.shirt]) { o.shirt = C[e.shirt][0]; o.jacket = C[e.shirt][1]; }
+  clothLook() { const e = this.equip || {}, o = {}; /* começo do jogo: homem de short (sem camisa), mulher de top e short — o resto tem que achar ou fazer */ if (!e.shirt || e.shirt === 'top_f') o.bareTop = true; if (!e.pants || e.pants === 'sunga' || e.pants === 'short_f') o.shorts = true; const C = { shirt: [0xb89a6a, 0x6e5a3a], parka: [0x3a5a3a, 0x5a6a4a], milshirt: [0x4e5a36, 0x5e6a42], fur_coat: [0x8a6a48, 0x6a4a30], desert_robe: [0xe2d2a6, 0xcbb888], heat_coat: [0xb4b8bc, 0x8a8e94] }; if (C[e.shirt]) { o.shirt = C[e.shirt][0]; o.jacket = C[e.shirt][1]; }
     const PC = { pants: 0x5a4632, milpants: 0x4a5634, fur_pants: 0x6a4a30, desert_pants: 0xd8c8a0, heat_pants: 0xa4a8ac }; if (PC[e.pants]) o.pants = PC[e.pants]; const SC = { rags_shoes: 0x4a3a2e, fibershoes: 0xa89060, leatherboots: 0x5a3a22, milboots: 0x24221e }; if (!e.shoes) o.barefoot = true; else if (SC[e.shoes]) o.shoes = SC[e.shoes];
     const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } return o; }
   applyLook() { const r = this.renderer, old = this.playerAssets.mesh; const L = { ...this.look, ...this.clothLook(), suit: this.equip && this.equip.suit, pack: this.equip && !this.equip.suit && !this.packOnGround ? this.equip.back : null }; const key = JSON.stringify(L); if (key === this._lookKey && old) return; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
@@ -724,35 +724,43 @@ export class Game {
       back(); if (P.anim && P.anim.action && /pack/.test((P.anim.action.clip && P.anim.action.clip.name) || '') && P.anim.stopAction) P.anim.stopAction(0.15); } } /* sair do inventário: só levanta (sem a animação de braços para cima) */
   // ---------- mundos oficiais SEM servidor: sempre online. O primeiro jogador que entra abre o mundo (o navegador dele hospeda, como na LAN);
   // o mundo fica salvo na nuvem (Firebase) e, quando quem hospeda sai, outro jogador assume sozinho e o mundo continua de onde parou. Ninguém tem ADM.
-  officialCode(i) { return 'OFIC0' + i; }
-  async enterOfficial(i) { const N = this.net, code = this.officialCode(i), name = 'Oficial #' + i; await this.cloud.config(); const db = new RtcDB(this);
+  /* ---------- mundos compartilhados: o mundo fica salvo na nuvem (Firebase) pelo código; quem tiver o código abre e hospeda
+     mesmo com o dono offline; quando quem hospeda sai, outro jogador que está nele assume a sala e o mundo continua ---------- */
+  rememberShared(code, name) { code = normCode(code); if (!code) return; const L = this.worlds(); let w = L.find((q) => q.code === code);
+    if (w && !w.remote) { if (!w.shared) { w.shared = true; this._setWorlds(L); } return; }
+    if (!w) { w = { id: 'r' + code, name: name || 'Mundo ' + showCode(code), key: 'ilhaperdida_save_w_' + code, code, remote: true, at: Date.now(), day: 1 }; L.unshift(w); } else { if (name) w.name = name; w.at = Date.now(); } this._setWorlds(L); }
+  async enterShared(code, name, o = {}) { const N = this.net; code = normCode(code); await this.cloud.config(); const db = new RtcDB(this); name = name || 'Mundo ' + showCode(code);
     if (typeof RTCPeerConnection === 'undefined') throw new Error('Este navegador não deixa jogar online (WebRTC desligado).');
-    if (N.active) N.leave(); this._officialOff();
+    if (N.active) N.leave(); if (!o.owner) this._sharedOff();
     for (let k = 0; k < 9; k++) { let lob = null; try { lob = await db.get('_lobby/' + code); } catch (e) { lob = null; }
-      if (lob && Date.now() - (lob.seen || 0) < 45000 && (lob.players || 0) > 0) { try { N.status(`Entrando no ${name}…`); await N.joinCode(code, ''); this.official = true; this.officialI = i; return 'join'; } catch (e) { if (/cheio/i.test(e.message)) throw e; await db.del('_lobby/' + code); } }
-      else if (lob && lob.claim && Date.now() - (lob.seen || 0) < 20000) { N.status(`Abrindo o ${name}…`); await new Promise((r) => setTimeout(r, 3000)); continue; } /* alguém está abrindo o mundo agora: espera e entra no dele */
-      const me = 'h' + Math.random().toString(36).slice(2, 10); /* ninguém segurando o mundo: tenta assumir (se dois tentarem juntos, só um fica) */
-      try { await db.put('_lobby/' + code, { code, name, owner: '', pass: false, players: 0, max: 41, official: true, claim: me, seen: Date.now(), ips: [] }); } catch (e) { throw new Error('Sem conexão com a nuvem do jogo agora.'); }
+      if (lob && Date.now() - (lob.seen || 0) < 45000 && (lob.players || 0) > 0) { try { N.status(`Entrando em "${lob.name || name}"…`); if (o.owner && this.state === 'playing') { this.saveGame(false); this.state = 'menu'; } await N.joinCode(code, o.pass || ''); this.sharedCode = code; this.sharedName = lob.name || name; this.rememberShared(code, this.sharedName); return 'join'; } catch (e) { if (/cheio|senha/i.test(e.message)) throw e; await db.del('_lobby/' + code); } }
+      else if (lob && lob.claim && lob.claim !== this._claim && Date.now() - (lob.seen || 0) < 20000) { N.status(`Abrindo "${name}"…`); await new Promise((r) => setTimeout(r, 3000)); continue; }
+      const me = this._claim = 'h' + Math.random().toString(36).slice(2, 10);
+      try { await db.put('_lobby/' + code, { code, name, owner: '', pass: !!o.pass, players: 0, max: 41, claim: me, seen: Date.now(), ips: [] }); } catch (e) { throw new Error('Sem conexão com a nuvem do jogo agora.'); }
       await new Promise((r) => setTimeout(r, 1300 + Math.random() * 700)); let l2 = null; try { l2 = await db.get('_lobby/' + code); } catch (e) { l2 = null; }
       if (l2 && l2.claim && l2.claim !== me) { await new Promise((r) => setTimeout(r, 2500)); continue; }
-      await this._hostOfficial(i, code, name, me); return 'host'; }
-    throw new Error(`Não deu para entrar no ${name} agora — tente de novo.`); }
-  async _hostOfficial(i, code, name, claim) { this.ui.hideMenus && this.ui.hideMenus(); const myLook = { ...this.look }; let s = null;
-    try { const w = await this.cloud.fetchWorld('oficial' + i); if (w && w.data) s = JSON.parse(w.data); } catch (e) { s = null; }
-    this._prevSaveKey = SAVE_KEY; SAVE_KEY = 'ilhaperdida_save_oficial' + i; this.officialHost = i; this.official = true; this.officialI = i; this.net.worldName = name; this._guest = null;
-    if (!s) { this.newGame(); }
-    else { this.audio.init(); try { this.applySave(s); const away = (Date.now() - (s.at || Date.now())) / 1000; if (away > 120) this.offlineCatchup(away); } catch (e) { console.error(e); this.newGame(); s = null; }
-      if (s) { this.look = myLook; this.applyLook && this.applyLook(); const mine = this._loadJSON(this._mpKey()), P = this.player; this.skills = new Set(mine && mine.skills ? mine.skills : ['carpintaria']);
-        if (mine && mine.inv) { this.inv.load(mine.inv); this.equip = { ...this.freshEquip(), ...mine.equip }; this.quick = mine.quick || Array(8).fill(null); this.stream.flush(mine.pos); P.revive(); P.setPosition(...mine.pos); Object.assign(P.stats, mine.stats || {}); P.stats.hp = Math.max(1, P.stats.hp); }
-        else { this.inv.load([]); this.equip = this.freshEquip(); this.quick = Array(8).fill(null); const sp = this.world.randomSpawn(); this.stream.flush([sp.x, 0, sp.z]); P.revive(); P.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(P.stats, { hp: 100, hunger: 85, thirst: 80, energy: 90 }); this.give('book_carpintaria', 1); }
-        this._applyBack(); this.syncHand && this.syncHand(); this.cam.pivot = null; this.start(); } }
-    this.look = myLook; this.applyLook && this.applyLook();
-    await this.net.startHostRtc(name, '', code, { official: true, claim, max: 40 }); this._officialCloud(true);
-    this.ui.toast(`🌐 Você entrou no ${name}. Mundo oficial: sem ADM, até 40 jogadores.`, 'info'); }
-  _officialCloud(force) { if (!this.officialHost || !this._officialSave) return; const now = Date.now(); if (!force && now - (this._ofcT || 0) < 60000) return; this._ofcT = now; const s = { ...this._officialSave }; for (const k of PERSONAL) if (k !== 'look' && k !== 'equip') delete s[k];
+      await this._hostShared(code, name, me, o); return 'host'; }
+    throw new Error(`Não deu para abrir "${name}" agora — tente de novo.`); }
+  async _hostShared(code, name, claim, o = {}) { const myLook = { ...this.look }; let s = null, cw = null;
+    try { cw = await this.cloud.fetchWorld('w_' + code); if (cw && cw.data) s = JSON.parse(cw.data); } catch (e) { s = null; }
+    this.sharedCode = code; this.sharedName = name; this.sharedHost = code; this.net.worldName = name; this._guest = null; let pass = o.pass || (cw && cw.pass) || '';
+    if (o.owner) { /* o dono abrindo o próprio mundo: se os amigos jogaram nele depois (nuvem mais nova), continua da nuvem mantendo o seu personagem */
+      const local = this._loadJSON(SAVE_KEY); if (s && local && (s.at || 0) > (local.at || 0) + 30000) { for (const k of PERSONAL) if (local[k] !== undefined) s[k] = local[k]; this.audio.init(); try { this.applySave(s); const away = (Date.now() - (s.at || Date.now())) / 1000; if (away > 120) this.offlineCatchup(away); this.look = myLook; this.applyLook && this.applyLook(); this.cam.pivot = null; this.start(); } catch (e) { console.error(e); } this.ui.toast('🌐 Seus amigos jogaram no seu mundo enquanto você estava fora — continuando de onde eles pararam', 'info'); } }
+    else { this.ui.hideMenus && this.ui.hideMenus(); this._prevSaveKey = SAVE_KEY; SAVE_KEY = 'ilhaperdida_save_w_' + code; if (!s) s = this._loadJSON(SAVE_KEY);
+      if (!s) { this.newGame(); }
+      else { this.audio.init(); try { this.applySave(s); const away = (Date.now() - (s.at || Date.now())) / 1000; if (away > 120) this.offlineCatchup(away); } catch (e) { console.error(e); this.newGame(); s = null; }
+        if (s) { this.look = myLook; this.applyLook && this.applyLook(); const mine = this._loadJSON(this._mpKey()), P = this.player; this.skills = new Set(mine && mine.skills ? mine.skills : ['carpintaria']);
+          if (mine && mine.inv) { this.inv.load(mine.inv); this.equip = { ...this.freshEquip(), ...mine.equip }; this.quick = mine.quick || Array(8).fill(null); this.stream.flush(mine.pos); P.revive(); P.setPosition(...mine.pos); Object.assign(P.stats, mine.stats || {}); P.stats.hp = Math.max(1, P.stats.hp); }
+          else { this.inv.load([]); this.equip = this.freshEquip(); this.quick = Array(8).fill(null); const sp = this.world.randomSpawn(); this.stream.flush([sp.x, 0, sp.z]); P.revive(); P.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(P.stats, { hp: 100, hunger: 85, thirst: 80, energy: 90 }); this.give('book_carpintaria', 1); }
+          this._applyBack(); this.syncHand && this.syncHand(); this.cam.pivot = null; this.start(); } }
+      this.look = myLook; this.applyLook && this.applyLook(); this.rememberShared(code, name); }
+    this._sharedPass = pass; this._sharedOwner = (cw && cw.ownerPid) || (o.owner ? this.net.pid() : '');
+    await this.net.startHostRtc(name, pass, code, { claim, max: 40 }); this.saveGame(false); this._sharedCloud(true);
+    if (!o.owner) this.ui.toast(`🌐 Você abriu "${name}" — agora você segura a sala; se sair, ela passa para outro jogador`, 'info'); }
+  _sharedCloud(force) { if (!this.sharedHost || !this._sharedSave) return; const now = Date.now(); if (!force && now - (this._ofcT || 0) < 60000) return; this._ofcT = now; const s = { ...this._sharedSave }; for (const k of PERSONAL) if (k !== 'look' && k !== 'equip') delete s[k];
     s.player = { pos: [this.world.spawn.x, this.world.spawn.y, this.world.spawn.z], yaw: 0, stats: { hp: 100, hunger: 85, thirst: 80, energy: 90 } }; s.inv = []; s.equip = this.freshEquip(); s.quick = Array(8).fill(null); s.skills = ['carpintaria'];
-    this.cloud._put('worlds/oficial' + this.officialHost, { name: 'Oficial #' + this.officialHost, day: s.env ? s.env.day : 1, at: now, owner: '', pass: '', seen: now, official: true, data: JSON.stringify(s) }).catch((e) => console.warn('nuvem oficial:', e)); }
-  _officialOff() { if (this.officialHost && this._prevSaveKey) SAVE_KEY = this._prevSaveKey; this.officialHost = null; this.officialI = null; this._officialSave = null; if (!this.dedicated) this.official = false; }
+    this.cloud._put('worlds/w_' + this.sharedHost, { name: this.sharedName || 'Mundo', day: s.env ? s.env.day : 1, at: now, owner: '', ownerPid: this._sharedOwner || '', pass: this._sharedPass || '', seen: now, data: JSON.stringify(s) }).catch((e) => console.warn('nuvem do mundo:', e)); }
+  _sharedOff() { if (this.sharedHost && this._prevSaveKey) { SAVE_KEY = this._prevSaveKey; this._prevSaveKey = null; } this.sharedHost = null; this.sharedCode = null; this._sharedSave = null; }
   // ---------- servidor oficial dedicado: abre o mundo sozinho, sem jogador (o "dono" é invisível, voando alto e imortal) ----------
   async _bootDedicated() { this.dedicated = true; this.official = true; this.officialRoom = OFFICIAL_ROOM; this.look = { ...LOOK_DEFAULT, name: 'Servidor' };
     try { const s = this._loadJSON(SAVE_KEY); if (s) { this.applySave(s); this.start(); } else this.newGame(); } catch (e) { this.newGame(); }
@@ -769,7 +777,7 @@ export class Game {
   applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
   // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
   simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
-  freshEquip() { return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: 'rags_shirt', vest: null, gloves: null, pants: 'rags_pants', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; }
+  freshEquip() { const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: fem ? 'top_f' : null, vest: null, gloves: null, pants: fem ? 'short_f' : 'sunga', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
   // quantidade de um item contando as armas nas costas
   countAll(id) { return this.inv.count(id) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
   // armas grandes (arco, fuzis, escopeta, sniper, machado, picareta, lança) vão direto para os 2 espaços das costas
@@ -1549,7 +1557,7 @@ export class Game {
   structCost(type) { return STR.costOf(type, STR.placeTier(type)); }
   buildAvatarMesh(look) { return buildPlayerMesh(this.playerAssets.skel, { ...LOOK_DEFAULT, ...look }); }
   // multiplayer: entrar no mundo do dono (fotografia do mundo) — o personagem de cada um fica salvo no próprio navegador
-  _mpKey() { return 'ilhaperdida_mp_' + (this.net.worldName || 'mundo').replace(/[^a-z0-9]/gi, '_').slice(0, 30); }
+  _mpKey() { return this.sharedCode ? 'ilhaperdida_mp_c_' + this.sharedCode : 'ilhaperdida_mp_' + (this.net.worldName || 'mundo').replace(/[^a-z0-9]/gi, '_').slice(0, 30); }
   _mpEnterClient(s) {
     this.audio.init(); this.resetWorld(); const w = this.world; this.netClient = true;
     const M = w.mods; for (const k of ['trees', 'treeHp', 'rocks', 'bushes', 'pickups', 'hives']) for (const [id, v] of (s.world && s.world[k]) || []) M[k].set(id, v); this.stream.reapply();
@@ -1565,7 +1573,7 @@ export class Game {
     else { this.equip = this.freshEquip(); this.inv.load([]); this.quick = Array(8).fill(null); const hp = (s.host && s.host.pos) || [w.spawn.x, w.spawn.y, w.spawn.z]; const x = hp[0] + 3, z = hp[2] + 3; this.stream.flush([x, 0, z]); P.revive(); P.setPosition(x, Math.max(this.world.height(x, z), 0), z); this.freshBody(); Object.assign(P.stats, { hunger: 85, thirst: 80, energy: 90 }); }
     this._applyBack(); this.syncHand(); this.applyLook && this.applyLook(); this.cam.pivot = null; this.playTime = 1; this.start();
   }
-  _mpSavePlayer() { const P = this.player; if ((!this.netClient && !this.officialHost) || P.dead) return; this._saveJSON(this._mpKey(), { pos: P.pos.map((v) => +v.toFixed(2)), stats: { ...P.stats }, inv: this.inv.serialize(), equip: { ...this.equip, debugHand: undefined }, quick: this.quick, skills: [...(this.skills || [])] }); }
+  _mpSavePlayer() { const P = this.player; if ((!this.netClient && !(this.sharedHost && this._prevSaveKey)) || P.dead) return; this._saveJSON(this._mpKey(), { pos: P.pos.map((v) => +v.toFixed(2)), stats: { ...P.stats }, inv: this.inv.serialize(), equip: { ...this.equip, debugHand: undefined }, quick: this.quick, skills: [...(this.skills || [])] }); }
   _mpRestore() { this._mpSavePlayer(); this.netClient = false; this.resetWorld(); }
   // projeto aberto nas mãos durante a animação de construir
   _renderSheet(items) { const P = this.player, A = P.anim.action; if (!A || A.clip !== P.clips.blueprint || A.ending) return; const I = P.assets.skel.index; const W = mat4.mul(mat4.create(), P.model, P.anim.world[I.chest]); const m = mat4.mul(mat4.create(), W, mat4.fromTRS(mat4.create(), [0, 0.02, 0.5], quat.fromEuler(-0.25, 0, 0), [1, 1, 1])); items.push({ mesh: this._sheetMesh, model: m, sphere: [P.pos[0], P.pos[1] + 1.3, P.pos[2], 1.5], doubleSided: true }); }
