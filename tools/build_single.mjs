@@ -43,10 +43,10 @@ var rd=h.body.getReader(),parts=[],got=0;for(;;){var q=await rd.read();if(q.done
 var all=new Uint8Array(got),o=0;for(var k=0;k<parts.length;k++){all.set(parts[k],o);o+=parts[k].length;}return new TextDecoder('utf-8').decode(all);}finally{clearInterval(tm);CUR=null;}}
 var PULA=false;function tela(msg){if(!msg)return;msg.style.display='flex';msg.style.flexDirection='column';msg.style.gap='12px';if(!msg.querySelector('button')){msg.innerHTML='<div id="ilhaUpdT">Baixando a versão mais nova do jogo…</div><div style="width:280px;height:8px;background:#223;border-radius:4px;overflow:hidden"><i id="ilhaUpdB" style="display:block;height:100%;width:0;background:#4fa3e0"></i></div><button style="font:600 14px system-ui;padding:8px 14px;border-radius:8px;border:0;cursor:pointer;background:#2a3a50;color:#cfe0f0">Jogar agora sem atualizar</button>';
 msg.querySelector('button').onclick=function(){PULA=true;if(CUR)CUR.abort();msg.style.display='none';run();vigia();};}}
-function prog(got,tot){var t=document.getElementById('ilhaUpdT'),b=document.getElementById('ilhaUpdB');var mb=function(n){return (n/1048576).toFixed(1)};if(t)t.textContent='Baixando a versão mais nova do jogo… '+(tot?Math.round(got/tot*100)+'% ('+mb(got)+' de '+mb(tot)+' MB)':mb(got)+' MB');if(b&&tot)b.style.width=Math.round(got/tot*100)+'%';}
+function prog(got,tot){var t=document.getElementById('ilhaUpdT'),b=document.getElementById('ilhaUpdB');var mb=function(n){return (n/1048576).toFixed(1)};if(tot&&got>tot)tot=0;if(t)t.textContent='Baixando a versão mais nova do jogo… '+(tot?Math.round(got/tot*100)+'% ('+mb(got)+' de '+mb(tot)+' MB)':mb(got)+' MB');if(b&&tot)b.style.width=Math.round(got/tot*100)+'%';}
 async function upd(){if(/[?&#]noupdate/.test(location.href))return false;var msg=document.getElementById('ilhaUpd');var B=await fontes();
 for(var i=0;i<B.length;i++){try{var r=await tget(B[i]+'version.json?t='+Date.now(),3000);if(!r.ok)continue;var j=await r.json();if(!j||!j.v||!(j.v>V))return false;
-tela(msg);var t=await baixa(B[i]+(j.file||'ilha_perdida.html')+'?v='+encodeURIComponent(j.v),prog);if(PULA)return true;
+tela(msg);var t=await baixa(B[i]+(j.file||'ilha_perdida.html')+'?v='+encodeURIComponent(j.v),function(g,tt){prog(g,j.size||0);});if(PULA)return true;
 if(t.indexOf('ILHA_PERDIDA_BUILD')<0||t.indexOf(j.v)<0)continue;document.open();document.write(t);document.close();return true;}catch(e){}}
 if(PULA)return true;if(msg)msg.style.display='none';return false;}
 function go(){upd().then(function(u){if(!u){run();vigia();}},function(){run();vigia();});}
@@ -58,7 +58,7 @@ e.innerHTML='Nova versão do jogo disponível <button style="font:inherit;paddin
 function vigia(){var pend=null;setInterval(async function(){try{if(!pend)pend=await nova();if(!pend)return;var g=window.__game;if(!g||g.state==='menu'){trocar(pend);return;}aviso(pend);}catch(e){}},120000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();`;
 html = html.replace(/<script type="module" src="src\/main\.js"><\/script>/, () => `<div id="ilhaUpd" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:#0b0e14;color:#cfe0f0;font:600 16px system-ui,sans-serif">Baixando a versão mais nova do jogo…</div>\n<script>${safe(shim)}</script>\n<script type="text/plain" id="ilhaGame">${safe(js)}</script>\n<script>${safe(gate)}</script>`);
-fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(path.join(path.dirname(OUT), 'version.json'), JSON.stringify({ v: VER, file: 'ilha_perdida.html', at: new Date().toISOString() }) + '\n');
+fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(path.join(path.dirname(OUT), 'version.json'), JSON.stringify({ v: VER, file: 'ilha_perdida.html', at: new Date().toISOString(), size: Buffer.byteLength(html) }) + '\n');
 try { new Function(gate); } catch (e) { console.error('Erro no código de atualização automática:', e.message); process.exit(1); } // nunca publicar uma cópia que não abre
 if (html.includes('src/main.js')) { console.error('Não achei a tag do script principal no index.html'); process.exit(1); }
 fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, html);
