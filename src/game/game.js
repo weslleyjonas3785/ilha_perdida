@@ -776,7 +776,7 @@ export class Game {
   // armas grandes vão direto para as costas (se houver lado livre); devolve quantas foram
   _backFirst(id, n) { let k = 0; while (k < n && LARGE.has(id) && this.equip && !this._noBack && (!this.equip.backA || !this.equip.backB)) { const s = !this.equip.backA ? 'backA' : 'backB'; this.equip[s] = id; k++; this._autoQuick(id); this.ui.toast(`🎽 ${ITEMS[id].name} foi direto para as costas (${s === 'backA' ? 'lado direito' : 'lado esquerdo'})`, 'info'); } return k; }
   _toBack(id) { if (this._noBack || !LARGE.has(id) || !this.equip) return; const k = !this.equip.backA ? 'backA' : !this.equip.backB ? 'backB' : null; if (!k) return; if (this.inv.remove(id, 1)) { this.equip[k] = id; this.ui.toast(`🎽 ${ITEMS[id].name} foi para as costas (${k === 'backA' ? 'lado direito' : 'lado esquerdo'})`, 'info'); } }
-  backToInv(k) { const id = this.equip[k]; if (!id) return; this._noBack = true; const n = this.inv.add(id, 1); this._noBack = false; if (n < 1) return this.ui.toast('Sem espaço no inventário', 'warn'); if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.equip[k] = null; this.audio.play('cloth'); }
+  backToInv(k) { const id = this.equip[k]; if (!id) return; this._noBack = true; const n = this.inv.add(id, 1); this._noBack = false; if (n < 1) { this.equip[k] = null; if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.dropNear([[id, 1]], 'Inventário cheio: caiu nos seus pés'); this._applyBack && this._applyBack(); this.applyLook(); return; } if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.equip[k] = null; this.audio.play('cloth'); }
   invToBack(i, k) { const s = this.inv.slots[i]; if (!s || !LARGE.has(s.id)) return this.ui.toast('Só armas grandes vão nas costas (arco, fuzil, escopeta, sniper, machado, picareta, lança)', 'warn'); if (this.equip[k]) { this.backToInv(k); if (this.equip[k]) return; } this.inv.takeSlot(i, 1); this.equip[k] = s.id; this.audio.play('cloth'); }
   armorVal() { let a = 0; for (const k of CLOTH_SLOTS) if (this.equip[k]) a += ITEMS[this.equip[k]].armor || 0; if (this.equip.suit) a += ITEMS.ratsuit.armor || 0; return Math.min(0.75, a); }
   warmVal() { let w = 0; for (const k of CLOTH_SLOTS) if (this.equip[k]) w += ITEMS[this.equip[k]].warm || 0; if (this.equip.suit) w += ITEMS.ratsuit.warm || 0; return w; }
@@ -843,7 +843,7 @@ export class Game {
     const ok = inv.moveTo(inv.items.indexOf(e), B, x, 0, 0); this.syncQuick(); return ok; }
   /* tira do espaço da barra e devolve ao inventário */
   unquick(k) { if (k < 2) { this.backToInv(k === 0 ? 'backA' : 'backB'); this.syncQuick(); return; } const B = this._beltCi(), inv = this.inv, e = inv.items.find((o) => o.c === B && o.x === k - 2); if (!e) { this.quick[k] = null; return; }
-    const sp = inv._spot(e.id, inv._occ(e)); if (!sp) return this.ui.toast('Sem espaço no inventário', 'warn'); Object.assign(e, sp); this.quick[k] = null; inv._changed(); this.syncQuick(); }
+    const sp = inv._spot(e.id, inv._occ(e)); if (!sp) { const id = e.id, q = e.qty || 1; inv.items.splice(inv.items.indexOf(e), 1); this.quick[k] = null; inv._changed(); this.syncQuick(); this.dropNear([[id, q]], 'Inventário cheio: caiu nos seus pés'); return; } Object.assign(e, sp); this.quick[k] = null; inv._changed(); this.syncQuick(); }
   /* a barra mostra o que está de verdade nos espaços: 1–2 as costas, 3–8 a barra; ligação antiga vira item no espaço */
   syncQuick() { const q = this.quick, inv = this.inv, B = this._beltCi(); if (!q || !this.equip) return;
     for (const k of [0, 1]) { const sd = k ? 'backB' : 'backA'; if (q[k] && q[k] !== this.equip[sd] && !this.equip[sd] && LARGE.has(q[k]) && this.equip[k ? 'backA' : 'backB'] !== q[k]) { const i = inv.items.findIndex((e) => e.id === q[k] && e.c !== B); if (i >= 0) { inv.takeSlot(i, 1); this.equip[sd] = q[k]; } } q[k] = this.equip[sd] || null; }
@@ -886,8 +886,8 @@ export class Game {
   }
   attachScope(i) { return this.attachItem(i); }
   // tira o acessório: volta para o inventário (o pente devolve as balas que estavam nele)
-  detachAtt(gun, slot) { const id = this.attOf(gun, slot); if (!id) return false; if (this.inv.room(id) <= 0) { this.ui.toast('Inventário cheio', 'warn'); return false; }
-    if (slot === 'mag') this._unloadMag(gun); this.inv.add(id, 1); this.att(gun)[slot] = null; if (slot !== 'mag') delete this.att(gun)[slot]; this.audio.play(slot === 'mag' ? 'magOut' : 'pickup'); this.ui.toast(`${ITEMS[id].name} retirado`, 'ok'); return true; }
+  detachAtt(gun, slot) { const id = this.attOf(gun, slot); if (!id) return false; const full = this.inv.room(id) <= 0;
+    if (slot === 'mag') this._unloadMag(gun); if (full || this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Inventário cheio: caiu nos seus pés'); this.att(gun)[slot] = null; if (slot !== 'mag') delete this.att(gun)[slot]; this.audio.play(slot === 'mag' ? 'magOut' : 'pickup'); this.ui.toast(`${ITEMS[id].name} retirado`, 'ok'); return true; }
   detachScope(gun) { return this.detachAtt(gun, 'scope'); }
   _unloadMag(gun) { const n = this.guns.mags[gun] || 0; if (n > 0) { const G = GUNS[gun]; const k = this.inv.add(G.ammo, n); if (k < n) this.dropNear([[G.ammo, n - k]]); } this.guns.mags[gun] = 0; if (this.guns.reloading && this.guns.reloading.id === gun) this.guns.reloading = null; }
   // deixa itens no chão ao lado do jogador (um saco de itens)
@@ -982,7 +982,7 @@ export class Game {
     if (r.station && r.station !== 'fire' && !this.nearPiece(r.station, 3.5)) return this.ui.toast(`Precisa estar perto de uma ${PIECES[r.station] ? PIECES[r.station].name.toLowerCase() : 'bancada'}`, 'warn');
     if (r.station === 'fire' && !this.nearPiece('campfire', 3, (p) => p.lit)) return this.ui.toast('Precisa estar perto de uma fogueira acesa', 'warn');
     if (this.inv.room(r.out) < r.n && !(LARGE.has(r.out) && (!this.equip.backA || !this.equip.backB))) { // tenta liberar espaço com os ingredientes
-      const tmp = new GridInventory(); tmp.conts = this.inv.conts; tmp.load(this.inv.serialize()); tmp.pay(r.cost); if (tmp.room(r.out) < r.n) return this.ui.toast('Inventário cheio', 'warn'); }
+      const tmp = new GridInventory(); tmp.conts = this.inv.conts; tmp.load(this.inv.serialize()); tmp.pay(r.cost); if (tmp.room(r.out) < r.n) this.ui.toast('Inventário cheio: o que você fabricar cai nos seus pés', 'info'); }
     this.inv.pay(r.cost); if (LARGE.has(r.out)) this.give(r.out, r.n); else this.inv.add(r.out, r.n); this.audio.play(r.station === 'fire' ? 'fireLight' : 'craft'); this.ui.toast(`${ITEMS[r.out].icon} ${ITEMS[r.out].name} ${r.station === 'fire' ? 'pronto' : 'fabricado'}`, 'ok');
     if (['tool', 'armor', 'food', 'drink', 'medical'].includes(ITEMS[r.out].type) && !this._hintCraft) { this._hintCraft = true; this.ui.toast('O item foi para o inventário. Arraste-o para a barra rápida (1–6) e aperte a tecla para usar.', 'info'); }
   }
