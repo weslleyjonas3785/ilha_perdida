@@ -6,6 +6,7 @@
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, clamp, angleDiff } from '../engine/math.js';
 import { rollLoot } from './loot.js';
+const HELI_HP = 900; /* vida do helicóptero contra tiros (uns 3 carregadores de fuzil) */
 
 const OL = 0x4e5634, OLD = 0x3c4428, OLL = 0x5f6a40, BLK = 0x1c1d1f, GLASS = 0x2a3a44, WHITE = 0xd8d8d0;
 const RX = Math.PI / 2;
@@ -116,6 +117,7 @@ export class Helis {
   }
   gunners(h) { return ['g0', 'g1'].map((k) => h.crew[k]).filter((c) => c && !c.dead && c.mount); }
   _tick(h, dt) {
+    if (h.hp != null && h.hp < HELI_HP * 0.4 && h.state !== 'fall' && Math.random() < dt * (h.hp < HELI_HP * 0.2 ? 14 : 7)) { const g0 = this.g, ex = this.local(h, [0, 2.6, -2.0]); g0.fx.parts.push({ p: ex, v: [(Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6], life: 2.2, max: 2.2, col: h.hp < HELI_HP * 0.2 ? [0.08, 0.08, 0.08] : [0.35, 0.35, 0.36], size: 0.8, grav: -0.4, smoke: true }); if (h.hp < HELI_HP * 0.15 && Math.random() < 0.3) g0.fx.burst(ex, 2, [6, 3, 0.8], 2, 0.2, 0.08, -1); } /* perto de cair: fumaça (cinza → preta) saindo do motor */
     const g = this.g, P = g.player; h.life += dt; const pp = [P.pos[0], P.pos[2]];
     // som do rotor (estéreo e com a distância)
     if (!h.voice && g.audio.ctx && g.audio.samples && g.audio.samples.helicoptero) h.voice = g.audio.voice('helicoptero', { at: h.pos, loop: true, max: 900, vol: 1.0 });
@@ -178,7 +180,8 @@ export class Helis {
     return best;
   }
   shot(h, part, dmg, p) { const g = this.g; if (h.state === 'fall') return false; if (h.state === 'pass') { h.seen = 99; this.engage(h); }
-    g.fx.burst(p, 8, [3, 2.2, 1], 5, 0.2, 0.02, 6); g.audio.play('impactMetal', { at: p, vol: 0.8 }); return false; }
+    g.fx.burst(p, 14, [6, 4.2, 1.4], 6, 0.3, 0.025, 7); g.fx.burst(p, 4, [9, 7, 3], 3, 0.12, 0.04, 0); g.audio.play('impactMetal', { at: p, vol: 0.8 }); /* faíscas de bala no metal */
+    if (h.hp == null) h.hp = HELI_HP; h.hp -= dmg * 0.5; if (h.hp <= 0) { const pl = h.crew.pilot; if (pl && !pl.dead) g.creatures.damage(pl, 9999, 0, 'explosion'); this.down(h); return !!pl; } return false; }
   // explosão perto (foguete, granada do lança-granadas): derruba
   blast(p, R) { for (const h of this.list) { if (h.state === 'fall') continue; const d = Math.hypot(h.pos[0] - p[0], h.pos[1] + 1.5 - p[1], h.pos[2] - p[2]); if (d < Math.max(5, R + 3)) { const pl = h.crew.pilot; if (pl && !pl.dead) this.g.creatures.damage(pl, 9999, 0, 'rocket'); this.down(h); } } }
   down(h) { if (h.state === 'fall') return; h.state = 'fall'; h.spin = 0.5; h.vy = 0; this.g.stats && (this.g.stats.helis = (this.g.stats.helis || 0) + 1); for (const c of this.gunners(h)) c.target = null; if (!this.g.netClient) this.g.ui.toast('🚁🔥 Piloto abatido! O helicóptero perdeu o controle e está caindo', 'ok'); this.g.audio.play('alarm', { at: h.pos, vol: 0.6 }); }

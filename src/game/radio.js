@@ -13,7 +13,10 @@ export class Radio {
   // intensidade 0–1: alguém (NPC ou jogador) mais perto
   level() { const g = this.g, P = g.player.pos; let best = 1e9; for (const c of g.creatures.list) if (c.npc && !c.dead) best = Math.min(best, Math.hypot(c.pos[0] - P[0], c.pos[2] - P[2]));
     if (g.net && g.net.peers) for (const pr of g.net.peers.values()) { const p = pr.st && pr.st.p; if (p && !pr.st.d) best = Math.min(best, Math.hypot(p[0] - P[0], p[2] - P[2])); } return best > RANGE ? 0 : 1 - best / RANGE; }
-  update(dt) { const g = this.g; if (!this.on) return; if (g.countAll ? g.countAll('radio') < 1 : g.inv.count('radio') < 1) { this.on = false; return; } if (g.player.dead || g.state !== 'playing') return;
-    const lv = this.level(); this._t -= dt; if (lv <= 0 || this._t > 0) return; this._t = 0.25 + (1 - lv) * 1.4 + Math.random() * 0.3; const P = g.player.pos;
-    g.audio.play('static', { vol: 0.25 + lv * 0.75 }); if (g.net && g.net.mode) g.net.send({ to: 'all', t: 'sfxAt', n: 'static', p: [P[0], P[1] + 1, P[2]], v: 0.25 + lv * 0.75 }); }
+  update(dt) { const g = this.g; if (!this.on) { this._stopV(); return; } if (g.countAll ? g.countAll('radio') < 1 : g.inv.count('radio') < 1) { this.on = false; this._stopV(); return; } if (g.player.dead || g.state !== 'playing') { this._stopV(); return; }
+    const lv = this.level(), A = g.audio; const P = g.player.pos;
+    if (A.samples && A.samples.radio_sinal) { /* interferência real em laço: mais forte quanto mais perto tiver jogador/NPC */ if (lv > 0 && !this._v) this._v = A.voice('radio_sinal', { loop: true, vol: 1 }); if (this._v) { this._v.mul = lv > 0 ? 0.2 + lv * 0.8 : 0; this._v.update(); if (lv <= 0) { this._v.stop(0.4); this._v = null; } } }
+    this._t -= dt; if (lv <= 0 || this._t > 0) return; this._t = this._v ? 1.2 : 0.25 + (1 - lv) * 1.4 + Math.random() * 0.3;
+    if (!this._v) A.play('static', { vol: 0.25 + lv * 0.75 }); if (g.net && g.net.mode) g.net.send({ to: 'all', t: 'sfxAt', n: 'static', p: [P[0], P[1] + 1, P[2]], v: 0.25 + lv * 0.75 }); }
+  _stopV() { if (this._v) { this._v.stop(0.3); this._v = null; } }
 }
