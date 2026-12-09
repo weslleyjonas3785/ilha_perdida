@@ -61,6 +61,36 @@ function satMesh() { const mb = new MeshBuilder(); const W = hex(0x8e908c), Wd =
   // cabos soltos e pedaços
   mb.setColor(K, 0.7); for (let k = 0; k < 7; k++) { const x = -2 + k * 0.7; mb.box(M(x, 0.3, (k % 2 ? 0.7 : -0.6), k, 1, 0.3, 0.4), 0.03, 0.7, 0.03, K); }
   return mb.build(); }
+// pedaços do satélite espalhados pelo chão (cada um vira um modelo): o conjunto ocupa uns 17 m de ponta a ponta
+function satPieceMeshes() { const W = hex(0x8e908c), Wd = hex(0x62645f), G = hex(0x96652a), Gd = hex(0x6a4420), D = hex(0x3a3e44), Pn = hex(0x2a3550), Pl = hex(0x6a7a96), C = hex(0x55e0ff), K = hex(0x1c1e22);
+  const X = (mb, x, y, z, r0, r1, h, col, seg = 8) => mb.cylinder(M(x, y, z, 0, 1, 0, -Math.PI / 2), r0, r1, h, seg, col);
+  const P = []; let mb;
+  // 0 módulo central branco com luzes e treliça quebrada
+  mb = new MeshBuilder(); mb.setColor(W, 0.35); X(mb, -1.2, 0.9, 0, 0.95, 0.95, 2.4, W); mb.setColor(Wd, 0.4); X(mb, -1.35, 0.9, 0, 1.02, 1.02, 0.18, Wd); X(mb, 1.05, 0.9, 0, 1.02, 1.02, 0.18, Wd); mb.setColor(C, 0.2); for (const x of [-0.6, 0.4]) mb.box(M(x, 0.9, 0.97), 0.18, 0.06, 0.02, C);
+  mb.setColor(D, 0.5); for (let k = 0; k < 4; k++) { const a = k * 1.571; mb.box(M(1.6, 0.9 + Math.sin(a) * 0.55, Math.cos(a) * 0.55), 1.0, 0.06, 0.06, D); } for (let k = 0; k < 4; k++) mb.box(M(1.3 + k * 0.2, 0.9, 0, 0, 1, 0, k % 2 ? 0.6 : -0.6), 0.05, 1.2, 0.05, D);
+  mb.setColor(D, 0.5); mb.cylinder(M(0.2, 1.8, 0), 0.06, 0.06, 0.5, 6, D); P.push(mb.build());
+  // 1 módulo dourado com o bocal
+  mb = new MeshBuilder(); mb.setColor(G, 0.25); X(mb, -0.85, 0.85, 0, 0.85, 0.85, 1.7, G); mb.setColor(Gd, 0.4); X(mb, -1.05, 0.85, 0, 0.6, 0.85, 0.2, Gd); mb.setColor(K, 0.6); X(mb, -1.45, 0.85, 0, 0.32, 0.32, 0.42, K); mb.setColor(D, 0.5); for (let k = 0; k < 3; k++) mb.box(M(0.9, 0.85 + (k - 1) * 0.4, 0, 0, 1, 0, 0.4 * k), 0.3, 0.04, 0.04, D); P.push(mb.build());
+  // 2 módulo branco da ponta
+  mb = new MeshBuilder(); mb.setColor(W, 0.35); X(mb, -0.65, 0.75, 0, 0.75, 0.75, 1.3, W); mb.setColor(Wd, 0.4); X(mb, 0.6, 0.75, 0, 0.5, 0.75, 0.25, Wd); mb.setColor(C, 0.2); mb.box(M(0, 0.75, 0.77), 0.18, 0.06, 0.02, C); P.push(mb.build());
+  // 3 asa de painel solar inteira
+  mb = new MeshBuilder(); mb.setColor(D, 0.5); mb.box(M(0, 0.1, -0.4), 0.12, 0.12, 0.9, D); for (let k = 0; k < 3; k++) { const z = 0.4 + k * 1.5; mb.setColor(Pn, 0.15); mb.box(M(0, 0.08, z), 2.2, 0.05, 1.42, Pn); mb.setColor(Pl, 0.3); for (let q = -1; q <= 1; q++) mb.box(M(q * 0.55, 0.11, z), 0.03, 0.02, 1.4, Pl); mb.box(M(0, 0.11, z), 2.2, 0.02, 0.03, Pl); } P.push(mb.build());
+  // 4 painel quebrado (dois pedaços tortos)
+  mb = new MeshBuilder(); for (let k = 0; k < 2; k++) { mb.setColor(Pn, 0.15); mb.box(M(k * 0.9, 0.1 + k * 0.25, k * 1.1, k * 0.5, 1, k * 0.4, 0.2), 1.6 - k * 0.5, 0.05, 1.1, Pn); mb.setColor(Pl, 0.3); mb.box(M(k * 0.9, 0.14 + k * 0.25, k * 1.1, k * 0.5, 1, k * 0.4, 0.2), 0.03, 0.02, 1.0, Pl); } mb.setColor(D, 0.5); mb.box(M(-0.9, 0.1, -0.2, 0.3), 0.8, 0.08, 0.08, D); P.push(mb.build());
+  // 5 antena grande (prato) caída de lado
+  mb = new MeshBuilder(); mb.setColor(D, 0.5); mb.cylinder(M(0, 0.3, 0, 0, 1, 1.3, 0), 0.07, 0.07, 1.4, 6, D); mb.setColor(W, 0.3); mb.cylinder(M(0, 1.0, 0.9, 0, 1, 1.1, 0), 1.25, 0.15, 0.45, 12, W); mb.setColor(D, 0.5); mb.cylinder(M(0, 1.2, 1.1, 0, 1, 1.1, 0), 0.03, 0.03, 0.6, 5, D); P.push(mb.build());
+  // 6 antena pequena
+  mb = new MeshBuilder(); mb.setColor(D, 0.5); mb.box(M(0, 0.25, 0), 0.05, 0.5, 0.05, D); mb.setColor(W, 0.3); mb.cylinder(M(0, 0.5, 0, 0, 1, 0.9, 0), 0.35, 0.05, 0.15, 10, W); P.push(mb.build());
+  // 7 pedaço de treliça
+  mb = new MeshBuilder(); mb.setColor(D, 0.5); for (const z of [-0.3, 0.3]) for (const y of [0.1, 0.7]) mb.box(M(0, y, z), 2.2, 0.06, 0.06, D); for (let k = 0; k < 6; k++) { mb.box(M(-1 + k * 0.4, 0.4, 0.3, 0, 1, 0, k % 2 ? 0.7 : -0.7), 0.05, 0.75, 0.05, D); mb.box(M(-1 + k * 0.4, 0.4, -0.3, 0, 1, 0, k % 2 ? -0.7 : 0.7), 0.05, 0.75, 0.05, D); } P.push(mb.build());
+  // 8 placa solta / casco amassado
+  mb = new MeshBuilder(); mb.setColor(Wd, 0.4); mb.box(M(0, 0.06, 0, 0, 1, 0.15, 0.1), 1.3, 0.06, 0.9, Wd); mb.setColor(G, 0.25); mb.box(M(0.5, 0.15, 0.3, 0.6, 1, 0.3), 0.6, 0.05, 0.5, G); P.push(mb.build());
+  // 9 cabos soltos
+  mb = new MeshBuilder(); mb.setColor(K, 0.7); for (let k = 0; k < 7; k++) mb.box(M(-0.9 + k * 0.3, 0.05, (k % 2 ? 0.2 : -0.2), k * 0.7, 1, 0, 1.5), 0.03, 0.9, 0.03, K); P.push(mb.build());
+  return P; }
+// onde cada pedaço caiu: [pedaço, distância, ângulo, giro, escala] — espalhados num raio de ~8,5 m (17 m de diâmetro)
+const SAT_LAYOUT = [[0, 0, 0, 0.4, 1], [1, 3.6, 0.3, 1.9, 1], [2, 4.2, 3.4, -0.6, 1], [3, 6.5, 1.5, 2.4, 1], [4, 7.6, 4.4, 0.9, 1], [5, 5.0, 5.4, 2.8, 1], [6, 8.2, 2.4, 1.2, 1],
+  [7, 3.0, 2.2, 0.7, 1], [8, 6.0, 0.9, 2.0, 1], [8, 7.2, 3.9, -1.1, 0.8], [9, 2.4, 4.9, 1.5, 1], [6, 6.8, 5.9, 0.2, 0.8], [7, 8.0, 0.0, -0.4, 0.7], [9, 5.4, 2.9, 2.6, 0.9], [8, 4.0, 6.0, 0.5, 0.7]];
 // caminhão dos sucateiros (cabine, carroceria com lona e rodas)
 function truckMesh() { const mb = new MeshBuilder(); const B = hex(0x5a5e48), Bd = hex(0x3a3d30), L = hex(0x6e6a50), K = hex(0x1a1a1c), Gl = hex(0x7a9ab0), Y = hex(0xd8a628);
   mb.setColor(B, 0.5); mb.roundBox(M(0, 1.55, 2.6), 2.4, 1.7, 1.8, B, 0.12, 1); mb.setColor(Gl, 0.1); mb.box(M(0, 1.95, 3.5), 2.0, 0.7, 0.04, Gl); for (const s of [-1, 1]) mb.box(M(s * 1.21, 1.95, 2.7), 0.04, 0.55, 1.0, Gl);
@@ -84,11 +114,11 @@ function factoryCols(f) { const W = 36, D = 26, H = 12, T = 0.5, c = Math.cos(f.
 
 export class WorldEvents {
   constructor(g) { this.g = g; this.key = 'events'; g.events = this; this.s = { drop: null, sat: null, nextDrop: null, lastSat: 0 }; this.yards = null; this.cols = []; this._hud = null;
-    const r = g.renderer; this.M = { plane: r.createMesh(planeMesh()), box: r.createMesh(containerMesh()), cdoor: r.createMesh(cdoorMesh()), seg: r.createMesh(segMesh()), chute: r.createMesh(chuteMesh()), sat: r.createMesh(satMesh()), truck: r.createMesh(truckMesh()), fire: r.createMesh(ballMesh(0xffa030)), sun: r.createMesh(ballMesh(0xfff2c0)), smoke: r.createMesh(ballMesh(0x5a5652)), bsmoke: r.createMesh(ballMesh(0x0c0b0a)), factory: r.createMesh(factoryMesh()), cars: {} };
+    const r = g.renderer; this.M = { plane: r.createMesh(planeMesh()), box: r.createMesh(containerMesh()), cdoor: r.createMesh(cdoorMesh()), seg: r.createMesh(segMesh()), chute: r.createMesh(chuteMesh()), sat: r.createMesh(satMesh()), satP: satPieceMeshes().map((m) => r.createMesh(m)), truck: r.createMesh(truckMesh()), fire: r.createMesh(ballMesh(0xffa030)), sun: r.createMesh(ballMesh(0xfff2c0)), smoke: r.createMesh(ballMesh(0x5a5652)), bsmoke: r.createMesh(ballMesh(0x0c0b0a)), factory: r.createMesh(factoryMesh()), cars: {} };
     for (const t of ['sedan', 'hatch', 'suv', 'pickup']) for (let ci = 0; ci < 4; ci++) try { this.M.cars[t + ci] = r.createMesh(carBodyMesh(t, ci)); } catch (e) { /* sem modelo */ }
     g.regSave('events', { save: () => this._save(), load: (d) => this._load(d) });
     g.regInteract((p) => this._targets(p)); }
-  _save() { const s = this.s; const strip = (o) => o && JSON.parse(JSON.stringify(o, (k, v) => (k === 'guards' || k === 'scav' || k === 'voice' || k === 'tcol' ? undefined : v))); return { drop: strip(s.drop), sat: strip(s.sat), nextDrop: s.nextDrop, lastSat: s.lastSat, yards: this.yards ? this.yards.map((y) => ({ looted: y.cars.map((c) => c.looted || 0) })) : null }; }
+  _save() { const s = this.s; const strip = (o) => o && JSON.parse(JSON.stringify(o, (k, v) => (k === 'guards' || k === 'scav' || k === 'voice' || k === 'tcol' || k === '_lay' ? undefined : v))); return { drop: strip(s.drop), sat: strip(s.sat), nextDrop: s.nextDrop, lastSat: s.lastSat, yards: this.yards ? this.yards.map((y) => ({ looted: y.cars.map((c) => c.looted || 0) })) : null }; }
   _load(d) { this.s = { drop: null, sat: null, nextDrop: null, lastSat: 0, ...(d || {}) }; this._yardSave = d && d.yards; if (this.yards) this._applyYardSave(); }
   clock() { return this.g._clock(); }
   // ---------- lugares ----------
@@ -251,7 +281,9 @@ export class WorldEvents {
         /* sem as bolas pretas: a fumaça que sai do satélite são só as partículas (smokeSources) */
         for (const d of S.deb || []) items.push({ mesh: this.M.sat, model: mat4.compose(d.p, d.r[0], d.s * 0.35, d.r[1], 0), tint: [0.35, 0.3, 0.25, 1], sphere: [d.p[0], d.p[1], d.p[2], 2] }); }
       if (S.truck && S.truck.p) { const T = S.truck; items.push({ mesh: this.M.truck, model: mat4.compose([T.p[0], T.p[1], T.p[2]], T.yaw), sphere: [T.p[0], T.p[1] + 1.5, T.p[2], 5] }); }
-      if (S.phase === 'down' && !S.wreckGone) items.push({ mesh: this.M.sat, model: mat4.compose([S.at[0], S.at[1] - 0.6, S.at[2]], 0.4, 1, 0.35), tint: [0.5 + 0.35 * (S.parts / PARTS), 0.49 + 0.35 * (S.parts / PARTS), 0.47 + 0.33 * (S.parts / PARTS), 1] /* chamuscado, sem ficar amarelo */, sphere: [S.at[0], S.at[1], S.at[2], 6] }); }
+      if (S.phase === 'down' && !S.wreckGone) { const k = S.parts / PARTS, tn = [0.5 + 0.35 * k, 0.49 + 0.35 * k, 0.47 + 0.33 * k, 1]; const base = (S.at[0] * 0.37 + S.at[2] * 0.13) % 6.283; /* pedaços espalhados (~17 m) */
+        if (!S._lay) S._lay = SAT_LAYOUT.map(([pi, d, a, rr, sc]) => { const x = S.at[0] + Math.sin(a + base) * d, z = S.at[2] + Math.cos(a + base) * d; return { pi, x, z, y: g.world.height(x, z) - 0.05, rot: rr + base, sc }; });
+        for (const q of S._lay) items.push({ mesh: this.M.satP[q.pi], model: mat4.compose([q.x, q.y, q.z], q.rot, q.sc), tint: tn, sphere: [q.x, q.y + 1, q.z, 4] }); } }
     for (const Y of this.yards || []) { if (Math.hypot(Y.x - eye[0], Y.z - eye[2]) > 700) continue; const F = Y.factory; items.push({ mesh: this.M.factory, model: mat4.compose([F.x, F.y, F.z], F.rot), sphere: [F.x, F.y + 6, F.z, 26] });
       for (const c of Y.cars) { const m = this.M.cars[c.t + (c.ci || 0)]; if (!m) continue; items.push({ mesh: m, model: mat4.compose([c.x, c.y, c.z], c.rot, 1, 0, c.tilt), tint: [0.72, 0.58, 0.48, 1], sphere: [c.x, c.y + 0.8, c.z, 3] }); } } }
 }
