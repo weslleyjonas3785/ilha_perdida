@@ -193,10 +193,16 @@ function femBody2(mb, I, L, r, spike) {
   // peito com top esportivo de alças (nadador nas costas)
   mb.setBone(I.chest);
   S(skin, SKIN); mb.roundBox(M(0, 1.37, -0.01), 0.33, 0.25, 0.19, skin, 0.08, 2); mb.roundBox(M(0, 1.46, -0.015), 0.27, 0.07, 0.16, skin, 0.03, 2);
+  if (L.bareTop) { /* top esportivo (some por baixo da camisa quando ela veste uma) */
   S(top, FAB); mb.roundBox(M(0, 1.33, -0.008), 0.345, 0.15, 0.205, top, 0.06, 2);
   for (const sd of [-1, 1]) { mb.roundBox(M(sd * 0.062, 1.34, 0.062), 0.115, 0.11, 0.085, top, 0.045, 2); mb.box(M(sd * 0.07, 1.44, 0.06, 0, 1, 0, -sd * 0.1), 0.026, 0.08, 0.02, top); }
-  mb.box(M(0, 1.42, -0.095), 0.09, 0.12, 0.02, top); S(topD, FAB); mb.roundBox(M(0, 1.265, -0.008), 0.35, 0.02, 0.208, topD, 0.008, 1);
+  mb.box(M(0, 1.42, -0.095), 0.09, 0.12, 0.02, top); S(topD, FAB); mb.roundBox(M(0, 1.265, -0.008), 0.35, 0.02, 0.208, topD, 0.008, 1); }
   S(skinD, SKIN); mb.box(M(0, 1.36, 0.115), 0.006, 0.05, 0.01, skinD);
+  // roupa que ela achou/fez por cima (camisa, jaqueta, casaco): todo mundo vê
+  const clothed = !L.bareTop, jk = hex(L.jacket || L.shirt), jkD = shade(jk, 0.72), jkL = shade(jk, 1.2), sh = hex(L.shirt);
+  if (clothed) { mb.setBone(I.spine); S(jk, FAB); mb.roundBox(M(0, 1.12, -0.005), 0.3, 0.3, 0.195, jk, 0.075, 2); mb.roundBox(M(0, 1.035, -0.005), 0.315, 0.11, 0.205, jk, 0.045, 2); mb.roundBox(M(0, 0.985, -0.005), 0.33, 0.04, 0.215, jkD, 0.015, 1);
+    mb.setBone(I.chest); S(jk, FAB); mb.roundBox(M(0, 1.36, -0.01), 0.355, 0.27, 0.215, jk, 0.085, 2); for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.062, 1.34, 0.066), 0.12, 0.115, 0.088, jk, 0.045, 2);
+    S(sh, FAB); mb.box(M(0, 1.43, 0.1), 0.07, 0.07, 0.02, sh); S(jkD, FAB); for (const sd of [-1, 1]) mb.box(M(sd * 0.05, 1.44, 0.104, 0, 1, 0, sd * 0.5), 0.05, 0.035, 0.02, jkD); mb.roundBox(M(0, 1.465, -0.02), 0.25, 0.05, 0.17, jkD, 0.02, 1); }
   // pescoço
   mb.setBone(I.neck); S(skin, SKIN); mb.cylinder(M(0, 1.44, -0.005), 0.062, 0.052, 0.15, 8, skin);
   // cabeça: rosto delicado com queixo fino
@@ -233,7 +239,7 @@ function femBody2(mb, I, L, r, spike) {
   // braços tonificados
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.212 : -0.212, o = sd === 'L' ? 1 : -1;
     mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.012, 1.425, 0), 0.064, 10, 7, skin, 1.05);
-    mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.17), 0.042, 0.052, 0.26, 8, skin); mb.sphere(M(x, 1.29, 0.012), 0.045, 8, 6, skin, 1.5);
+    mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.17), 0.042, 0.052, 0.26, 8, skin); mb.sphere(M(x, 1.29, 0.012), 0.045, 8, 6, skin, 1.5); if (clothed) { mb.setBone(I['shoulder' + sd]); S(jk, FAB); mb.sphere(M(x - o * 0.012, 1.425, 0), 0.074, 10, 7, jk, 1.05); mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.15), 0.054, 0.062, 0.28, 8, jk); S(jkD, FAB); mb.cylinder(M(x, 1.15), 0.056, 0.056, 0.02, 8, jkD); if (L.jacket && L.jacket !== L.shirt) { mb.setBone(I['foreArm' + sd]); S(jk, FAB); mb.cylinder(M(x, 0.93), 0.044, 0.054, 0.25, 8, jk); } S(skin, SKIN); } /* mangas */
     mb.setBone(I['foreArm' + sd]); mb.sphere(M(x, 1.165), 0.042, 8, 6, skin); mb.cylinder(M(x, 0.925), 0.031, 0.044, 0.24, 8, skin); mb.sphere(M(x, 1.08, 0.008), 0.042, 8, 6, skin, 1.6);
     mb.setBone(I['hand' + sd]); mb.roundBox(M(x, 0.875, 0.005), 0.06, 0.065, 0.034, skin, 0.013);
     for (let f = 0; f < 4; f++) { const fx = x - 0.021 + f * 0.014; mb.box(M(fx, 0.825, 0.008), 0.012, 0.045, 0.013, skin); mb.box(M(fx, 0.796, 0.009), 0.011, 0.02, 0.012, skinD); }
@@ -242,6 +248,8 @@ function femBody2(mb, I, L, r, spike) {
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.095 : -0.095, o = sd === 'L' ? 1 : -1;
     mb.setBone(I['thigh' + sd]); S(skin, SKIN); mb.cylinder(M(x, 0.5), 0.058, 0.092, 0.42, 9, skin); if (L.shorts) { S(brief, FAB); mb.cylinder(M(x, 0.77), 0.095, 0.1, 0.18, 9, brief); S(briefD, FAB); mb.cylinder(M(x, 0.765), 0.097, 0.097, 0.016, 9, briefD); S(skin, SKIN); } /* short curto */ mb.sphere(M(x + o * 0.012, 0.76, 0.0), 0.088, 10, 7, skin, 1.7); mb.sphere(M(x, 0.66, 0.025), 0.065, 8, 6, skin, 1.8);
     mb.setBone(I['shin' + sd]); mb.sphere(M(x, 0.5, 0.012), 0.056, 8, 6, skin); mb.cylinder(M(x, 0.09), 0.036, 0.055, 0.41, 8, skin); mb.sphere(M(x, 0.34, -0.02), 0.058, 8, 6, skin, 1.9);
+    if (!L.shorts) { /* calça que ela vestiu */ mb.setBone(I['thigh' + sd]); S(brief, FAB); mb.cylinder(M(x, 0.48), 0.07, 0.104, 0.48, 9, brief); mb.sphere(M(x + o * 0.012, 0.76, 0.0), 0.098, 10, 7, brief, 1.75); mb.sphere(M(x, 0.66, 0.025), 0.075, 8, 6, brief, 1.85); S(briefD, FAB); mb.roundBox(M(x + o * 0.095, 0.66, 0), 0.03, 0.12, 0.1, briefD, 0.01);
+      mb.setBone(I['shin' + sd]); S(brief, FAB); mb.sphere(M(x, 0.5, 0.012), 0.066, 8, 6, brief); mb.cylinder(M(x, 0.1), 0.058, 0.068, 0.41, 8, brief); mb.sphere(M(x, 0.34, -0.02), 0.066, 8, 6, brief, 1.9); S(briefD, FAB); mb.cylinder(M(x, 0.1), 0.07, 0.07, 0.025, 8, briefD); S(skin, SKIN); }
     mb.setBone(I['foot' + sd]);
     if (L.barefoot) { S(skin, SKIN); mb.cylinder(M(x, 0.05), 0.04, 0.036, 0.05, 8, skin); mb.roundBox(M(x, 0.035, 0.045), 0.08, 0.06, 0.2, skin, 0.025); for (let k = 0; k < 5; k++) mb.roundBox(M(x - o * (0.026 - k * 0.013), 0.022, 0.15 - Math.abs(k - 1) * 0.006), 0.013, 0.022, 0.026, k ? skin : skinD, 0.005); }
     else { const shoe = hex(L.shoes), sole = hex(0xc4c4c6); S(shoe, RUB); mb.roundBox(M(x, 0.06, 0.04), 0.105, 0.08, 0.245, shoe, 0.035); S(sole, RUB); mb.roundBox(M(x, 0.016, 0.04), 0.112, 0.032, 0.255, sole, 0.012); } }

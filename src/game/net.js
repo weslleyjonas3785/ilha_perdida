@@ -35,13 +35,13 @@ export class Net {
     this.mode = 'host'; this.worldName = name; this._resetSync(); this.status(`🌐 Mundo "${name}" aberto para amigos — eles usam o seu IP da VPN`, 'ok'); this._badge();
   }
   async join(hostport, pass, room) {
-    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }); g.official = !!o.official;
+    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: { ...g.look, ...(g.clothLook ? g.clothLook() : {}) } }); g.official = !!o.official;
     this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
   // ---------- direto pelo navegador (WebRTC): o dono hospeda sem instalar nada; o amigo entra pelo código ----------
   async startHostRtc(name, pass, code, opt = {}) { const g = this.g; const H = new RtcHost(g, this, { name, pass, code, ...opt }); await H.start(); this.rtc = H; this.ws = H.local; this.id = 1;
     this.mode = 'host'; this.worldName = name; this.code = code; this._resetSync(); this.status(opt.official ? `🌐 Você está no ${name} (mundo oficial, até ${opt.max || 40} jogadores)` : `🌐 Mundo "${name}" aberto para amigos — código ${showCode(code)} (aparece na aba LAN deles)`, 'ok'); this._badge(); }
-  async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
+  async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: { ...g.look, ...(g.clothLook ? g.clothLook() : {}) } }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
     const o = await new Promise((res, rej) => { let done = false; const ch = wrapChannel(dc, (str) => { let m; try { m = JSON.parse(str); } catch (e) { return; } if (!done) { if (m.t === 'welcome') { done = true; res(m); } return; } this.inbox.push(m); });
       this.ws = ch; this._pc = pc; dc.onclose = () => { if (!done) { done = true; rej(new Error('A conexão caiu')); return; } this._closed(); }; setTimeout(() => { if (!done) { done = true; rej(new Error('O mundo não respondeu')); } }, 12000); });
     this.id = o.id; g.official = !!o.official; this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || lob.name || ''; g.sharedCode = normCode(code); g.sharedName = this.worldName; g.rememberShared && g.rememberShared(code, this.worldName); /* fica salvo: dá para abrir esse mundo depois, mesmo com o dono offline */ this.hostport = 'código ' + showCode(code); this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge(); }
@@ -98,7 +98,7 @@ export class Net {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
     const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0 };
-    const lk = JSON.stringify(g.look || {}); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = g.look; this._lookSent = lk; this._lookT = 5; }
+    const LF = { ...(g.look || {}), ...(g.clothLook ? g.clothLook() : {}) }; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
   _makeAvatar(p) {
