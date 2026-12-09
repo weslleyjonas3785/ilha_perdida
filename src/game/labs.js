@@ -1,6 +1,7 @@
 // Laboratórios: corredor de descontaminação logo depois da porta da frente. Entra-se no corredor, a porta de fora fecha,
 // sai uma fumaça de desintoxicar (limpa a contaminação) e só então a porta de dentro abre — mas antes é preciso fazer uma
-// tarefa no painel (estilo Among Us): ligar os fios por cor, digitar o código ou calibrar o medidor.
+// tarefa no painel (estilo Among Us): ligar os fios por cor, digitar o código ou calibrar o medidor. Para SAIR também:
+// a porta de dentro abre, fecha atrás e a de fora só abre depois de outra tarefa. Toda vez precisa da tarefa.
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { labCorridor } from './interiors.js';
@@ -38,18 +39,24 @@ export class Labs {
       let wantO = 0, wantI = 0; a.t += dt;
       if (a.state === 'idle') { if (outFront && a.inner < 0.05) wantO = 1; if (inBack && a.outer < 0.05) { wantI = 1; a.leaving = true; } if (inCor) { a.state = a.leaving ? 'leave' : 'in'; a.t = 0; } }
       if (a.state === 'in') { if (v < C.v1 - 1.4 || a.t > 1.5) { a.state = 'decon'; a.t = 0; g.audio.play('steam', { vol: 0.9 }); g.ui.toast('☁️ Descontaminação…', 'info'); } else wantO = 1; if (!inCor && a.t > 0.5) { a.state = 'idle'; } }
-      if (a.state === 'decon') { this._spray(a); if (a.t > 5) { this._cleanse(); if (Date.now() < a.solved) { a.state = 'open'; a.t = 0; } else { a.state = 'task'; a.t = 0; this.openTask(a); } } if (!inCor) a.state = 'idle'; }
+      if (a.state === 'decon') { this._spray(a); if (a.t > 5) { this._cleanse(); a.state = 'task'; a.t = 0; this.openTask(a); /* sempre precisa da tarefa para abrir */ } if (!inCor) a.state = 'idle'; }
       if (a.state === 'task') { if (!inCor) { a.state = 'idle'; this.closeTask(); } }
       if (a.state === 'open') { wantI = 1; if (!inCor && v < C.v0 - 1.2) { a.state = 'idle'; a.leaving = false; } }
-      if (a.state === 'leave') { wantI = inCor && a.t < 1.2 ? 1 : 0; if (a.t > 1.2) { wantO = 1; if (a.t < 3) this._spray(a); } if (!inCor && a.t > 1.6) { a.state = 'idle'; a.leaving = false; } }
+      // saindo: a porta de dentro fecha atrás, e a de fora só abre depois da tarefa no painel
+      if (a.state === 'leave') { wantI = inCor && a.t < 1.2 ? 1 : 0; if (!inCor && a.t > 1.6) { a.state = 'idle'; a.leaving = false; } else if (inCor && a.t > 1.6 && a.inner < 0.05) { a.state = 'ltask'; a.t = 0; g.ui.toast('🔒 Para sair, faça a tarefa do painel', 'info'); this.openTask(a); } }
+      if (a.state === 'ltask') { if (!inCor) { a.state = 'idle'; a.leaving = false; this.closeTask(); } }
+      if (a.state === 'lopen') { wantO = 1; if (a.t < 2) this._spray(a); if (!inCor && v > C.v1 + 1.2) { a.state = 'idle'; a.leaving = false; } }
       if (a.state === 'idle' && !inCor && !outFront && !inBack) a.leaving = false;
+      // desistiu da tarefa (Sair): abre só a porta por onde veio, para voltar e tentar de novo
+      if (a.state === 'backO') { wantO = 1; if (!inCor && a.t > 0.5) a.state = 'idle'; }
+      if (a.state === 'backI') { wantI = 1; if (!inCor && a.t > 0.5) { a.state = 'idle'; a.leaving = false; } }
       a.outer += Math.max(-dt * 1.6, Math.min(dt * 1.6, wantO - a.outer)); a.inner += Math.max(-dt * 1.6, Math.min(dt * 1.6, wantI - a.inner));
       a.outerCol.ghost = a.outer > 0.7; a.innerCol.ghost = a.inner > 0.7; } }
   _spray(a) { const g = this.g; if (Math.random() < 0.6) for (let k = 0; k < 4; k++) { const s = Math.random() < 0.5 ? -1 : 1, z = -0.7 - Math.floor(Math.random() * 4) * 1.4; const [x, zz] = a.toW(a.C.u + s * 1.45, a.C.v1 + z); g.fx.parts.push({ p: [x, a.y + 2.8, zz], v: [-s * (Math.random() * 1.5 + 0.5) * Math.cos(a.yaw), -0.6, (Math.random() - 0.5) * 0.6], life: 2.2, max: 2.2, col: [0.85, 0.92, 0.9], size: 0.45, grav: -0.05, smoke: true }); } }
   _cleanse() { const g = this.g, S = g.player.stats; if (S) { if (S.rad) S.rad = Math.max(0, S.rad - 40); if (S.tox) S.tox = 0; } if (g.status) for (const k of ['poison', 'toxic', 'rad']) if (g.status[k]) g.status[k] = 0; }
   // ---------- tarefas (estilo Among Us) ----------
   openTask(a) { const g = this.g; this.closeTask(); g.input.exitLock && g.input.exitLock(); if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); const kinds = ['wires', 'code', 'calib']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const d = document.createElement('div'); d.id = 'labTask'; document.body.appendChild(d);
-    const done = () => { a.solved = Date.now() + 10 * 60 * 1000; a.state = 'open'; a.t = 0; g.audio.play('skill', { vol: 0.6 }); g.ui.toast('✅ Tarefa concluída — porta liberada', 'ok'); setTimeout(() => this.closeTask(), 500); };
+    const done = () => { a.state = a.state === 'ltask' ? 'lopen' : 'open'; a.t = 0; g.audio.play('skill', { vol: 0.6 }); g.ui.toast('✅ Tarefa concluída — porta liberada', 'ok'); setTimeout(() => this.closeTask(), 500); };
     if (kind === 'wires') { const cols = ['#e33', '#38f', '#fd2', '#e3e'].sort(() => Math.random() - 0.5), right = cols.slice().sort(() => Math.random() - 0.5); let sel = null, ok = 0;
       d.innerHTML = `<div class="ltBox"><h3>🔌 Ligue os fios pela cor</h3><div class="ltW"><div class="ltC">${cols.map((c, i) => `<b data-l="${i}" style="background:${c}"></b>`).join('')}</div><div class="ltC">${right.map((c, i) => `<b data-r="${i}" style="background:${c}"></b>`).join('')}</div></div><button class="ltX">Sair</button></div>`;
       d.querySelectorAll('[data-l]').forEach((e) => e.onclick = () => { if (e.classList.contains('ok')) return; d.querySelectorAll('[data-l]').forEach((q) => q.classList.remove('sel')); e.classList.add('sel'); sel = e; });
@@ -63,7 +70,7 @@ export class Labs {
       const calib = () => { if (pos >= zone - 0.015 && pos <= zone + 0.215) { hits++; g.audio.play('click'); d.querySelector('.ltHits').textContent = `${hits} / 3`; if (hits >= 3) done(); } else { g.audio.play('error'); const h = d.querySelector('.ltHits'); h.textContent = `${hits} / 3 — errou, tente de novo`; } }; /* errar não zera mais */
       /* responde na hora que aperta (antes só no soltar, e o mouse podia ser recapturado pelo jogo); Espaço ou E também calibram */
       const go = d.querySelector('.ltGo'); go.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); calib(); }); this._calKey = (e) => { if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); e.stopPropagation(); calib(); } }; window.addEventListener('keydown', this._calKey, true); }
-    d.querySelector('.ltX').onclick = () => this.closeTask(); for (const ev of ['mousedown', 'touchstart', 'pointerdown']) d.addEventListener(ev, (e) => e.stopPropagation()); this.task = { a, kind }; }
+    d.querySelector('.ltX').onclick = () => { if (a.state === 'task' || a.state === 'ltask') { a.state = a.state === 'ltask' ? 'backI' : 'backO'; a.t = 0; g.ui.toast('↩️ Porta de volta aberta — entre de novo no corredor para tentar a tarefa', 'info'); } this.closeTask(); }; for (const ev of ['mousedown', 'touchstart', 'pointerdown']) d.addEventListener(ev, (e) => e.stopPropagation()); this.task = { a, kind }; }
   closeTask() { clearInterval(this._calT); if (this._calKey) { window.removeEventListener('keydown', this._calKey, true); this._calKey = null; } if (this.task) this.g.input.wantLock = true; document.getElementById('labTask')?.remove(); this.task = null; }
   render(items) { const g = this.g, eye = g.cam.eye; if (!this.list.length) return; const Mh = this._mesh();
     for (const a of this.list) { if (Math.abs(a.b.x - eye[0]) > 90 || Math.abs(a.b.z - eye[2]) > 90) continue; const [x, z] = a.toW(a.C.u, a.C.v1); const base = mat4.compose([x, a.y, z], a.yaw); const sph = [x, a.y + 1.5, z, 7];
