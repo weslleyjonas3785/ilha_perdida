@@ -20,7 +20,7 @@ export class Player {
   get height() { return this.crouch ? H_CROUCH : H_STAND; }
   setPosition(x, y, z) { this.pos = [x, y, z]; this.vel = [0, 0, 0]; this.ladder = null; this.lastGroundY = y; }
 
-  update(dt, act, camYaw) { this._dt = dt; this._act = act;
+  update(dt, act, camYaw) { this._dt = dt; this._act = act; this._slideSnd();
     const g = this.game, ph = g.physics, w = g.world, st = this.stats;
     this.attackCd = Math.max(0, this.attackCd - dt); this.locked = Math.max(0, this.locked - dt); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     if (this.seat) { if (this.fainted > 0) { this.fainted -= dt; if (this.fainted <= 0) { this.fainted = 0; this.slump = 0; this.game.onWake && this.game.onWake(); } } const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; if (!this.seat.inv) this.crouch = false; /* inventário aberto agachado: continua agachado (escondido) */ this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
@@ -66,7 +66,7 @@ export class Player {
     // botão DESLIZAR (celular): escorrega estando em movimento rápido (correndo)
     if (act.slide && !(hsNow > 4.2) && !this.slide) { if (!this._slideTip || this._slideTip < Date.now()) { this._slideTip = Date.now() + 4000; g.ui.toast('Corra para deslizar (CORRER ou trava de corrida no joystick)', 'info'); } }
     if ((act.crouch || act.slide) && !this.slide && this.onGround && !this.swimming && !this.climb && (act.sprint || act.slide) && hsNow > (act.slide ? 4.2 : 5.2) && !this.anim.busy) {
-      const d = [this.vel[0] / hsNow, this.vel[2] / hsNow]; this.slide = { dir: d, s: Math.max(hsNow, 7.2) + 1.8, t: 0, air: 0, lastSprint: !!act.sprint }; this.crouch = true; st.stamina = Math.max(0, st.stamina - 6); g.audio.play('land', { vol: 0.5 });
+      const d = [this.vel[0] / hsNow, this.vel[2] / hsNow]; this.slide = { dir: d, s: Math.max(hsNow, 7.2) + 1.8, t: 0, air: 0, lastSprint: !!act.sprint }; this.crouch = true; st.stamina = Math.max(0, st.stamina - 6); if (!(g.audio.samples && g.audio.samples.deslize)) g.audio.play('land', { vol: 0.5 });
     } else if (act.crouch && !this.swimming && !this.slide) { if (this.crouch) { if (this._canStand()) this.crouch = false; } else this.crouch = true; }
     if (this.slide) return this._slideStep(dt, act);
 
@@ -131,6 +131,10 @@ export class Player {
       if (Math.abs(p[1] - this._rung) > (this.ladderSlide ? 1.2 : 0.62)) { this._rung = p[1]; g.audio.play(this.ladderSlide ? 'ladderSlide' : 'ladder', { vol: 0.6 }); g.noise && g.noise(p, this.ladderSlide ? 16 : 10, 'escada'); } }
     this.anim.update(dt); this._matrices();
   }
+  // som de arrastar no chão (deslize): começa ao deslizar, abaixa junto com a velocidade e some quando para
+  _slideSnd() { const A = this.game.audio; if (!A) return; const S = this.slide;
+    if (S && !this._slideV && A.samples && A.samples.deslize) this._slideV = A.voice('deslize', { vol: 0.9 });
+    if (this._slideV) { if (!S || this._slideV.done || this.dead) { this._slideV.stop(0.25); this._slideV = null; } else { this._slideV.mul = Math.max(0.25, Math.min(1, S.s / 9)) * (this.onGround ? 1 : 0.4); this._slideV.update(); } } }
   _slideStep(dt, act) {
     const g = this.game, w = g.world, p = this.pos, S = this.slide; S.t += dt;
     // inclinação do terreno ao longo da direção do escorregão
