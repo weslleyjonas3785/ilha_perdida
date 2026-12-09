@@ -99,7 +99,7 @@ export const DEFS = {
   // insetos e aracnídeos
   spider: { ambush: true, name: 'Aranha mecânica', robot: true, hostile: true, ai: 'melee', hp: 40, dmg: 9, walk: 1.8, run: 6.0, detect: 20, range: 1.5, rig: 'bug', scale: 1.0, radius: 0.5, loot: [['scrap', 1, 2]] },
   tick: { name: 'Aranha-radar', robot: true, hostile: true, ai: 'sentinel', hp: 35, dmg: 6, walk: 1.4, run: 4.6, detect: 30, range: 1.4, rig: 'bug', scale: 1.0, radius: 0.45, loot: [['circuit', 1, 2], ['scrap', 0, 1]] },
-  ant: { name: 'Formiga perfuradora', robot: true, hostile: true, ai: 'melee', drill: true, hp: 55, dmg: 11, walk: 1.6, run: 5.2, detect: 18, range: 1.7, rig: 'bug', scale: 1.15, radius: 0.5, loot: [['scrap', 1, 2]] },
+  ant: { name: 'Formiga perfuradora', robot: true, hostile: true, ai: 'melee', drill: true, hp: 55, dmg: 11, walk: 1.6, run: 5.2, detect: 9, range: 1.7, rig: 'bug', scale: 1.15, radius: 0.5, loot: [['scrap', 1, 2]], lootChance: [['drillbit', 0.3]] },
   beetle: { name: 'Besouro-aríete', robot: true, hostile: true, ai: 'melee', hp: 130, dmg: 18, walk: 1.2, run: 4.0, detect: 20, range: 2.0, rig: 'bug', scale: 1.5, radius: 0.75, charge: 10, loot: [['scrap', 3, 4], ['core', 0, 1]] },
   scorpion: { name: 'Escorpião mecânico', robot: true, hostile: true, ai: 'melee', poison: 9, hp: 75, dmg: 14, walk: 1.5, run: 5.2, detect: 20, range: 1.9, rig: 'bug', scale: 1.3, radius: 0.55, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
   hauler: { name: 'Robô transportador industrial', robot: true, hostile: false, retaliate: true, ai: 'melee', hp: 420, dmg: 30, walk: 1.0, run: 3.4, detect: 12, range: 2.6, rig: 'bug', scale: 2.0, radius: 1.3, charge: 7, loot: [['scrap', 8, 12], ['core', 1, 2], ['circuit', 2, 3], ['cloth', 1, 3]] },
@@ -334,6 +334,7 @@ export class CreatureManager {
       if (c.state !== 'firing') { c.heat = Math.max(0, c.heat - dt * 0.12); if (c.overheated && c.heat < 0.15) c.overheated = false; } }
     // granada barulhenta: corre até a sirene (a não ser que esteja vendo o jogador de perto)
     if (c.hornT > 0 && c.hornGoal && !(canSee && dist < 18)) { c.hornT -= dt; const hx = c.hornGoal[0] - c.pos[0], hz = c.hornGoal[1] - c.pos[2], hd = Math.hypot(hx, hz); faceYaw = Math.atan2(hx, hz); moveSpeed = hd > 11 ? def.run : 0; if (c.hornT <= 0) { c.state = 'search'; c.lastSeen = c.hornGoal.slice(); c.timer = 8; c.hornGoal = null; } c.state = c.state === 'firing' ? 'chase' : c.state; }
+    else if (c.kind === 'ant' && g.mining && g.mining.antThink(c, dt, dist, canSee, (m, f) => { moveSpeed = m; faceYaw = f; })) { /* formiga: parada, perfurando pedras/veios ou fugindo pela terra */ }
     else switch (c.state) {
       case 'roar': faceYaw = toP; if (c.timer <= 0) { if (def.gatling && !c.overheated) { c.state = 'spinup'; c.timer = 1.1; g.audio.play('spinup', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); } else c.state = 'chase'; } break;
       case 'spinup': faceYaw = toP; if (c.timer <= 0) { c.state = 'firing'; c.fireT = 0; c.losT = 0; } break;
@@ -456,6 +457,7 @@ export class CreatureManager {
       case 'climb': faceYaw = toP + Math.PI * 0.7 * c.strafe; moveSpeed = def.run * 0.8; if (c.timer <= 0) c.state = aware ? 'chase' : 'wander'; break;
       case 'hurt': if (!c.anim.busy) c.state = hostileNow ? 'chase' : def.flee ? 'flee' : 'wander'; break;
     }
+    if (c.kind === 'ant' && g.mining) g.mining.pose(c);
     if (faceYaw !== null) c.yaw = dampAngle(c.yaw, faceYaw, c.state === 'attack' ? 8 : c.state === 'charge' ? 3 : 6, dt);
     if (['attack', 'hurt', 'stun', 'roar', 'spinup', 'firing'].includes(c.state)) moveSpeed = c.flyer ? def.walk * 0.3 : 0;
     // ----- locomoção -----
@@ -565,7 +567,7 @@ export class CreatureManager {
       if (c.dead) return; const fwd = [Math.sin(c.yaw), Math.cos(c.yaw)];
       const muzzle = def.rig === 'human' ? [c.pos[0] + fwd[0] * 0.75 - fwd[1] * 0.1, c.pos[1] + sh.y * def.scale, c.pos[2] + fwd[1] * 0.75 + fwd[0] * 0.1] : [c.pos[0] + fwd[0] * 0.5 * def.scale + (k % 2 ? 0.07 : -0.07), c.pos[1] + sh.y * def.scale, c.pos[2] + fwd[1] * 0.5 * def.scale];
       const lead = Math.hypot(P.pos[0] - muzzle[0], P.pos[2] - muzzle[2]) / sh.speed * 0.6;
-      const dd = Math.hypot(P.pos[0] - muzzle[0], P.pos[2] - muzzle[2]); const sp = 0.6 + dd * 0.045 + (P.crouch ? 0.2 : 0) + (Math.hypot(P.vel[0], P.vel[2]) > 4 ? 0.4 : 0); const tgt = [P.pos[0] + P.vel[0] * lead + (Math.random() - 0.5) * sp, P.pos[1] + 1.15 + (Math.random() - 0.5) * sp * 0.6, P.pos[2] + P.vel[2] * lead + (Math.random() - 0.5) * sp];
+      const dd = Math.hypot(P.pos[0] - muzzle[0], P.pos[2] - muzzle[2]); const sp = 0.6 + dd * 0.045 + (P.crouch ? 0.2 : 0) + (Math.hypot(P.vel[0], P.vel[2]) > 4 ? 0.4 : 0); const aimOk = Math.random() < 0.6; /* 60%: mira certa; 40%: passa do lado */ const mo = aimOk ? 0.35 : 1.4 + Math.random() * 1.6, ma = Math.random() * 6.283; const tgt = [P.pos[0] + P.vel[0] * lead + Math.cos(ma) * mo * (aimOk ? Math.random() : 1), P.pos[1] + 1.15 + (aimOk ? (Math.random() - 0.5) * 0.3 : Math.sin(ma) * 0.6), P.pos[2] + P.vel[2] * lead + Math.sin(ma) * mo * (aimOk ? Math.random() : 1)]; void sp;
       g.spawnProjectile(muzzle, tgt, sh.speed, sh.dmg, c); const hum = c.def.rig === 'human'; g.fx.burst(muzzle, 6, hum ? [6, 4, 1.6] : [1, 0.4, 0.2], 2, 0.08, 0.05); g.audio.play(hum ? 'rifle' : 'laser', { at: muzzle, max: hum ? 160 : 60, vol: hum ? 0.85 : 1 });
     };
     if (def.rig === 'human') { c.anim.playAction(C.shoot, { mask: C.masks.upper, fadeIn: 0.05, fadeOut: 0.15, onEvent: (e) => { if (e === 'fire') fire(0); } }); }
@@ -641,7 +643,7 @@ export class CreatureManager {
     if (c.hp <= 0) { c.dead = true; c.anim.action = null; c.anim.play(c.clips.die, 0.1); c.deadTime = 0; c.vy = 0; g.audio.play(c.def.robot ? 'robotDie' : 'enemyDie', { vol: 0.9 }); if (c.hive) { c.hive.killed = (c.hive.killed || 0) + 1; c.hive.angry = Math.max(c.hive.angry || 0, 15); } g.onCreatureKilled(c); return; }
     if (c.def.retaliate) { c.angry = 25; if (c.def.ai === 'flyer') for (const o of this.list) if (o !== c && o.kind === c.kind && !o.dead && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) o.angry = 20; } // o bando revida junto
     if (c.npc) { if (c.hp > 0 && (!c.anim.busy)) c.anim.playAction(c.clips.hit, { mask: c.clips.masks.upper, fadeIn: 0.04, fadeOut: 0.15 }); return; }
-    if (['charge', 'firing', 'spinup', 'roar'].includes(c.state)) return; // ações pesadas não são interrompidas
+    if (['charge', 'firing', 'spinup', 'roar', 'antBurrow'].includes(c.state)) return; // ações pesadas não são interrompidas (formiga fugindo pela terra também)
     if (!c.anim.busy || (c.anim.action && c.anim.action.clip === c.clips.aim)) c.anim.playAction(c.clips.hit, { mask: c.def.rig === 'human' ? c.clips.masks.upper : null, fadeIn: 0.04, fadeOut: 0.15 });
     if (c.state === 'dive') { c.state = 'climb'; c.timer = 1.2; c.diveCd = 3; }
     else if (c.def.ai === 'sentinel') c.state = 'alarm';

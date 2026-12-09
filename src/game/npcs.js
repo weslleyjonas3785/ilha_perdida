@@ -180,7 +180,7 @@ export class NPCManager {
   _fire(c, T, d) {
     const g = this.g, P = g.player, Wp = c.W; c.burst++; if (c.burst >= Wp.burst) { c.burst = 0; c.fireCd = Wp.pause + Math.random() * 0.6; } else c.fireCd = Wp.cd;
     const mz = this.muzzle(c); c._recoil = 1; const isP = c.target === 'player'; const moving = isP ? Math.hypot(P.vel[0], P.vel[2]) > 2 : (c.target.speed || 0) > 1;
-    let hit = Math.random() < Wp.acc * clamp(1.15 - d / (Wp.range * 1.3), 0.2, 1) * (moving ? 0.7 : 1) * (isP && P.crouch ? 0.8 : 1) * (g.smokeBlocks && g.smokeBlocks(mz, [T[0], T[1] + 1.2, T[2]]) ? 0.1 : 1);
+    const smk = g.smokeBlocks && g.smokeBlocks(mz, [T[0], T[1] + 1.2, T[2]]) ? 0.1 : 1; let hit = Math.random() < (isP ? 0.6 * (d > Wp.range * 1.3 ? 0.5 : 1) * smk /* no jogador: 60% de acerto (metade disso bem longe ou na fumaça) */ : Wp.acc * clamp(1.15 - d / (Wp.range * 1.3), 0.2, 1) * (moving ? 0.7 : 1) * smk);
     // a bala não atravessa parede, árvore, pedra, carro nem construção: precisa de linha livre até o corpo (no cover só a cabeça aparece)
     if (hit) { const yy = isP ? (P.inCover ? [0.95] : P.crouch ? [0.8, 1.05] : [1.2, 1.55, 0.7]) : [0.8]; let free = false; for (const y of yy) if (g.physics.rayFree(mz, [T[0], T[1] + y, T[2]], 0.02, null, { seeGlass: true }) > 0.985) { free = true; break; } if (!free) hit = false; if (hit && g.physics.rayFree([c.pos[0], mz[1], c.pos[2]], mz, 0.02, null, { seeGlass: true }) < 0.98) hit = false; /* cano atravessando a parede (NPC encostado do lado de fora) não vale */ }
     const aim = [T[0] + (hit ? 0 : (Math.random() - 0.5) * 2.5), T[1] + (isP ? 1.2 : 0.8) + (hit ? 0 : (Math.random() - 0.3) * 1.5), T[2] + (hit ? 0 : (Math.random() - 0.5) * 2.5)];
@@ -188,7 +188,7 @@ export class NPCManager {
     g.fx.tracer(mz, aim); g.fx.burst(mz, 3, [3, 2, 1], 1.5, 0.08, 0.03, 0); g.audio.play(Wp.sound, { at: c.pos, vol: 0.9, max: 160 }); if (!hit && g.envBulletHit && Math.hypot(aim[0] - P.pos[0], aim[2] - P.pos[2]) < 120) g.envBulletHit(mz, aim, Wp.dmg); // errou/bloqueado: a bala bate na parede, construção ou carro no caminho
     if (g.noise) g.noise(c.pos, 70, 'tiro', c);
     const VD = isP && g.vehicles && g.vehicles.driving; if (hit && VD && !VD.wrecked && Math.random() < 0.45) { /* você dirigindo: parte dos tiros acerta o veículo — e às vezes o pneu */ const V = g.vehicles, W = V._wheelPos(VD), Tv = VD.type === 'moto' ? 0.33 : 0.38; let pt; if (Math.random() < 0.4) { const w = W[Math.floor(Math.random() * W.length)]; pt = V.toW(VD, w[0], Tv * 0.9, w[1]); } else pt = V.toW(VD, (Math.random() - 0.5) * 1.4, 0.8, (Math.random() - 0.5) * 2.5); V.shot(VD, pt, Wp.dmg); return; }
-    if (hit) { if (isP) g.playerHit(Wp.dmg * (c.weapon === 'shotgun' && d > 9 ? 0.5 : 1), c, { ranged: true }); else this.hitRobot(c.target, Wp.dmg * 1.4, c); }
+    if (hit) { if (isP) g.playerHit(Wp.dmg * (c.weapon === 'shotgun' && d > 9 ? 0.5 : 1), c, { ranged: true, sure: true }); else this.hitRobot(c.target, Wp.dmg * 1.4, c); }
   }
   // empunhadura com as duas mãos (mesma IK do jogador): mão direita no punho, esquerda no guarda-mão; mira no alvo
   rigStep(c, dt) {

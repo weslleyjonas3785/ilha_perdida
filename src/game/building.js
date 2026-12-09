@@ -96,6 +96,8 @@ export class BuildSystem {
       if (w.height(x, z) < WATER + 0.15 && y < WATER + 0.2 && type !== 'waterwheel') reason = 'Não pode construir na água';
       if (w.caveAt(x, z) && type !== 'campfire' && !isContainer(type)) reason = 'Pouco espaço na caverna';
     }
+    if (def.deco && def.deco.onVein) { /* máquina de mineração: só em cima de um veio (encaixa no meio dele) */ const v = g.mining && g.mining.veinAt(x, z, 3.2);
+      if (!v) reason = 'A máquina de mineração só pode ser colocada EM CIMA de um veio de minério'; else if (g.mining.rigOn(v)) reason = 'Esse veio já tem uma máquina de mineração'; else { x = v.x; z = v.z; y = w.height(x, z); if (reason === 'Terreno muito inclinado' || reason === 'Sem espaço (obstáculo)') reason = ''; } }
     let water = false; if (type === 'waterwheel') { reason = reason === 'Terreno muito inclinado' || reason === 'Água profunda' ? '' : reason; const hc = w.height(x, z); water = hc < WATER - 0.25 && hc > WATER - 4 && !w.isSalt(x, z); if (!water && !reason) reason = hc <= WATER - 4 ? 'Água funda demais para a roda d’água' : 'A roda d’água só pode ser colocada dentro da água (rio ou lago de água doce)'; if (water) y = WATER - 1.0; }
     const shapes = this._shapes(type, x, y, z, rot);
     if (!reason) for (const s of shapes) {

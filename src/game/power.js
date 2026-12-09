@@ -9,7 +9,7 @@ import { PIECES, ITEMS } from './items.js';
 import * as MX from './machines.js';
 
 export const WIRE_MAX = 60, WIRE_PER = 10, BATT_CAP = 360000, PRINT_W = 60; // bateria: 100 Wh
-export const USE_W = { printer: 60, charger: 40, elamp: 12, pump: 80 }; export const PANEL_MAX = 3;
+export const USE_W = { drillrig: 150, printer: 60, charger: 40, elamp: 12, pump: 80 }; export const PANEL_MAX = 3;
 export const CHARGE_T = { nvcell_dead: [40, 'nvcell'], carbat_dead: [150, 'carbat'] }; // carregador: segundos e o que vira
 // receitas da impressora 3D: filamento + materiais, tempo em segundos
 export const PRINTS = [
@@ -19,10 +19,10 @@ export const PRINTS = [
   { id: 'scope4', out: 'scope4', n: 1, cost: { filament: 2, gunparts: 1, circuit: 1 }, time: 30 },
   { id: 'scope8', out: 'scope8', n: 1, cost: { filament: 3, gunparts: 1, circuit: 2, crystal: 1 }, time: 40 },
 ];
-const MAXLINK = { printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
+const MAXLINK = { drillrig: 1, printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
 const KIND = (p) => (PIECES[p.type] && PIECES[p.type].power) || null; // gen | store | hub | use
 // ponto onde o fio encosta em cada aparelho (coordenadas locais)
-const ANCHOR = { printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
+const ANCHOR = { drillrig: [0.6, 1.3, -0.84], printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
 const B_IN = [-0.15, 0.62, 0], B_OUT = [0.15, 0.62, 0]; // polos da bateria: vermelho = entrada, verde = saída
 let UID = 1; const WIND_MIN = 0.45; // abaixo disso (neblina, calmaria) a turbina não gira
 
@@ -119,7 +119,7 @@ export class PowerSystem {
   batteryOf(dev) { for (const b of this.pieces()) if (b.type === 'battery' && this.devicesOf(b).includes(dev)) return b; return null; }
   // aparelhos novos (bancada tecnológica): gasto fixo; a iluminação automática só liga à noite
   isNight() { const h = this.g.env.hours; return h >= 18.3 || h < 5.8; }
-  demand(p) { if (p.type === 'pump') return p.data && p.data.run ? 80 : 0; const DD = PIECES[p.type] && PIECES[p.type].deco; if (DD && DD.power === 'use') return DD.lamp ? (this.isNight() ? DD.watts : 0) : DD.watts; if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
+  demand(p) { if (p.type === 'pump') return p.data && p.data.run ? 80 : 0; if (p.type === 'drillrig') return p.data && p.data.run ? 150 : 0; /* máquina de mineração: só gasta perfurando */ const DD = PIECES[p.type] && PIECES[p.type].deco; if (DD && DD.power === 'use') return DD.lamp ? (this.isNight() ? DD.watts : 0) : DD.watts; if (p.type === 'printer') return p.data.job ? USE_W.printer : 0; if (p.type === 'charger') return (p.data.slots || []).some((q) => CHARGE_T[q[0]]) ? USE_W.charger : 0; if (p.type === 'elamp') return p.data.on ? USE_W.elamp : 0; return 0; }
   // carregador: coloca as baterias descarregadas da mochila / tira as carregadas
   chargerPut(p) { const g = this.g; const sl = p.data.slots; let n = 0; for (const id of ['carbat_dead', 'nvcell_dead']) while (sl.length < 4 && g.inv.count(id) > 0) { g.inv.remove(id, 1); sl.push([id, 0]); n++; } if (!n) return g.ui.toast(sl.length >= 4 ? 'O carregador está cheio (4 baterias)' : 'Você não tem baterias descarregadas (de carro ou pequenas)', 'warn'); g.audio.play('click'); g.ui.toast(`🔌 ${n} bateria(s) no carregador`, 'ok'); }
   chargerTake(p, all) { const g = this.g; const keep = []; let n = 0; for (const q of p.data.slots) { if (!all && CHARGE_T[q[0]]) { keep.push(q); continue; } if (g.inv.add(q[0], 1) < 1) { keep.push(q); continue; } n++; } p.data.slots = keep; if (n) { g.audio.play('pickup'); g.ui.toast(`🔋 ${n} bateria(s) retirada(s)`, 'ok'); } else g.ui.toast(all ? 'Nada para tirar (ou inventário cheio)' : 'Nenhuma bateria carregada ainda', 'info'); }

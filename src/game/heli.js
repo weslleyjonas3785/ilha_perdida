@@ -166,7 +166,7 @@ export class Helis {
       const moving = Math.hypot(P.vel[0], P.vel[2]) > 2; const hit = Math.random() < 0.2 * clamp(1.3 - d / 90, 0.25, 1) * (moving ? 0.6 : 1) * (P.crouch ? 0.85 : 1) * (g.smokeBlocks && g.smokeBlocks(mz, T) ? 0.05 : 1);
       const aim = hit ? T : [T[0] + (Math.random() - 0.5) * 4, T[1] - 1 + Math.random() * 1.5, T[2] + (Math.random() - 0.5) * 4];
       g.fx.tracer(mz, aim); g.fx.burst(mz, 3, [3, 2, 1], 1.5, 0.08, 0.03, 0); g.audio.play('rifle', { at: mz, vol: 0.85, max: 260 });
-      if (hit) g.playerHit(10, { pos: h.pos, heli: true }, { ranged: true }); else if (Math.random() < 0.5) { const gy0 = g.world.height(aim[0], aim[2]); g.fx.burst([aim[0], gy0 + 0.05, aim[2]], 5, [0.42, 0.34, 0.24], 2.5, 0.5, 0.04); } }
+      if (hit) g.playerHit(10, { pos: h.pos, heli: true }, { ranged: true, sure: true }); else if (Math.random() < 0.5) { const gy0 = g.world.height(aim[0], aim[2]); g.fx.burst([aim[0], gy0 + 0.05, aim[2]], 5, [0.42, 0.34, 0.24], 2.5, 0.5, 0.04); } }
   }
   // tiro do jogador na fuselagem (a tripulação é acertada pelo sistema normal das criaturas)
   trace(o, d, maxT) {

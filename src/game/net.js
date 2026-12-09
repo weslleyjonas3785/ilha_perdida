@@ -130,7 +130,7 @@ export class Net {
   }
   // dano que eu recebi de outro jogador (ou de uma criatura do mundo do dono)
   _takeHit(o) { const g = this.g, P = g.player; if (P.dead) return; const src = { pos: o.sp || P.pos, def: { name: o.src || 'Jogador' }, netPeer: o.from };
-    if (o.melee) g.playerHit(o.dmg, src, {}); else g.playerHit(o.dmg, src, { ranged: !!o.ranged, shot: !!o.shot }); }
+    if (o.melee) g.playerHit(o.dmg, src, { sure: true }); else g.playerHit(o.dmg, src, { ranged: !!o.ranged, shot: !!o.shot, sure: true }); } /* quem decide o acerto é o anfitrião */
   sendHitTo(peerId, dmg, opt = {}, src = null) { this.send({ to: peerId, t: 'hit', dmg: +dmg.toFixed(1), ranged: !!opt.ranged, shot: !!opt.shot, melee: !!opt.melee, src: src && src.def ? src.def.name : (this.g.look?.name || 'Jogador'), sp: src && src.pos ? src.pos.map((v) => +v.toFixed(2)) : null }); }
   _remoteShot(o) { const g = this.g; const p = this.peers.get(o.from); const at = p && p.av ? [p.av.pos[0], p.av.pos[1] + 1.4, p.av.pos[2]] : o.o; g.audio.play(o.snd || 'rifle', { at, max: 260 }); if (o.o && o.d) { const end = [o.o[0] + o.d[0] * 60, o.o[1] + o.d[1] * 60, o.o[2] + o.d[2] * 60]; g.fx.tracer && g.fx.tracer(o.o, end); g.gunLight = { pos: at, t: 0.05 }; } }
   onShot(origin, dir, sound) { if (this.mode) this.send({ to: 'all', t: 'shot', o: origin.map((v) => +v.toFixed(2)), d: dir.map((v) => +v.toFixed(3)), snd: sound }); }

@@ -1,6 +1,7 @@
 // Modelos low-poly das bancadas novas (tecnológica, médica, carpintaria, metalurgia, têxtil) e das peças que se colocam
 // no chão: barril, caixas, prateleira, armários, cadeira, mesa, cercas, sacos de areia, barricada, estacas, armadilhas,
 // mina, torre de observação, plataforma, ponte, câmera, alarme, computador, torre de comunicação, poste automático e gerador.
+import { rigBaseMesh } from './minemesh.js';
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 
 const MET = 0.5, WOOD = 0.63, PAINT = 0.7, GLOW = 0.02;
@@ -68,6 +69,7 @@ export function decoMesh(t) {
     case 'ebutton': C(0x6a6e74, MET); mb.cylinder(M(0, 0, 0), 0.05, 0.05, 1.3, 8, hex(0x6a6e74)); C(0x3a3c40, PAINT); mb.box(M(0, 1.15, 0.06), 0.2, 0.22, 0.08, hex(0x3a3c40)); C(0xd02a20, PAINT); mb.cylinder(M(0, 1.15, 0.09, 0, 1, Math.PI / 2), 0.045, 0.045, 0.06, 10, hex(0xd02a20), true); break;
     case 'eswitch': C(0x6a6e74, MET); mb.cylinder(M(0, 0, 0), 0.05, 0.05, 1.3, 8, hex(0x6a6e74)); C(0xd8d4c8, PAINT); mb.box(M(0, 1.15, 0.06), 0.2, 0.28, 0.08, hex(0xd8d4c8)); C(0x2a2c30, PAINT); mb.box(M(0, 1.15, 0.11), 0.06, 0.12, 0.04, hex(0x2a2c30)); break;
     case 'elamp_auto': C(0x6a6e74, MET); mb.cylinder(M(0, 0, 0), 0.06, 0.05, 2.4, 8, hex(0x6a6e74)); mb.box(M(0, 2.42, 0.15), 0.1, 0.06, 0.4, hex(0x6a6e74)); C(0x2a8a3a, GLOW); mb.box(M(0, 1.4, 0.06), 0.08, 0.08, 0.04, hex(0x2a8a3a)); break;
+    case 'drillrig': return rigBaseMesh();
     case 'generator': C(0xd0a020, PAINT); mb.roundBox(M(0, 0.4, 0), 1.0, 0.55, 0.6, hex(0xd0a020), 0.05, 2); C(0x2a2c30, MET); for (const x of [-0.5, 0.5]) mb.box(M(x, 0.4, 0), 0.05, 0.8, 0.65, hex(0x2a2c30)); mb.box(M(0, 0.8, 0), 1.05, 0.05, 0.05, hex(0x2a2c30));
       C(0x8a8e94, MET); mb.cylinder(M(0.2, 0.7, 0, 0, 1, 0, 0), 0.08, 0.08, 0.12, 10, hex(0x8a8e94)); C(0x3a3c40, MET); mb.box(M(-0.25, 0.4, 0.31), 0.3, 0.2, 0.02, hex(0x3a3c40)); break;
     default: C(WD, WOOD); mb.box(M(0, 0.3, 0), 0.6, 0.6, 0.6, wood);

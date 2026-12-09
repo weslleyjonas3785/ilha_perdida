@@ -115,6 +115,8 @@ export const ITEMS = {
   ore_iron: { img: 'ore_iron', name: 'Minério de ferro', icon: '⚫', stack: 30, type: 'resource', kg: 1.2, desc: 'Sai das rochas cinza com manchas de ferrugem (picareta). Derreta no forno: vira lingote de ferro.' },
   ore_copper: { img: 'ore_copper', name: 'Minério de cobre', icon: '🟤', stack: 30, type: 'resource', kg: 1.2, desc: 'Sai das rochas avermelhadas com manchas verdes (picareta). Derreta no forno: vira lingote de cobre.' },
   ore_silver: { img: 'ore_silver', name: 'Minério de prata', icon: '⚪', stack: 30, type: 'resource', kg: 1.2, desc: 'Sai dos cristais prateados (picareta). Derreta no forno: vira lingote de prata.' },
+  ore_lead: { img: 'ore_lead', name: 'Minério de chumbo', icon: '⚫', stack: 30, type: 'resource', kg: 1.5, desc: 'Sai dos veios de chumbo (só com a máquina de mineração). Derreta no forno: vira lingote de chumbo, que faz pontas de bala.' },
+  ingot_lead: { img: 'ingot_lead', name: 'Lingote de chumbo', icon: '⬛', stack: 20, type: 'resource', kg: 2.0, desc: 'Minério de chumbo derretido no forno. Na bancada de armas vira 20 pontas de bala.' },
   ore_gold: { img: 'ore_gold', name: 'Minério de ouro', icon: '🟡', stack: 30, type: 'resource', kg: 1.3, desc: 'Sai dos cristais dourados, mais comuns nas montanhas (picareta). Derreta no forno: vira lingote de ouro.' },
   repairkit: { name: 'Kit de conserto', icon: '🧰', stack: 5, type: 'misc', kg: 0.8, desc: 'Fita, cola, linha e parafusos. Usar: conserta as roupas, coletes e armaduras que você está vestindo (volta a durabilidade toda).' },
   motobag: { name: 'Bolsa de moto', icon: '👜', stack: 1, type: 'part', kg: 2.5, desc: 'Alforje de couro para a moto. Instale no menu da moto (no macaco): sem a bolsa a moto não leva nada; com ela tem 150 de espaço.' },
