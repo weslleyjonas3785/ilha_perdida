@@ -108,7 +108,7 @@ export function buildChibiMesh(skel, look = {}) {
   for (const sd of [-1, 1]) { S(jacketL, FAB); mb.box(M(sd * 0.084, 1.32, 0.121, 0, 1, 0, sd * 0.05), 0.04, 0.32, 0.02, jacketL);
     S(jacketD, FAB); mb.box(M(sd * 0.075, 1.475, 0.08, 0, 1, -0.4, sd * 0.4), 0.06, 0.06, 0.035, jacketD); }
   S(jacketD, FAB); mb.roundBox(M(0, 1.47, -0.11), 0.27, 0.11, 0.1, jacketD, 0.04); mb.roundBox(M(0, 1.41, -0.14), 0.2, 0.09, 0.045, jacket, 0.02); // capuz caído
-  if (L.sex === 'f') { mb.setBone(I.chest); const top = L.vestCol ? hex(L.vestCol) : shirt; S(top, FAB); for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.068, 1.355, 0.105), 0.12, 0.1, 0.09, top, 0.04, 2); }
+  }
   // ---------- pescoço e cabeça ----------
   mb.setBone(I.neck); S(skinD, SKIN); mb.cylinder(M(0, 1.47), 0.05, 0.052, 0.13, 8, skinD);
   mb.setBone(I.head);
@@ -139,10 +139,12 @@ export function buildChibiMesh(skel, look = {}) {
   if (st === 'longo') { for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025; spike([x, hy + 0.05, -0.08 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.15 + r() * 0.04, 0.034, i % 3 ? hair : hairD); }
     for (const sd of [-1, 1]) spike([sd * 0.095, hy + 0.05, 0.04], [sd * 0.25, -1, 0.1], 0.12, 0.028, hair); }
   if (st !== 'moicano') for (let i = 0; i < 6; i++) { const x = -0.075 + i * 0.03; spike([x, hy + 0.115, 0.075], [x * 1.4 + (r() - 0.5) * 0.4, -0.7, 1.0], (st === 'curto' ? 0.04 : 0.07) + r() * 0.02, 0.026, i % 2 ? hair : hairD); }
-  }
   // ---------- braços: manga curta da jaqueta + braço robótico com luzes azuis ----------
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1;
-    if (L.bareTop) { mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.02, 1.43, 0), 0.07, 10, 7, skin, 1.0); mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.2), 0.05, 0.06, 0.24, 8, skin); mb.sphere(M(x, 1.31, 0.012), 0.05, 8, 6, skin, 1.4); }
+    if (L.bareTop && L.humanArms) { mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.02, 1.43, 0), 0.07, 10, 7, skin, 1.0); mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.2), 0.05, 0.06, 0.24, 8, skin); mb.sphere(M(x, 1.31, 0.012), 0.05, 8, 6, skin, 1.4); }
+    else if (L.bareTop) { /* sem camisa: o braço robótico inteiro aparece, encaixado no ombro */ mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.035, 1.43, 0), 0.06, 10, 7, skin, 1.0);
+      S(metalD, MET); mb.sphere(M(x - o * 0.005, 1.43, 0), 0.066, 10, 7, metalD, 1.0); S(metal, MET); mb.roundBox(M(x + o * 0.005, 1.45, 0), 0.12, 0.07, 0.13, metal, 0.03); S(blueD, MET); mb.box(M(x + o * 0.066, 1.43, 0), 0.006, 0.05, 0.05, blueD); S(blue, GLOW); mb.box(M(x + o * 0.069, 1.43, 0), 0.004, 0.03, 0.012, blue);
+      mb.setBone(I['upperArm' + sd]); S(metal, MET); mb.roundBox(M(x, 1.3, 0), 0.1, 0.18, 0.1, metal, 0.03); S(metalD, MET); mb.cylinder(M(x, 1.24), 0.04, 0.04, 0.18, 8, metalD); mb.box(M(x, 1.33, 0.051), 0.07, 0.01, 0.006, metalD); S(blueD, MET); mb.box(M(x + o * 0.051, 1.3, 0), 0.006, 0.12, 0.02, blueD); S(blue, GLOW); mb.box(M(x + o * 0.054, 1.3, 0), 0.004, 0.08, 0.008, blue); }
     else { mb.setBone(I['shoulder' + sd]); S(jacket, FAB); mb.roundBox(M(x - o * 0.025, 1.44, 0), 0.14, 0.12, 0.15, jacket, 0.05);
     mb.setBone(I['upperArm' + sd]); S(jacket, FAB); mb.cylinder(M(x, 1.31), 0.064, 0.07, 0.13, 8, jacket); S(jacketD, FAB); mb.cylinder(M(x, 1.305), 0.066, 0.066, 0.014, 8, jacketD); }
     if (L.humanArms) { // NPCs: braço humano com manga comprida e mão de pele (só o jogador tem braço robótico)
