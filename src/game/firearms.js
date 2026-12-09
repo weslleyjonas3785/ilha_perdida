@@ -97,7 +97,7 @@ export class Firearms {
       if (this._rHold) { if (act.reloadHeld) { this._rT += dt; if (this._rT > 0.3) this._ammoPicker(gun, act); } else { const el = document.getElementById('ammoPick'); const shown = el && el.style.display === 'flex'; this._rHold = false;
           if (shown) { el.style.display = 'none'; const nx = gun.ammoTypes[this._pickI]; if (nx && nx !== gun.ammo) this._setAmmo(nx); } else this.reload(); } } }
     else if (act.reload) this.reload();
-    if (act.ammoNext) this.cycleAmmo();
+    if (act.ammoNext && !g.player.cover && performance.now() - (g.player._tUsedT || 0) > 80) this.cycleAmmo(); /* T perto de parede = se encostar; longe = troca a munição */
     const trig = gun.auto ? act.useHeld : act.use;
     if (trig && gun.grapple && g.grapple.busy) { if (act.use) g.grapple.release(); }
     else if (trig && !this.aiming && !gun.grapple) { if (act.use) { const t = g.env.elapsed || 0; if (!(this._aimTip > t)) { this._aimTip = t + 6; g.ui.toast('🎯 Segure o botão DIREITO (mirar) para poder atirar', 'info'); } } } // só atira mirando

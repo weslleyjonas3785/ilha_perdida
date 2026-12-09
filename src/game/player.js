@@ -52,8 +52,13 @@ export class Player {
     if (this.grapple) { this._grappleStep(dt, act); this.anim.update(dt); this._matrices(); return; }
     // ----- entrada de movimento relativa à câmera -----
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw); const rx = -fz, rz = fx;
-    let wx = fx * act.mz + rx * act.mx, wz = fz * act.mz + rz * act.mx; const wl = Math.hypot(wx, wz);
+    let wx = fx * act.mz + rx * act.mx, wz = fz * act.mz + rz * act.mx; let wl = Math.hypot(wx, wz);
     if (wl > 1) { wx /= wl; wz /= wl; }
+    // ----- T: encostar na parede (flanquear), em pé ou agachado; anda de lado pela parede e para na quina para espiar -----
+    if (act.cover && !this.swimming && !this.dead && !this.anim.busy) { if (this.cover) { this._coverOff(); this._tUsedT = performance.now(); } else if (this._coverOn()) this._tUsedT = performance.now(); }
+    if (this.cover) { const C = this.cover; const along = wx * C.t[0] + wz * C.t[1], away = wx * C.n[0] + wz * C.n[1];
+      if (away > 0.7 || act.jump || this.swimming || (!this.onGround && this.airTime > 0.35) || ((this._cvT = (this._cvT || 0) - dt) <= 0 && (this._cvT = 0.3, !this._wallAt(C, 0)))) this._coverOff();
+      else { let a = Math.abs(along) > 0.2 ? Math.sign(along) : 0; if (a && !this._wallAt(C, a * 0.5)) { a = 0; C.edge = Math.sign(along); const vt = this.vel[0] * C.t[0] + this.vel[2] * C.t[1]; this.vel[0] -= C.t[0] * vt; this.vel[2] -= C.t[1] * vt; } else if (a) C.edge = 0; wx = C.t[0] * a - C.n[0] * (a ? 0.12 : 0); wz = C.t[1] * a - C.n[1] * (a ? 0.12 : 0); wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; } } }
     const moving = wl > 0.05 && this.locked <= 0;
 
     // carrinho: correndo (Shift) e apertando C, escorrega no chão. No plano dura pouco; em descida continua enquanto a ladeira empurrar.
@@ -70,6 +75,7 @@ export class Player {
     const lowEnergy = st.energy < 15 ? 0.75 : 1; speed *= lowEnergy * this.moveSlow;
     if (this.anim.busy && !this.swimming) speed *= this.fullBodyAction ? 0 : 0.5;
     if (this.aiming && !this.swimming) speed = Math.min(speed, this.crouch ? 1.4 : 2.2);
+    if (this.cover) speed = Math.min(speed, this.crouch ? 1.2 : 1.6);
     if (!moving) speed = 0;
     this.sprinting = wantSprint && speed > 5;
 
@@ -83,6 +89,7 @@ export class Player {
     // orientação do personagem
     const combatFace = (this.anim.busy && this.faceCam) || this.aiming;
     if (combatFace) this.yaw = dampAngle(this.yaw, camYaw, this.aiming ? 22 : 14, dt);
+    else if (this.cover) this.yaw = dampAngle(this.yaw, Math.atan2(this.cover.n[0], this.cover.n[1]) + (this.cover.edge || 0) * 0.55, 12, dt); /* de costas para a parede, olhando para fora (vira um pouco para a quina ao espiar) */
     else if (moving && speed > 0) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.swimming ? 5 : 11, dt);
     else if (this.blocking) this.yaw = dampAngle(this.yaw, this.blockFace ?? camYaw, 10, dt);
 
@@ -100,6 +107,16 @@ export class Player {
   }
 
   // agarra uma escada (E): W sobe, S desce, Shift = sobe rápido / escorrega descendo, Espaço solta
+  _coverY() { return this.pos[1] + (this.crouch ? 0.55 : 1.05); }
+  _wallAt(C, off) { const ph = this.game.physics, y = this._coverY(); const a = [this.pos[0] + C.t[0] * off + C.n[0] * 0.1, y, this.pos[2] + C.t[1] * off + C.n[1] * 0.1], b = [a[0] - C.n[0] * 1.0, y, a[2] - C.n[1] * 1.0]; return ph.rayFree(a, b, 0.02) < 0.999; }
+  _coverOn() { const g = this.game, ph = g.physics, y = this._coverY(), p = this.pos, R = 1.25; let best = null;
+    for (let i = 0; i < 32; i++) { const an = i / 32 * Math.PI * 2, d = [Math.sin(an), Math.cos(an)]; const f = ph.rayFree([p[0], y, p[2]], [p[0] + d[0] * R, y, p[2] + d[1] * R], 0.02); if (f < 0.999 && (!best || f < best.f)) best = { f, an, d }; }
+    if (!best) { if (!(g.guns && g.guns.gun)) g.ui.toast('Chegue perto de uma parede (ou de um carro, muro, caixa…) e aperte T para se encostar', 'info'); return false; }
+    const hit = (an) => { const d = [Math.sin(an), Math.cos(an)]; const f = ph.rayFree([p[0], y, p[2]], [p[0] + d[0] * R * 1.6, y, p[2] + d[1] * R * 1.6], 0.02); return f < 0.999 ? [p[0] + d[0] * R * 1.6 * f, p[2] + d[1] * R * 1.6 * f] : null; };
+    let n = [-best.d[0], -best.d[1]]; const h1 = hit(best.an - 0.3), h2 = hit(best.an + 0.3); if (h1 && h2) { let tx = h2[0] - h1[0], tz = h2[1] - h1[1]; const L = Math.hypot(tx, tz); if (L > 0.05) { tx /= L; tz /= L; let nx = -tz, nz = tx; if (nx * n[0] + nz * n[1] < 0) { nx = -nx; nz = -nz; } n = [nx, nz]; } }
+    const t = [-n[1], n[0]]; const dist = best.f * R; const move = Math.max(0, dist - 0.4); p[0] -= n[0] * move; p[2] -= n[1] * move; this.vel[0] = this.vel[2] = 0; this.sprinting = false;
+    this.cover = { n, t, edge: 0 }; this._cvT = 0.3; if (!this._coverTip) { this._coverTip = true; g.ui.toast('🧱 Encostado na parede — A/D anda de lado e para na quina para espiar · C agacha · T ou andar para frente sai', 'info'); } g.audio && g.audio.play('step', { vol: 0.4 }); return true; }
+  _coverOff() { this.cover = null; }
   grabLadder(L) { const p = this.pos; this.ladder = L; this.crouch = false; this.slide = null; this.vel = [0, 0, 0]; this._ladT = 0.25; this._rung = p[1];
     p[1] = Math.max(L.y0, Math.min(p[1], L.y1 - 1.4)); this.yaw = Math.atan2(-L.nx, -L.nz); this.anim.play(this.clips.ladder, 0.15, 0); this.game.audio.play('ladder'); this.game.noise && this.game.noise(p, 10, 'escada'); }
   _ladderStep(dt, act) {

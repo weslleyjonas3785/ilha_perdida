@@ -108,7 +108,7 @@ export class Input {
       jump: h('Space') || this.btnHit('jump'),
       diveHeld: k('KeyC') || (this.enabled && this.touch.buttons.has('crouch')), upHeld: k('Space') || (this.enabled && this.touch.buttons.has('jump')),
       crouch: h('KeyC') || this.btnHit('crouch'), slide: this.btnHit('slide'), // agachar só no C (Ctrl ficou livre)
-      interact: h('KeyE') || this.btnHit('interact'),
+      interact: h('KeyE') || this.btnHit('interact'), cover: h('KeyT') || this.btnHit('cover'),
       use: (this.enabled && this.mouse.leftPressed && (this.locked || this.touchActive || this.clickUse)) || this.btnHit('attack'),
       useHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'),
       pin: h('KeyF') || this.btnHit('pin'), throwItem: h('KeyG') || this.btnHit('throwItem'), throwHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'), touchUse: this.touchActive && this.btnHit('attack'),
