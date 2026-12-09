@@ -293,7 +293,7 @@ export class CreatureManager {
     c.alerted = Math.max(0, c.alerted - dt); c.angry = Math.max(0, c.angry - dt);
     const pp = P.pos; const toP = Math.atan2(pp[0] - c.pos[0], pp[2] - c.pos[2]);
     const night = g.env.isNight;
-    let detect = def.detect * (P.crouch ? 0.45 : 1) * (night && def.robot ? 1.15 : night ? 0.7 : 1) * (P.sprinting ? 1.3 : 1);
+    let detect = def.detect * (P.crouch ? 0.45 : 1) * (P.cover ? 0.6 : 1) * (night && def.robot ? 1.15 : night ? 0.7 : 1) * (P.sprinting ? 1.3 : 1);
     if (P.inCave && !w.caveAt(c.pos[0], c.pos[2])) detect *= 0.5;
     if (!c.origin) c.origin = [c.pos[0], c.pos[2]];
     // visão: cone à frente + linha de visão livre (paredes, árvores e rochas escondem); de muito perto sente o jogador

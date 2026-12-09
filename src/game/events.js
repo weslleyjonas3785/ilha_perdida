@@ -90,8 +90,8 @@ export class WorldEvents {
       if ((Y.treeT = (Y.treeT || 0) - dt) <= 0) { Y.treeT = 3; for (const t of g.world.trees || []) { if (t.felled || Math.abs(t.x - Y.x) > 75 || Math.abs(t.z - Y.z) > 75) continue; t.felled = true; t.regrowAt = 1e9; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); g.groups.stump.dirty(t); } catch (e) { /* grupo */ } } } /* área do ferro-velho limpa */
       Y.spawnT -= dt; if (Y.guards.length < 5 && Y.spawnT <= 0 && d > 70) { Y.spawnT = 240; for (let k = Y.guards.length; k < 5; k++) { const a = Math.random() * 6.28, r = rnd(8, 40); const x = Y.x + Math.sin(a) * r, z = Y.z + Math.cos(a) * r; const c = g.creatures.spawnAt('soldier', x, g.world.height(x, z), z); if (c) { c.yardGuard = Y.id; c.home = [Y.x, Y.z]; Y.guards.push(c); } } } } }
   // ---------- avião + container ----------
-  _startDrop() { const g = this.g, P = g.player; const at = this.landSpot(P.pos[0], P.pos[2], 500, 1300, 2.5); if (!at) { this.s.nextDrop = this.clock() + 0.2; return; }
-    const a = Math.random() * Math.PI * 2, dir = [Math.sin(a), Math.cos(a)]; const alt = Math.max(at[1], 40) + 220; const start = [at[0] - dir[0] * 3200, alt, at[2] - dir[1] * 3200];
+  _startDrop(near) { const g = this.g, P = g.player; const at = this.landSpot(P.pos[0], P.pos[2], near ? 120 : 500, near ? 380 : 1300, 2.5); if (!at) { this.s.nextDrop = this.clock() + 0.2; return; }
+    const a = Math.random() * Math.PI * 2, dir = [Math.sin(a), Math.cos(a)]; const alt = Math.max(at[1], 40) + 220; const start = [at[0] - dir[0] * (near ? 1800 : 3200), alt, at[2] - dir[1] * (near ? 1800 : 3200)];
     this.s.drop = { phase: 'fly', at, plane: { p: start, dir }, c: null, t: 0, opened: false, timer: DROP_T, cut: 0 };
     g.ui.toast('✈️ Barulho de avião ao longe: um Hércules está cruzando a ilha…', 'info'); }
   _dropTick(dt) { const g = this.g, D = this.s.drop; if (!D) return; const P = g.player.pos; if ((D.phase === 'landed' || D.phase === 'open') && !(this._dcs && this._dcs.length)) this._dropCol(true); /* carregou o jogo: paredes do container de volta */
@@ -176,8 +176,8 @@ export class WorldEvents {
     if (S && S.phase === 'down' && this.clock() < (S.smokeUntil || 0)) { out.push({ x: S.at[0], y: S.at[1], z: S.at[2], cov: false, seed: 0.1, col: [0.45, 0.42, 0.4, 1], big: 3 }); out.push({ x: S.at[0] + 5, y: S.at[1], z: S.at[2] - 4, cov: false, seed: 0.6, col: [0.5, 0.47, 0.45, 1], big: 2.5 }); } return out; }
   // ---------- laço ----------
   update(dt) { const g = this.g; if (g.state !== 'playing' && g.state !== 'paused') return; if (!this.yards) this._buildYards(); if (g.netClient) return;
-    const s = this.s, cl = this.clock(), h = g.env.hours; if (s.nextDrop == null) s.nextDrop = cl + rnd(0.6, 1.4);
-    if (!s.drop && cl >= s.nextDrop && h > 7 && h < 18) { this._startDrop(); s.nextDrop = cl + rnd(1.2, 2.4); }
+    const s = this.s, cl = this.clock(), h = g.env.hours; if (s.nextDrop == null) s.nextDrop = cl + rnd(0.1, 1.5);
+    if (!s.drop && cl >= s.nextDrop && h > 6 && h < 19) { this._startDrop(); s.nextDrop = cl + rnd(0.15, 2.2); } /* o avião do drop passa em horários aleatórios (de algumas horas a 2 dias) */
     if (!s.sat && g.env.day % SAT_EVERY === 0 && h >= 9 && s.lastSat !== g.env.day) this._startSat();
     this._dropTick(dt); this._satTick(dt); this._yardGuards(dt); this._hudTick(); }
   _hudTick() { const g = this.g, D = this.s.drop, P = g.player; let html = ''; if (D && (D.phase === 'open' || D.phase === 'landed') && D.timer !== undefined && Math.hypot(D.at[0] - P.pos[0], D.at[2] - P.pos[2]) < 90) { const t = Math.max(0, D.timer); html = `💣 AUTODESTRUIÇÃO DO CONTAINER <b>${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}</b>${t < 30 ? ' — CORRA!' : ''}`; }

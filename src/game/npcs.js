@@ -121,7 +121,7 @@ export class NPCManager {
     // cego pela granada de luz: braço no rosto, parado
     if ((c.blindT || 0) > 0) { c.blindT -= dt; if (!c.anim.action || c.anim.action.clip !== C.block) c.anim.playAction(C.block, { mask: C.masks.upper, fadeIn: 0.08, fadeOut: 0.2 }); this._move(c, dt, 0, null, dist); return; }
     // alvos: jogador e robôs à vista
-    const detect = def.detect * (P.crouch ? 0.55 : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
+    const detect = def.detect * (P.crouch ? 0.55 : 1) * (P.cover ? 0.6 : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
     if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target || c.state === 'cover';
       const pv = !P.dead && !P.sleeping && !P.invis && !(P.seat && P.seat.hidden && dist > 6) && this._visible(c, P.pos, engaged ? detect * 1.3 : detect, engaged ? null : c.yaw);
       let best = pv ? { t: 'player', d: dist } : null;

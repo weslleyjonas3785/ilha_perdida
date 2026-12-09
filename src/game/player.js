@@ -58,7 +58,7 @@ export class Player {
     if (act.cover && !this.swimming && !this.dead && !this.anim.busy) { if (this.cover) { this._coverOff(); this._tUsedT = performance.now(); } else if (this._coverOn()) this._tUsedT = performance.now(); }
     if (this.cover) { const C = this.cover; const along = wx * C.t[0] + wz * C.t[1], away = wx * C.n[0] + wz * C.n[1];
       if (away > 0.7 || act.jump || this.swimming || (!this.onGround && this.airTime > 0.35) || ((this._cvT = (this._cvT || 0) - dt) <= 0 && (this._cvT = 0.3, !this._wallAt(C, 0)))) this._coverOff();
-      else { let a = Math.abs(along) > 0.2 ? Math.sign(along) : 0; if (a && !this._wallAt(C, a * 0.5)) { a = 0; C.edge = Math.sign(along); const vt = this.vel[0] * C.t[0] + this.vel[2] * C.t[1]; this.vel[0] -= C.t[0] * vt; this.vel[2] -= C.t[1] * vt; } else if (a) C.edge = 0; wx = C.t[0] * a - C.n[0] * (a ? 0.12 : 0); wz = C.t[1] * a - C.n[1] * (a ? 0.12 : 0); wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; } } }
+      else { let a = Math.abs(along) > 0.2 ? Math.sign(along) : 0; if (a) C.side = a; if (a && !this._wallAt(C, a * 0.5)) { a = 0; C.edge = Math.sign(along); const vt = this.vel[0] * C.t[0] + this.vel[2] * C.t[1]; this.vel[0] -= C.t[0] * vt; this.vel[2] -= C.t[1] * vt; } else if (a) C.edge = 0; wx = C.t[0] * a - C.n[0] * (a ? 0.12 : 0); wz = C.t[1] * a - C.n[1] * (a ? 0.12 : 0); wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; } } }
     const moving = wl > 0.05 && this.locked <= 0;
 
     // carrinho: correndo (Shift) e apertando C, escorrega no chão. No plano dura pouco; em descida continua enquanto a ladeira empurrar.
@@ -89,7 +89,7 @@ export class Player {
     // orientação do personagem
     const combatFace = (this.anim.busy && this.faceCam) || this.aiming;
     if (combatFace) this.yaw = dampAngle(this.yaw, camYaw, this.aiming ? 22 : 14, dt);
-    else if (this.cover) this.yaw = dampAngle(this.yaw, Math.atan2(this.cover.n[0], this.cover.n[1]) + (this.cover.edge || 0) * 0.55, 12, dt); /* de costas para a parede, olhando para fora (vira um pouco para a quina ao espiar) */
+    else if (this.cover) { const C = this.cover, sd = C.side || 1; this.yaw = dampAngle(this.yaw, Math.atan2(C.t[0] * sd + C.n[0] * 0.25, C.t[1] * sd + C.n[1] * 0.25), 12, dt); } /* espreitando: ombro colado na parede, olhando ao longo dela para a quina */
     else if (moving && speed > 0) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.swimming ? 5 : 11, dt);
     else if (this.blocking) this.yaw = dampAngle(this.yaw, this.blockFace ?? camYaw, 10, dt);
 
@@ -115,7 +115,7 @@ export class Player {
     const hit = (an) => { const d = [Math.sin(an), Math.cos(an)]; const f = ph.rayFree([p[0], y, p[2]], [p[0] + d[0] * R * 1.6, y, p[2] + d[1] * R * 1.6], 0.02); return f < 0.999 ? [p[0] + d[0] * R * 1.6 * f, p[2] + d[1] * R * 1.6 * f] : null; };
     let n = [-best.d[0], -best.d[1]]; const h1 = hit(best.an - 0.3), h2 = hit(best.an + 0.3); if (h1 && h2) { let tx = h2[0] - h1[0], tz = h2[1] - h1[1]; const L = Math.hypot(tx, tz); if (L > 0.05) { tx /= L; tz /= L; let nx = -tz, nz = tx; if (nx * n[0] + nz * n[1] < 0) { nx = -nx; nz = -nz; } n = [nx, nz]; } }
     const t = [-n[1], n[0]]; const dist = best.f * R; const move = Math.max(0, dist - 0.4); p[0] -= n[0] * move; p[2] -= n[1] * move; this.vel[0] = this.vel[2] = 0; this.sprinting = false;
-    this.cover = { n, t, edge: 0 }; this._cvT = 0.3; if (!this._coverTip) { this._coverTip = true; g.ui.toast('🧱 Encostado na parede — A/D anda de lado e para na quina para espiar · C agacha · T ou andar para frente sai', 'info'); } g.audio && g.audio.play('step', { vol: 0.4 }); return true; }
+    const cf = [Math.sin(g.cam ? g.cam.yaw : this.yaw), Math.cos(g.cam ? g.cam.yaw : this.yaw)]; this.cover = { n, t, edge: 0, side: (cf[0] * t[0] + cf[1] * t[1]) >= 0 ? 1 : -1 }; this._cvT = 0.3; if (!this._coverTip) { this._coverTip = true; g.ui.toast('🧱 Espreitando na parede (mais furtivo) — A/D anda colado e para na quina · C agacha · T ou se afastar sai', 'info'); } g.audio && g.audio.play('step', { vol: 0.4 }); return true; }
   _coverOff() { this.cover = null; }
   grabLadder(L) { const p = this.pos; this.ladder = L; this.crouch = false; this.slide = null; this.vel = [0, 0, 0]; this._ladT = 0.25; this._rung = p[1];
     p[1] = Math.max(L.y0, Math.min(p[1], L.y1 - 1.4)); this.yaw = Math.atan2(-L.nx, -L.nz); this.anim.play(this.clips.ladder, 0.15, 0); this.game.audio.play('ladder'); this.game.noise && this.game.noise(p, 10, 'escada'); }
@@ -394,7 +394,9 @@ export class Player {
   _lean(dt, target) { this.leanX = (this.leanX || 0) + (target - (this.leanX || 0)) * Math.min(1, dt * 9); if (Math.abs(this.leanX) < 1e-3 && !target) this.leanX = 0; }
   _matrices() {
     if (!this.grapple && !this.hang && this.leanX) this._lean(this._dt || 1 / 60, 0);
-    if (this.leanX) { const c = 0.95; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(this.leanX, 0, 0), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
+    if (this.cover && !this.leanX) { const C = this.cover, f = [Math.sin(this.yaw), Math.cos(this.yaw)], right = [f[1], -f[0]]; const ws = (right[0] * -C.n[0] + right[1] * -C.n[1]) > 0 ? 1 : -1; const c = 0.02; /* corpo inclinado com o ombro apoiado na parede */
+      mat4.fromTRS(this.model, [this.pos[0] - C.n[0] * 0.06, this.pos[1] + c, this.pos[2] - C.n[1] * 0.06], quat.fromEuler(this.crouch ? 0.12 : 0.05, this.yaw, -ws * (this.crouch ? 0.1 : 0.14)), [1, 1, 1]); }
+    else if (this.leanX) { const c = 0.95; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(this.leanX, 0, 0), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
     else if (this.seat && (this.seatPitch || this.seatRoll || this.slump)) { const sl = this.slump ? 0.55 : 0; mat4.fromTRS(this.model, [this.pos[0] + Math.sin(this.yaw) * sl * 0.25, this.pos[1] - sl * 0.08, this.pos[2] + Math.cos(this.yaw) * sl * 0.25], quat.fromEuler((this.seatPitch || 0) + sl, this.yaw, this.seatRoll || 0), [1, 1, 1]); } // desmaiado/morto no banco: tombado para a frente (cabeça no volante) // sentado: inclina junto com o carro/moto
     else mat4.fromTRS(this.model, this.pos, quat.fromEuler(0, this.yaw, 0), [1, 1, 1]);
     if (this.assets.offset) mat4.mul(this.model, this.model, this.assets.offset);
