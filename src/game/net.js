@@ -49,10 +49,12 @@ export class Net {
   _closed(quiet) { const was = this.mode; if (!was) return; if (this.rtc) { this.rtc.close(); this.rtc = null; } this.mode = null; this.ws = null; for (const p of this.peers.values()) this._removeAvatar(p); this.peers.clear(); for (const c of this.proxies.values()) this.g.creatures.remove(c); this.proxies.clear(); this._badge(); this._tags();
     const g = this.g; if (was === 'client' && !quiet && g.sharedCode && !g.dedicated) { const code = g.sharedCode, nm = g.sharedName; g._mpRestore && g._mpRestore(); g.ui.toast(`🌐 Quem segurava a sala saiu — o mundo continua, passando para outro jogador…`, 'info'); setTimeout(() => g.enterShared(code, nm).catch((e) => { g.toMenu(); g.ui.toast('🌐 ' + e.message, 'warn'); }), 400 + Math.random() * 2500); return; } /* a sala passa para outro jogador e o mundo continua online */
     if (was === 'client') { g._mpRestore && g._mpRestore(); if (!quiet) { g.toMenu(); g.ui.toast('🌐 A conexão com o mundo caiu (o dono saiu ou a internet/VPN caiu)', 'warn'); } } else if (!quiet) g.ui.toast('🌐 Servidor do mundo desligado', 'warn'); }
-  _badge() { let el = document.getElementById('mpBadge'); if (!el) { el = document.createElement('div'); el.id = 'mpBadge'; document.body.appendChild(el); } el.classList.toggle('hidden', !this.mode); if (this.mode) el.textContent = `🌐 ${this.host ? 'Hospedando' : 'Online'} · ${1 + this.peers.size} jogador${this.peers.size ? 'es' : ''}`; }
+  _badge() { let el = document.getElementById('mpBadge'); if (!el) { el = document.createElement('div'); el.id = 'mpBadge'; document.body.appendChild(el); } el.classList.toggle('hidden', !this.mode); if (this.mode) el.textContent = `🌐 ${this.host ? 'Hospedando' : 'Online'} · ${1 + this.peers.size} jogador${this.peers.size ? 'es' : ''}`; this._badgePos(); }
+  // fica ao lado do nome do jogador (canto de cima à esquerda), sem cobrir a bússola
+  _badgePos() { const el = document.getElementById('mpBadge'), pn = document.getElementById('pname'); if (!el || !pn) return; const r = pn.getBoundingClientRect(); if (r.width > 0) { el.style.left = Math.round(r.right + 10) + 'px'; el.style.top = Math.round(r.top + r.height / 2) + 'px'; } }
 
   // ---------- laço ----------
-  update(dt) {
+  update(dt) { if (this.mode && (this._bpT = (this._bpT || 0) - dt) <= 0) { this._bpT = 1; this._badgePos(); }
     if (!this.mode) return; this.t += dt; const msgs = this.inbox; this.inbox = []; for (const o of msgs) { try { this._on(o); } catch (e) { console.error('mp', o.t, e); } }
     if (this.client && !this.ready) return;
     this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / (this.peers.size > 20 ? 9 : PS_HZ); this._sendPS(); }

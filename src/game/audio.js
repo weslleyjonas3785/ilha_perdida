@@ -273,7 +273,7 @@ export class GameAudio {
     const amb = bed('som_ambiente'), birds = bed('natureza'), night = bed('noite'), river = bed('perto_de_rios'); const useBirds = this._birds || !amb;
     if (amb) amb.g.gain.setTargetAtTime((useBirds ? 0.12 : 0.6) * dayK * dry, t, 3); if (birds) birds.g.gain.setTargetAtTime((useBirds ? 0.5 : 0) * dayK * dry, t, 3);
     if (night) night.g.gain.setTargetAtTime(0.55 * nightK * dry, t, 3); if (river) river.g.gain.setTargetAtTime(Math.min(1, (e.water || 0) * 1.3) * 0.85 * (e.inCave ? 0.3 : 1), t, 1.2);
-    this.nextGrilo = (this.nextGrilo ?? 10) - dt; if (this.nextGrilo <= 0) { this.nextGrilo = 14 + Math.random() * 30; if (nightK > 0.5 && dry > 0.5 && this.samples && this.samples.grilo_noite) this._ambSample('grilo_noite', 0.35 + Math.random() * 0.35); }
+    this.nextGrilo = (this.nextGrilo ?? 10) - dt; if (this.nextGrilo <= 0) { this.nextGrilo = 14 + Math.random() * 30; if (false && nightK > 0.5 && dry > 0.5 && this.samples && this.samples.grilo_noite) this._ambSample('grilo_noite', 0.35 + Math.random() * 0.35); } /* grilo de "tic-tac" desligado: soava como um relógio à noite */
     // coruja de vez em quando à noite (de um lado qualquer)
     this.nextOwl = (this.nextOwl ?? 15) - dt; if (this.nextOwl <= 0) { this.nextOwl = 22 + Math.random() * 40; if (e.day < 0.3 && e.rain < 0.3 && !e.inCave && this.samples && this.samples.coruja) this._ambSample('coruja', 0.5 + Math.random() * 0.4); }
     // pássaros (dia) e grilos (noite)

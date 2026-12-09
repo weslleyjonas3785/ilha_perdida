@@ -403,7 +403,7 @@ body.scoped #prompt { display: none; }
 .mp input{padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);color:#fff;font-size:14px}
 .mp .mpfound{background:rgba(80,200,120,.15);border:1px solid rgba(80,200,120,.5);border-radius:8px;padding:8px;font-size:13px}
 #mpStatus{min-height:18px;margin:6px 0}
-#mpBadge{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:40;background:rgba(20,60,110,.8);color:#fff;font-size:12px;padding:3px 10px;border-radius:10px;pointer-events:none}
+#mpBadge{position:fixed;left:150px;top:28px;transform:translateY(-50%);white-space:nowrap;z-index:40;background:rgba(20,60,110,.8);color:#fff;font-size:12px;padding:3px 10px;border-radius:10px;pointer-events:none}
 #nameTags{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
 #nameTags .ntag{position:absolute;transform:translate(-50%,-100%);color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
 @media (max-width:720px){.mp .mpcols{grid-template-columns:1fr}}
