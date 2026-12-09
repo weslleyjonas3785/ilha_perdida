@@ -51,7 +51,7 @@ export class BuildSystem {
   update(dt, act) {
     if (this.adminDone) { this.adminDone = false; this.cancel(); return; } // modo deus: acabaram as peças grátis
     if (!this.mode) return;
-    const g = this.game, P = g.player, cam = g.cam; const type = this.mode, def = PIECES[type]; this._topHit = null;
+    const g = this.game, P = g.player, cam = g.cam; const type = this.mode, def = PIECES[type]; this._topHit = null; this._onTop = null;
     if (act.rotate) this.rotStep++;
     if (g.input.mouse.wheel && g.input.locked) { this.rotStep += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
     const f = cam.forward(); const dist = def.snap === 'cell' ? 3.2 : def.snap === 'edge' ? 2.6 : 2.4;
@@ -89,11 +89,12 @@ export class BuildSystem {
       rot = fp.rot + Math.round((rot - fp.rot) / (Math.PI / 2)) * (Math.PI / 2); y = h.col.y1;
     } else {
       const [gy] = g.physics.ground(x, z, 0.2, P.pos[1] + 0.6, 0.6); y = gy;
+      /* em cima de fundação/piso/telhado (mesmo sem mirar exatamente no topo): a peça (cama, baú, bancada…) fica apoiada nela */ if (!STYPES[type]) { let top = null; for (const c of g.physics.query(x, z, 0.1)) { const fp = c.piece; if (!fp || c.ghost || !g.physics.insideXZ(c, x, z, 0)) continue; const k = STYPES[fp.type] ? STYPES[fp.type].kind : fp.type; if (!(k === 'floor' || k === 'ceil' || fp.type === 'floor')) continue; if (c.y1 > y - 0.6 && c.y1 < Math.max(y, P.pos[1]) + 1.7 && (top === null || c.y1 > top.y1)) top = c; } if (top) { y = top.y1; this._onTop = top.piece; } else this._onTop = null; }
       const sh = def.shape; const ext = sh.type === 'cyl' ? [[sh.r, 0], [-sh.r, 0], [0, sh.r], [0, -sh.r]] : [[sh.hx, sh.hz], [-sh.hx, sh.hz], [sh.hx, -sh.hz], [-sh.hx, -sh.hz]];
       const c = Math.cos(rot), s = Math.sin(rot); let hmin = 1e9, hmax = -1e9;
       for (const [lx, lz] of ext) { const px = x + lx * c + lz * s, pz = z - lx * s + lz * c; const [h] = g.physics.ground(px, pz, 0.1, y + 0.6, 0.8); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
-      if (hmax - hmin > 0.95) reason = 'Terreno muito inclinado';
-      if (w.height(x, z) < WATER + 0.15 && y < WATER + 0.2 && type !== 'waterwheel') reason = 'Não pode construir na água';
+      if (hmax - hmin > 0.95 && !this._onTop) reason = 'Terreno muito inclinado';
+      if (!this._onTop && w.height(x, z) < WATER + 0.15 && y < WATER + 0.2 && type !== 'waterwheel') reason = 'Não pode construir na água';
       if (w.caveAt(x, z) && type !== 'campfire' && !isContainer(type)) reason = 'Pouco espaço na caverna';
     }
     if (def.deco && def.deco.onVein) { /* máquina de mineração: só em cima de um veio (encaixa no meio dele) */ const v = g.mining && g.mining.veinAt(x, z, 3.2);
@@ -101,7 +102,7 @@ export class BuildSystem {
     let water = false; if (type === 'waterwheel') { reason = reason === 'Terreno muito inclinado' || reason === 'Água profunda' ? '' : reason; const hc = w.height(x, z); water = hc < WATER - 0.25 && hc > WATER - 4 && !w.isSalt(x, z); if (!water && !reason) reason = hc <= WATER - 4 ? 'Água funda demais para a roda d’água' : 'A roda d’água só pode ser colocada dentro da água (rio ou lago de água doce)'; if (water) y = WATER - 1.0; }
     const shapes = this._shapes(type, x, y, z, rot);
     if (!reason) for (const s of shapes) {
-      const hit = g.physics.overlaps(s, (c) => (this._topHit && c.piece === this._topHit.col.piece) || (def.deco && def.deco.wallMount && c.piece && (STYPES[c.piece.type] || ['wall', 'wallgate', 'door'].includes(c.piece.type))) || c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
+      const hit = g.physics.overlaps(s, (c) => (this._topHit && c.piece === this._topHit.col.piece) || (this._onTop && c.piece === this._onTop) || (def.deco && def.deco.wallMount && c.piece && (STYPES[c.piece.type] || ['wall', 'wallgate', 'door'].includes(c.piece.type))) || c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
       if (hit) { reason = hit.piece ? 'Sobreposição com construção' : 'Sem espaço (obstáculo)'; break; }
       if (g.physics.insideXZ(s.type === 'box' ? { ...s, cos: Math.cos(s.rot), sin: Math.sin(s.rot) } : s, P.pos[0], P.pos[2], 0.36) && s.y1 > P.pos[1] + 0.1 && s.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; }
     }

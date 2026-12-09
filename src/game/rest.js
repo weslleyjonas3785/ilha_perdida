@@ -9,7 +9,7 @@ import { interiorBeds } from './interiors.js';
 
 const SLEEP_FROM = 20, SLEEP_TO = 6;
 export class Rest {
-  constructor(game) { this.g = game; this.sleepers = new Set(); this._n = 0; this._tot = 1; this.hud = null; }
+  constructor(game) { this.g = game; this.sleepers = new Set(); this._n = 0; this._tot = 1; this.hud = null; this.taken = new Map(); /* camas ocupadas por outros jogadores: 1 por cama */ }
   canSleepNow() { const h = this.g.env.hours; return h >= SLEEP_FROM || h < SLEEP_TO; }
   // camas das casas perto (móveis 'bed', 'dbed' e macas de hospital)
   houseBeds(p, R = 12) { const w = this.g.world, out = []; if (!w._bIdx) return out; const seen = new Set();
@@ -22,9 +22,10 @@ export class Rest {
     if (bed.piece) { g.home = [bed.x, bed.y, bed.z]; g.homeBed = [+bed.x.toFixed(2), +bed.z.toFixed(2)]; g.ui.toast('🛏 Ponto de surgimento estabelecido', 'ok'); g.audio.play('cloth'); g.saveGame && g.saveGame(false); }
     if (!this.canSleepNow()) { if (!bed.piece) g.ui.toast('Só dá para dormir depois das 20:00', 'info'); else g.ui.toast('🛏 Ponto de surgimento estabelecido — dormir só depois das 20:00', 'ok'); return; }
     if (g.creatures.list.some((c) => !c.dead && (c.def.hostile || c.angry > 0) && Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]) < 25)) { g.ui.toast('Não dá para dormir com inimigos por perto!', 'warn'); return; }
+    for (const [id, b] of this.taken) if (b && (!g.net || !g.net.peers || g.net.peers.has(id)) && Math.hypot(b[0] - bed.x, b[1] - bed.z) < 0.7) { g.ui.toast('🛏 Essa cama já está ocupada por outro jogador', 'warn'); return; }
     // deita de costas na cama, cabeça na cabeceira
     P.bed = bed; P.sleeping = true; P.crouch = false; P.vel = [0, 0, 0]; P.setPosition(bed.x, bed.y + 0.5, bed.z); P.yaw = bed.rot; P.anim.play(P.clips.sleep, 0.5); g.audio.play('sleep');
-    if (g.net && g.net.active && g.net.peers.size) { g.net.send({ to: 'all', t: 'sleep', on: 1 }); if (g.net.host) this.sleepers.add('host'); this._showHud(); this._check(); }
+    if (g.net && g.net.active && g.net.peers.size) { g.net.send({ to: 'all', t: 'sleep', on: 1, bed: [+bed.x.toFixed(2), +bed.z.toFixed(2)] }); if (g.net.host) this.sleepers.add('host'); this._showHud(); this._check(); }
     else this._sleepSolo();
   }
   getUp() { const g = this.g, P = g.player; if (!P.sleeping || !P.bed) return; const b = P.bed; P.bed = null; g.wake(); const s = b.rot; P.setPosition(b.x + Math.cos(s) * 1.2, b.y + 0.05, b.z - Math.sin(s) * 1.2); g.unstuckIfNeeded && g.unstuckIfNeeded();
@@ -35,9 +36,9 @@ export class Rest {
     if (P.sleeping) { st.hunger = Math.max(5, st.hunger - 35 * frac * 2); st.thirst = Math.max(5, st.thirst - 45 * frac * 2); st.energy = 100; st.hp = Math.min(100, st.hp + 30); st.stamina = 100; }
     if (local) { g.env.time = 6 / 24 + 0.002; if (h > SLEEP_TO) g.env.day++; g.onNewDay(); for (const c of [...g.creatures.list]) if (['tiger', 'rhino', 'eagle'].includes(c.kind) || (c.def.hostile && !g.world.inRuins(c.pos[0], c.pos[2]) && Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]) < 60)) g.creatures.remove(c); }
     if (P.sleeping) { const b = P.bed; P.bed = null; g.wake(); if (b) P.setPosition(b.x + Math.cos(b.rot) * 1.2, b.y + 0.05, b.z - Math.sin(b.rot) * 1.2); } this._hideHud(); this.sleepers.clear();
-    g.saveGame && g.saveGame(false); g.ui.toast(`☀ Dia ${g.env.day} — o dia amanheceu`, 'ok'); }
+    this.taken.clear(); g.saveGame && g.saveGame(false); g.ui.toast(`☀ Dia ${g.env.day} — o dia amanheceu`, 'ok'); /* o canto do galo toca sozinho quando o relógio pula para as 06:00 */ }
   // multiplayer
-  onNet(o) { const g = this.g, N = g.net; if (o.t === 'sleep' && N.host) { if (o.on) this.sleepers.add(o.from); else this.sleepers.delete(o.from); this._check(); }
+  onNet(o) { const g = this.g, N = g.net; if (o.t === 'sleep') this.taken.set(o.from, o.on && o.bed ? o.bed : null); if (o.t === 'sleep' && N.host) { if (o.on) this.sleepers.add(o.from); else this.sleepers.delete(o.from); this._check(); }
     else if (o.t === 'sleepN') { this._n = o.n; this._tot = o.tot; this._showHud(); }
     else if (o.t === 'dawn') { document.getElementById('fade').classList.add('on'); setTimeout(() => { document.getElementById('fade').classList.remove('on'); this._morning(false); }, 1600); } }
   _check() { const g = this.g, N = g.net; if (!N || !N.host) return; for (const id of [...this.sleepers]) if (id !== 'host' && !N.peers.has(id)) this.sleepers.delete(id);

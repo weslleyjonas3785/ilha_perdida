@@ -101,7 +101,7 @@ export const DEFS = {
   tick: { name: 'Aranha-radar', robot: true, hostile: true, ai: 'sentinel', hp: 35, dmg: 6, walk: 1.4, run: 4.6, detect: 30, range: 1.4, rig: 'bug', scale: 1.0, radius: 0.45, loot: [['circuit', 1, 2], ['scrap', 0, 1]] },
   ant: { name: 'Formiga perfuradora', robot: true, hostile: true, ai: 'melee', drill: true, hp: 55, dmg: 11, walk: 1.6, run: 5.2, detect: 9, range: 1.7, rig: 'bug', scale: 1.15, radius: 0.5, loot: [['scrap', 1, 2]], lootChance: [['drillbit', 0.3]] },
   beetle: { name: 'Besouro-aríete', robot: true, hostile: true, ai: 'melee', hp: 130, dmg: 18, walk: 1.2, run: 4.0, detect: 20, range: 2.0, rig: 'bug', scale: 1.5, radius: 0.75, charge: 10, loot: [['scrap', 3, 4], ['core', 0, 1]] },
-  scorpion: { name: 'Escorpião-serra', robot: true, hostile: true, ai: 'melee', poison: 9, hp: 75, dmg: 14, walk: 1.5, run: 5.2, detect: 20, range: 1.9, rig: 'bug', scale: 1.3, radius: 0.55, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
+  scorpion: { name: 'Escorpião serra', robot: true, hostile: true, ai: 'melee', poison: 9, hp: 75, dmg: 14, walk: 1.5, run: 5.2, detect: 20, range: 1.9, rig: 'bug', scale: 1.3, radius: 0.55, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
   hauler: { name: 'Robô transportador industrial', robot: true, hostile: false, retaliate: true, ai: 'melee', hp: 420, dmg: 30, walk: 1.0, run: 3.4, detect: 12, range: 2.6, rig: 'bug', scale: 2.0, radius: 1.3, charge: 7, loot: [['scrap', 8, 12], ['core', 1, 2], ['circuit', 2, 3], ['cloth', 1, 3]] },
   drone: { name: 'Drone de vigilância', robot: true, hostile: true, ai: 'sentinel', flyerSentinel: true, hp: 30, dmg: 0, walk: 2.2, run: 5.5, detect: 34, range: 0, rig: 'bug', scale: 1.0, radius: 0.4, alt: 6.0, shoot: { min: 4, max: 26, cd: 2.6, dmg: 6, speed: 102, y: 0.1, burst: 2 }, loot: [['circuit', 1, 2], ['scrap', 1, 2]] },
   spidertank: { name: 'Aranha-tanque', robot: true, hostile: true, ai: 'ranged', hp: 220, dmg: 16, walk: 1.1, run: 3.2, detect: 30, range: 2.2, rig: 'bug', scale: 1.25, radius: 0.95, shoot: { min: 6, max: 28, cd: 2.2, dmg: 14, speed: 95, y: 1.25 }, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
@@ -216,12 +216,12 @@ export class CreatureManager {
     let pool, area = 'player';
     const site = g.world.sites.find((q) => q.kind !== 'city' && Math.hypot(q.x - p[0], q.z - p[2]) < q.r + 90);
     const tox = g.world.toxicAt(p[0], p[2]) > 0;
-    if (tox) { pool = ['soldier', 'soldier', 'heavy', 'spidertank', 'tick', 'tick', 'drone', 'spider', 'scorpion']; area = 'toxic'; } // Cidade Morta: androides armados e máquinas mutantes
+    if (tox) { pool = ['soldier', 'soldier', 'heavy', 'spidertank', 'tick', 'tick', 'drone', 'spider', 'spider']; area = 'toxic'; } // Cidade Morta: androides armados e máquinas mutantes
     else if (site && site.kind === 'military') return; // base militar: só os soldados humanos (NPCs) e o mecha sentinela
     else if (site && site.kind === 'industry' && this.r() < 0.8) { pool = ['hauler', 'ant', 'ant', 'drone', 'spidertank', 'soldier', 'beetle']; area = 'site'; }
     else if (site && site.kind === 'village' && this.r() < 0.6) { pool = ['hunter', 'soldier', 'spider', 'drone', 'tiger']; area = 'site'; }
     else if (ruinsNear && (g.world.inRuins(p[0], p[2]) || this.r() < 0.7)) { pool = ['soldier', 'soldier', 'soldier', 'hunter', 'hunter', 'heavy']; area = 'ruins'; } // cidades: só humanoides armados
-    else if (caveNear && this.r() < 0.85) { pool = ['spider', 'spider', 'spidertank', 'ant', 'ant', 'scorpion', 'scorpion', 'hunter', 'tiger']; area = 'cave'; } // caverna: bem mais perigosa
+    else if (caveNear && this.r() < 0.85) { pool = ['spider', 'spider', 'spidertank', 'ant', 'ant', 'spider', 'tick', 'hunter', 'tiger']; area = 'cave'; } // caverna: bem mais perigosa
     else if (night && this.r() < 0.65) pool = ['hunter', 'tiger', 'rhino', 'eagle', 'spider', 'soldier', 'fly', 'spidertank', 'scorpion'];
     else pool = ['spider', 'ant', 'beetle', 'tiger', 'rhino', 'fly', 'raven', 'spider', 'ant', 'scorpion', 'spidertank', 'drone', 'hauler'];
     let kind = null; for (let t = 0; t < 6; t++) { const k = pool[Math.floor(this.r() * pool.length)]; if ((counts[k] || 0) < (caps[k] || 4)) { kind = k; break; } }
@@ -236,7 +236,7 @@ export class CreatureManager {
   // nada de rinoceronte nem tigre). Quem limpa a área tem 15 min de sossego até chegarem outros.
   _oreGuards(g, p) { const cells = new Map(), now = g.env.elapsed || 0; const st = this.oreSt || (this.oreSt = new Map());
     for (const o of g.world.rocks) { if (!o.ore || o.mined || Math.abs(o.x - p[0]) > 170 || Math.abs(o.z - p[2]) > 170) continue; const k = `or${Math.floor(o.x / 60)},${Math.floor(o.z / 60)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { n: 0, x: 0, z: 0 })); c.n++; c.x += o.x; c.z += o.z; }
-    const POOL = ['spider', 'spider', 'scorpion', 'scorpion', 'ant', 'ant', 'beetle', 'tick', 'spidertank'];
+    const POOL = ['spider', 'spider', 'tick', 'spider', 'ant', 'ant', 'beetle', 'tick', 'spidertank'];
     for (const [k, c] of cells) { if (c.n < 3) continue; const cx = c.x / c.n, cz = c.z / c.n; if (Math.hypot(cx - p[0], cz - p[2]) > 150) continue;
       const want = c.n >= 7 ? 4 : c.n >= 5 ? 3 : 2; const alive = this.list.filter((q) => q.oreArea === k && !q.dead).length; let s = st.get(k); if (!s) st.set(k, (s = { spawned: 0, clearedAt: 0 }));
       if (s.spawned && alive === 0) { if (!s.clearedAt) s.clearedAt = now; if (now - s.clearedAt < 900) continue; s.spawned = 0; s.clearedAt = 0; }

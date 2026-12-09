@@ -242,8 +242,8 @@ export function buildBugMesh(sk, p, st) {
     slab(mb, tb, [tb[0], tb[1], tb[2] - p.tailSeg], r * 1.5, r * 1.3, i % 2 ? plate : body); trim(mb, M(tb[0], tb[1] + r * 0.66, tb[2] - p.tailSeg / 2), 0.01, 0.006, p.tailSeg * 0.7);
     if (i === p.tail - 1 && st.saw) { /* escorpião-serra: motor amarelo com escapamento e a lâmina da motosserra no lugar do ferrão */ const z0 = tb[2] - p.tailSeg, Y = hex(0xd8a628), stl = hex(0xb4bac0), dk = hex(0x26282c);
       mb.box(M(tb[0], tb[1], z0 - 0.07), 0.16, 0.15, 0.17, Y); mb.box(M(tb[0], tb[1] + 0.09, z0 - 0.05), 0.08, 0.03, 0.1, dk); mb.cylinder(M(tb[0] + 0.07, tb[1] + 0.06, z0 - 0.02), 0.018, 0.018, 0.12, 6, stl); mb.cylinder(M(tb[0] + 0.085, tb[1] + 0.0, z0 - 0.09, 0, 1, Math.PI / 2), 0.04, 0.04, 0.03, 8, dk);
-      mb.box(M(tb[0], tb[1] - 0.01, z0 - 0.46), 0.025, 0.13, 0.62, stl); mb.cylinder(M(tb[0], tb[1] - 0.01, z0 - 0.77, 0, 1, Math.PI / 2), 0.065, 0.065, 0.026, 10, stl);
-      for (let k = 0; k < 15; k++) { const zz = z0 - 0.17 - k * 0.042; mb.box(M(tb[0], tb[1] + 0.07, zz, 0, 1, 0.5), 0.03, 0.03, 0.022, dk); mb.box(M(tb[0], tb[1] - 0.09, zz, 0, 1, -0.5), 0.03, 0.03, 0.022, dk); }
+      mb.box(M(tb[0], tb[1] - 0.01, z0 - 0.65), 0.025, 0.13, 1.0, stl); mb.cylinder(M(tb[0], tb[1] - 0.01, z0 - 1.15, 0, 1, Math.PI / 2), 0.065, 0.065, 0.026, 10, stl);
+      for (let k = 0; k < 24; k++) { const zz = z0 - 0.17 - k * 0.042; mb.box(M(tb[0], tb[1] + 0.07, zz, 0, 1, 0.5), 0.03, 0.03, 0.022, dk); mb.box(M(tb[0], tb[1] - 0.09, zz, 0, 1, -0.5), 0.03, 0.03, 0.022, dk); }
       metal(mb); }
     else if (i === p.tail - 1) { mb.sphere(M(tb[0], tb[1], tb[2] - p.tailSeg - r * 0.6), r * 1.1, 8, 6, plate); mb.cylinder(M(tb[0], tb[1] - r * 0.3, tb[2] - p.tailSeg - r * 1.2, 0, 1, -2.4), r * 0.4, 0.0, r * 2.4, 5, gold); glow(mb); mb.sphere(M(tb[0], tb[1] + r * 0.6, tb[2] - p.tailSeg - r * 0.6), r * 0.35, 5, 4, eye); metal(mb); } }
   // pernas: coxa e tíbia blindadas, articulações douradas

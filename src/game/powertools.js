@@ -2,8 +2,8 @@
 // • Segure o botão esquerdo: o motor acelera e corta/perfura o que está na mira (árvore, tora, pedra ou bicho).
 //   Motosserra: 4 madeiras a cada "mordida" (o dobro do machado de ferro). Broca: 4 pedras/minérios a cada giro.
 // • Gasta combustível (tanque de 1 L): R abastece com o combustível do galão (o galão enche na bomba do posto).
-// • Som da motosserra dividido do arquivo gravado: marcha lenta (laço) com o motor ligado, puxada ao apertar o botão e o
-//   corte em rotação alta (laço) enquanto o botão fica apertado. A broca usa o som de perfurar.
+// • Som da motosserra dividido do arquivo gravado: o motor pegando (ao pegar na mão), marcha lenta (laço), acelerada ao
+//   apertar o botão, corte em rotação alta (laço) enquanto o botão fica apertado e a desacelerada ao soltar. A broca usa o som de perfurar.
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { ITEMS } from './items.js';
 
@@ -62,11 +62,12 @@ export class PowerTools {
     if (kind === 'drill') { if (want && A.samples.minerar) { if (!this._dv) this._dv = A.voice('minerar', { loop: true, vol: 0.9 }); if (this._dv) { this._dv.mul = 0.35 + 0.65 * this.thr; if (this._dv.src) this._dv.src.playbackRate.value = 0.8 + 0.5 * this.thr; this._dv.update(); } } else if (this._dv) { this._dv.stop(0.25); this._dv = null; } this._stopSaw(); return; }
     if (this._dv) { this._dv.stop(0.2); this._dv = null; }
     if (!this.on || !A.samples.serra_lenta) { this._stopSaw(); return; }
-    if (!this._idle) this._idle = A.voice('serra_lenta', { loop: true, vol: 0.85 });
+    if (!this._idle) { this._idle = A.voice('serra_lenta', { loop: true, vol: 0.85 }); if (A.samples.serra_liga) { A.play('serra_liga', { vol: 0.8 }); this._startT = performance.now(); } } /* puxa a cordinha e o motor pega */
     if (want && !this._wasWant && A.samples.serra_acelera) A.play('serra_acelera', { vol: 0.8 });
+    if (!want && this._wasWant && this.thr > 0.5 && A.samples.serra_solta) A.play('serra_solta', { vol: 0.7 }); /* soltou o gatilho: o motor desacelera */
     this._wasWant = want;
     if (this.thr > 0.05 && !this._cut) this._cut = A.voice('serra_corte', { loop: true, vol: 1.0 });
-    if (this._idle) { this._idle.mul = Math.max(0, 1 - this.thr * 1.2); if (this._idle.src) this._idle.src.playbackRate.value = 1 + this.thr * 0.25; this._idle.update(); }
+    if (this._idle) { this._idle.mul = Math.max(0, 1 - this.thr * 1.2) * Math.min(1, (performance.now() - (this._startT || 0)) / 1500); if (this._idle.src) this._idle.src.playbackRate.value = 1 + this.thr * 0.25; this._idle.update(); }
     if (this._cut) { this._cut.mul = Math.min(1, this.thr * 1.1); if (this._cut.src) this._cut.src.playbackRate.value = 0.85 + this.thr * 0.18; this._cut.update(); if (this.thr < 0.02) { this._cut.stop(0.2); this._cut = null; } } }
   _stopSaw() { if (this._idle) { this._idle.stop(0.3); this._idle = null; } if (this._cut) { this._cut.stop(0.3); this._cut = null; } this._wasWant = false; }
   _stopSound() { this._stopSaw(); if (this._dv) { this._dv.stop(0.2); this._dv = null; } }
