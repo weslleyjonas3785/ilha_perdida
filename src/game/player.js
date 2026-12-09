@@ -363,7 +363,7 @@ export class Player {
     a.play(clip, clip === C.jump ? 0.08 : 0.22, sp);
     // passos sincronizados ao ciclo
     if (this.onGround && !this.swimming && hs > 0.5) {
-      const st = a.states[a.states.length - 1]; if (st) { const phs = (st.time / st.clip.duration) * 2 % 1; if (phs < this.footPhase) this.game.audio.play('step', { surface: this.game.surfaceAt(this.pos), vol: this.crouch ? 0.3 : hs > 5 ? 1 : 0.6 }); this.footPhase = phs; }
+      const st = a.states[a.states.length - 1]; if (st) { const phs = (st.time / st.clip.duration) * 2 % 1; if (phs < this.footPhase && !this.slide) this.game.audio.play('step', { surface: this.game.surfaceAt(this.pos), vol: this.crouch ? 0.3 : hs > 5 ? 1 : 0.6 }); this.footPhase = phs; }
     } else if (this.swimming && hs > 0.4) { const st = a.states[a.states.length - 1]; if (st) { const phs = (st.time / st.clip.duration) % 1; if (phs < this.footPhase) this.game.audio.play('swim'); this.footPhase = phs; } }
   }
   // Ações de ferramenta/ataque. type: 'chop'|'mine'|'punch'|'thrust'

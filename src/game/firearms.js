@@ -153,7 +153,7 @@ export class Firearms {
     const mz = this.muzzle();
     if (g.net && g.net.active) g.net.onShot(origin, dir0, this.silencer(id) ? 'suppressed' : gun.sound);
     if (gun.grapple && this.grappleBan) { if (!(g.admin && g.admin.on.ammo)) this.mags[id] = this.mag(id) + 1; g.audio.play('dryfire'); g.ui.toast('❌ O arpão não pode ser usado aqui' + (this.grappleBan === 'alvo' ? ' (não funciona em jogadores, NPCs ou animais)' : ' — área de outro jogador'), 'warn'); this.cool = 0.6; return; }
-    if (gun.grapple) { g.grapple.fire(origin, dir0, mz, gun); g.audio.play('harpoon'); cam.pitch = clamp(cam.pitch - gun.recoil, -1.15, 1.2); this.recoilV = Math.min(1.5, this.recoilV + 0.3); return; }
+    if (gun.grapple) { g.grapple.fire(origin, dir0, mz, gun); g.audio.play(g.audio.samples && g.audio.samples.gancho_disparo ? 'gancho_disparo' : 'harpoon'); cam.pitch = clamp(cam.pitch - gun.recoil, -1.15, 1.2); this.recoilV = Math.min(1.5, this.recoilV + 0.3); return; }
     // balística: cada bala/flecha é um projétil físico. Sai da boca do cano rumo ao ponto sob a mira
     // e cai com a gravidade: de longe é preciso mirar acima do alvo (calibres mais rápidos caem menos)
     for (let k = 0; k < gun.pellets; k++) {

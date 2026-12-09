@@ -9,13 +9,16 @@ const PULL = 21, FLY = 70;
 export class Grapple {
   constructor(game) { this.g = game; this.hook = null; const r = game.renderer; this.boltMesh = r.createMesh(harpoonBoltMesh()); this.spearMesh = r.createMesh(spearBoltMesh()); this.ropeMesh = r.createMesh(segMesh([0.85, 0.7, 0.24])); }
   get busy() { return !!this.hook; }
+  // som de puxar a corda (arquivo gancho_puxa) em loop enquanto o jogador é puxado; para quando solta/chega
+  _reelSnd() { const A = this.g.audio; this._stopPull(); if (!A.samples || !A.samples.gancho_puxa) return false; this._pullV = A.voice('gancho_puxa', { loop: true, vol: 0.8 }); return !!this._pullV; }
+  _stopPull() { if (this._pullV) { this._pullV.stop(0.2); this._pullV = null; } }
   fire(origin, dir, muzzle, gun) {
     const S = this.g.struct; if (S && S.foreignFlagNear && S.foreignFlagNear(origin[0], origin[2], FLAG_R + 8)) { this.g.ui.toast('🪝 O arpão não funciona no território de outro jogador — para entrar, só derrubando', 'warn'); this.g.audio.play('error'); return; }
     this.hook = { p: muzzle.slice(), o: origin.slice(), d: dir.slice(), t: 0, range: gun.range, dmg: gun.dmg, state: 'fly', traveled: 0 };
   }
   release(msg) { const P = this.g.player; if (P.grapple) { P.grapple = null; P.endGrapple && P.endGrapple(); } this.hook = null; if (msg) this.g.ui.toast(msg, 'info'); }
   update(dt) {
-    const h = this.hook; if (!h) return; const g = this.g, P = g.player;
+    const h = this.hook; if (!h) { this._stopPull(); return; } if (h.state !== 'stuck' && this._pullV) this._stopPull(); const g = this.g, P = g.player;
     if (P.dead || P.swimming || (g.equip.hand !== 'harpoon' && !P.hang)) return this.release();
     if (h.state === 'fly') {
       // o arpão segue a linha da mira a partir da câmera; o desenho sai da boca do arpão
@@ -23,10 +26,10 @@ export class Grapple {
       h.traveled += step; h.p = [h.o[0] + h.d[0] * h.traveled, h.o[1] + h.d[1] * h.traveled, h.o[2] + h.d[2] * h.traveled];
       if (hit && hit.c) { g.creatures.damage(hit.c, h.dmg * (hit.region === 'head' ? 1.8 : 1), Math.atan2(h.d[0], h.d[2]), hit.region); g.guns.hitMark = 0.18; g.guns.hitKill = hit.c.dead; g.audio.play('hitmark'); g.fx.burst(hit.p, 8, [0.5, 0.06, 0.04], 2, 0.5, 0.04); return this.release(); }
       if (hit && g.struct && g.struct.foreignFlagNear && g.struct.foreignFlagNear(hit.p[0], hit.p[2], FLAG_R + 4)) { this.hook = null; g.ui.toast('🪝 O gancho não prende dentro do território de outro jogador', 'warn'); return; }
-      if (hit) { h.p = hit.p; h.state = 'stuck'; g.guns._impact(hit); g.audio.play('hookHit'); P.grapple = { p: hit.p.slice(), t: 0, d: h.d.slice(), col: hit.col || null }; P.grapple.ledge = P.findLedge(hit.p, h.d, hit.col); P.startGrapple && P.startGrapple(); g.audio.play('reel'); return; }
+      if (hit) { h.p = hit.p; h.state = 'stuck'; g.guns._impact(hit); g.audio.play(g.audio.samples && g.audio.samples.gancho_trava ? 'gancho_trava' : 'hookHit'); P.grapple = { p: hit.p.slice(), t: 0, d: h.d.slice(), col: hit.col || null }; P.grapple.ledge = P.findLedge(hit.p, h.d, hit.col); P.startGrapple && P.startGrapple(); if (!this._reelSnd()) g.audio.play('reel'); return; }
       if (h.traveled >= h.range) { g.audio.play('dryfire'); return this.release('O gancho não alcançou — corda curta demais (40 m)'); }
     } else if (h.state === 'stuck') {
-      if (!P.grapple) return this.release(); h.t += dt; if (Math.floor(h.t * 8) !== Math.floor((h.t - dt) * 8)) g.audio.play('reel', { vol: 0.5 });
+      if (!P.grapple) return this.release(); h.t += dt; if (this._pullV) this._pullV.update(); else if (Math.floor(h.t * 8) !== Math.floor((h.t - dt) * 8)) g.audio.play('reel', { vol: 0.5 });
     }
   }
   render(items) {
