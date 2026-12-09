@@ -1958,6 +1958,6 @@ export class Game {
       if (p.type === 'collector' && (d.water || 0) > 0.02) { const f = Math.min(1, d.water / 10); items.push({ mesh: X.box, model: mat4.mul(mat4.create(), p.model, mat4.compose([0.25, 0.16 + 0.47 * f, 0.468], 0, [0.05, 0.92 * f, 0.012])), tint: [0.3, 0.7, 1.4, 1], emissive: 0.3, shadow: false, sphere: [p.x, p.y + 0.5, p.z, 1] }); }
     }
   }
-  _waterNear(p) { this._wnT = (this._wnT || 0) - 1; if (this._wnT > 0) return this._wn || 0; this._wnT = 20; let m = 0; for (let a = 0; a < 8; a++) for (const d of [4, 10]) { const x = p[0] + Math.cos(a * 0.785) * d, z = p[2] + Math.sin(a * 0.785) * d; if (this.world.height(x, z) < WATER - 0.5) m = Math.max(m, 1 - d / 14); } this._wn = m; return m; }
+  _waterNear(p) { this._wnT = (this._wnT || 0) - 1; if (this._wnT > 0) return this._wn || 0; this._wnT = 20; let m = 0; for (let a = 0; a < 8; a++) for (const d of [4, 10, 20, 32, 45]) { const x = p[0] + Math.cos(a * 0.785) * d, z = p[2] + Math.sin(a * 0.785) * d; if (this.world.height(x, z) < WATER - 0.5) { m = Math.max(m, 1 - d / 55); break; } } /* som do rio ouvido de mais longe */ this._wn = m; return m; }
 }
 function near(group, p, r) { const out = []; for (let i = Math.floor((p[0] - r) / CELL); i <= Math.floor((p[0] + r) / CELL); i++) for (let j = Math.floor((p[2] - r) / CELL); j <= Math.floor((p[2] + r) / CELL); j++) { const c = group.cells.get(i + ',' + j); if (c) for (const o of c.objs) if (Math.abs(o.x - p[0]) < r && Math.abs(o.z - p[2]) < r) out.push(o); } return out; }
