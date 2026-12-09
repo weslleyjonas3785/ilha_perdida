@@ -260,7 +260,8 @@ export function buildingMesh(b) {
       if (W > 9) { mb.box(M(0, yt + 0.4, -D / 2 + 1.4), 1.2, 0.8, 0.9, hex(0x9a9c9e)); mb.box(M(0, yt + 0.4, -D / 2 + 1.84), 0.9, 0.6, 0.02, hex(0x3a3c3e)); } }
     for (const [cx, cz, sx2, sz2] of [[0, D / 2, W + 0.3, 0.25], [0, -D / 2, W + 0.3, 0.25], [W / 2, 0, 0.25, D], [-W / 2, 0, 0.25, D]]) {
       const [px, pz] = toW(cx, cz); colliders.push({ type: 'box', x: px, z: pz, y0: b.y + yt, y1: b.y + yt + 0.9, hx: sx2 / 2, hz: sz2 / 2, rot: b.rot, noClimb: true }); }
-    const yt0 = yt; for (const [cx, cz, sx2, sz2] of [[0, D / 2, W + 0.3, 0.25], [0, -D / 2, W + 0.3, 0.25], [W / 2, 0, 0.25, D], [-W / 2, 0, 0.25, D]]) panel(cx, yt, cz, sx2, 0.9, sz2, shade(base, 0.9)); panel(0, yt - 0.02, 0, W + 0.35, 0.08, D + 0.35, trimC); }
+    const yt0 = yt; for (const [cx, cz, sx2, sz2] of [[0, D / 2, W + 0.3, 0.25], [0, -D / 2, W + 0.3, 0.25], [W / 2, 0, 0.25, D], [-W / 2, 0, 0.25, D]]) panel(cx, yt, cz, sx2, 0.9, sz2, shade(base, 0.9)); { const lf = SS && SS.flights.find((q) => q.f === b.floors - 1); const hole = lf ? [SS.x0, SS.x1, lf.z[0], lf.z[1]] : null; /* acabamento do teto com o vão da escada aberto (dá para descer) */
+      for (const [a0, a1, c0, c1] of subRect([-(W + 0.35) / 2, (W + 0.35) / 2, -(D + 0.35) / 2, (D + 0.35) / 2], hole)) panel((a0 + a1) / 2, yt - 0.02, (c0 + c1) / 2, a1 - a0, 0.08, c1 - c0, trimC); } }
   else if (b.style === 'warehouse') { mb.flex = 0.5; for (let k = 0; k < 8; k++) mb.box(M(-W / 2 + (k + 0.5) * W / 8, b.floors * FH + 0.05, 0), 0.12, 0.2, D + 0.3, shade(base, 0.7)); }
   mb.flex = 0.93;
   panel(0, 0, 0, W - 0.2, 0.12, D - 0.2, hex(0x6a645a));
