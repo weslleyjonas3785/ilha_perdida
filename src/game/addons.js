@@ -10,4 +10,7 @@ import { Health } from './health.js';
 import { Blink } from './blink.js';
 import { Radio } from './radio.js';
 import { WorldEvents } from './events.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents];
+import { ChickenNests } from './nests.js';
+import { TeamTek } from './teamtek.js';
+import { Chat } from './chat.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat];

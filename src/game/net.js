@@ -39,15 +39,16 @@ export class Net {
     this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
   // ---------- direto pelo navegador (WebRTC): o dono hospeda sem instalar nada; o amigo entra pelo código ----------
-  async startHostRtc(name, pass, code) { const g = this.g; const H = new RtcHost(g, this, { name, pass, code }); await H.start(); this.rtc = H; this.ws = H.local; this.id = 1;
-    this.mode = 'host'; this.worldName = name; this.code = code; this._resetSync(); this.status(`🌐 Mundo "${name}" aberto para amigos — código ${showCode(code)} (aparece na aba LAN deles)`, 'ok'); this._badge(); }
+  async startHostRtc(name, pass, code, opt = {}) { const g = this.g; const H = new RtcHost(g, this, { name, pass, code, ...opt }); await H.start(); this.rtc = H; this.ws = H.local; this.id = 1;
+    this.mode = 'host'; this.worldName = name; this.code = code; this._resetSync(); this.status(opt.official ? `🌐 Você está no ${name} (mundo oficial, até ${opt.max || 40} jogadores)` : `🌐 Mundo "${name}" aberto para amigos — código ${showCode(code)} (aparece na aba LAN deles)`, 'ok'); this._badge(); }
   async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
     const o = await new Promise((res, rej) => { let done = false; const ch = wrapChannel(dc, (str) => { let m; try { m = JSON.parse(str); } catch (e) { return; } if (!done) { if (m.t === 'welcome') { done = true; res(m); } return; } this.inbox.push(m); });
       this.ws = ch; this._pc = pc; dc.onclose = () => { if (!done) { done = true; rej(new Error('A conexão caiu')); return; } this._closed(); }; setTimeout(() => { if (!done) { done = true; rej(new Error('O mundo não respondeu')); } }, 12000); });
-    this.id = o.id; g.official = false; this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || lob.name || ''; this.hostport = 'código ' + showCode(code); this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge(); }
+    this.id = o.id; g.official = !!o.official; this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || lob.name || ''; this.hostport = 'código ' + showCode(code); this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge(); }
   leave() { if (this.rtc) { this.rtc.close(); this.rtc = null; } if (this.ws) { try { this.ws.close(); } catch (e) { /* ok */ } } if (this._pc) { try { this._pc.close(); } catch (e) { /* ok */ } this._pc = null; } this._closed(true); }
   _closed(quiet) { const was = this.mode; if (!was) return; if (this.rtc) { this.rtc.close(); this.rtc = null; } this.mode = null; this.ws = null; for (const p of this.peers.values()) this._removeAvatar(p); this.peers.clear(); for (const c of this.proxies.values()) this.g.creatures.remove(c); this.proxies.clear(); this._badge(); this._tags();
-    const g = this.g; if (was === 'client') { g._mpRestore && g._mpRestore(); if (!quiet) { g.toMenu(); g.ui.toast('🌐 A conexão com o mundo caiu (o dono saiu ou a internet/VPN caiu)', 'warn'); } } else if (!quiet) g.ui.toast('🌐 Servidor do mundo desligado', 'warn'); }
+    const g = this.g; if (was === 'client' && !quiet && g.officialI && !g.dedicated) { const i = g.officialI; g._mpRestore && g._mpRestore(); g.ui.toast(`🌐 Quem segurava o Oficial #${i} saiu — reabrindo o mundo…`, 'info'); setTimeout(() => g.enterOfficial(i).catch((e) => { g.toMenu(); g.ui.toast('🌐 ' + e.message, 'warn'); }), 400 + Math.random() * 2500); return; } /* mundo oficial: outro jogador assume */
+    if (was === 'client') { g._mpRestore && g._mpRestore(); if (!quiet) { g.toMenu(); g.ui.toast('🌐 A conexão com o mundo caiu (o dono saiu ou a internet/VPN caiu)', 'warn'); } } else if (!quiet) g.ui.toast('🌐 Servidor do mundo desligado', 'warn'); }
   _badge() { let el = document.getElementById('mpBadge'); if (!el) { el = document.createElement('div'); el.id = 'mpBadge'; document.body.appendChild(el); } el.classList.toggle('hidden', !this.mode); if (this.mode) el.textContent = `🌐 ${this.host ? 'Hospedando' : 'Online'} · ${1 + this.peers.size} jogador${this.peers.size ? 'es' : ''}`; }
 
   // ---------- laço ----------
@@ -80,6 +81,7 @@ export class Net {
       case 'noise': if (this.host) { const pr = this.peers.get(o.from); const P0 = g.player; const px = pr && this.proxyFor(pr); if (px) g.player = px; try { g.noise(o.p, o.r, o.k); } finally { g.player = P0; } } break;
       case 'vc': if (g.voice) g.voice.onRemote(o); break;
       case 'sfxAt': if (o.n === 'static' && Array.isArray(o.p)) g.audio.play('static', { at: o.p, vol: o.v || 0.6, max: 25 }); break; /* rádio de outro jogador chiando perto */
+      case 'chat': if (g.chat) g.chat.recv(o); break;
       case 'sfx': if (o.n === 'risada' && Array.isArray(o.p)) g.kuruLaughAt(o.p, false); break;
       case 'sleep': case 'sleepN': case 'dawn': if (g.rest) g.rest.onNet(o); break;
       case 'boom': g.explode(o.p, null, { ...o.o, fxOnly: true }); break;

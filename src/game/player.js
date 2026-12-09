@@ -201,15 +201,15 @@ export class Player {
       const rise = top - p[1]; if (rise < 1.15 || rise > 2.35) continue; const [here] = ph.ground(p[0], p[2], 0.2, p[1] + 0.3, 0.3); if (top - here < 1.0) continue;
       const L = this.findLedge([x, top, z], [fx, 0, fz], col); if (!L || L.face) continue; L.auto = false; this.startHang(L); this.hang.grab = true; return true; } return false; }
   startHang(L) { this.anim.setOverlay(null, null, 0.1); this.hang = { ...L, t: 0 }; this.yaw = Math.atan2(L.fx, L.fz); this.vel = [0, 0, 0]; this.onGround = false; this.crouch = false; this.slide = null; this.anim.play(this.clips.ladder, 0.15, 0); this.game.audio.play('climb', { vol: 0.6 });
-    if (!(this._hangTip > 1)) { this._hangTip = (this._hangTip || 0) + 1; this.game.ui.toast(L.face ? 'Agarrado no paredão — E escala, Espaço solta' : 'Pendurado na beirada — W ou E sobe, Espaço solta', 'info'); } }
+    if (!(this._hangTip > 1)) { this._hangTip = (this._hangTip || 0) + 1; this.game.ui.toast(L.face ? 'Agarrado no paredão — Espaço escala, S solta' : 'Pendurado na beirada — Espaço sobe, S solta', 'info'); } }
   _ledgeClimb(L) { this.hang = null; const p = this.pos; this.yaw = Math.atan2(L.fx, L.fz); this.climb = { from: p.slice(), to: L.stand.slice(), t: 0, dur: Math.max(0.75, Math.min(1.2, (L.stand[1] - p[1]) * 0.45)) };
     this.anim.playAction(this.clips.climb, { fadeIn: 0.08, fadeOut: 0.15 }); this.fullBodyAction = true; this.game.audio.play('climb'); return true; }
   _hangStep(dt, act) {
     const H = this.hang, g = this.game, p = this.pos; H.t += dt; this.onGround = false; this.sprinting = false; this.airTime = 0; this.lastGroundY = p[1]; this.vel = [0, 0, 0];
     p[0] = H.hangAt[0]; p[1] = H.hangAt[1]; p[2] = H.hangAt[2]; this.yaw = Math.atan2(H.fx, H.fz);
-    if (act.jump && H.t > 0.25) { this.hang = null; this._noGrabT = 0.7; this.vel = [-H.fx * 1.5, 0, -H.fz * 1.5]; this.anim.play(this.clips.fall || this.clips.idle, 0.2); return; }
+    if (act.mz < -0.5 && H.t > 0.2) { /* S solta */ this.hang = null; this._noGrabT = 0.7; this.vel = [-H.fx * 1.5, 0, -H.fz * 1.5]; this.anim.play(this.clips.fall || this.clips.idle, 0.2); return; }
     if (H.grab && !(act.mz > 0.3)) H.released = true; // agarrou pulando com W: solta o W e aperta de novo para subir
-    if ((act.interact || (act.mz > 0.5 && H.t > 0.4 && (!H.grab || H.released))) && H.t > 0.2) {
+    if ((act.interact || (act.jump && H.t > 0.3) || (act.mz > 0.5 && H.t > 0.4 && (!H.grab || H.released))) && H.t > 0.2) {
       if (H.face) { // paredão: escala um pedaço por vez seguindo o terreno
         const w = g.world, x = H.hook[0] + H.fx * 0.6, z = H.hook[2] + H.fz * 0.6, th = w.height(x, z);
         if (th - H.hook[1] < 1.9 && th >= H.hook[1] - 0.3) { const tgt = [x + H.fx * 0.4, w.height(x + H.fx * 0.4, z + H.fz * 0.4), z + H.fz * 0.4]; return this._ledgeClimb({ ...H, stand: tgt }); }
@@ -217,7 +217,7 @@ export class Player {
         const L = this.findLedge([nx, Math.min(ny, w.height(nx, nz)), nz], [H.fx, 0, H.fz], null);
         if (L) { if (L.face) { this.hang = { ...L, t: 0.15 }; g.audio.play('climb', { vol: 0.5 }); this.anim.play(this.clips.ladder, 0.1, 1); } else this._ledgeClimb(L); } else { this.hang = null; this.vel = [0, 0, 0]; }
         void n; return; }
-      if (!H.stand) { if (!H._warn) { H._warn = true; g.ui.toast('Não tem como subir aqui — Espaço solta', 'info'); } return; }
+      if (!H.stand) { if (!H._warn) { H._warn = true; g.ui.toast('Não tem como subir aqui — S solta', 'info'); } return; }
       return this._ledgeClimb(H);
     }
     this.anim.play(this.clips.ladder, 0.2, 0);

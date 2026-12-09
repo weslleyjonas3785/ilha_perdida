@@ -11,6 +11,8 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
 
+export const flagR = (f) => (f && f.data && f.data.lv >= 2 ? 65 : 43); /* nível 2 do Territoritek: área maior */
+export const isMember = (f, id) => { const d = (f && f.data) || {}; return d.owner === id || (d.team || []).includes(id); }; /* dono ou alguém da equipe */
 export const CELL = 3, WALL_H = 3, FLAG_R = 43, FLAG_GAP = 200, FLAG_SITE_GAP = 150; /* área do Territoritek 43 m; outro território só a 200 m; no mínimo 150 m de cidade ou base militar */
 const TRI_IN = Math.sqrt(3) / 2, TRI_CR = Math.sqrt(3);
 export const TIERS = [
@@ -185,8 +187,8 @@ export class StructSystem {
   myId() { const g = this.g; return g.net ? g.net.pid() : 'me'; }
   flags() { return this.g.build.pieces.filter((p) => p.type === 'flag'); }
   // área de construção: bandeira do próprio dono
-  ownFlagAt(x, z) { const me = this.myId(); return this.flags().find((f) => (f.data && f.data.owner) === me && Math.hypot(f.x - x, f.z - z) <= FLAG_R && (!f.data.dep || f.data.dep === 'done')); }
-  foreignFlagNear(x, z, r) { const me = this.myId(); return this.flags().find((f) => (f.data && f.data.owner) !== me && Math.hypot(f.x - x, f.z - z) <= r); }
+  ownFlagAt(x, z) { const me = this.myId(); return this.flags().find((f) => isMember(f, me) && Math.hypot(f.x - x, f.z - z) <= flagR(f) && (!f.data.dep || f.data.dep === 'done')); }
+  foreignFlagNear(x, z, r) { const me = this.myId(); return this.flags().find((f) => !isMember(f, me) && Math.hypot(f.x - x, f.z - z) <= r - 43 + flagR(f)); }
   structs() { return this.g.build.pieces.filter((p) => STYPES[p.type]); }
 
   // ---------- entrada (chamada quando o projeto ou o martelo está na mão) ----------
@@ -322,7 +324,7 @@ export class StructSystem {
     else if (t) this._hint(`<div>🚩 <b>Bandeira de território</b></div><div class="muted">Segure o botão direito: Demolir</div>`); else this._hint(null);
     if (act.use && !P.anim.busy) { if (!t) { g.ui.toast('Mire em uma construção para reparar', 'info'); return; } this.repair(t); }
   }
-  ownerOk(p) { const d = p.data || {}; if (d.owner && d.owner !== this.myId()) { this.g.ui.toast('Essa construção é de outro jogador', 'warn'); return false; } return true; }
+  ownerOk(p) { const d = p.data || {}; const me = this.myId(); if (d.owner && d.owner !== me && !this.flags().some((f) => isMember(f, me) && isMember(f, d.owner) && Math.hypot(f.x - p.x, f.z - p.z) <= flagR(f))) { this.g.ui.toast('Essa construção é de outro jogador', 'warn'); return false; } return true; }
   repair(p) { const g = this.g, P = g.player; if (p.type === 'flag') { g.ui.toast('A bandeira não precisa de reparo', 'info'); return; } const d = p.data; const mx = maxHp(p.type, d.tier);
     if (d.hp >= mx - 0.5) { g.ui.toast(`${STYPES[p.type].name} já está inteira (${Math.round(d.hp)}/${mx})`, 'info'); return; }
     const full = costOf(p.type, d.tier), frac = (mx - d.hp) / mx; const need = {}; for (const [k, n] of Object.entries(full)) need[k] = Math.max(1, Math.ceil(n * frac));
@@ -450,6 +452,6 @@ export class StructSystem {
     const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); if (gh.legs && this.legM) { const c = Math.cos(gh.rot), sn = Math.sin(gh.rot); legPts(gh.type).forEach(([lx, lz], i) => { const len = gh.legs[i] || 0; if (len < 0.05) return; const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, gh.y - 0.32 - len / 2, pz], gh.rot, [0.24, len, 0.24]), sphere: [px, gh.y, pz, len + 1], alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.6, 0.4, 0.35, 1] }); }); } items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }
     // limite da área da bandeira (estacas) com o projeto na mão
     if (g.equip.hand === 'blueprint' || g.equip.hand === 'hammer' || (g.build.mode === 'flag')) { if (!this.postM) { const mb = new MeshBuilder(); const c = hex(0xffd040); mb.setColor(c, 0.5); mb.box(M(0, 0.6, 0), 0.12, 1.2, 0.12, c); this.postM = g.renderer.createMesh(mb.build()); }
-      const P = g.player; for (const f of this.flags()) { if (Math.hypot(f.x - P.pos[0], f.z - P.pos[2]) > FLAG_R + 40) continue; const own = (f.data && f.data.owner) === me; for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, x = f.x + Math.cos(a) * FLAG_R, z = f.z + Math.sin(a) * FLAG_R, y = g.world.height(x, z); items.push({ mesh: this.postM, model: mat4.fromTRS(mat4.create(), [x, y, z], [0, 0, 0, 1], [1, 1, 1]), tint: own ? [0.6, 1.4, 0.6, 1] : [1.6, 0.5, 0.4, 1], emissive: 0.4, shadow: false, alpha: 0.75, sphere: [x, y, z, 1] }); } } }
+      const P = g.player; for (const f of this.flags()) { const FR = flagR(f); if (Math.hypot(f.x - P.pos[0], f.z - P.pos[2]) > FR + 40) continue; const own = isMember(f, me); for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, x = f.x + Math.cos(a) * FR, z = f.z + Math.sin(a) * FR, y = g.world.height(x, z); items.push({ mesh: this.postM, model: mat4.fromTRS(mat4.create(), [x, y, z], [0, 0, 0, 1], [1, 1, 1]), tint: own ? [0.6, 1.4, 0.6, 1] : [1.6, 0.5, 0.4, 1], emissive: 0.4, shadow: false, alpha: 0.75, sphere: [x, y, z, 1] }); } } }
   }
 }

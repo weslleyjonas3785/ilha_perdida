@@ -29,30 +29,41 @@ export class Torch {
   _syncDoors() { const w = this.g.world; for (const p of w.cargos || []) if (p.doorCol) p.doorCol.ghost = this.isOpen(p); }
   holding() { return this.g.equip.hand === 'blowtorch'; }
   // ---------- por quadro ----------
-  update(dt, act) {
+  update(dt, act) { this._update(dt, act); this._sound(dt); }
+  // som real do maçarico: acende (liga), chama contínua (laço) enquanto corta, e desliga no fim ou ao cancelar
+  _sound(dt) { const g = this.g, A = g.audio; if (!A || !A.samples || !A.samples.macarico_loop) return; const now = performance.now(), on = this.active || !!this.auto || !!this.carJob || !!this.extJob; const at = this.g.player.pos.slice();
+    if (on && !this._burn) { this._burn = now; A.play('macarico_liga', { vol: 0.9 }); }
+    if (on && this._burn && !this._loopV && now - this._burn > 2300) this._loopV = A.voice('macarico_loop', { loop: true, vol: 0.75 });
+    if (this._loopV) this._loopV.update();
+    if (!on && this._burn) { if (this._loopV) { this._loopV.stop(0.25); this._loopV = null; } if (now - this._burn > 400) A.play('macarico_desliga', { vol: 0.85 }); this._burn = 0; } void at; void dt; }
+  lit() { return !!this._burn && performance.now() - this._burn > 700; } /* a chama azul só sai depois que acende */
+  cancelJob(msg) { const P = this.g.player; if (!this.auto && !this.carJob) return false; this.auto = null; this.carJob = null; P.torchPose = false; P.torchAim = null; this.active = false; this._cancelT = performance.now(); this.g.ui.toast(msg || '✋ Corte cancelado', 'info'); return true; }
+  _update(dt, act) {
     const g = this.g, P = g.player, bar = document.getElementById('torchBar'); const on = this.holding() && !P.dead && g.state === 'playing';
     if (bar) { bar.classList.toggle('hidden', !on); if (on) { const k = Math.max(0, this.fuel); bar.querySelector('i').style.width = k + '%'; bar.querySelector('b').textContent = `🔥 Maçarico: ${k.toFixed(0)}%${k <= 0 ? (g.inv.count('gascyl') ? ' — R troca o cilindro' : ' — sem gás') : ''}`; } }
     this._debUpdate(dt);
-    if (!on) { this.active = false; this.auto = null; return; }
+    if (!on) { this.active = false; this.auto = null; this.carJob = null; P.torchPose = false; return; }
+    if ((this.auto || this.carJob) && act && act.interact && performance.now() - (this._jobT0 || 0) > 400) { this.cancelJob(); return; } /* E de novo: cancela o corte na hora */
     if (act.reload || (g.input.keys && g.input.keys.has && g.input.keys.has('KeyR') && this.fuel <= 0)) this.refill();
     // desmontando um carro velho (automático, depois do E)
     if (this.carJob) { const a = this.carJob, car = a.car; const d = Math.hypot(car.x - P.pos[0], car.z - P.pos[2]); if (d > 6 || this.fuel <= 0) { this.carJob = null; P.torchPose = false; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Desmonte interrompido', 'warn'); return; }
-      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * 0.8 * dt * 12 / CAR_T); /* gasta o gás de um desmonte (não o tempo todo em chama cheia) */ this.active = true;
+      if (!this.lit()) { this.active = true; return; } a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * 0.8 * dt * 12 / CAR_T); /* gasta o gás de um desmonte (não o tempo todo em chama cheia) */ this.active = true;
       // vai de um ponto para outro do carro: anda até a emenda, estica o braço e corta de ponta a ponta (porta, capô, porta-malas, rodas…)
       if (!a.cuts) { const ry = car.rot || 0, c = Math.cos(ry), s = Math.sin(ry); const cs = carSpec(car.seed || 1); const L = cs.L / 2 + 0.05, W = cs.W / 2 + 0.08; const toW = (lx, ly, lz) => [car.x + lx * c + lz * s, (car.y ?? g.world.height(car.x, car.z)) + ly, car.z - lx * s + lz * c];
         // comprimento do carro no eixo x local, largura no z: portas dos dois lados, capô e porta-malas
         a.cuts = [[[-0.5, 0.9, W], [0.5, 0.45, W]], [[0.6, 0.95, W], [-0.9, 0.5, W]], [[L, 0.85, 0.5], [L, 0.85, -0.5]], [[0.5, 0.45, -W], [-0.5, 0.9, -W]], [[-0.9, 0.95, -W], [0.6, 0.5, -W]], [[-L, 0.8, -0.5], [-L, 0.8, 0.5]]].map(([p0, p1]) => { const nx = Math.abs(p0[0]) >= L - 0.01 ? Math.sign(p0[0]) : 0, nz = Math.abs(p0[2]) >= W - 0.01 ? Math.sign(p0[2]) : 0; return { a: toW(...p0), b: toW(...p1), stand: toW((p0[0] + p1[0]) / 2 + nx * 0.95, 0, (p0[2] + p1[2]) / 2 + nz * 0.95) }; }); }
       const seg = CAR_T / a.cuts.length, i = Math.min(a.cuts.length - 1, Math.floor(a.t / seg)), u = (a.t - i * seg) / seg, C = a.cuts[i]; const walk = Math.min(1, u / 0.12), cutU = Math.max(0, (u - 0.12) / 0.88);
       { const st = C.stand; P.pos[0] += (st[0] - P.pos[0]) * Math.min(1, dt * 3 * walk + dt); P.pos[2] += (st[2] - P.pos[2]) * Math.min(1, dt * 3 * walk + dt); P.pos[1] = g.world.height(P.pos[0], P.pos[2]); }
-      const zig = Math.sin(cutU * Math.PI * 6) * 0.05; const at = [C.a[0] + (C.b[0] - C.a[0]) * cutU, C.a[1] + (C.b[1] - C.a[1]) * cutU + zig, C.a[2] + (C.b[2] - C.a[2]) * cutU]; P.torchPose = u > 0.08; if (u > 0.1) this._flame(dt, at, true); else this.active = false; P.yaw = Math.atan2(at[0] - P.pos[0], at[2] - P.pos[2]);
+      const zig = Math.sin(cutU * Math.PI * 6) * 0.05; const at = [C.a[0] + (C.b[0] - C.a[0]) * cutU, C.a[1] + (C.b[1] - C.a[1]) * cutU + zig, C.a[2] + (C.b[2] - C.a[2]) * cutU]; P.torchPose = u > 0.08; P.torchAim = at; if (u > 0.1) this._flame(dt, at, true); else this.active = false; P.yaw = Math.atan2(at[0] - P.pos[0], at[2] - P.pos[2]);
 
       if (bar) { const left = Math.max(0, CAR_T - a.t); bar.querySelector('b').textContent = `🔥 Desmontando o carro… ${Math.round(Math.min(1, a.t / CAR_T) * 100)}% · falta ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · gás ${this.fuel.toFixed(0)}%`; const fi = bar.querySelector('i'); if (fi) fi.style.width = Math.min(100, a.t / CAR_T * 100) + '%'; } if ((a.clank = (a.clank || 0) - dt) <= 0) { a.clank = 1.2 + Math.random(); g.audio.play('metalHit', { at, vol: 0.5 }); }
-      if (a.t >= CAR_T) { this.carJob = null; P.torchPose = false; g.dismantleCar(car); } return; }
+      if (a.t >= CAR_T) { this.carJob = null; P.torchPose = false; P.torchAim = null; g.dismantleCar(car); } return; }
     // cortando a trava do contêiner (automático, depois do E)
     if (this.auto) { const a = this.auto; const p = a.p; const d = Math.hypot(p.x - P.pos[0], p.z - P.pos[2]); if (d > 5 || this.fuel <= 0) { this.auto = null; g.ui.toast(this.fuel <= 0 ? 'Acabou o gás do maçarico' : 'Corte interrompido', 'warn'); return; }
-      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * dt); this.active = true; this._flame(dt, a.at); P.yaw = Math.atan2(a.at[0] - P.pos[0], a.at[2] - P.pos[2]); const st = this.stateOf(p); st.cut = Math.min(1, a.t / CARGO_T); this.cargo.set(p.cid, st);
+      this.active = true; P.torchPose = true; P.yaw = Math.atan2(a.at[0] - P.pos[0], a.at[2] - P.pos[2]); if (!this.lit()) return; /* acendendo */
+      a.t += dt; this.fuel = Math.max(0, this.fuel - BURN * dt); const at2 = [a.at[0], a.at[1] + Math.sin(a.t * 2.4) * 0.3, a.at[2]]; this._flame(dt, at2, true); P.torchAim = at2; /* corta subindo e descendo pela trava */ const st = this.stateOf(p); st.cut = Math.min(1, a.t / CARGO_T); this.cargo.set(p.cid, st);
       if (bar) bar.querySelector('b').textContent = `🔥 Cortando a trava… ${Math.round(st.cut * 100)}% · gás ${this.fuel.toFixed(0)}%`;
-      if (a.t >= CARGO_T) { this.auto = null; st.cut = 1; this.setCargo(p.cid, st); g.audio.play('metalHit', { at: a.at }); g.ui.toast('🔓 Trava cortada — aperte E para abrir o contêiner', 'ok'); } return; }
+      if (a.t >= CARGO_T) { this.auto = null; P.torchPose = false; P.torchAim = null; st.cut = 1; this.setCargo(p.cid, st); g.audio.play('metalHit', { at: a.at }); g.ui.toast('🔓 Trava cortada — aperte E para abrir o contêiner', 'ok'); } return; }
     this.active = !!(g.input.mouse.left && g.input.locked !== false) && this.fuel > 0 && !g.ui.anyOpen;
     if (g.input.mouse.left && this.fuel <= 0 && !this._emptyMsg) { this._emptyMsg = true; g.ui.toast(g.inv.count('gascyl') ? 'Sem gás — aperte R para trocar o cilindro' : 'Sem gás — precisa de um cilindro de gás', 'warn'); }
     if (!g.input.mouse.left) this._emptyMsg = false;
@@ -62,14 +73,14 @@ export class Torch {
   }
   refill() { const g = this.g; if (this.fuel >= 99) return; if (!g.inv.count('gascyl')) { g.ui.toast('Precisa de um cilindro de gás para trocar', 'warn'); return; } g.inv.remove('gascyl', 1); this.fuel = 100; g.audio.play('click'); g.ui.toast('🔥 Cilindro de gás trocado (100%)', 'ok'); }
   // E num carro velho do cenário com o maçarico na mão: desmonta (sucata, ferro e às vezes uma peça de veículo)
-  carCut(car) { const g = this.g; if (!this.holding()) return g.ui.toast('Precisa do maçarico na mão para desmontar o carro', 'warn'); if (this.fuel <= 0) return g.ui.toast('Sem gás no maçarico', 'warn'); if (car.cut) return; this.carJob = { car, t: 0 }; g.ui.toast('🔥 Desmontando o carro com o maçarico… fique perto', 'info'); }
+  carCut(car) { const g = this.g; if (this.carJob || this.auto) { this.cancelJob(); return; } if (performance.now() - (this._cancelT || 0) < 500) return; if (!this.holding()) return g.ui.toast('Precisa do maçarico na mão para desmontar o carro', 'warn'); if (this.fuel <= 0) return g.ui.toast('Sem gás no maçarico', 'warn'); if (car.cut) return; this._jobT0 = performance.now(); this.carJob = { car, t: 0 }; g.ui.toast('🔥 Desmontando o carro com o maçarico… fique perto (E cancela)', 'info'); }
   // E na porta do contêiner
-  interact(p) { const g = this.g; const st = this.stateOf(p);
+  interact(p) { const g = this.g; const st = this.stateOf(p); if (this.auto || this.carJob) { this.cancelJob(); return; } if (performance.now() - (this._cancelT || 0) < 500) return;
     if (st.open) return; if (st.cut >= 1) { st.open = true; this.setCargo(p.cid, st); g.audio.play('metalHit', { at: [p.x, p.y + 1, p.z] }); g.ui.toast('Contêiner aberto', 'ok'); return; }
     if (!this.holding()) { g.ui.toast(p.torch ? '🔒 Trancado com cadeado de aço — corte a trava com um maçarico' : '🔒 Contêiner reforçado — não dá para abrir', 'warn'); return; }
     if (!p.torch) { g.ui.toast('Esse contêiner é reforçado — o maçarico não corta', 'warn'); return; }
     if (this.fuel <= 0) { g.ui.toast('Sem gás no maçarico', 'warn'); return; }
-    const c = Math.cos(p.rot), s = Math.sin(p.rot); this.auto = { p, t: (st.cut || 0) * CARGO_T, at: [p.x + 0.9 * c + 3.05 * s, p.y + 1.25, p.z - 0.9 * s + 3.05 * c] }; }
+    const c = Math.cos(p.rot), s = Math.sin(p.rot); this._jobT0 = performance.now(); g.ui.toast('🔥 Cortando a trava — aperte E de novo para cancelar', 'info'); this.auto = { p, t: (st.cut || 0) * CARGO_T, at: [p.x + 0.9 * c + 3.05 * s, p.y + 1.25, p.z - 0.9 * s + 3.05 * c] }; }
   promptFor(p) { const st = this.stateOf(p); if (st.open) return null; if (st.cut >= 1) return 'Abrir o contêiner'; if (!p.torch) return 'Contêiner reforçado (não abre)'; return this.holding() ? 'Cortar a trava com o maçarico' : 'Contêiner trancado (precisa de maçarico)'; }
   // ---------- mira ----------
   _ray() { const c = this.g.cam; const e = c.eye, t = c.target; const d = [t[0] - e[0], t[1] - e[1], t[2] - e[2]]; const l = Math.hypot(...d) || 1; return { o: e, d: d.map((q) => q / l) }; }
@@ -97,7 +108,7 @@ export class Torch {
   _debUpdate(dt) { const g = this.g; for (const d of this.deb) { d.t += dt; if (d.land) continue; d.vy -= 9.8 * dt; d.at[0] += d.vx * dt; d.at[2] += d.vz * dt; d.at[1] += d.vy * dt; d.ang = Math.min(1.5, d.ang + dt * 2.2); const gy = g.world.height(d.at[0], d.at[2]) + 0.05; if (d.at[1] - d.h / 2 * Math.cos(d.ang) <= gy) { d.at[1] = gy + 0.03; d.ang = Math.PI / 2; d.land = true; g.audio.play('metalHit', { at: d.at, vol: 0.7 }); } }
     this.deb = this.deb.filter((d) => d.t < 90); for (const [p, tr] of this.trails) { tr.t += dt; if (tr.t > 25 || !g.build.pieces.includes(p)) this.trails.delete(p); } }
   // chama azul + faíscas no ponto
-  _flame(dt, at, onMetal) { const g = this.g, fx = g.fx; this.hissT -= dt; if (this.hissT <= 0) { this.hissT = 0.32; g.audio.play('torchHiss', { at, vol: 0.8 }); }
+  _flame(dt, at, onMetal) { const g = this.g, fx = g.fx; this.hissT -= dt; if (this.hissT <= 0 && !(g.audio.samples && g.audio.samples.macarico_loop)) { this.hissT = 0.32; g.audio.play('torchHiss', { at, vol: 0.8 }); }
     const hp = g.player.handWorldPos ? g.player.handWorldPos() : at; this._tip = at; this._hand = hp;
     if (fx && fx.burst && Math.random() < dt * 30) fx.burst(at, onMetal !== false ? 4 : 1, [1, 0.7, 0.2], 2.5, 0.35, 0.025, -6); }
   // ---------- desenho ----------
@@ -114,9 +125,9 @@ export class Torch {
     for (const [p, tr] of this.trails) { const xx = Math.cos(p.rot), xz = -Math.sin(p.rot), nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (let i = 0; i < tr.pts.length; i += 1) { const [u, v, t0] = tr.pts[i]; const age = (now - t0) / 1000; const heat = Math.max(0.25, 1 - age / 20);
         for (const sd of [-1, 1]) items.push({ mesh: ms.dot, model: mat4.compose([p.x + xx * u + nx * sd * 0.07, p.y + v, p.z + xz * u + nz * sd * 0.07], p.rot), sphere: [p.x, p.y + 1.5, p.z, 3], emissive: 1 + heat * 3, tint: [1, 0.25 + heat * 0.3, 0.05, 1], shadow: false }); } }
     for (const d of this.deb) items.push({ mesh: ms.plate, model: mat4.mul(mat4.create(), mat4.compose(d.at, d.rot, 1, d.ang, 0), mat4.compose([0, 0, 0], 0, [d.w, d.h, d.gate ? 1 : 0.6])), sphere: [d.at[0], d.at[1], d.at[2], 2], tint: d.t < 6 ? [1.6, 0.6, 0.35, 1] : undefined });
-    if (this.active && this.g.player.toolModel) { const TM = this.g.player.toolModel; const t = mat4.transformPoint(TM, [0, 0.2, 0.31]); const fl = 0.9 + Math.random() * 0.35; // a chama sai do bico do maçarico (na mão)
+    if ((this.active || this.extJob) && this.lit() && this.g.player.toolModel) { const TM = this.g.player.toolModel; const t = mat4.transformPoint(TM, [0, 0.2, 0.31]); const fl = 0.9 + Math.random() * 0.35; // a chama sai do bico do maçarico (na mão)
       items.push({ mesh: ms.flame, model: mat4.mul(mat4.create(), TM, mat4.compose([0, 0.2, 0.31], 0, [1, 1, fl])), sphere: [t[0], t[1], t[2], 1], emissive: 4, alpha: 0.85, shadow: false });
       items.push({ mesh: ms.flame, model: mat4.mul(mat4.create(), TM, mat4.compose([0, 0.2, 0.31], 0, [0.55, 0.55, fl * 0.6])), sphere: [t[0], t[1], t[2], 1], emissive: 7, tint: [1, 1, 1.4, 1], shadow: false }); } }
-  light() { if (!this.active) return null; const TM = this.g.player.toolModel; const p = TM ? mat4.transformPoint(TM, [0, 0.2, 0.45]) : this._tip; return p ? { pos: p, range: 6, col: [1.2, 1.4, 2.2] } : null; }
+  light() { if (!(this.active || this.extJob) || !this.lit()) return null; const TM = this.g.player.toolModel; const p = TM ? mat4.transformPoint(TM, [0, 0.2, 0.45]) : this._tip; return p ? { pos: p, range: 6, col: [1.2, 1.4, 2.2] } : null; }
 }
 export const TORCH_CUTS = CUT_TYPES; export { STYPES };

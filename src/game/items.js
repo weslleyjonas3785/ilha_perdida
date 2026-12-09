@@ -208,6 +208,9 @@ export const ITEMS = {
   ratsuit: { name: 'Roupa R.A.T', icon: '☣️', img: 'ratsuit', stack: 1, type: 'suit', armor: 0.15, warm: 3, desc: 'Roupa de Área Tóxica: máscara de gás e traje selado. Protege da névoa tóxica e da radiação. Ao vestir, as outras roupas e a mochila caem no chão; tem uma mochila própria de 12 espaços (4×3). Encontrada em laboratórios.' },
   pill_green: { name: 'Comprimido verde', icon: '💊', img: 'pill_green', stack: 10, type: 'medical', pill: true, cure: ['poison', 'tox', 'gut'], desc: 'Toxinas, venenos, enjoo e infecção do estômago. A cartela vem com quantidade variada.' },
   spoiledfood: { name: 'Comida estragada', icon: '🤢', img: 'canned', stack: 20, type: 'food', food: 2, risk: 0.9, riskMsg: '🤢 Comida estragada! Intoxicação.', kg: 0.2, desc: 'Ficou tempo demais guardada e estragou. Comer dá intoxicação; serve na composteira.' },
+  egg: { name: 'Ovo de galinha', icon: '🥚', stack: 12, type: 'food', food: 6, water: 1, kg: 0.06, desc: 'Ovo pego do ninho. Cru mata pouco a fome — cozinhe na fogueira.' },
+  cooked_egg: { name: 'Ovo cozido', icon: '🍳', stack: 12, type: 'food', food: 16, heal: 2, kg: 0.06, desc: 'Ovo cozido na fogueira. +16 fome, cura 2.' },
+  feather: { name: 'Pena de galinha', icon: '🪶', stack: 40, type: 'resource', kg: 0.005, desc: 'Pena dos ninhos de galinha. Faz flechas melhores (5 de uma vez, na mão).' },
   bandage_impro: { name: 'Bandagem improvisada', icon: '🩹', img: 'bandage', stack: 10, type: 'medical', heal: 8, cure: ['bleed'], kg: 0.05, desc: 'Fibra trançada com folhas: estanca o sangramento e cura um pouco. Feita na mão.' },
   herbtea: { name: 'Chá de ervas', icon: '🍵', img: 'water', stack: 5, type: 'drink', water: 15, cure: ['flu', 'gut', 'hypo'], desc: 'Chá de folhas e cogumelo fervidos na fogueira. Cura a gripe e a infecção do estômago e aquece o corpo (a pneumonia só sai com antibiótico).' },
   pill_orange: { name: 'Comprimido laranja', icon: '💊', img: 'pill_orange', stack: 10, type: 'medical', pill: true, cure: ['fever'], desc: 'Febre e inflamação.' },
@@ -253,6 +256,7 @@ export const RECIPES = [
   { id: 'arrow', out: 'arrow', n: 1, cost: { stick: 1, stone: 1 }, station: 'bench' },
   { id: 'bandage', out: 'bandage', n: 1, cost: { fiber: 3, leaf: 2 }, station: 'bench' },
   { id: 'cookedmeat', out: 'cookedmeat', n: 1, cost: { meat: 1 }, station: 'fire' },
+  { id: 'cooked_egg', out: 'cooked_egg', n: 1, cost: { egg: 1 }, station: 'fire' },
   { id: 'herbtea', out: 'herbtea', n: 1, cost: { leaf: 4, mushroom: 1, water: 1 }, station: 'fire' },
   ...['cow', 'boar', 'chicken', 'deer', 'human'].map((k) => ({ id: 'cooked_' + k, out: 'cooked_' + k, n: 1, cost: { ['meat_' + k]: 1 }, station: 'fire' })),
   { id: 'cookedmush', out: 'cookedmush', n: 1, cost: { mushroom: 1 }, station: 'fire' },
@@ -329,7 +333,7 @@ export const RECIPES = [
 ];
 
 // ---------- fabricação na mão (sem bancada) ----------
-export const HAND_RECIPES = [['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
+export const HAND_RECIPES = [['arrow', 5, { stick: 2, stone: 1, feather: 1 }, 'h_arrow_pena'], ['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
   ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }]];
 // ---------- receitas por bancada ----------
 const OLD_COST = {}; for (const r of RECIPES) if (r.station !== 'fire' && !OLD_COST[r.out]) OLD_COST[r.out] = r.cost; for (const r of RECIPES) if (!OLD_COST[r.out]) OLD_COST[r.out] = r.cost;
@@ -343,7 +347,7 @@ export const BENCH_TIER = {}; // receita → [bancada, nível, habilidade]
     let id = o; if (used.has(id)) id = o + '@' + st; used.add(id);
     out.push({ id, out: o, n, cost, station: st }); BENCH_TIER[id] = [st, tier, sk || BENCHES[st].skill]; }
   /* na mão (sem bancada): ferramentas de pedra e o básico para sobreviver */
-  for (const [o, n, cost] of HAND_RECIPES) if (ITEMS[o]) { const id = 'h_' + o; out.push({ id, out: o, n, cost: { ...cost }, station: null }); }
+  for (const [o, n, cost, hid] of HAND_RECIPES) if (ITEMS[o]) { const id = hid || 'h_' + o; out.push({ id, out: o, n, cost: { ...cost }, station: null }); }
   RECIPES.length = 0; RECIPES.push(...out); }
 // ---------- habilidades (liberadas lendo o livro de cada uma) ----------
 export const SKILLS = [

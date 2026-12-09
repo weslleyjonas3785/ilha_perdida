@@ -1,7 +1,7 @@
 // Sistema de armas de fogo: mirar sobre o ombro (botão direito), disparo hitscan a partir da mira
 // com dispersão, recuo de câmera, dano por região do corpo (cabeça/tronco/membros), queda de dano
 // com a distância, recarga com animação e eventos sonoros, impactos por superfície, ruído que atrai inimigos.
-import { FLAG_R } from './struct.js';
+import { FLAG_R, flagR, isMember } from './struct.js';
 import { mat4, quat, clamp } from '../engine/math.js';
 import { GRIPS } from './gunrig.js';
 import { ITEMS } from './items.js';
@@ -72,6 +72,7 @@ export class Firearms {
     const GR = canUse && !gun.direct && GRIPS[gun.model]; const rifleCls = GR && GR.cls === 'rifle';
     if (canUse && I.spine !== undefined) { const pk = g.cam.pitch * 0.3 * this.aimT; const tw = rifleCls ? -0.38 - 0.12 * this.aimT : 0; // postura de lado (ombro esquerdo à frente) com fuzis
       P.anim.extra.set(I.spine, quat.fromEuler(pk, tw * 0.4, 0)); P.anim.extra.set(I.chest, quat.fromEuler(pk - this.recoilV * 0.15, tw * 0.6, 0)); if (I.neck !== undefined) P.anim.extra.set(I.neck, quat.fromEuler(rifleCls ? 0.14 * this.aimT : 0, -tw * 0.85, rifleCls ? -0.16 * this.aimT : 0)); } // fuzil: cabeça encosta na coronha para mirar
+    else if (P.torchPose && P.torchAim && I.chest !== undefined) { const T = P.torchAim, dh = T[1] - (P.pos[1] + 1.3), dd = Math.hypot(T[0] - P.pos[0], T[2] - P.pos[2]) || 1; const pk = -Math.atan2(dh, dd) * 0.75; P.anim.extra.set(I.spine, quat.fromEuler(pk * 0.4, 0, 0)); P.anim.extra.set(I.chest, quat.fromEuler(pk * 0.6, 0, 0)); } /* maçarico: o tronco e o braço sobem e descem seguindo o corte */
     else if (I.spine !== undefined) { P.anim.extra.delete(I.spine); P.anim.extra.delete(I.chest); if (I.neck !== undefined) P.anim.extra.delete(I.neck); }
     // empunhadura por IK (mãos presas no punho e no guarda-mão) + fase da recarga
     if (P.rig) { const a = P.anim.action, C2 = P.clips; let reload = null;
@@ -81,7 +82,7 @@ export class Firearms {
     this.grappleOK = false; this.grappleDist = 0; this.grappleBan = null;
     if (canUse && gun.grapple) { const o = this._aimOrigin(), d = this._rayDir(); this._dryTrace = true; const h = this._worldTrace(o, d, gun.range); const hc = this.trace(o, d, gun.range); this._dryTrace = false; this.grappleOK = !!h; this.grappleDist = h ? h.t : 0;
       // não funciona dentro da área (Territoritek) de outro jogador, nem mirando em jogador, NPC ou bicho
-      const T = g.territory, me = T && T.me(); const foreign = (x, z) => T && g.build.pieces.some((f) => f.type === 'flag' && f.data && f.data.owner && f.data.owner !== me && T.deployed(f) && Math.hypot(f.x - x, f.z - z) <= FLAG_R);
+      const T = g.territory, me = T && T.me(); const foreign = (x, z) => T && g.build.pieces.some((f) => f.type === 'flag' && f.data && f.data.owner && !isMember(f, me) && T.deployed(f) && Math.hypot(f.x - x, f.z - z) <= flagR(f));
       if (hc && (hc.c || hc.remote) && (!h || hc.t <= h.t + 0.3)) this.grappleBan = 'alvo'; else if (foreign(P.pos[0], P.pos[2]) || (h && foreign(h.p[0], h.p[2]))) this.grappleBan = 'area'; }
     // arpão: 3 disparos por carga, 3 s entre um e outro; vazio recarrega sozinho. Contador com X vermelho enquanto não pode disparar
     if (gun && gun.grapple) { if (canUse && this.mag(id) <= 0 && !this.reloading && !g.grapple.busy && this.reserve(id) > 0 && !blocked) this.reload();

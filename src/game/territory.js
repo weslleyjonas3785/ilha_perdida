@@ -3,7 +3,7 @@
 // consome material para manter as construções de pé (sem material elas vão perdendo vida até cair).
 import { mat4, quat } from '../engine/math.js';
 import { ITEMS, PIECES, Inventory } from './items.js';
-import { STYPES, TIERS, FLAG_R, costOf, maxHp } from './struct.js';
+import { STYPES, TIERS, FLAG_R, costOf, maxHp, flagR, isMember } from './struct.js';
 import * as BM from './basemeshes.js';
 
 export const LOCKS = { lock_wood: { kind: 'wood', name: 'Tranca de madeira', hp: 150 }, lock_iron: { kind: 'iron', name: 'Tranca de ferro', hp: 450 }, lock_gold: { kind: 'gold', name: 'Tranca de ouro', hp: 1000 } };
@@ -36,7 +36,7 @@ export class Territory {
 
   // ---------- trancas ----------
   lockOf(p) { return p && p.data && p.data.lock; }
-  canOpen(p) { const L = this.lockOf(p); if (!L) return true; const me = this.me(); return L.owner === me || (L.auth || []).includes(me); }
+  canOpen(p) { const L = this.lockOf(p); if (!L) return true; const me = this.me(); return L.owner === me || (L.auth || []).includes(me) || this.g.build.pieces.some((f) => f.type === 'flag' && isMember(f, me) && isMember(f, L.owner) && Math.hypot(f.x - p.x, f.z - p.z) <= flagR(f)); } /* equipe do Territoritek abre as trancas do dono */
   // abre se tiver acesso; trancado: pede a senha
   access(p, then) { const g = this.g, L = this.lockOf(p); if (this.canOpen(p)) return then();
     if (!L.code) { g.ui.toast(`🔒 Trancado (${LOCKS[L.id].name}) — só o dono abre. Dá para arrombar atirando na tranca ou com explosivo.`, 'warn'); g.audio.play('error'); return; }
@@ -85,9 +85,9 @@ export class Territory {
     g.fx.burst([p.x, p.y + 0.4, p.z], 30, [0.5, 0.4, 0.3], 4, 1, 0.08); g.audio.play('ferro', { at: [p.x, p.y, p.z], vol: 0.8 }); g.ui.toast(`💥 ${PIECES[p.type].name} destruído — o loot caiu no chão`, 'ok'); g.net && g.net.onBuild && g.net.onBuild('del', p); }
 
   // ---------- armário de manutenção ----------
-  cabinetFor(f) { return this.g.build.pieces.find((p) => p.type === 'cabinet' && Math.hypot(p.x - f.x, p.z - f.z) <= FLAG_R && (!p.data || !f.data || p.data.owner === f.data.owner)); }
-  flagFor(x, z, owner) { return this.g.build.pieces.find((f) => f.type === 'flag' && Math.hypot(f.x - x, f.z - z) <= FLAG_R && (!owner || (f.data && f.data.owner) === owner)); }
-  structsOf(f) { return this.g.build.pieces.filter((p) => STYPES[p.type] && p.data && Math.hypot(p.x - f.x, p.z - f.z) <= FLAG_R); }
+  cabinetFor(f) { return this.g.build.pieces.find((p) => p.type === 'cabinet' && Math.hypot(p.x - f.x, p.z - f.z) <= flagR(f) && (!p.data || !f.data || p.data.owner === f.data.owner)); }
+  flagFor(x, z, owner) { return this.g.build.pieces.find((f) => f.type === 'flag' && Math.hypot(f.x - x, f.z - z) <= flagR(f) && (!owner || (f.data && f.data.owner) === owner)); }
+  structsOf(f) { return this.g.build.pieces.filter((p) => STYPES[p.type] && p.data && Math.hypot(p.x - f.x, p.z - f.z) <= flagR(f)); }
   // gasto por dia de cada material para manter as construções
   upkeep(f) { const need = {}; for (const p of this.structsOf(f)) { const c = costOf(p.type, STYPES[p.type].fixed ? 1 : (p.data.tier || 0)); for (const [k, n] of Object.entries(c)) if (CABINET_OK.includes(k)) need[k] = (need[k] || 0) + n * UPKEEP; } return need; }
   stock(cab, k) { let n = 0; for (const s of cab.items || []) if (s && s[0] === k) n += s[1]; if (k === 'scrap') for (const s of cab.items || []) if (s && s[0] === 'iron') n += s[1] * 2; return n; }
@@ -110,8 +110,8 @@ export class Territory {
     if (!g.netClient) { this._acc = (this._acc || 0) + dt; if (this._acc >= 1) { this._upkeepTick(this._acc); this._acc = 0; } } }
 
   lights(lights, eye) { for (const p of this.g.build.pieces) { if (p.type !== 'flag') continue; const d = p.data || {}; const st = d.dep || 'done'; if (st !== 'fire' || (d.depT || 0) > 3.6) continue; const dd = Math.hypot(p.x - eye[0], p.z - eye[2]); if (dd > 160) continue; const own = (d.owner || this.me()) === this.me(); lights.push({ pos: [p.x, p.y + 2.2, p.z], range: st === 'fire' ? 30 : 9, col: own ? [1.6, 2.4, 3.0] : [3, 1.4, 1], d: dd }); } }
-  _ring(p) { this._rings = this._rings || new WeakMap(); let rg = this._rings.get(p); if (!rg) { const r = this.g.renderer, hf = (x, z) => this.g.world.height(x, z);
-      rg = { band: r.createMesh(BM.ringMesh(hf, p.x, p.y, p.z, FLAG_R, 0.35, 0xbfe8ff)), soft: r.createMesh(BM.ringMesh(hf, p.x, p.y, p.z, FLAG_R - 1.1, 2.2, 0xbfe8ff)) }; this._rings.set(p, rg); } return rg; }
+  _ring(p) { this._rings = this._rings || new WeakMap(); let rg = this._rings.get(p); if (rg && rg.R !== flagR(p)) rg = null; if (!rg) { const FLAG_R = flagR(p); const r = this.g.renderer, hf = (x, z) => this.g.world.height(x, z);
+      rg = { band: r.createMesh(BM.ringMesh(hf, p.x, p.y, p.z, FLAG_R, 0.35, 0xbfe8ff)), soft: r.createMesh(BM.ringMesh(hf, p.x, p.y, p.z, FLAG_R - 1.1, 2.2, 0xbfe8ff)) }; rg.R = FLAG_R; this._rings.set(p, rg); } return rg; }
   render(items, eye) { const g = this.g, r = g.renderer; if (!this.m) { this.m = { base: r.createMesh(BM.tkBaseMesh()), head: r.createMesh(BM.tkHeadMesh()), lid: r.createMesh(BM.tkLidMesh()), beam: r.createMesh(BM.beamMesh()), lock: {}, chest: {}, cab: r.createMesh(BM.cabinetMesh()) }; for (const k of ['wood', 'iron', 'gold']) this.m.lock[k] = r.createMesh(BM.lockMesh(k)); for (const k of ['wood', 'wi', 'iron']) this.m.chest[k] = r.createMesh(BM.chestMesh(k)); }
     const m = this.m, me = this.me(); const T = (x, y, z, ry = 0, s = 1) => mat4.fromTRS(mat4.create(), [x, y, z], quat.fromEuler(0, ry, 0), [s, s, s]);
     for (const p of g.build.pieces) { const dist = Math.hypot(p.x - eye[0], p.z - eye[2]);
@@ -126,8 +126,8 @@ export class Territory {
         if ((st === 'fire' || st === 'done') && dist < 140) { const rg = this._ring(p), own = (d.owner || me) === me; const e = st === 'fire' ? Math.min(1, t / 1.6) : 1; const k = 1 - (1 - e) * (1 - e); const s = Math.max(0.02, k);
           const pulse = st === 'fire' ? 1 : 0.55 + 0.15 * Math.sin((g.env.elapsed || 0) * 2.2); const show = g.build && g.build.mode ? 1 : pulse; const tint = own ? [0.6, 0.95, 1.15, 1] : [1.15, 0.5, 0.4, 1];
           const RM = mat4.fromTRS(mat4.create(), [p.x, p.y + (1 - k) * 0.6, p.z], [0, 0, 0, 1], [s, 1, s]);
-          items.push({ mesh: rg.band, model: RM, alpha: 0.8 * show, tint, shadow: false, cull: false, fogMul: 0.4, sphere: [p.x, p.y, p.z, FLAG_R + 2] });
-          items.push({ mesh: rg.soft, model: RM, alpha: 0.09 * show, tint, shadow: false, cull: false, fogMul: 0.4, sphere: [p.x, p.y, p.z, FLAG_R + 2] }); }
+          items.push({ mesh: rg.band, model: RM, alpha: 0.8 * show, tint, shadow: false, cull: false, fogMul: 0.4, sphere: [p.x, p.y, p.z, flagR(p) + 2] });
+          items.push({ mesh: rg.soft, model: RM, alpha: 0.09 * show, tint, shadow: false, cull: false, fogMul: 0.4, sphere: [p.x, p.y, p.z, flagR(p) + 2] }); }
         continue; }
       if (dist > 200) continue;
       if (isChest(p.type)) items.push({ mesh: CHESTS[p.type].deco ? g.build.meshes[p.type] : m.chest[CHESTS[p.type].kind], model: p.model, sphere: [p.x, p.y + 0.4, p.z, 1.5] });

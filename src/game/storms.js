@@ -44,7 +44,7 @@ export class Storms {
     // vendaval: derruba árvores perto do jogador (na direção do vento)
     if (W === 'vendaval' && env.cur.wind > 3.5) { this.windT -= dt; if (this.windT <= 0) { this.windT = 5 + Math.random() * 9; this.windDir = this.windDir ?? Math.random() * 6.283;
       const cand = g.world.trees.filter((t) => !t.felled && t.collider && t.type !== 'cactus' && Math.abs(t.x - P.pos[0]) < 70 && Math.abs(t.z - P.pos[2]) < 70 && Math.hypot(t.x - P.pos[0], t.z - P.pos[2]) > 6);
-      if (cand.length) { const t = cand[Math.floor(Math.random() * cand.length)]; g._fellTree(t, this.windDir + (Math.random() - 0.5) * 0.6); g.audio.play('wind', { vol: 1 }); } } } else this.windDir = null;
+      if (cand.length) g.audio.play('wind', { vol: 1 }); /* o vento não derruba mais árvore: só o raio derruba */ } } else this.windDir = null;
     // raios
     if (W === 'raios' && env.cur.rain > 0.5) { this.boltT -= dt; if (this.boltT <= 0) { this.boltT = 3 + Math.random() * 7; this._strikeRandom(); } }
     // vulcão
