@@ -88,9 +88,18 @@ export function interiorLayout(b) {
   // sala (frente)
   const vm = (vA + hv) / 2; add('rug', -hu / 2 + 0.6, vm, 0); add('sofa', -hu + 0.5, vm, Math.PI / 2); add('ctable', -hu + 1.75, vm, 0); add('tvstand', hu - 0.3, vm, -Math.PI / 2); add('shelf', hu * 0.2, vA + 0.22, 0, 'shelf');
   if (r() < 0.6) add('lamp', -hu + 0.35, hv - 0.35, 0);
+  upperFloors(b, F, P, hu, hv);
   clipLayout(b, F, P, walls);
   return { F, P, walls };
 }
+// andares de cima dos prédios com escada: cada andar ganha móveis (apartamento ou escritório) com loot, sem tapar a escada
+function upperFloors(b, F, P, hu, hv) { const S = stairSpec(b); if (!S) return; const top = S.flights.length ? S.flights[S.flights.length - 1].f + 1 : 0; const r = rng((b.seed || 1) * 53 + 11);
+  for (let f = Math.max(1, S.fStart + 1); f < Math.min(b.floors, top + 1); f++) { const y0 = f * S.FH; const add = (k, u, v, rot = 0, loot = null, extra = {}) => P.push({ k, u, v, f: rot, loot, y0, ...extra }); const office = r() < 0.4;
+    if (office) { const n = Math.max(2, Math.floor((F.Wu - 2) / 2.4)); for (let i = 0; i < n; i++) { const u = -hu + 1.3 + i * 2.4; add('desk', u, -hv + 0.6, 0, i % 2 ? 'night' : null); add('desk', u, 0.3, Math.PI, i % 3 === 0 ? 'night' : null); }
+      add('shelf', hu - 0.25, -hv + 1.6, -Math.PI / 2, 'shelf'); add('wardrobe', -hu + 0.32, hv - 1.2, Math.PI / 2, 'locker'); add('shelfwall', 0, hv - 0.25, Math.PI, 'shop'); if (r() < 0.5) add('medbox', hu - 0.2, hv - 1.4, -Math.PI / 2, 'medcab'); }
+    else { add('bed', -hu / 2 - 0.15, -hv + 1.08, 0); add('night', -hu / 2 + 1.05, -hv + 0.3, 0, 'night'); add('wardrobe', -hu + 0.32, -0.2, Math.PI / 2, 'wardrobe');
+      add('counter', hu / 2, -hv + 0.33, 0, 'kcab', { len: Math.min(2.6, hu - 0.8) }); add('fridge', hu - 0.42, -hv + 0.42, 0, 'fridge'); add('dtable', hu / 2, -hv + 2.0, 0);
+      add('rug', 0, hv / 2, 0); add('sofa', -hu + 0.5, hv / 2, Math.PI / 2); add('ctable', -hu + 1.75, hv / 2, 0); add('tvstand', hu - 0.3, hv / 2, -Math.PI / 2); add('shelf', 0.4, hv - 0.25, Math.PI, 'shelf'); if (r() < 0.5) add('medbox', hu - 0.2, 0.4, -Math.PI / 2, 'medcab'); add('lamp', -hu + 0.35, hv - 0.35, 0); } } }
 // pontos de loot dos móveis em coordenadas de mundo
 export function interiorLoot(b) {
   const lay = interiorLayout(b); if (!lay) return []; const { F, P } = lay; const cr = Math.cos(b.rot), sr = Math.sin(b.rot); const out = [];

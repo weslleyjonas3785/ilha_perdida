@@ -216,7 +216,7 @@ export function buildingMesh(b) {
     const mx0 = Math.max(R[0], Hh[0]), mx1 = Math.min(R[1], Hh[1]); o.push([R[0], mx0, R[2], R[3]], [mx1, R[1], R[2], R[3]], [mx0, mx1, R[2], Math.max(R[2], Hh[2])], [mx0, mx1, Math.min(R[3], Hh[3]), R[3]]);
     return o.filter((q) => q[1] - q[0] > 0.02 && q[3] - q[2] > 0.02); };
   for (let f = 1; f <= b.floors; f++) {
-    const y = f * FH; const holes = r() < b.decay + 0.2;
+    const y = f * FH; const holes = r() < b.decay + 0.2 && !SS; /* prédio com escada: andares inteiros (dá para andar e tem móveis) */
     const roofF = f === b.floors; // a laje do teto é sempre inteira (e dá para andar em cima); as de entre andares podem ter buracos
     const fl = SS && SS.flights.find((q) => q.f === f - 1); const hole = fl ? [SS.x0, SS.x1, fl.z[0], fl.z[1]] : null;
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { if (!roofF && holes && r() < 0.45) continue; if (roofF) r();
@@ -274,8 +274,8 @@ export function buildingMesh(b) {
     for (const w of pw) { const [ax0, az0] = F.L(w.u0, w.v0), [ax1, az1] = F.L(w.u1, w.v1); const len = Math.hypot(ax1 - ax0, az1 - az0); if (len < 0.2) continue; const cx = (ax0 + ax1) / 2, cz = (az0 + az1) / 2, along = Math.abs(ax1 - ax0) > Math.abs(az1 - az0);
       mb.setColor(shade(base, 1.08), 0.93); mb.box(M(cx, 1.42, cz), along ? len : 0.14, 2.6, along ? 0.14 : len, shade(base, 1.08)); const [wx, wz] = toW(cx, cz);
       colliders.push({ type: 'box', x: wx, z: wz, y0: b.y, y1: b.y + 2.72, hx: (along ? len : 0.14) / 2, hz: (along ? 0.14 : len) / 2, rot: b.rot }); }
-    for (const p of pcs) { if (p.k === 'ratsuit') continue; const [lx, lz] = F.L(p.u, p.v); const T = M(lx, 0.12, lz, F.yaw + p.f); const box = furniture(mb, p, T, r);
-      if (box) { const [wx, wz] = toW(lx, lz); const ang = F.yaw + p.f; const swap = Math.abs(Math.sin(ang)) > 0.7; colliders.push({ type: 'box', x: wx, z: wz, y0: b.y, y1: b.y + 0.12 + box[1], hx: (swap ? box[2] : box[0]) / 2, hz: (swap ? box[0] : box[2]) / 2, rot: b.rot, shotThru: OPEN_FURN.has(p.k) }); } }
+    for (const p of pcs) { if (p.k === 'ratsuit') continue; const [lx, lz] = F.L(p.u, p.v); const py = (p.y0 || 0); const T = M(lx, py + 0.12, lz, F.yaw + p.f); const box = furniture(mb, p, T, r);
+      if (box) { const [wx, wz] = toW(lx, lz); const ang = F.yaw + p.f; const swap = Math.abs(Math.sin(ang)) > 0.7; colliders.push({ type: 'box', x: wx, z: wz, y0: b.y + py, y1: b.y + py + 0.12 + box[1], hx: (swap ? box[2] : box[0]) / 2, hz: (swap ? box[0] : box[2]) / 2, rot: b.rot, shotThru: OPEN_FURN.has(p.k) }); } }
     mb.flex = 0.93; }
   // placas: cruz vermelha (hospital), cruz verde (farmácia), faixa de risco biológico (laboratório)
   if (['hospital', 'pharmacy', 'lab'].includes(b.style)) { const dwl = walls[doorWall], ax = dwl.axis === 'x'; const nz = (ax ? Math.sign(dwl.cz) : Math.sign(dwl.cx)) * (T / 2 + 0.06); const sx0 = ax ? 0 : dwl.cx + nz, sz0 = ax ? dwl.cz + nz : 0; const yS = Math.min(b.floors * FH - 0.9, 3.3);

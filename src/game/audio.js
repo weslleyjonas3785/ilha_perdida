@@ -1,6 +1,6 @@
 // Áudio procedural (Web Audio): ambiente, passos por superfície, coleta, combate, clima e música.
 // Todos os sons são sintetizados em tempo real — não há arquivos de áudio externos.
-const GUNSND = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 'harpoon']);
+const GUNSND = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 'harpoon', 'laser', 'minigun']); /* tiros de robô também usam o som das armas reais */
 export class GameAudio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, sfx: 0.9, music: 0.35, ambient: 0.7 }; this.musicOn = true; this.lastPlay = {}; this.amb = {}; this.nextBird = 0; this.nextCricket = 0; this.nextMusic = 6; this.nextDrip = 0; }
   init() {
@@ -79,6 +79,7 @@ export class GameAudio {
   _play(name, o = {}) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     if (name === 'groan' && this.samples && this.samples.dor) { const now0 = this.ctx.currentTime; if (this._dorT && now0 - this._dorT < 0.9) return; this._dorT = now0; return this._sample('dor', { ...o, rate: (o.big ? 0.95 : 1.02) * ((o.f0 || 150) > 180 ? 1.12 : 1), vol: (o.vol ?? 1) * (o.big ? 1.15 : 0.95) }); }
+    if ((name === 'laser' || name === 'minigun') && this.samples && this.samples.rifle) { if (name === 'minigun') { const n0 = this.ctx.currentTime; if (this._mgT && n0 - this._mgT < 0.07) return; this._mgT = n0; } if (this._sample('rifle', { ...o, rate: name === 'minigun' ? 1.18 + Math.random() * 0.06 : 0.92 + Math.random() * 0.06, vol: (o.vol ?? 1) * (name === 'minigun' ? 0.75 : 0.9) })) return; } /* armas dos robôs: som de arma real */
     if (this.samples && this.samples[name] && this._sample(name, o)) return;
     { const alias = { tigerRoar: 'tigre', rhinoRoar: 'rinoceronte' }[name]; if (alias && this.samples && this.samples[alias] && this._sample(alias, o)) return; } // rugidos gravados
     const now = this.ctx.currentTime; if (this.lastPlay[name] && now - this.lastPlay[name] < 0.04) return; this.lastPlay[name] = now;

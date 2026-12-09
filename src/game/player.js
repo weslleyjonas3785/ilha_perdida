@@ -23,7 +23,7 @@ export class Player {
   update(dt, act, camYaw) { this._dt = dt; this._act = act;
     const g = this.game, ph = g.physics, w = g.world, st = this.stats;
     this.attackCd = Math.max(0, this.attackCd - dt); this.locked = Math.max(0, this.locked - dt); this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    if (this.seat) { if (this.fainted > 0) { this.fainted -= dt; if (this.fainted <= 0) { this.fainted = 0; this.slump = 0; this.game.onWake && this.game.onWake(); } } const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; this.crouch = false; this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
+    if (this.seat) { if (this.fainted > 0) { this.fainted -= dt; if (this.fainted <= 0) { this.fainted = 0; this.slump = 0; this.game.onWake && this.game.onWake(); } } const c = this.clips[this.seat.clip]; if (c && this._seatClip !== c) { this._seatClip = c; this.anim.play(c, 0.25); } this.vel = [0, 0, 0]; this.onGround = true; if (!this.seat.inv) this.crouch = false; /* inventário aberto agachado: continua agachado (escondido) */ this.slide = null; this.anim.update(dt); this._matrices(); return; } else this._seatClip = null;
     if (this.dead) { this._physicsStep(dt, 0, 0, 0); this.anim.update(dt); this._matrices(); return; }
     if (this._flySafe > 0) { this._flySafe -= dt; this.airTime = Math.min(this.airTime || 0, 0.04); }
     if (this.fly) return this._flyStep(dt, act, camYaw);

@@ -122,7 +122,7 @@ export class NPCManager {
     if ((c.blindT || 0) > 0) { c.blindT -= dt; if (!c.anim.action || c.anim.action.clip !== C.block) c.anim.playAction(C.block, { mask: C.masks.upper, fadeIn: 0.08, fadeOut: 0.2 }); this._move(c, dt, 0, null, dist); return; }
     // alvos: jogador e robôs à vista
     const detect = def.detect * (P.crouch ? 0.55 : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
-    if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target;
+    if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target || c.state === 'cover';
       const pv = !P.dead && !P.sleeping && !P.invis && !(P.seat && P.seat.hidden && dist > 6) && this._visible(c, P.pos, engaged ? detect * 1.3 : detect, engaged ? null : c.yaw);
       let best = pv ? { t: 'player', d: dist } : null;
       for (const r of CM.list) { if (r.dead || !r.def.robot || r.def.hostile === false && !(r.angry > 0)) continue; if (r.kind === 'wasp' || r.kind === 'butterfly') continue; if (r.kind === 'mecha' && (c.kind === 'milsoldier' || c.garrison !== undefined)) continue; /* a sentinela da base é aliada dos militares */ const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); if (d > 45 || (best && d > best.d)) continue;
@@ -142,6 +142,8 @@ export class NPCManager {
       const T = c.target === 'player' ? P.pos : c.target.pos; const d = Math.hypot(T[0] - c.pos[0], T[2] - c.pos[2]); const ang = Math.atan2(T[0] - c.pos[0], T[2] - c.pos[2]); face = ang;
       if (c.W.gun) {
         if (d > c.W.range * 0.8) speed = def.run; else if (d < 6) { speed = -def.walk; } else if (Math.sin(g.env.elapsed * 0.7 + c.uid) > 0.6) speed = 0.01; // pequenas pausas
+        if (c.coverPt && (c.coverUntil || 0) > g.env.elapsed) { const dc = Math.hypot(c.coverPt[0] - c.pos[0], c.coverPt[1] - c.pos[2]); if (dc > 1) { speed = def.run; face = Math.atan2(c.coverPt[0] - c.pos[0], c.coverPt[1] - c.pos[2]); } else speed = 0; } /* correndo pra cobertura / atirando de lá */
+        else if (c.coverPt && d < c.W.range * 0.95 && Math.hypot(c.coverPt[0] - c.pos[0], c.coverPt[1] - c.pos[2]) < 1.5) speed = 0; /* atira da posição de cobertura */
         if (d < c.W.range && Math.abs(angleDiff(c.yaw, ang)) < 0.35 && c.fireCd <= 0) this._fire(c, T, d);
         c.anim.playAction && (!c.anim.action || c.anim.action.clip !== (c.weapon === 'pistol' ? C.pistolAim : C.rifleAim)) && C.rifleAim && c.anim.playAction(c.weapon === 'pistol' ? C.pistolAim : C.rifleAim, { mask: C.masks.upper, fadeIn: 0.15, fadeOut: 0.2 });
       } else {
@@ -150,6 +152,8 @@ export class NPCManager {
           setTimeout(() => { if (c.dead) return; const T2 = c.target === 'player' ? P.pos : c.target && c.target.pos; if (!T2) return; if (Math.hypot(T2[0] - c.pos[0], T2[2] - c.pos[2]) < c.W.reach + 0.5) { if (c.target === 'player') g.playerHit(c.W.dmg, c); else this.hitRobot(c.target, c.W.dmg, c); g.audio.play('hit', { at: c.pos }); } }, 280); }
       }
       c.state = 'chase';
+    } else if (c.state === 'cover' && c.coverPt) { const d = Math.hypot(c.coverPt[0] - c.pos[0], c.coverPt[1] - c.pos[2]); if (d > 0.9) { face = Math.atan2(c.coverPt[0] - c.pos[0], c.coverPt[1] - c.pos[2]); speed = def.run; } else { speed = 0; c.sneak = true; if (c.threat) face = Math.atan2(c.threat[0] - c.pos[0], c.threat[1] - c.pos[2]); }
+      if (c.timer <= 0) { c.state = 'search'; c.timer = 8; c.coverPt = null; c.sneak = false; } /* escondido atrás de algo, agachado, olhando para onde veio o tiro */
     } else if (c.state === 'search' && c.lastSeen) { const d = Math.hypot(c.lastSeen[0] - c.pos[0], c.lastSeen[1] - c.pos[2]); face = Math.atan2(c.lastSeen[0] - c.pos[0], c.lastSeen[1] - c.pos[2]); speed = d > 2 ? def.walk * 1.8 : 0; if (c.timer <= 0 || d <= 2 && c.timer < 6) { c.state = 'wander'; c.lastSeen = null; } }
     else { // ronda perto do acampamento/base
       if (c.anim.action && (c.anim.action.clip === C.rifleAim || c.anim.action.clip === C.pistolAim)) c.anim.stopAction && c.anim.stopAction(0.3);
@@ -164,7 +168,14 @@ export class NPCManager {
   }
   _alertGroup(c, at) { for (const o of this.g.creatures.list) if (o !== c && o.npc && !o.dead && !o.target && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) { o.state = 'search'; o.lastSeen = [at[0], at[2]]; o.timer = 12; } }
   // barulho (passos, tiros, granada barulhenta…): NPCs perto vão ver o que foi
-  hear(pos, radius) { for (const o of this.g.creatures.list) if (o.npc && !o.dead && !o.target && Math.hypot(o.pos[0] - pos[0], o.pos[2] - pos[2]) < radius) { o.state = 'search'; o.lastSeen = [pos[0], pos[2]]; o.timer = 10; } }
+  hear(pos, radius) { for (const o of this.g.creatures.list) if (o.npc && !o.dead && !o.target && !(o.fainted > 0) && Math.hypot(o.pos[0] - pos[0], o.pos[2] - pos[2]) < radius) { o.lastSeen = [pos[0], pos[2]]; if (o.W && o.W.gun && !o.avatar && !o.surv && this._seekCover(o, pos)) continue; if (o.state === 'cover') continue; o.state = 'search'; o.timer = 10; } }
+  // ouviu tiro: corre para trás de alguma coisa (árvore, parede, carro, pedra) entre ele e o tiro, agacha e atira de lá
+  _takeCover(o, th) { const st = o.state, tg = o.target; if (this._seekCover(o, th)) { o.coverUntil = this.g.env.elapsed + 14; o.state = st === 'cover' ? 'chase' : st; o.target = tg; } } /* levou tiro no meio da troca: corre pra trás de algo e continua atirando de lá */
+  _seekCover(o, th) { const g = this.g, ph = g.physics; if (o.state === 'cover' && o.coverPt && (o.timer || 0) > 3) return true; let best = null, bs = 1e9; const ty = (th[1] ?? g.world.height(th[0], th[2])) + 1.3;
+    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, d = 2.5 + Math.random() * 9; const x = o.pos[0] + Math.sin(a) * d, z = o.pos[2] + Math.cos(a) * d; const y = g.world.height(x, z); if (y < 0.4) continue;
+      if (Math.hypot(x - th[0], z - th[2]) < Math.hypot(o.pos[0] - th[0], o.pos[2] - th[2]) - 6) continue; /* não corre na direção do tiro */
+      const f = ph.rayFree([th[0], ty, th[2]], [x, y + 0.8, z], 0.05); if (f > 0.97) continue; const sc = d + (f > 0.9 ? 6 : 0); if (sc < bs) { bs = sc; best = [x, z]; } }
+    if (!best) return false; o.coverPt = best; o.threat = [th[0], th[2]]; o.state = 'cover'; o.timer = 14; o.sneak = true; if ((o.shoutCd || 0) <= 0) { o.shoutCd = 6; this.g.audio.play('shout', { at: o.pos, f0: o.voice, vol: 0.8, max: 60 }); } return true; }
   blind(c, t) { c.blindT = Math.max(c.blindT || 0, t); c.target = null; c.state = 'search'; c.timer = t + 4; }
   _fire(c, T, d) {
     const g = this.g, P = g.player, Wp = c.W; c.burst++; if (c.burst >= Wp.burst) { c.burst = 0; c.fireCd = Wp.pause + Math.random() * 0.6; } else c.fireCd = Wp.cd;
@@ -203,7 +214,7 @@ export class NPCManager {
     c._rigOn = c._rig.apply(dt);
   }
   muzzle(c) { if (c._rigOn && c._rigP && GUNS[c.weapon]) return mat4.transformPoint(c._rigP.toolModel, GUNS[c.weapon].muzzle); const I = c.skel.index; const m = mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]); const h = mat4.transformPoint(m, [0, -0.1, 0]); return [h[0] + Math.sin(c.yaw) * 0.6, h[1] + 0.05, h[2] + Math.cos(c.yaw) * 0.6]; }
-  hitRobot(r, dmg, src) { if (milAlly(r, src)) return; const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; r.npcFoe = src; if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
+  hitRobot(r, dmg, src) { if (milAlly(r, src)) return; const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; if (!(r.npcFoe && !r.npcFoe.dead && r.focusNpc)) r.npcFoe = src; /* já focado em alguém: continua nele até matar */ if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
   // movimento com desvio de obstáculos (mesma lógica das criaturas) e animação de andar/correr
   _move(c, dt, speed, face, dist) {
     const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt);
@@ -228,20 +239,21 @@ export class NPCManager {
       const dP = Math.hypot(r.pos[0] - P.pos[0], r.pos[2] - P.pos[2]); if (dP > 140) continue; if (milAlly(r, r.npcFoe)) r.npcFoe = null;
       // foco: escolhe um alvo e fica nele até matar ou perder de vista (2 s sem ver); só então procura outro
       let best = r.npcFoe && !r.npcFoe.dead && CM.list.includes(r.npcFoe) ? r.npcFoe : null, bd = best ? Math.hypot(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]) : 1e9;
-      if (best) { const sees = bd < r.def.detect * 1.8 && this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.8, null); if (sees) r.lostFoeT = 0; else if ((r.lostFoeT = (r.lostFoeT || 0) + 0.3) > 2) { best = null; bd = 1e9; r.npcFoe = null; r.focusNpc = false; } }
+      if (best) { const sees = bd < r.def.detect * 1.8 && this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.8, null); /* sensores do robô: enxerga em volta toda, só a parede/fumaça bloqueia */ if (sees) r.lostFoeT = 0; else { r.goal = [best.pos[0], best.pos[2]]; r.idle = false; r.state = 'wander'; r.timer = 1.5; } /* perdeu de vista: vai atrás do mesmo */ if (!sees && (r.lostFoeT = (r.lostFoeT || 0) + 0.3) > 6) { best = null; bd = 1e9; r.npcFoe = null; r.focusNpc = false; } }
       if (!best) { r.focusNpc = false; r.npcFoe = null; }
       const onP = ['chase', 'attack', 'firing', 'spinup', 'cover'].includes(r.state) && (r.seenT || 0) < 2 && !r.focusNpc; /* já está focado no jogador: continua nele */
       if (onP && !best) continue;
       if (!best) for (const n of npcs) { if (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined)) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < bd && d < r.def.detect * 1.2) { best = n; bd = d; } }
       if (!best) continue;
-      if (!r.focusNpc && !this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) continue;
+      if (!r.focusNpc && !this._visible({ pos: r.pos, yaw: r.yaw }, best.pos, r.def.detect * 1.4, null)) { /* o mais perto está atrás de parede: tenta os outros que ele enxerga */ let alt = null, ad = 1e9; for (const n of npcs) { if (n === best || (r.kind === 'mecha' && (n.kind === 'milsoldier' || n.garrison !== undefined))) continue; const d = Math.hypot(n.pos[0] - r.pos[0], n.pos[2] - r.pos[2]); if (d < ad && d < r.def.detect * 1.4 && this._visible({ pos: r.pos, yaw: r.yaw }, n.pos, r.def.detect * 1.4, null)) { alt = n; ad = d; } } if (!alt) continue; best = alt; bd = ad; }
       r.yaw = Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]); r.npcFoe = best; r.focusNpc = true; r.robCd = (r.robCd || 0) - 0.3; if (best.target === null || best.target === undefined) { best.target = r; }
       const ranged = !!(r.def.shoot || r.def.gatling || r.def.missile);
       if (!ranged && bd > r.def.range + 0.5) { r.goal = [best.pos[0], best.pos[2]]; r.state = 'wander'; r.timer = 2; r.idle = false; continue; }
+      if (ranged) { if (bd > r.def.detect * 0.9) { r.goal = [best.pos[0], best.pos[2]]; r.idle = false; } else { r.goal = [r.pos[0], r.pos[2]]; r.idle = true; } r.state = 'wander'; r.timer = 1.5; } /* fica parado mirando no mesmo alvo até ele cair */
       if (r.robCd > 0) continue; r.robCd = ranged ? 1.1 + Math.random() * 0.8 : 1.2;
-      const from = ranged ? [r.pos[0], r.pos[1] + 1.3 * r.def.scale, r.pos[2]] : null; const hit = Math.random() < (ranged ? 0.45 : 0.8);
-      if (ranged) { const to = [best.pos[0] + (hit ? 0 : (Math.random() - 0.5) * 2), best.pos[1] + 1.1, best.pos[2] + (hit ? 0 : (Math.random() - 0.5) * 2)]; g.fx.tracer(from, to); g.audio.play(r.def.gatling ? 'minigun' : 'laser', { at: r.pos, vol: 0.7, max: 120 }); }
-      if (hit) { const dmg = ranged ? (r.def.shoot ? r.def.shoot.dmg : 10) : r.def.dmg; const st = best.state; CM.damage(best, dmg, Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]), 'robot'); if (!best.dead) { best.target = r; best.state = st; } } }
+      const from = ranged ? [r.pos[0], r.pos[1] + 1.3 * r.def.scale, r.pos[2]] : null; const hit = Math.random() < (ranged ? (bd < 30 ? 0.72 : 0.5) : 0.85);
+      if (ranged) { const to = [best.pos[0] + (hit ? 0 : (Math.random() - 0.5) * 2), best.pos[1] + 1.1, best.pos[2] + (hit ? 0 : (Math.random() - 0.5) * 2)]; g.fx.tracer(from, to); g.audio.play(r.def.gatling ? 'minigun' : 'laser', { at: r.pos, vol: 0.7, max: 120 }); this.hear(r.pos, 70, r); }
+      if (hit) { const dmg = ranged ? (r.def.shoot ? r.def.shoot.dmg : 10) : r.def.dmg; const st = best.state; CM.damage(best, dmg * 1.6, Math.atan2(best.pos[0] - r.pos[0], best.pos[2] - r.pos[2]), 'robot'); if (!best.dead) { best.target = r; best.state = st; if (best.W && best.W.gun && !best.surv && !best.avatar && !(best.coverUntil > g.env.elapsed)) this._takeCover(best, r.pos); } } }
   }
   // arma na mão dos NPCs (malha da arma presa à mão direita, apontando para frente)
   render(items, eye, meshFor) {
