@@ -1,7 +1,8 @@
 // Laboratórios: corredor de descontaminação logo depois da porta da frente. Para ENTRAR é preciso o Cartão do Laboratório
-// (os soldados e o carregador dos comboios levam): passa no leitor ao lado da porta de fora, ela abre, você entra, ela fecha,
-// sai a fumaça de desintoxicar e a porta de dentro abre. Para SAIR: aperte o botão vermelho do lado de dentro, ao lado da
-// porta interna — ela abre, fecha atrás de você e a porta de fora abre sozinha.
+// (os soldados e o carregador dos comboios levam) — o leitor fica com o cartão: para entrar de novo, só com outro.
+// Passa o cartão, a porta de fora abre, você entra, ela fecha, sai a fumaça de desintoxicar e a porta de dentro abre.
+// Para SAIR: aperte o botão vermelho do lado de dentro do laboratório (porta interna abre, você entra no corredor, ela
+// fecha) e depois o botão vermelho do corredor, ao lado da porta de fora, que abre a porta da rua.
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { labCorridor } from './interiors.js';
@@ -13,10 +14,12 @@ export class Labs {
   // E: leitor de cartão (fora) e botão de saída (dentro)
   _targets(p) { const out = [], g = this.g; for (const a of this.list) { if (Math.abs(a.b.x - p[0]) > 12 || Math.abs(a.b.z - p[2]) > 12) continue; if (Math.abs(p[1] - a.y) > 2.5) continue;
       { const [x, z] = a.toW(a.C.u + 1.2, a.C.v1 + 0.22); out.push({ x, y: a.y + 1.3, z, r: 2.4, prio: 1.5, label: () => a.state === 'card' ? 'Porta do laboratório aberta' : this.hasCard() ? 'Passar o Cartão do Laboratório' : 'Leitor de cartão — precisa do Cartão do Laboratório', use: () => this.swipe(a) }); }
-      { const [x, z] = a.toW(a.C.u + 1.2, a.C.v0 - 0.22); out.push({ x, y: a.y + 1.3, z, r: 2.4, prio: 1.5, label: () => 'Apertar o botão para sair do laboratório', use: () => this.exitBtn(a) }); } }
+      { const [x, z] = a.toW(a.C.u + 1.2, a.C.v0 - 0.22); out.push({ x, y: a.y + 1.3, z, r: 2.4, prio: 1.5, label: () => 'Apertar o botão para abrir a porta interna', use: () => this.exitBtn(a) }); }
+      if (a.state === 'lwait') { const [x, z] = a.toW(a.C.u + 1.2, a.C.v1 - 0.55); out.push({ x, y: a.y + 1.3, z, r: 2.6, prio: 1.6, label: () => 'Apertar o botão para abrir a porta da rua', use: () => this.exitOuter(a) }); } }
     return out; }
   swipe(a) { const g = this.g; if (a.state !== 'idle') return; if (!this.hasCard()) { g.audio.play('error'); g.ui.toast('🔒 Acesso negado — precisa do Cartão do Laboratório (os soldados e o carregador dos comboios levam)', 'warn'); return; }
-    a.state = 'card'; a.t = 0; g.audio.play('click'); g.audio.play('skill', { vol: 0.5 }); g.ui.toast('💳 Cartão aceito — porta do laboratório aberta', 'ok'); }
+    g.consumeCard ? g.consumeCard('labcard') : g.inv.remove('labcard', 1); a.state = 'card'; a.t = 0; g.audio.play('click'); g.audio.play('skill', { vol: 0.5 }); g.ui.toast('💳 Cartão aceito (o leitor ficou com ele) — porta do laboratório aberta', 'ok'); }
+  exitOuter(a) { const g = this.g; if (a.state !== 'lwait') return; a.state = 'lopen'; a.t = 0; g.audio.play('click'); g.audio.play('steam', { vol: 0.6 }); g.ui.toast('🔴 Porta da rua aberta', 'info'); }
   exitBtn(a) { const g = this.g; if (a.state !== 'idle') return; a.state = 'exit'; a.t = 0; g.audio.play('click'); g.ui.toast('🔴 Botão apertado — entre no corredor para sair', 'info'); }
   build() { const g = this.g, w = g.world, ph = g.physics; for (const a of this.list) for (const c of a.cols) ph.remove(c); this.list = [];
     for (const b of w.buildings) { if (b.style !== 'lab') continue; const C = labCorridor(b); const F = C.F; const cr = Math.cos(b.rot), sr = Math.sin(b.rot);
@@ -49,7 +52,7 @@ export class Labs {
   update(dt) { const g = this.g, P = g.player; if (!this.built && g.world) this.build(); for (const a of this.list) { if (Math.abs(a.b.x - P.pos[0]) > 60 || Math.abs(a.b.z - P.pos[2]) > 60) { a.outer = Math.max(0, a.outer - dt); a.inner = Math.max(0, a.inner - dt); continue; }
       const [x, v] = this.local(a, P.pos); const C = a.C; const inCor = Math.abs(x) < C.hw && v > C.v0 + 0.15 && v < C.v1 - 0.15 && Math.abs(P.pos[1] - a.y) < 2.5; const outFront = Math.abs(x) < 2.5 && v > C.v1 - 0.2 && v < C.v1 + 3; const inBack = Math.abs(x) < 2.5 && v < C.v0 - 0.1 && v > C.v0 - 3;
       let wantO = 0, wantI = 0; a.t += dt;
-      if (a.state === 'idle' && inCor && a.outer < 0.05 && a.inner < 0.05) { a.state = 'lopen'; a.t = 2; } /* preso no corredor (carregou o jogo aqui): deixa sair */
+      if (a.state === 'idle' && inCor && a.outer < 0.05 && a.inner < 0.05) { a.state = 'lwait'; a.t = 0; } /* preso no corredor (carregou o jogo aqui): o botão da porta da rua sai */
       if (a.state === 'card') { wantO = 1; if (inCor) { a.state = 'in'; a.t = 0; } else if (a.t > 10 || (!outFront && a.t > 3)) a.state = 'idle'; }
       if (a.state === 'exit') { wantI = 1; if (inCor) { a.state = 'leave'; a.leaving = true; a.t = 0; } else if (a.t > 10 || (!inBack && a.t > 3)) a.state = 'idle'; }
       if (a.state === 'in') { if (v < C.v1 - 1.4 || a.t > 1.5) { a.state = 'decon'; a.t = 0; g.audio.play('steam', { vol: 0.9 }); g.ui.toast('☁️ Descontaminação…', 'info'); } else wantO = 1; if (!inCor && a.t > 0.5) { a.state = 'idle'; } }
@@ -57,7 +60,8 @@ export class Labs {
       if (a.state === 'task') { if (!inCor) { a.state = 'idle'; this.closeTask(); } }
       if (a.state === 'open') { wantI = 1; if (!inCor && v < C.v0 - 1.2) { a.state = 'idle'; a.leaving = false; } }
       // saindo: a porta de dentro fecha atrás, e a de fora só abre depois da tarefa no painel
-      if (a.state === 'leave') { wantI = inCor && a.t < 1.2 ? 1 : 0; if (!inCor && a.t > 1.6) { a.state = 'idle'; a.leaving = false; } else if (inCor && a.t > 1.6 && a.inner < 0.05) { a.state = 'lopen'; a.t = 0; g.audio.play('steam', { vol: 0.6 }); } }
+      if (a.state === 'leave') { wantI = inCor && a.t < 1.2 ? 1 : 0; if (!inCor && a.t > 1.6) { a.state = 'idle'; a.leaving = false; } else if (inCor && a.t > 1.6 && a.inner < 0.05) { a.state = 'lwait'; a.t = 0; g.ui.toast('🔴 Aperte o botão ao lado da porta da rua para sair', 'info'); } }
+      if (a.state === 'lwait' && !inCor) { a.state = 'idle'; a.leaving = false; }
       if (a.state === 'ltask') { if (!inCor) { a.state = 'idle'; a.leaving = false; this.closeTask(); } }
       if (a.state === 'lopen') { wantO = 1; if (a.t < 2) this._spray(a); if (!inCor && v > C.v1 + 1.2) { a.state = 'idle'; a.leaving = false; } }
       if (a.state === 'idle' && !inCor && !outFront && !inBack) a.leaving = false;
@@ -92,5 +96,6 @@ export class Labs {
       const dm = (vz, open) => mat4.mul(mat4.create(), base, mat4.compose([open * 1.6, 0, vz], 0)); items.push({ mesh: Mh.door, model: dm(-0.2, a.outer), sphere: sph }); items.push({ mesh: Mh.door, model: dm(-5.6, a.inner), sphere: sph });
       const lit = a.state === 'decon' ? [3, 2.4, 0.4] : a.state === 'open' || a.inner > 0.5 ? [0.4, 3, 0.6] : [3, 0.4, 0.3]; items.push({ mesh: Mh.lamp, model: mat4.mul(mat4.create(), base, mat4.compose([1.2, 2.6, -5.5], 0)), sphere: sph, tint: [lit[0], lit[1], lit[2], 1], emissive: 2 });
       items.push({ mesh: Mh.reader, model: mat4.mul(mat4.create(), base, mat4.compose([1.2, 1.3, 0.2], 0)), sphere: sph, emissive: a.state === 'card' ? 1.5 : 0.6 });
+      items.push({ mesh: Mh.button, model: mat4.mul(mat4.create(), base, mat4.compose([1.2, 1.3, -0.2 - 0.12], Math.PI)), sphere: sph, emissive: a.state === 'lwait' ? 1.5 : 0.3 }); /* botão do corredor (abre a porta da rua) */
       items.push({ mesh: Mh.button, model: mat4.mul(mat4.create(), base, mat4.compose([1.2, 1.3, -5.6 - 0.2], Math.PI)), sphere: sph, emissive: a.state === 'exit' ? 1.5 : 0.3 }); } }
 }

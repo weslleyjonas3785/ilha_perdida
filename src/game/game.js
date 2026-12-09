@@ -810,7 +810,9 @@ export class Game {
   cardCycle() { return Math.floor(Date.now() / (4 * 3600e3)); }
   _cardState() { const c = this.cardCycle(); if (!this.cards || this.cards.cyc !== c) { const had = !!this.cards; this.cards = { cyc: c, issued: {} }; if (had) this._expireCards(); } return this.cards; }
   issueCard() { const S = this._cardState(), n = (this.world.bunk2 || []).length; const free = []; for (let i = 0; i < n; i++) if (!S.issued[i]) free.push(i); if (!free.length) return -1; const i = free[Math.floor(Math.random() * free.length)]; S.issued[i] = true; return i; }
-  useCard(idx) { const id = 'bkcard' + idx; if (this.inv.count(id) > 0) this.inv.remove(id, 1); if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.syncHand && this.syncHand(); this.syncQuick && this.syncQuick(); }
+  // todo cartão some depois de usado (inventário, costas ou mão)
+  consumeCard(id) { if (this.inv.count(id) > 0) this.inv.remove(id, 1); else if (this.equip.backA === id) this.equip.backA = null; else if (this.equip.backB === id) this.equip.backB = null; else if (this.equip.handPack && this.equip.handPack.id === id) this.equip.handPack = null; if (this.equip.hand === id && this.countAll(id) <= 0) this.equip.hand = null; this.syncHand && this.syncHand(); this.syncQuick && this.syncQuick(); }
+  useCard(idx) { this.consumeCard('bkcard' + idx); }
   _expireCards() { const OFF = 'bkcard_off', isC = (id) => typeof id === 'string' && /^bkcard[0-3]$/.test(id); let mine = 0;
     for (const e of this.inv.items) if (isC(e.id)) { e.id = OFF; mine++; } if (mine) this.inv._changed(); if (isC(this.equip.hand)) this.equip.hand = OFF;
     const fixList = (L) => { if (Array.isArray(L)) for (const it of L) { if (Array.isArray(it) && isC(it[0])) it[0] = OFF; else if (it && isC(it.id)) it.id = OFF; } };
