@@ -588,8 +588,15 @@ export class World {
       this.vehicleSpots = vs; }
     // postos de combustível: um por cidade, à beira do ramal de asfalto logo na saída da cidade, com 2 bombas e uma lojinha
     { this.pumps = []; for (const c of this.sites) { if (c.kind !== 'city' || c.toxic || !c.gate) continue; const rd = this.roads[c.gate.road]; if (!rd || rd.L < 90) continue;
-        const s0 = 52, [ax, az] = rd.at(s0), [bx, bz] = rd.at(s0 + 4); const L = Math.hypot(bx - ax, bz - az) || 1;
-        const d = [(bx - ax) / L, (bz - az) / L], pp = [-d[1], d[0]]; const side = r() < 0.5 ? 1 : -1, off = rd.w / 2 + 9.5; const x = ax + pp[0] * off * side, z = az + pp[1] * off * side; const y = this.height0(x, z); if (y < 1.5) continue; (this.pads || (this.pads = [])).push({ x, z, y, R: 10 }); // chão nivelado sob o posto (nada flutuando)
+        /* o posto fica À BEIRA da estrada: testa vários pontos e lados até achar um lugar onde nenhuma estrada/trilho passa por cima dele */
+        const bb = this._gsBB || (this._gsBB = this.roads.map((q) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [px, pz] of q.pts) { x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz); } return [x0, x1, z0, z1]; }));
+        const clearAt = (x, z, rot) => { const cr = Math.cos(rot), sr = Math.sin(rot); for (const lx of [-7.5, -3.5, 0, 3.5, 7.5]) for (const lz of [-10, -6, -2, 2, 5, 7.5]) { const px = x + lx * cr + lz * sr, pz = z - lx * sr + lz * cr;
+            for (let qi = 0; qi < this.roads.length; qi++) { const q = this.roads[qi], B = bb[qi]; if (px < B[0] - 20 || px > B[1] + 20 || pz < B[2] - 20 || pz > B[3] + 20) continue; const P = q.pts; for (let k = 0; k + 1 < P.length; k++) { const A = P[k], C = P[k + 1]; if (Math.abs(A[0] - px) > 40 && Math.abs(C[0] - px) > 40) continue; if (Math.abs(A[1] - pz) > 40 && Math.abs(C[1] - pz) > 40) continue; if (segDist(px, pz, A[0], A[1], C[0], C[1])[0] < q.w / 2 + 1) return false; } } }
+          for (const st of this.sites) if (st.half && Math.abs(x - st.x) < st.half + 4 && Math.abs(z - st.z) < st.half + 4) return false; return true; };
+        let x, z, y, pp, side, found = false; const side0 = r() < 0.5 ? 1 : -1, off = rd.w / 2 + 9.5;
+        for (const s0 of [52, 70, 40, 90, 115, 140, 170]) { if (s0 + 4 > rd.L) continue; const [ax, az] = rd.at(s0), [bx, bz] = rd.at(s0 + 4); const L = Math.hypot(bx - ax, bz - az) || 1; const d = [(bx - ax) / L, (bz - az) / L]; pp = [-d[1], d[0]];
+          for (const sd of [side0, -side0]) { side = sd; x = ax + pp[0] * off * side; z = az + pp[1] * off * side; y = this.height0(x, z); if (y < 1.5) continue; if (clearAt(x, z, Math.atan2(-pp[0] * side, -pp[1] * side))) { found = true; break; } } if (found) break; }
+        if (!found) continue; (this.pads || (this.pads = [])).push({ x, z, y, R: 10 }); // chão nivelado sob o posto (nada flutuando)
         const rot = Math.atan2(-pp[0] * side, -pp[1] * side); props.push({ kind: 'gasstation', x, z, y, rot, seed: Math.floor(r() * 1e6) }); const cr = Math.cos(rot), sr = Math.sin(rot);
         for (const [lx, lz] of [[-2, 1.45 + 1.2], [2, 1.45 + 1.2]]) this.pumps.push({ x: x + lx * cr + lz * sr, z: z - lx * sr + lz * cr, y });
         const sx = x + 3.2 * cr + (-3.4) * sr, sz = z - 3.2 * sr + (-3.4) * cr; this.crateSpots.push({ x: sx, z: sz, y: 0, rot, site: 'gasshop' }); } if (this.pads && this.tiles) this.tiles.clear(); this._lt = null; }
