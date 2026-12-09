@@ -234,7 +234,7 @@ export class VehicleSystem {
     const sgn = Math.sign(W[i][0]) || 1; if (sp > 2) { v.yaw += sgn * Math.min(0.32, sp * 0.018) * Math.sign(v.speed); v.jerk = 0.7 * sgn; } }
   _motoCrash(v, sp, why) { const g = this.g, P = g.player; v.wobble = 0; const mine = this.driving === v; v.speed = 0;
     if (!mine) return; this.exit(); const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; P.vel[0] = f[0] * Math.min(9, sp * 0.5); P.vel[2] = f[1] * Math.min(9, sp * 0.5); P.vel[1] = 3;
-    const dmg = Math.max(8, Math.min(55, sp * 2)); g.damage(dmg, 'queda de moto'); g.addStatus && sp > 10 && g.addStatus('bleed', 3); g.audio.play('dor', { vol: 0.9 }) || g.audio.play('hurt');
+    const dmg = Math.max(8, Math.min(55, sp * 2)); g.damage(dmg, 'queda de moto'); g.addStatus && sp > 10 && g.addStatus('bleed', 3); 
     if (!P.dead && sp > 12 && Math.random() < Math.min(0.85, (sp - 10) / 14)) { P.faint(6 + Math.random() * 6); g.ui.toast(`💥 ${why} Você caiu e desmaiou!`, 'danger'); } else g.ui.toast(`💥 ${why} Você caiu da moto (−${Math.round(dmg)} de vida)`, 'danger'); }
   /* buzina: aperte H dirigindo; veículos andando perto de você buzinam sozinhos */
   honk(v) { const T = VTYPES[v.type]; if ((v.hornT || 0) > this.g.env.elapsed) return; v.hornT = this.g.env.elapsed + (T.moto ? 1 : 1.4); this.g.audio.play(T.moto ? 'buzina_moto' : 'buzina_carro', { at: [v.x, v.y + 1, v.z], vol: 1, max: 160 }); if (this.g.noise) this.g.noise([v.x, v.y, v.z], 60, 'buzina'); }

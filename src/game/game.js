@@ -585,6 +585,11 @@ export class Game {
     this._warnT = (this._warnT || 0) - dt;
     if (this._warnT <= 0) { if (s.thirst < 20) { this.ui.toast('Você está com muita sede! Beba água (E perto de rio/lago).', 'warn'); this._warnT = 25; } else if (s.hunger < 20) { this.ui.toast('Você está faminto! Coma algo.', 'warn'); this._warnT = 25; } }
   }
+  // qual dor tocar para cada causa de dano
+  painKind(cause, o) { const c = String(cause || '').toLowerCase(); if (o && o.shot) return 'tiro';
+    if (/tiro|bala|baleado|flecha|arpão/.test(c)) return 'tiro'; if (/queda|pulou|caiu/.test(c)) return 'queda'; if (/explos|c4|granada|onda de choque|raio|míssil|missil/.test(c)) return 'explosao';
+    if (/fogo|queimad|lava|fogueira|calor|vulc|chama/.test(c)) return 'fogo'; if (/fome/.test(c)) return 'fome'; if (/sede|desidrat/.test(c)) return 'sede'; if (/frio|hipotermia|congel/.test(c)) return 'frio';
+    if (/veneno|radia|gás|gas|tóxic|toxic|doen|infec|febre|pneumonia|kuru|sangramento|choque/.test(c)) return 'doenca'; return 'golpe'; }
   damage(n, cause, silent, o) {
     if (this.admin && this.admin.on.immortal && cause !== 'admin') return; // modo deus
     const P = this.player; if (P.dead || n <= 0) return;
@@ -593,13 +598,13 @@ export class Game {
     // desmaiado e atingido de novo: é finalizado (mexe os braços no chão e fica uma poça de sangue)
     if (P.fainted > 0 && !silent) { P.stats.hp = 0; this._lastCause = cause; this.playerDie(cause, true); return; }
     // um tiro que tira 70% da vida total (sem matar) derruba: desmaia de peito no chão
-    if (o && o.shot && (n >= 70 || (n >= 40 && Math.random() < (n - 30) / 60)) && P.stats.hp - n > 0 && !(P.fainted > 0)) { P.stats.hp -= n; this._lastCause = cause; this.audio.play('groan', { big: true, f0: this.look && this.look.voice ? this.look.voice : 150 }); this.rest.knockOut(); return; }
+    if (o && o.shot && (n >= 70 || (n >= 40 && Math.random() < (n - 30) / 60)) && P.stats.hp - n > 0 && !(P.fainted > 0)) { P.stats.hp -= n; this._lastCause = cause; this.audio.play('pain', { kind: this.painKind(cause, o), big: true, f0: this.look && this.look.voice ? this.look.voice : 150 }); this.rest.knockOut(); return; }
     if (P.stats.kuruSym) n *= 0.75; // kuru: o corpo aguenta mais dano
     if (this.rest.shockHit(n, o)) return; // choque acumulado (barra escondida): tiro forte ou no peito apaga
     P.stats.hp -= n; this._lastCause = cause;
     if (!silent) { P.hitReact(); this.audio.play('hurt'); this.cam.shake = Math.min(1, n / 15); }
     // gemido de dor a cada dano (pequenos danos contínuos — sangramento, fome, frio — gemem com menos frequência)
-    { const now = this.env.elapsed, gap = n >= 4 && !silent ? 0.45 : 2.6; if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0) { this._groanT = now; this.audio.play('groan', { big: n >= 15, f0: this.look && this.look.voice ? this.look.voice : 150 }); } }
+    { const now = this.env.elapsed, kind = this.painKind(cause, o), cont = !(n >= 4 && !silent), gap = cont ? 6 : 0.45; /* danos contínuos (fome, sede, frio, doença, sangramento) gemem a cada ~6 s */ if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0) { this._groanT = now; this.audio.play('pain', { kind, big: n >= 15, f0: this.look && this.look.voice ? this.look.voice : 150 }); } }
     if (P.stats.hp <= 0) this.playerDie(cause);
   }
   // defesa (botão direito) só com armas brancas; tiros e explosões não podem ser defendidos
