@@ -61,7 +61,7 @@ export class Net {
     this.tDiff -= dt; if (this.tDiff <= 0) { this.tDiff = 1 / DIFF_HZ; this._diff(); }
     if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
-    for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags();
+    for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
     const g = this.g;
@@ -99,7 +99,7 @@ export class Net {
   _sendPS() {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
-    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0 };
+    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0 };
     const LF = { ...(g.look || {}), ...(g.clothLook ? g.clothLook() : {}) }; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }

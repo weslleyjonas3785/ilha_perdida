@@ -44,6 +44,7 @@ export class PowerTools {
     // pose: segura a ferramenta para a frente enquanto acelera
     if (want) { P.torchPose = true; this._pose = true; const tg = g._curTool; P.torchAim = tg && tg.o ? [tg.o.x, (tg.o.y ?? P.pos[1]) + 1.0, tg.o.z] : null; if (tg && tg.o) P.yaw = Math.atan2(tg.o.x - P.pos[0], tg.o.z - P.pos[2]); }
     else if (this._pose) { P.torchPose = false; P.torchAim = null; this._pose = false; }
+    if (want && (this._noiseT = (this._noiseT || 0) - dt) <= 0) { this._noiseT = 1; g.noise && g.noise(P.pos, kind === 'saw' ? 70 : 45, kind === 'saw' ? 'motosserra' : 'broca'); } /* NPCs e bichos também escutam */
     if (!want || this.thr < 0.6) { this.tickT = Math.min(this.tickT, 0.15); return; }
     this.tickT -= dt; const hand = ITEMS[id]; const tg = g._curTool;
     // faíscas/serragem saindo da ponta
@@ -69,6 +70,12 @@ export class PowerTools {
     if (this.thr > 0.05 && !this._cut) this._cut = A.voice('serra_corte', { loop: true, vol: 1.0 });
     if (this._idle) { this._idle.mul = Math.max(0, 1 - this.thr * 1.2) * Math.min(1, (performance.now() - (this._startT || 0)) / 1500); if (this._idle.src) this._idle.src.playbackRate.value = 1 + this.thr * 0.25; this._idle.update(); }
     if (this._cut) { this._cut.mul = Math.min(1, this.thr * 1.1); if (this._cut.src) this._cut.src.playbackRate.value = 0.85 + this.thr * 0.18; this._cut.update(); if (this.thr < 0.02) { this._cut.stop(0.2); this._cut = null; } } }
+  // estado para os outros jogadores: [tipo, acelerador] (0 = desligada). Eles ouvem a motosserra/broca vindo da
+  // posição de quem usa (som 3D com direção esquerda/direita e atrás), e dá para seguir o barulho até achar a pessoa
+  netState() { const id = this.held(); if (!id || !this.on) return 0; return [ITEMS[id].power === 'saw' ? 1 : 2, +this.thr.toFixed(2)]; }
+  peerSound(p) { const A = this.g.audio, s = p.st && p.st.pt; if (!A || !A.loopAt || !s || !p.st.p || p.st.d) return; const at = [p.st.p[0], p.st.p[1] + 1.1, p.st.p[2]], thr = s[1] || 0;
+    if (s[0] === 1) { if (thr > 0.1) A.loopAt('ptc' + p.id, 'serra_corte', at, { max: 160, vol: 0.35 + 0.65 * thr, rate: 0.85 + 0.18 * thr }); else A.loopAt('ptl' + p.id, 'serra_lenta', at, { max: 90, vol: 0.9 }); }
+    else if (thr > 0.1) A.loopAt('ptd' + p.id, 'minerar', at, { max: 110, vol: 0.4 + 0.6 * thr, rate: 0.8 + 0.5 * thr }); }
   _stopSaw() { if (this._idle) { this._idle.stop(0.3); this._idle = null; } if (this._cut) { this._cut.stop(0.3); this._cut = null; } this._wasWant = false; }
   _stopSound() { this._stopSaw(); if (this._dv) { this._dv.stop(0.2); this._dv = null; } }
 }
