@@ -87,6 +87,8 @@ export const NEW_ITEMS = {
   pipe_l: ['Joelho de ferro', '↪️', 'tool', { stack: 20, tool: 'pipe', kg: 0.4 }, 'Curva de 90° do encanamento. Na mão: R escolhe a direção (para baixo, lados, para cima) e clique para encaixar.'],
   pipe_t: ['Conexão T de ferro', '⊤', 'tool', { stack: 20, tool: 'pipe', kg: 0.5 }, 'Junta 3 canos. Na mão: R escolhe para onde saem as duas pontas.'],
   drillbit: ['Broca de ferro', '🔩', R, { stack: 4, kg: 2.5, img: 'drillbit' }, 'Broca de aço das patas da formiga perfuradora (30% de chance de cair quando ela morre). Peça principal da máquina de mineração.'],
+  chainsaw: ['Motosserra', '🪚', 'tool', { stack: 1, tool: 'axe', power: 'saw', gather: 4, dmg: 22, chop: 1, reach: 2.2, kg: 5.5, img: 'chainsaw' }, 'Motosserra a combustível: segure o botão esquerdo para acelerar e cortar — 4 madeiras a cada mordida (o dobro do machado de ferro) e corta bichos também. R abastece com o combustível do galão.'],
+  mdrill: ['Broca de mineração', '🛠️', 'tool', { stack: 1, tool: 'pickaxe', power: 'drill', gatherM: 4, dmg: 18, mine: 1, reach: 2.2, kg: 6, img: 'mdrill' }, 'Perfuratriz a combustível com a broca de ferro da formiga: segure o botão esquerdo numa pedra — 4 pedras (ou minérios) a cada giro. R abastece com o combustível do galão.'],
   drillrigkit: ['Máquina de mineração', '⛏️', MA, { stack: 1, kg: 45, place: 'drillrig', img: 'drillrigkit' }, 'Torre de perfuração (150 W). Só pode ser colocada EM CIMA de um veio de minério (ferro, ouro, cobre, prata ou chumbo) — os veios só são minerados por ela. Ligue o fio de cobre da SAÍDA de uma bateria na máquina: enquanto tiver energia e espaço ela perfura sozinha, até 400 minérios (4 compartimentos de 100). E na máquina para retirar o minério.'],
   pumpkit: ['Bomba d\'água', '⛲', MA, { stack: 2, place: 'pump' }, 'Aparelho (80 W). Instale o motor e o filtro da bomba (E na bomba), ligue o fio de cobre e leve canos de ferro do motor até a água e da saída até o reservatório.'],
   pump_motor: ['Motor da bomba', '⚙️', R, { stack: 2, kg: 4 }, 'Motor elétrico da bomba d\'água. Instale na bomba (E na bomba → Instalar motor).'],
@@ -279,7 +281,7 @@ export const BENCH_RECIPES = {
     ['filament', 4, 'scrap:2 charcoal:1', 2, 'eletronica'],
   ],
   bench_mech: [
-    ['pliers', 1, 'iron:2 scrap:1', 0], ['drillrigkit', 1, 'drillbit:1 iron:16 sheet_iron:4 copperwire:6 circuit:3 scrap:10', 2],
+    ['pliers', 1, 'iron:2 scrap:1', 0], ['chainsaw', 1, 'smallengine:1 chain:2 sheet_iron:2 scrap:6', 2], ['mdrill', 1, 'drillbit:1 smallengine:1 sheet_iron:2 gear:2 scrap:6', 2], ['drillrigkit', 1, 'drillbit:1 iron:16 sheet_iron:4 copperwire:6 circuit:3 scrap:10', 2],
     ['bolt', 6, 'scrap:1', 0], ['nut', 6, 'scrap:1', 0], ['washer', 8, 'scrap:1', 0], ['gear', 1, 'iron:1 scrap:1', 1], ['spring', 2, 'wire:2', 1], ['bearing', 1, 'iron:1 scrap:1', 1],
     ['piston', 1, 'bar_steel:1 scrap:2', 2], ['cylinder', 1, 'tube_steel:1 sheet_steel:1', 2], ['belt', 1, 'leather:2', 1], ['chain', 1, 'wire:4', 1], ['axle', 1, 'bar_iron:1', 1],
     ['mtube', 1, 'scrap:3', 0], ['msheet', 1, 'scrap:4', 0], ['engparts', 1, 'piston:1 gear:2 bolt:4', 2], ['smallengine', 1, 'engparts:2 cylinder:1 belt:1 sparkplug:1', 2],

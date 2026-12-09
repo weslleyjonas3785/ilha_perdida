@@ -101,7 +101,7 @@ export const DEFS = {
   tick: { name: 'Aranha-radar', robot: true, hostile: true, ai: 'sentinel', hp: 35, dmg: 6, walk: 1.4, run: 4.6, detect: 30, range: 1.4, rig: 'bug', scale: 1.0, radius: 0.45, loot: [['circuit', 1, 2], ['scrap', 0, 1]] },
   ant: { name: 'Formiga perfuradora', robot: true, hostile: true, ai: 'melee', drill: true, hp: 55, dmg: 11, walk: 1.6, run: 5.2, detect: 9, range: 1.7, rig: 'bug', scale: 1.15, radius: 0.5, loot: [['scrap', 1, 2]], lootChance: [['drillbit', 0.3]] },
   beetle: { name: 'Besouro-aríete', robot: true, hostile: true, ai: 'melee', hp: 130, dmg: 18, walk: 1.2, run: 4.0, detect: 20, range: 2.0, rig: 'bug', scale: 1.5, radius: 0.75, charge: 10, loot: [['scrap', 3, 4], ['core', 0, 1]] },
-  scorpion: { name: 'Escorpião mecânico', robot: true, hostile: true, ai: 'melee', poison: 9, hp: 75, dmg: 14, walk: 1.5, run: 5.2, detect: 20, range: 1.9, rig: 'bug', scale: 1.3, radius: 0.55, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
+  scorpion: { name: 'Escorpião-serra', robot: true, hostile: true, ai: 'melee', poison: 9, hp: 75, dmg: 14, walk: 1.5, run: 5.2, detect: 20, range: 1.9, rig: 'bug', scale: 1.3, radius: 0.55, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
   hauler: { name: 'Robô transportador industrial', robot: true, hostile: false, retaliate: true, ai: 'melee', hp: 420, dmg: 30, walk: 1.0, run: 3.4, detect: 12, range: 2.6, rig: 'bug', scale: 2.0, radius: 1.3, charge: 7, loot: [['scrap', 8, 12], ['core', 1, 2], ['circuit', 2, 3], ['cloth', 1, 3]] },
   drone: { name: 'Drone de vigilância', robot: true, hostile: true, ai: 'sentinel', flyerSentinel: true, hp: 30, dmg: 0, walk: 2.2, run: 5.5, detect: 34, range: 0, rig: 'bug', scale: 1.0, radius: 0.4, alt: 6.0, shoot: { min: 4, max: 26, cd: 2.6, dmg: 6, speed: 102, y: 0.1, burst: 2 }, loot: [['circuit', 1, 2], ['scrap', 1, 2]] },
   spidertank: { name: 'Aranha-tanque', robot: true, hostile: true, ai: 'ranged', hp: 220, dmg: 16, walk: 1.1, run: 3.2, detect: 30, range: 2.2, rig: 'bug', scale: 1.25, radius: 0.95, shoot: { min: 6, max: 28, cd: 2.2, dmg: 14, speed: 95, y: 1.25 }, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
@@ -335,6 +335,7 @@ export class CreatureManager {
     // granada barulhenta: corre até a sirene (a não ser que esteja vendo o jogador de perto)
     if (c.hornT > 0 && c.hornGoal && !(canSee && dist < 18)) { c.hornT -= dt; const hx = c.hornGoal[0] - c.pos[0], hz = c.hornGoal[1] - c.pos[2], hd = Math.hypot(hx, hz); faceYaw = Math.atan2(hx, hz); moveSpeed = hd > 11 ? def.run : 0; if (c.hornT <= 0) { c.state = 'search'; c.lastSeen = c.hornGoal.slice(); c.timer = 8; c.hornGoal = null; } c.state = c.state === 'firing' ? 'chase' : c.state; }
     else if (c.kind === 'ant' && g.mining && g.mining.antThink(c, dt, dist, canSee, (m, f) => { moveSpeed = m; faceYaw = f; })) { /* formiga: parada, perfurando pedras/veios ou fugindo pela terra */ }
+    else if (c.kind === 'scorpion' && g.sawsc && !c.boss && g.sawsc.think(c, dt, dist, canSee, (m, f) => { moveSpeed = m; faceYaw = f; })) { /* escorpião-serra: passeando ou derrubando uma árvore */ }
     else switch (c.state) {
       case 'roar': faceYaw = toP; if (c.timer <= 0) { if (def.gatling && !c.overheated) { c.state = 'spinup'; c.timer = 1.1; g.audio.play('spinup', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); } else c.state = 'chase'; } break;
       case 'spinup': faceYaw = toP; if (c.timer <= 0) { c.state = 'firing'; c.fireT = 0; c.losT = 0; } break;
@@ -457,7 +458,7 @@ export class CreatureManager {
       case 'climb': faceYaw = toP + Math.PI * 0.7 * c.strafe; moveSpeed = def.run * 0.8; if (c.timer <= 0) c.state = aware ? 'chase' : 'wander'; break;
       case 'hurt': if (!c.anim.busy) c.state = hostileNow ? 'chase' : def.flee ? 'flee' : 'wander'; break;
     }
-    if (c.kind === 'ant' && g.mining) g.mining.pose(c);
+    if (c.kind === 'ant' && g.mining) g.mining.pose(c); if (c.kind === 'scorpion' && g.sawsc) g.sawsc.pose(c);
     if (faceYaw !== null) c.yaw = dampAngle(c.yaw, faceYaw, c.state === 'attack' ? 8 : c.state === 'charge' ? 3 : 6, dt);
     if (['attack', 'hurt', 'stun', 'roar', 'spinup', 'firing'].includes(c.state)) moveSpeed = c.flyer ? def.walk * 0.3 : 0;
     // ----- locomoção -----
