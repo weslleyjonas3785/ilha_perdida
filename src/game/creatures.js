@@ -265,7 +265,7 @@ export class CreatureManager {
     c._nt = best; return best; }
   _npcProxy(n) { const px = n._prox || (n._prox = { npcProxy: true, npc: n, vel: [0, 0, 0], crouch: false, sleeping: false, sprinting: false, inCave: null, seat: null, fainted: 0, onGround: true, speed: 0, stats: { hp: 100 }, push() {} }); px.pos = n.pos; px.yaw = n.yaw; px.dead = n.dead; px.stats.hp = n.hp; return px; }
   // tiros fazem barulho: androides hostis no raio vão investigar/atacar; fauna foge
-  hearShot(pos, radius) {
+  hearShot(pos, radius) { { const P = this.g.player; if (P && P.invis && Math.hypot(pos[0] - P.pos[0], pos[2] - P.pos[2]) < 1.5) return; } /* invisível: o tiro não entrega onde você está */
     for (const c of this.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - pos[0], c.pos[2] - pos[2]); if (d > radius) continue;
       if (c.def.flee) { c.state = 'flee'; c.timer = 8; continue; }
       if (c.def.robot && (c.def.hostile || c.angry > 0) && !c.hive) { c.alerted = Math.max(c.alerted || 0, 10); c.heard = pos.slice(); if (c.state === 'wander' || c.state === 'guard') c.state = c.def.ai === 'sentinel' ? 'alarm' : 'chase'; }
@@ -297,6 +297,7 @@ export class CreatureManager {
     if (P.inCave && !w.caveAt(c.pos[0], c.pos[2])) detect *= 0.5;
     if (!c.origin) c.origin = [c.pos[0], c.pos[2]];
     // visão: cone à frente + linha de visão livre (paredes, árvores e rochas escondem); de muito perto sente o jogador
+    if (P.invis && !(c.focusNpc && c.npcFoe && !c.npcFoe.dead) && !c.npc && ['chase', 'attack', 'search', 'leap', 'charge', 'firing', 'spinup', 'roar', 'cover', 'dive', 'climb'].includes(c.state)) { c.state = c.home ? 'return' : 'wander'; c.alerted = 0; c.lastSeen = null; c.timer = 2 + Math.random() * 3; } /* invisível: os bichos e robôs não sabem onde você está */
     let canSee = !P.dead && !P.sleeping && !P.invis && dist < detect; if (c.focusNpc && c.npcFoe && !c.npcFoe.dead) canSee = false; /* focado em outro alvo: só troca depois de matar ou perder de vista */
     if (canSee && (dist > 2.2 || (def.blindBack && P.crouch)) && !c.hive) { const fov = def.fov || (def.robot ? 1.15 : 1.35); const engaged = (c.state === 'chase' || c.state === 'attack' || c.state === 'firing') && (c.seenT || 0) < 1.2;
       if (!engaged && Math.abs(angleDiff(c.yaw, toP)) > fov) canSee = false;

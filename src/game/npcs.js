@@ -116,7 +116,7 @@ export class NPCManager {
     if (!def.robot && !hasSuit(c) && !c.dead && w.toxicAt(c.pos[0], c.pos[2]) > 0) { c.toxT = (c.toxT || 0) + dt; if (c.toxT > 0.5) { c.toxT = 0; CM.damage(c, 2.5 * (1 + w.toxicAt(c.pos[0], c.pos[2]) * 2), 0, 'npc'); if (dist < 30) g.audio.play('cough', { at: c.pos }); }
       if (!c.target && !c.surv) { const dx = c.pos[0] - TOXIC.x, dz = c.pos[2] - TOXIC.z, L = Math.hypot(dx, dz) || 1; this._move(c, dt, def.run, Math.atan2(dx / L, dz / L), dist); return; } }
     // desmaiado: caído de bruços até acordar
-    if (c.fainted > 0) { c.fainted -= dt; if (c.fainted <= 0) { c.fainted = 0; c.anim.play(C.idle, 0.6); c.state = 'search'; c.lastSeen = [P.pos[0], P.pos[2]]; c.timer = 10; } c.anim.update && 0; return; }
+    if (c.fainted > 0) { c.fainted -= dt; if (c.fainted <= 0) { c.fainted = 0; c.anim.play(C.idle, 0.6); c.state = 'search'; c.lastSeen = P.invis ? [c.pos[0], c.pos[2]] : [P.pos[0], P.pos[2]]; c.timer = 10; } c.anim.update && 0; return; }
     c.timer -= dt; c.fireCd -= dt; c.attackCd = Math.max(0, c.attackCd - dt); c.shoutCd = (c.shoutCd || 0) - dt; c.scanT = (c.scanT || 0) - dt;
     // cego pela granada de luz: braço no rosto, parado
     if ((c.blindT || 0) > 0) { c.blindT -= dt; if (!c.anim.action || c.anim.action.clip !== C.block) c.anim.playAction(C.block, { mask: C.masks.upper, fadeIn: 0.08, fadeOut: 0.2 }); this._move(c, dt, 0, null, dist); return; }
@@ -132,6 +132,7 @@ export class NPCManager {
         const d = Math.hypot(r.pos[0] - c.pos[0], r.pos[2] - c.pos[2]); const rng = (r.sneak ? 0.35 : 1) * (g.env.isNight ? 0.7 : 1) * (engaged ? 60 : 45); if (d > rng || (best && d > best.d)) continue; if (this._visible(c, r.pos, rng, engaged ? null : c.yaw)) best = { t: r, d }; }
       if (best) { const first = !c.target; c.target = best.t; c.lostT = 0;
         if (first && c.shoutCd <= 0) { c.shoutCd = 6; g.audio.play('shout', { at: c.pos, f0: c.voice, vol: 1, max: 70 }); this._alertGroup(c, best.t === 'player' ? P.pos : best.t.pos); } }
+      else if (c.target === 'player' && P.invis) { c.target = null; c.lostT = 0; c.lastSeen = [c.pos[0], c.pos[2]]; c.state = 'search'; c.timer = 3; } /* invisível: perde você na hora, sem saber para onde foi */
       else if (c.target) { c.lostT = (c.lostT || 0) + 0.3; if (c.lostT > 1.5) { c.lastSeen = c.target === 'player' ? [P.pos[0], P.pos[2]] : [c.target.pos[0], c.target.pos[2]]; c.target = null; c.state = 'search'; c.timer = 10; } } }
     if (c.target && c.target !== 'player' && (c.target.dead || milAlly(c, c.target))) c.target = null;
     if (c.target === 'player' && P.dead) c.target = null;
