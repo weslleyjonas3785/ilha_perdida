@@ -447,6 +447,7 @@ for (const [id, it] of Object.entries(ITEMS)) if (it.kit && it.kit.type && !it.p
 
 // ---------- tamanho dos itens na grade (largura × altura em células) ----------
 const SIZE_BY_ID = {
+  uranio: [1, 1],
   canned: [1, 2], water: [1, 2], dirtywater: [1, 2], medkit: [2, 1], bandage: [1, 1],
   pill_green: [2, 1], pill_orange: [2, 1], pill_yellow: [2, 1], pill_blue: [2, 1], radpills: [1, 1], soap: [1, 2],
   axe: [1, 3], scrapaxe: [1, 3], axe_titan: [1, 3], pickaxe_titan: [2, 3], armor_titan: [2, 2], chainsaw: [1, 4], mdrill: [2, 2], knife: [1, 2], scrapknife: [1, 2], pickaxe: [2, 3], spear: [1, 4], scrapspear: [1, 4], shockspear: [1, 4], torch: [1, 2], solarlamp: [1, 2], bow: [1, 4],
@@ -458,6 +459,7 @@ const SIZE_BY_ID = {
   gascyl: [1, 2], torchtip: [1, 1], blowtorch: [2, 2], carbat: [2, 2], carbat_dead: [2, 2], chargerkit: [2, 2], elampkit: [1, 3],
   pack_impro: [2, 2], pack_small: [2, 2], pack_medium: [2, 3], pack_large: [3, 3], pack_climb: [3, 4], solarpanel: [2, 1], core: [1, 1], cookedmeat: [1, 1], honey: [1, 1],
 };
+for (let n = 0; n <= 15; n++) { SIZE_BY_ID['maleta_u' + n] = [2, 2]; if (n) SIZE_BY_ID['maleta_s' + n] = [2, 2]; }
 export function itemSize(id) { return SIZE_BY_ID[id] || [1, 1]; }
 // mochilas: grade (colunas × linhas)
 export const PACKS = { pack_impro: [5, 4], pack_small: [7, 5], pack_medium: [5, 11], pack_large: [10, 7], pack_climb: [10, 11], ratsuit: [4, 3] };

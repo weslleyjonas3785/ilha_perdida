@@ -17,7 +17,7 @@ export class Storms {
   ironInHand() { const h = this.g.equip.hand; if (!h) return false; const it = ITEMS[h]; return !!(it && (IRON.has(h) || it.tool === 'gun' || /scrap|iron|metal|ferro/.test(h))); }
   // vulcão: o pico mais alto longe de cidades e da cidade inicial
   _pickVolcano() { const w = this.g.world; if (this.volc) return; if (w.volcano) { this.volc = w.volcano; this._crater(); return; } if (!w.mtn) return; const sp = w.spawn || { x: 0, z: 0 }; let best = null;
-    for (const m of w.mtn) { if (m.h < 100) continue; if (w.sites.some((s) => Math.hypot(s.x - m.x, s.z - m.z) < 700) || Math.hypot(m.x - sp.x, m.z - sp.z) < 1500) continue; if (w.bunkers && w.bunkers.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 400)) continue;
+    for (const m of w.mtn) { if (m.h < 100) continue; if (w.sites.some((s) => s.kind !== 'nuclear' && Math.hypot(s.x - m.x, s.z - m.z) < 700) || Math.hypot(m.x - sp.x, m.z - sp.z) < 1500) continue; if (w.bunkers && w.bunkers.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 400)) continue;
       let hx = m.x, hz = m.z, hy = w.height(m.x, m.z); for (let k = 0; k < 40; k++) { const a = k * 2.4, d = (k / 40) * m.r * 0.4; const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const y = w.height(x, z); if (y > hy) { hy = y; hx = x; hz = z; } }
       const sc = hy + Math.hypot(m.x - sp.x, m.z - sp.z) * 0.002; if (!best || sc > best.sc) best = { x: hx, z: hz, y: hy, sc }; }
     this.volc = best || { x: (w.mtn[0] || { x: 2000 }).x, z: (w.mtn[0] || { z: 2000 }).z, y: 120 }; }

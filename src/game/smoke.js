@@ -27,6 +27,8 @@ export class SmokeSignals {
     if (g.helis) for (const w of g.helis.smokeSources()) out.push(w);
     if (g.events) for (const w of g.events.smokeSources()) out.push(w); /* container (amarela) e satélite (coluna enorme) */
     for (const c of g.world.camps || []) out.push({ x: c.x, y: g.world.height(c.x, c.z), z: c.z, cov: false, seed: (c.id * 0.37) % 1, camp: c });
+    const N = g.world.nuclear; if (N) { N.steam.forEach((q, i) => out.push({ x: q.x, y: q.y, z: q.z, cov: false, seed: 0.17 + i * 0.41, col: [1.25, 1.25, 1.22, 1], big: 4.5 })); /* vapor branco das torres */
+      N.fire.forEach((q, i) => out.push({ x: q.x, y: q.y, z: q.z, cov: false, seed: 0.63 + i * 0.29, col: [0.16, 0.15, 0.14, 1], big: i ? 2.2 : 3.6 })); } /* fumaça preta do reator em chamas */
     return out;
   }
   update(dt) { this.t += dt; if (this.cov.size > 400) this.cov.clear(); }
@@ -34,6 +36,7 @@ export class SmokeSignals {
     const g = this.g, r = g.renderer, env = g.env;
     if (!this.puff) { const mb = new MeshBuilder(); const c = hex(0x8e8e8a); mb.setColor(c, 1); mb.sphere(M(0, 0, 0), 1, 9, 6, c); mb.sphere(M(0.55, -0.15, 0.3), 0.7, 8, 5, c); mb.sphere(M(-0.5, 0.1, -0.35), 0.75, 8, 5, c); this.puff = r.createMesh(mb.build());
       const mb2 = new MeshBuilder(); const f = hex(0xffa040); mb2.setColor(f, 1); mb2.sphere(M(0, 0, 0), 1, 8, 6, f); this.glow = r.createMesh(mb2.build()); }
+    this.nukeFire(items, eye);
     const night = Math.max(r.env.night || 0, env.isNight ? 0.8 : 0); const wind = (env.cur && env.cur.wind) || 0.8; const wa = 0.7; const wx = Math.sin(wa), wz = Math.cos(wa);
     const dark = Math.max(0, Math.min(1, night)); const tone = 1 - dark * 0.8; const tint = [tone, tone, tone * 0.98, 1];
     for (const s of this.sources()) {
@@ -50,5 +53,11 @@ export class SmokeSignals {
     }
   }
   // luz pontual das fogueiras dos acampamentos perto do jogador (as do jogador já têm luz própria)
-  lights(lights, eye, t) { for (const c of this.g.world.camps || []) { const d = Math.hypot(c.x - eye[0], c.z - eye[2]); if (d < 120) { const y = this.g.world.height(c.x, c.z); lights.push({ pos: [c.x, y + 0.8, c.z], range: 14, col: [2.6 * (0.9 + 0.1 * Math.sin(t * 13 + c.id)), 1.3, 0.4], d }); if (d < 70 && this.g.fx.fire) this.g.fx.fire([c.x, y, c.z], 1); } } }
+  // chamas da usina nuclear (reator e prédio auxiliar pegando fogo)
+  nukeFire(items, eye) { const N = this.g.world.nuclear; if (!N || !this.glow) return; const t = this.t;
+    for (let i = 0; i < N.fire.length; i++) { const f = N.fire[i], d = Math.hypot(f.x - eye[0], f.z - eye[2]); if (d > 1500) continue;
+      for (let k = 0; k < 7; k++) { const ph = (t * 1.3 + k / 7 + i * 0.37) % 1, fl = 0.8 + 0.2 * Math.sin(t * 17 + k * 3 + i); const sz = f.s * (1.6 - ph) * fl, ox = Math.sin(k * 2.4 + i) * f.s * 0.9, oz = Math.cos(k * 2.4 + i) * f.s * 0.9;
+        items.push({ mesh: this.glow, model: mat4.compose([f.x + ox, f.y + ph * f.s * 3.2, f.z + oz], k, [sz, sz * 1.7, sz]), alpha: Math.min(0.9, (1 - ph) * 1.2), tint: ph < 0.35 ? [1.4, 1.05, 0.5, 1] : [1.2, 0.5, 0.15, 1], emissive: 4, shadow: false, fogMul: d > 300 ? 0.15 : 0.4, sphere: [f.x, f.y, f.z, f.s * 5] }); }
+      if (d < 260 && this.g.fx && this.g.fx.fire) for (let k = 0; k < 3; k++) this.g.fx.fire([f.x + (Math.random() - 0.5) * f.s * 3, f.y, f.z + (Math.random() - 0.5) * f.s * 3], 3); } }
+  lights(lights, eye, t) { { const N = this.g.world.nuclear; if (N) for (const f of N.fire) { const d = Math.hypot(f.x - eye[0], f.z - eye[2]); if (d < 260) lights.push({ pos: [f.x, f.y + 2, f.z], range: 40 * f.s, col: [4.5 * (0.85 + 0.15 * Math.sin(t * 11 + f.s)), 2.0, 0.6], d }); } } for (const c of this.g.world.camps || []) { const d = Math.hypot(c.x - eye[0], c.z - eye[2]); if (d < 120) { const y = this.g.world.height(c.x, c.z); lights.push({ pos: [c.x, y + 0.8, c.z], range: 14, col: [2.6 * (0.9 + 0.1 * Math.sin(t * 13 + c.id)), 1.3, 0.4], d }); if (d < 70 && this.g.fx.fire) this.g.fx.fire([c.x, y, c.z], 1); } } }
 }

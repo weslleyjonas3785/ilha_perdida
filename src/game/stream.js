@@ -2,6 +2,7 @@
 // os objetos (árvores, rochas, arbustos, coletáveis, colmeias) com seus colisores, e os assentamentos
 // (prédios, carros e adereços mesclados por sítio). Longe do jogador o horizonte usa o grid grosso.
 import * as V from './vehicles.js';
+import * as NK from './nuclear.js';
 import { MeshBuilder } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
 import { TILES, TILE, TC, CELL, HALF, NC, CC } from './world.js';
@@ -166,6 +167,7 @@ export class WorldStream {
         else if (p.kind === 'barrel') add({ type: 'cyl', x: p.x, z: p.z, r: 0.32, y0: p.y - 0.5, y1: p.y + 0.9 });
         else if (p.kind === 'gate') { for (const s2 of [-1, 1]) add({ type: 'cyl', x: p.x + Math.cos(p.rot) * s2 * 3.4, z: p.z - Math.sin(p.rot) * s2 * 3.4, r: 0.25, y0: p.y - 0.5, y1: p.y + 3 }); }
         continue; }
+      if (NK.NK_KINDS.has(p.kind)) { appendRaw(mb, cached(NK.nkKey(p), () => NK.nkMesh(p)), m); NK.nkColliders(p, add); continue; }
       if (p.kind === 'street') { appendRaw(mb, cached(`st${p.L}${p.zA ? 1 : 0}${p.zB ? 1 : 0}${p.toxic ? 1 : 0}`, () => T.streetMesh(p)), m); continue; }
       if (p.kind === 'xing') { appendRaw(mb, cached(`x${p.arms.map((a) => (a ? 1 : 0)).join('')}${p.toxic ? 1 : 0}`, () => T.crossMesh(p)), m); continue; }
       if (p.kind === 'wfence') { appendRaw(mb, cached(`f${Math.round(p.len * 4)}${p.toxic ? 1 : 0}`, () => T.fenceMesh(Math.round(p.len * 4) / 4, p.toxic)), m); box(p.len / 2, 0.09, 1.0, { noClimb: true }); continue; }

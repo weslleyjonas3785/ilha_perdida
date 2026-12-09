@@ -13,4 +13,6 @@ import { WorldEvents } from './events.js';
 import { ChickenNests } from './nests.js';
 import { TeamTek } from './teamtek.js';
 import { Chat } from './chat.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat];
+import { NukePlant } from './plant.js';
+import { Merchants } from './merchants.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants];

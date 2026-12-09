@@ -6,6 +6,7 @@ import { suburbHouseMesh, hospitalMesh } from './houses.js';
 import { facadeExtras, ladderSpec, ladderMesh } from './town.js';
 
 import { ATLAS, UV_SOLID } from './textures.js';
+import { radSign } from './nuclear.js';
 const leafCol = (base) => (y, r) => shade(base, 0.8 + r() * 0.35 + y * 0.015);
 const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 // normal "esférica" da copa: ilumina a folhagem como um volume macio e não como planos soltos
@@ -339,12 +340,12 @@ export function siteMesh(kind, o) {
     mb.setColor(hex(0x111111), 0.02); for (let k = 0; k < 3; k++) { const a = k * 2.094; mb.box(M(Math.cos(a) * 0.07, 0.55 + Math.sin(a) * 0.07, 0.33), 0.07, 0.07, 0.01, hex(0x111111)); } }
   else if (kind === 'fence') { const L = o.len || 10; MT(steel); for (const s of [-0.5, 0.5]) mb.cylinder(M(s * L, 0, 0), 0.05, 0.05, 2.6, 6, steel);
     mb.setColor(hex(0x8a8e90), 0.5); for (let k = 0; k < 9; k++) mb.box(M(0, 0.25 + k * 0.27, 0), L, 0.015, 0.015, hex(0x8a8e90)); for (let k = 0; k < Math.floor(L / 0.3); k++) mb.box(M(-L / 2 + k * 0.3, 1.3, 0), 0.012, 2.3, 0.012, hex(0x8a8e90));
-    for (let k = 0; k < 3; k++) mb.cylinder(M(0, 2.65 + k * 0.12, 0, 0, 1, 0, Math.PI / 2), 0.07, 0.07, L, 6, hex(0x9a9ea0)); }
+    for (let k = 0; k < 3; k++) mb.cylinder(M(0, 2.65 + k * 0.12, 0, 0, 1, 0, Math.PI / 2), 0.07, 0.07, L, 6, hex(0x9a9ea0)); if (o.toxic && (o.seed || 0) % 3 === 0) { radSign(mb, M(0, 1.4, 0.06), 0.85); radSign(mb, M(0, 1.4, -0.06, Math.PI), 0.85); } }
   else if (kind === 'tower') { WD(hex(0x5a4a36)); for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) mb.box(M(sx * 1.4, 3, sz * 1.4), 0.22, 6, 0.22, hex(0x5a4a36));
     for (let k = 0; k < 3; k++) for (const s of [-1, 1]) mb.box(M(0, 1.5 + k * 1.6, s * 1.4, 0, 1, 0, 0.6 * (k % 2 ? 1 : -1)), 3.2, 0.1, 0.1, hex(0x4a3a2a));
     mb.box(M(0, 6.1, 0), 3.6, 0.2, 3.6, hex(0x5a4a36)); ST(olive); for (const s of [-1, 1]) { mb.box(M(s * 1.75, 6.75, 0), 0.12, 1.1, 3.6, olive); mb.box(M(0, 6.75, s * 1.75), 3.6, 1.1, 0.12, olive); }
     WD(hex(0x5a4a36)); for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) mb.box(M(sx * 1.7, 8.0, sz * 1.7), 0.12, 1.5, 0.12, hex(0x5a4a36)); MT(hex(0x4a4e44)); mb.box(M(0, 8.8, 0), 4.2, 0.12, 4.2, hex(0x4a4e44));
-    mb.setColor(hex(0xfff2c0), 0.02); mb.box(M(1.6, 7.4, 1.6), 0.25, 0.2, 0.25, hex(0xfff2c0)); }
+    mb.setColor(hex(0xfff2c0), 0.02); mb.box(M(1.6, 7.4, 1.6), 0.25, 0.2, 0.25, hex(0xfff2c0)); if (o.toxic) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; radSign(mb, M(Math.sin(a) * 1.83, 6.75, Math.cos(a) * 1.83, a), 0.5); } }
   else if (kind === 'sandbag') { FB(hex(0x8a7a58)); for (let row = 0; row < 3; row++) for (let k = 0; k < 4 - (row % 2); k++) mb.sphere(M(-1.05 + k * 0.7 + (row % 2) * 0.35, 0.18 + row * 0.3, 0, r() * 0.2, [1, 0.45, 0.6]), 0.42, 8, 5, shade(hex(0x8a7a58), 0.85 + r() * 0.25)); }
   return mb.build();
 }

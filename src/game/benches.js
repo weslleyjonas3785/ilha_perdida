@@ -195,6 +195,10 @@ export const NEW_ITEMS = {
   kit_s_stairsm: ['Escada metálica (kit)', '🪜', 'kit', { stack: 5, kit: { type: 's_stairs', tier: 3 } }, 'Projeto na mão + Escada: sai pronta em metal.'],
   kit_s_bars: ['Grade metálica (kit)', '▦', 'kit', { stack: 5, kit: { type: 's_bars', tier: 3 } }, 'Projeto na mão + Grade de ferro.'],
 };
+// usina nuclear: discos de urânio e a maleta de contenção (n = discos dentro; selada não abre mais)
+NEW_ITEMS.uranio = ['Disco de urânio', '☢️', R, { stack: 15, kg: 0.6, img: 'uranio' }, 'Disco de urânio enriquecido, só nos baús da usina nuclear (cortados com maçarico). Guarde 15 numa maleta de contenção, trave, lave no rio e venda para o Arthur.'];
+for (let n = 0; n <= 15; n++) NEW_ITEMS['maleta_u' + n] = [`Maleta de contenção (${n}/15)`, '🧳', R, { stack: 1, kg: 4 + n * 0.6, img: 'maleta', maleta: n }, 'Maleta de chumbo dos armários da usina. Botão direito → Abrir a maleta: cabem 15 discos de urânio. Depois de cheia, aperte TRAVAR: ela sela e não abre mais.'];
+for (let n = 1; n <= 15; n++) NEW_ITEMS['maleta_s' + n] = [`Maleta selada (${n}/15)`, '💼', R, { stack: 1, kg: 4 + n * 0.6, img: 'maleta_sel', maletaS: n }, `Maleta de contenção travada com ${n} disco(s) de urânio. Lave no RIO com sabonete (jogue na água, segure o sabonete e lave) e leve até o Arthur: ele paga 🪙 50.000 pela maleta cheia (15/15).`];
 
 // ---------- peças novas que se colocam no chão (móveis, defesas, aparelhos) ----------
 // shape: caixa (hx, hz, h) ou cilindro (r, h); store: guarda itens; power: aparelho/fonte de energia

@@ -2,7 +2,7 @@
 // Pálpebras (cor da pele) desenhadas por cima dos olhos do personagem chibi, presas ao osso da cabeça.
 import { mat4 } from '../engine/math.js';
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
-const CHIBI = new Set(['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'avatar']);
+const CHIBI = new Set(['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'merchant', 'avatar']);
 // olho no espaço do modelo (cabeça escalada 1,1× em volta de (0; 1,56; 0) no chibi)
 const LID = [0.0473, 1.7115, 0.1368], LID_S = [0.06, 0.054, 0.008];
 export class Blink {

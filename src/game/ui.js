@@ -404,6 +404,7 @@ export class UI {
   // ações de um item do inventário (painel de detalhes, menu ao lado do item e botão direito)
   itemActions(idx) { const g = this.game, inv = g.inv, s = inv.slots[idx]; if (!s) return []; const it = ITEMS[s.id]; const out = []; const add = (label, fn) => out.push([label, fn]);
     if (it.type === 'food') add('🍽 Consumir (comer)', () => g.consume(idx)); if (it.type === 'drink') add('💧 Consumir (beber)', () => g.consume(idx)); if (it.type === 'medical') add(it.pill ? '💊 Usar (tomar comprimido)' : it.bottle ? '💊 Usar (tomar remédio)' : '🩹 Usar', () => g.consume(idx));
+    if (/^maleta_/.test(s.id) && g.plant) add(it.maletaS ? '💼 Ver a maleta selada' : '🧳 Abrir a maleta (colocar urânio / travar)', () => g.plant.openMaleta(idx));
     if (it.type === 'tool') add(g.equip.hand === s.id ? '✋ Guardar da mão' : '✋ Usar (pegar na mão)', () => (g.equip.hand === s.id ? g.unequip('hand') : g.equipFromSlot(idx)));
     if (it.install) add(it.install === 'door' ? 'Colocar porta (mirar no vão)' : 'Colocar janela (mirar no buraco)', () => { this.closePanels(true); g.startInstall(it.install, s.id); g.onPanelClosed(); });
     if (it.place && PIECES[it.place]) add(`Posicionar ${PIECES[it.place].name.toLowerCase()}`, () => { if (!g.inv.has(PIECES[it.place].cost)) return this.toast(`Precisa de: ${Object.entries(PIECES[it.place].cost).map(([k, n]) => n + '× ' + ITEMS[k].name).join(', ')}`, 'warn'); this.closePanels(true); g.build.start(it.place); g.onPanelClosed(); });

@@ -3,6 +3,7 @@
 // O terreno fino (3 m) é gerado por blocos de 192 m sob demanda; um grid grosso (24 m) cobre a ilha inteira
 // para o horizonte e para o mapa. Objetos (árvores, rochas, etc.) são gerados por bloco de forma determinística.
 import { makeNoise, rng, smoothstep, lerp, clamp } from '../engine/math.js';
+import { genNuclear } from './nuclear.js';
 import { hex } from '../engine/mesh.js';
 import { MAP } from './mapdata.js';
 import { interiorLoot } from './interiors.js';
@@ -496,7 +497,7 @@ export class World {
   // ---------- objetos de um bloco (determinístico) ----------
   // vulcão: o pico mais alto longe de cidades, do início e dos bunkers (sai junto com o mundo, para os minérios em volta)
   _pickVolcano() { if (!this.mtn) return null; const sp = this.spawn || { x: 0, z: 0 }; let best = null;
-    for (const m of this.mtn) { if (m.h < 100) continue; if (this.sites.some((s) => Math.hypot(s.x - m.x, s.z - m.z) < 700) || Math.hypot(m.x - sp.x, m.z - sp.z) < 1500) continue; if (this.bunkers && this.bunkers.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 400)) continue; if (this.bunk2 && this.bunk2.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 500)) continue;
+    for (const m of this.mtn) { if (m.h < 100) continue; if (this.sites.some((s) => s.kind !== 'nuclear' && Math.hypot(s.x - m.x, s.z - m.z) < 700) || Math.hypot(m.x - sp.x, m.z - sp.z) < 1500) continue; if (this.bunkers && this.bunkers.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 400)) continue; if (this.bunk2 && this.bunk2.some((b) => Math.hypot(b.x - m.x, b.z - m.z) < 500)) continue;
       let hx = m.x, hz = m.z, hy = this.height(m.x, m.z); for (let k = 0; k < 40; k++) { const a = k * 2.4, d = (k / 40) * m.r * 0.4; const x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d; const y = this.height(x, z); if (y > hy) { hy = y; hx = x; hz = z; } }
       const sc = hy + Math.hypot(m.x - sp.x, m.z - sp.z) * 0.002; if (!best || sc > best.sc) best = { x: hx, z: hz, y: hy, sc }; }
     return best || (this.mtn[0] ? { x: this.mtn[0].x, z: this.mtn[0].z, y: this.height(this.mtn[0].x, this.mtn[0].z) } : null); }
@@ -542,6 +543,10 @@ export class World {
     for (const c of this.caves) { const [ci, cj] = this.tileAt(c.x, c.z); if (ci !== ti || cj !== tj) continue; const rc = rng(c.id * 31 + 5);
       for (let q = 0; q < 7; q++) { const a = rc() * 6.28, d = 2 + rc() * (c.R - 4); const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; pickups.push({ kind: q < 4 ? 'mushroom' : 'crystal', x, y: this.height(x, z), z, rot: rc() * 6.28, id: id(np++) }); }
       for (let q = 0; q < 3; q++) { const a = c.ent + Math.PI + (rc() - 0.5) * 2, d = c.R - 4.5; const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; rocks.push({ x, y: this.height0(x, z), z, s: 1.1, rot: rc() * 6.28, seed: Math.floor(rc() * 1e6), rich: true, id: id(nr++) }); } }
+    // mais pedras soltas, galhos e fibras espalhados (sorteio próprio, depois de tudo: não muda o que já existia)
+    { const r2 = rng((k * 7919 + this.seed * 31 + 1234567) >>> 0); for (let q = 0; q < 240; q++) { const x = x0 + r2() * TILE, z = z0 + r2() * TILE, t = r2(), ro = r2() * 6.28; const h = ok(x, z, 2.0); if (h === null || h > 90 || this.onRoad(x, z, 1.5)) continue;
+      const bio = this.biome(x, z); let kind; if (this.inRuins(x, z)) { if (t < 0.12) kind = 'stone'; else continue; } else if (bio === 'desert') kind = t < 0.55 ? 'stone' : t < 0.65 ? 'stick' : null; else if (bio === 'snow') kind = t < 0.45 ? 'stone' : t < 0.75 ? 'stick' : 'fiber'; else kind = t < 0.36 ? 'stick' : t < 0.68 ? 'stone' : 'fiber';
+      if (kind) pickups.push({ kind, x, y: h, z, rot: ro, id: id(np++) }); } }
     const T = trees.map((t) => ({ ...t, hp: t.type === 'pine' ? 5 : 6, felled: false, regrowAt: 0 })), R = rocks.map((t) => ({ ...t, hp: t.rich || t.ore ? 10 : 6, mined: false, regrowAt: 0 }));
     const B = bushes.map((t) => ({ ...t, regrowAt: 0 })), PK = pickups.map((t) => ({ ...t, taken: false, regrowAt: 0 }));
     // colmeia de abelhas robóticas: no máximo uma por bloco, em árvore de folhas largas de floresta densa
@@ -574,6 +579,7 @@ export class World {
     const r = rng(this.seed + 41); const B = []; const props = [];
     for (const c of this.sites) if (c.kind === 'city') this._genCity(r, c, B, props);
     this._genSites(r, B, props);
+    { const np = genNuclear(this, rng(this.seed + 4242), TOXIC); if (np) props.push(...np); } // usina nuclear da Cidade Morta (sorteio próprio: não mexe no resto do mundo)
     for (const s of this.roadSegs) { if (s[6] !== 'road' || s[4] < 4) continue; const [ax, az, bx, bz, w] = s; const L = Math.hypot(bx - ax, bz - az); const yaw = Math.atan2(bx - ax, bz - az);
       for (let t = 30; t < L - 30; t += 70 + r() * 90) { if (r() < 0.45) continue; const f = t / L, side = (r() < 0.5 ? -1 : 1) * (w * 0.25 + r() * 1.2); const x = ax + (bx - ax) * f + Math.cos(yaw) * side, z = az + (bz - az) * f - Math.sin(yaw) * side;
         if (this.siteAt(x, z, 6) || this.height0(x, z) < 1.5) { r(); r(); r(); continue; }
@@ -725,7 +731,12 @@ export class World {
     const place = (hl, style, w, d, floors, extra = {}) => { const phi = hl.dir[1] > 0.5 ? 0 : hl.dir[1] < -0.5 ? Math.PI : hl.dir[0] > 0 ? Math.PI / 2 : -Math.PI / 2; const b = (extra.set ?? 3) + d / 2;
       const [x, z] = W(hl.fx - hl.dir[0] * b, hl.fz - hl.dir[1] * b); this._addBuilding({ x, z, y, w, d, floors, rot: C.rot + phi, seed: Math.floor(r() * 1e6), decay: tox ? 0.08 + r() * 0.15 : 0.02 + r() * 0.04, style, furnish: true, doorWall: 0, ...extra }, B, sid, tox); return [x, z, phi]; };
     const tree = (lx, lz, v) => { const [x, z] = W(lx, lz); pushP({ kind: 'ytree', x, z, rot: r() * 6.28, seed: Math.floor(r() * 1e6), variant: v || (tox ? 'dead' : r() < 0.3 ? 'pine' : 'oak') }); };
+    // galpões (dá para entrar e subir as escadas): algumas cidades têm 1 ou 2 no lugar de uma quadra de casas (sorteio próprio)
+    const gsel = new Map(); { const rg = rng((this.seed * 13 + sid * 977 + 71) >>> 0); if (N >= 6 || rg() < 0.55) { const cand = []; for (let n = spec.length + 1; n < blocks.length; n++) cand.push(n); const want = N >= 7 ? 2 : 1; for (let q = 0; q < want && cand.length; q++) gsel.set(cand.splice(Math.floor(rg() * cand.length), 1)[0], Math.floor(rg() * 4)); } }
     blocks.forEach((bk, n) => { let kind = n < spec.length ? spec[n] : 'res'; if (tox && kind === 'res' && bk.d < P * 2.6) kind = 'apartments'; const hs = halves(bk);
+      if (kind === 'res' && gsel.has(n)) { const [x, z] = W(bk.cx, bk.cz), rot = C.rot + gsel.get(n) * Math.PI / 2, c = Math.cos(rot), s = Math.sin(rot); pushP({ kind: 'galpao', x, z, rot, seed: Math.floor(r() * 1e6) });
+        const L2W = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c]; for (const [lx, lz, yy, site] of [[-12, -8, 0, 'garage'], [6.5, -6.5, 0, 'shop'], [8, 8, 4.8, 'garage'], [-5, 8.5, 4.8, 'shop'], [-6, 0, 10.3, 'garage']]) { const [cx2, cz2] = L2W(lx, lz); this.crateSpots.push(yy ? { x: cx2, z: cz2, y: y + yy, yFix: true, rot, site, siteId: sid } : { x: cx2, z: cz2, y: 0, rot, site, siteId: sid }); }
+        for (const [lx, lz] of [[-17.5, 0], [17.5, 4]]) { const [tx, tz] = L2W(lx, lz); pushP({ kind: 'ytree', x: tx, z: tz, rot: r() * 6.28, seed: Math.floor(r() * 1e6), variant: tox ? 'dead' : 'oak' }); } return; }
       if (kind === 'hospital') { const hl = hs[1]; place(hl, 'hospital2', 22, 16, 2, { set: 4 }); for (const s of [-1, 1]) tree(bk.cx + hl.dir[0] * -14 + hl.lat[0] * s * 13, bk.cz + hl.dir[1] * -14 + hl.lat[1] * s * 13); return; }
       if (kind === 'church') { const hl = hs[0]; const phi = hl.dir[1] > 0.5 ? 0 : hl.dir[1] < -0.5 ? Math.PI : hl.dir[0] > 0 ? Math.PI / 2 : -Math.PI / 2; const b = 3 + 9; const [x, z] = W(hl.fx - hl.dir[0] * b, hl.fz - hl.dir[1] * b);
         this._addBuilding({ x, z, y, w: 18, d: 11, floors: 1, rot: C.rot + phi - Math.PI / 2, seed: Math.floor(r() * 1e6), decay: tox ? 0.12 : 0.02, style: 'church', roof: 'gable', furnish: true, doorWall: 2 }, B, sid, tox);
@@ -756,7 +767,7 @@ World.prototype._genSites = function (r, B, props) {
     const add = (lx, lz, w, d, floors, extra = {}) => { const [x, z] = P(lx, lz); const bb = { x, z, y: this.height0(x, z), w, d, floors, rot: rot0 + (extra.turn || 0), seed: Math.floor(r() * 1e6), decay: extra.decay ?? 0.08, site: st.kind, siteId: sid, ...extra }; if (!this._onRail(bb)) B.push(bb); };
     const crate = (lx, lz) => { const [x, z] = P(lx, lz); this.crateSpots.push({ x, z, y: 0, rot: r() * 6.28, site: st.kind, siteId: sid }); };
     const chord = (x0, z0, x1, z1) => -Math.atan2(z1 - z0, x1 - x0) - 2 * rot0; // giro que alinha um segmento local (P gira +rot0, a malha gira −rot)
-    const prop = (kind, lx, lz, o = {}) => { const [x, z] = P(lx, lz); props.push({ kind, x, z, y: this.height0(x, z), rot: rot0 + (o.turn || 0), s: o.s || 1, seed: Math.floor(r() * 1e6), site: st.kind, siteId: sid, ...o }); };
+    const prop = (kind, lx, lz, o = {}) => { const [x, z] = P(lx, lz); props.push({ kind, x, z, y: this.height0(x, z), rot: rot0 + (o.turn || 0), s: o.s || 1, seed: Math.floor(r() * 1e6), site: st.kind, siteId: sid, ...(st.toxic ? { toxic: true } : {}), ...o }); };
     if (st.kind === 'village') { // cidade do interior: rua de terra com casas cercadas dos dois lados, poço e postes
       const cr2 = Math.cos(rot0), sr2 = Math.sin(rot0); const Wv = (lx, lz) => [st.x + lx * cr2 + lz * sr2, st.z - lx * sr2 + lz * cr2]; const fences = new Set();
       for (const s of [-1, 1]) for (const a of [-33, -11, 11, 33]) { if (s > 0 && a === 11) continue; this._houseLot(r, { W: Wv, rot0, fx: a, fz: s * 4.2, dir: [0, -s], lat: [1, 0], Wd: 22, Dp: 17, y: st.y, sid, site: 'village', tox: false, fences, small: true }, B, props); }
