@@ -74,9 +74,9 @@ export class Convoys {
     cv.door = bar ? [bar.x + Math.sin(bar.rot) * (bar.d / 2 + 0.8), bar.z + Math.cos(bar.rot) * (bar.d / 2 + 0.8)] : [base.x, base.z];
     const CM = g.creatures; const put = (c, x, z, yaw) => { c.pos[0] = x; c.pos[2] = z; c.pos[1] = w.height(x, z); c.yaw = yaw; c.collider.x = x; c.collider.z = z; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.7; c.origin = [x, z]; c.home = [x, z]; c.homeR = 10; };
     const a0 = this._at(cv, cv.s); const yaw = Math.atan2(a0.tx, a0.tz);
-    const por = CM.spawnNear('porter', a0.x, a0.z, 0, 1); if (!por) return null; put(por, a0.x, a0.z, yaw); g.npcs._setup(por, 'porter'); por.weapon = null; por.convoy = cv; por.porter = true; cv.porter = por; cv.members.push(por);
+    const por = CM.spawnNear('porter', a0.x, a0.z, 0, 1); if (!por) return null; put(por, a0.x, a0.z, yaw); g.npcs._setup(por, 'porter'); por.weapon = null; por.convoy = cv; por.porter = true; cv.porter = por; cv.members.push(por); if (por.loadout) por.loadout.misc.push(['labcard', 1]); /* o carregador sempre leva o cartão do laboratório */
     por.clips = { ...por.clips, walk: por.clips.carryWalk, run: por.clips.carryRun, idle: por.clips.carryIdle };
-    SLOTS.forEach(([fa, la], i) => { const q = this._at(cv, cv.s + fa); const x = q.x - q.tz * la, z = q.z + q.tx * la; const c = CM.spawnNear('milsoldier', x, z, 0, 1.2); if (!c) return; put(c, x, z, yaw); c.variant = i % 4; g.npcs._setup(c, 'milsoldier'); c.convoy = cv; c.slot = i; cv.members.push(c); });
+    SLOTS.forEach(([fa, la], i) => { const q = this._at(cv, cv.s + fa); const x = q.x - q.tz * la, z = q.z + q.tx * la; const c = CM.spawnNear('milsoldier', x, z, 0, 1.2); if (!c) return; put(c, x, z, yaw); c.variant = i % 4; g.npcs._setup(c, 'milsoldier'); c.convoy = cv; c.slot = i; cv.members.push(c); if (c.loadout && Math.random() < 0.3) c.loadout.misc.push(['labcard', 1]); /* 30%: soldado com cartão do laboratório */ });
     this.list.push(cv); return cv;
   }
   update(dt) {
