@@ -21,7 +21,7 @@ export class Input {
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; if (e.button === 2) this.mouse.right = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // soma o movimento de todos os eventos do quadro; ignora só os saltos falsos do navegador (um evento isolado enorme ao travar/destravar)
-    window.addEventListener('mousemove', (e) => { this._cx = e.clientX; this._cy = e.clientY; if (this.free && this.wantLock && !this.mobile && (!this._relockT || performance.now() - this._relockT > 1500) && navigator.userActivation && navigator.userActivation.isActive && (!this.canLock || this.canLock())) { this._relockT = performance.now(); this.requestLock(true); } if (!(this.locked || this.dragCam || this.free)) return; const mx = e.movementX || 0, my = e.movementY || 0; if ((performance.now() - (this._lockT || 0) < 160 && (Math.abs(mx) > 250 || Math.abs(my) > 250)) || Math.abs(mx) > 2500 || Math.abs(my) > 2500) return; this.mouse.dx += mx; this.mouse.dy += my; });
+    window.addEventListener('mousemove', (e) => { this._cx = e.clientX; this._cy = e.clientY; if (this.free && this.wantLock && !this.mobile && (!this._relockT || performance.now() - this._relockT > 1500) && navigator.userActivation && navigator.userActivation.isActive && (!this.canLock || this.canLock())) { this._relockT = performance.now(); this.requestLock(true); } if (!(this.locked || this.dragCam || this.free)) return; const mx = e.movementX || 0, my = e.movementY || 0; if ((performance.now() - (this._lockT || 0) < 160 && (Math.abs(mx) > 250 || Math.abs(my) > 250)) || Math.abs(mx) > 2500 || Math.abs(my) > 2500) return; if (this._spike(mx, my)) return; this.mouse.dx += mx; this.mouse.dy += my; });
     canvas.addEventListener('wheel', (e) => { this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerlockchange', () => { const L = document.pointerLockElement === canvas; this._lockT = performance.now(); if (L) { this._rlN = 0; clearTimeout(this._rlT); this.free = false; this.noLock = false; this.canvas.style.cursor = ''; this.locked = true; return; } const prog = this._progExit; this._progExit = false; if (!prog && !this.mobile && !this.touchActive && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); /* Esc: sai também da tela cheia */ if (this.free) return; this.locked = false; if (this.onUnlock) this.onUnlock(); });
     // Sem pointer lock (iframe restrito): arrastar com o botão direito/esquerdo gira a câmera
@@ -120,5 +120,10 @@ export class Input {
       cancel: h('Escape') || (this.enabled && this.mouse.rightPressed) || this.btnHit('cancel'),
     };
   }
+  // salto falso do mouse (bug do navegador com o ponteiro travado, ou o cursor saindo/voltando para a janela): um único
+  // evento enorme no meio de movimentos pequenos fazia a câmera virar de uma vez — esse evento é ignorado
+  _spike(mx, my) { const m = Math.hypot(mx, my), H = this._mvH || (this._mvH = []), now = performance.now(); if (now - (this._mvT || 0) > 120) H.length = 0; this._mvT = now;
+    const avg = H.length ? H.reduce((a, b) => a + b, 0) / H.length : 6; const bad = m > 110 && m > avg * 6 + 35 && !(this._spk >= 2);
+    if (bad) { this._spk = (this._spk || 0) + 1; return true; } this._spk = 0; H.push(m); if (H.length > 6) H.shift(); return false; }
   endFrame() { this.pressed.clear(); this.mouse.dx = 0; this.mouse.dy = 0; this.mouse.wheel = 0; this.mouse.leftPressed = false; this.mouse.rightPressed = false; this.mouse.midPressed = false; this.touch.btnPressed.clear(); }
 }
