@@ -34,7 +34,7 @@ const BASES = process.env.ILHA_BASES ? process.env.ILHA_BASES.split(',') : ['htt
 const gate = `(function(){var V=${JSON.stringify(VER)},B=${JSON.stringify(BASES)};window.ILHA_PERDIDA_BUILD=V;
 var REPO=(function(){for(var k=0;k<B.length;k++){var u=B[k],m='raw.githubusercontent.com/',p=u.indexOf(m);if(p>=0){var q=u.slice(p+m.length).split('/');if(q.length>=2)return q[0]+'/'+q[1];}}return null;})();
 async function fontes(){var L=[];if(REPO){try{var r=await tget('https://api.github.com/repos/'+REPO+'/commits/main?t='+Date.now(),5000);if(r.ok){var c=await r.json();if(c&&c.sha)L.push('https://raw.githubusercontent.com/'+REPO+'/'+c.sha+'/');}}catch(e){}}return L.concat(B);}
-function run(){var g=document.getElementById('ilhaGame');if(!g||window.__ilhaRan)return;window.__ilhaRan=1;var s=document.createElement('script');s.textContent=g.textContent;document.body.appendChild(s);}
+function run(){var g=document.getElementById('ilhaGame');if(!g)return;if(window.__ilhaRan||window.__game){location.reload();return;}window.__ilhaRan=1;var s=document.createElement('script');s.textContent=g.textContent;document.body.appendChild(s);}
 function tget(u,ms){return Promise.race([fetch(u,{cache:'no-store'}),new Promise(function(_,r){setTimeout(function(){r(new Error('tempo'))},ms)})]);}
 // baixa o jogo novo mostrando o progresso; desiste se a conexão travar (20 s sem receber nada) ou passar de 3 min
 var CUR=null;async function baixa(u,onp){var ac=new AbortController();CUR=ac;var last=Date.now(),t0=Date.now(),tm=setInterval(function(){if(Date.now()-last>20000||Date.now()-t0>180000)ac.abort();},1000);
@@ -51,7 +51,10 @@ if(t.indexOf('ILHA_PERDIDA_BUILD')<0||t.indexOf(j.v)<0)continue;document.open();
 if(PULA)return true;if(msg)msg.style.display='none';return false;}
 function go(){upd().then(function(u){if(!u){run();vigia();}},function(){run();vigia();});}
 async function nova(){if(/[?&#]noupdate/.test(location.href))return null;var B=await fontes();for(var i=0;i<B.length;i++){try{var r=await tget(B[i]+'version.json?t='+Date.now(),5000);if(!r.ok)continue;var j=await r.json();if(j&&j.v&&j.v>V)return {b:B[i],j:j};}catch(e){}}return null;}
-async function trocar(n){try{var g=window.__game;if(g&&g.state!=='menu'&&g.saveGame)g.saveGame(false);}catch(e){}var t=await baixa(n.b+(n.j.file||'ilha_perdida.html')+'?v='+encodeURIComponent(n.j.v));if(t.indexOf('ILHA_PERDIDA_BUILD')<0||t.indexOf(n.j.v)<0)return;document.open();document.write(t);document.close();}
+// troca de versão com o jogo já rodando: salva e RECARREGA a página (a atualização acontece na abertura, antes de o jogo
+// começar). Antes escrevia a versão nova por cima com o jogo antigo ainda rodando: os dois jogos ficavam ligados juntos e a
+// tela virava a do menu sem o menu.
+async function trocar(n){try{var g=window.__game;if(g&&g.state!=='menu'&&g.saveGame)g.saveGame(false);}catch(e){}setTimeout(function(){location.reload();},300);}
 function aviso(n){var e=document.getElementById('ilhaNova');if(e)return;e=document.createElement('div');e.id='ilhaNova';e.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9998;background:#1d6b3a;color:#fff;font:600 14px system-ui,sans-serif;padding:8px 14px;border-radius:8px;box-shadow:0 4px 18px #0008;display:flex;gap:10px;align-items:center';
 e.innerHTML='Nova versão do jogo disponível <button style="font:inherit;padding:4px 10px;border-radius:6px;border:0;cursor:pointer">Atualizar agora (salva o jogo)</button>';e.querySelector('button').onclick=function(){e.textContent='Atualizando…';trocar(n).catch(function(){e.remove();});};document.body.appendChild(e);}
 // de 2 em 2 minutos confere se saiu versão nova: no menu atualiza sozinho; jogando, mostra o aviso com o botão (e atualiza sozinho ao voltar ao menu)
