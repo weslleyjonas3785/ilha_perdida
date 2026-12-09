@@ -1700,6 +1700,12 @@ export class Game {
   // feixe de tiro: o rastro some rapidinho quando a bala acerta algo
   _streakEnd(a) { const sp = Math.hypot(...a.v) || 1; (this.streaks = this.streaks || []).push({ p: a.p.slice(), d: a.v.map((x) => x / sp), L: this._streakLen(a), t: 0.07, max: 0.07 }); }
   _streakLen(a) { const sp = Math.hypot(...a.v); return Math.min(a.dist + 0.3, Math.max(2.2, Math.min(9, sp * 0.032))); }
+  // buraco de bala de titânio no robô: preso ao osso mais perto do impacto, acompanha o movimento (até 30 por robô)
+  _robotHole(c, p, dir) { if (!c.anim || !c.anim.world || !c.skel || !c.model) return; let bi = -1, bd = 1e9; const n = c.anim.world.length;
+    for (let i = 0; i < n; i++) { const m = mat4.mul(mat4.create(), c.model, c.anim.world[i]); const d = Math.hypot(m[12] - p[0], m[13] - p[1], m[14] - p[2]); if (d < bd) { bd = d; bi = i; } } if (bi < 0) return;
+    const inv = mat4.invert(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[bi])); if (!inv) return; const q = [p[0] - dir[0] * 0.02, p[1] - dir[1] * 0.02, p[2] - dir[2] * 0.02];
+    const l = [inv[0] * q[0] + inv[4] * q[1] + inv[8] * q[2] + inv[12], inv[1] * q[0] + inv[5] * q[1] + inv[9] * q[2] + inv[13], inv[2] * q[0] + inv[6] * q[1] + inv[10] * q[2] + inv[14]];
+    const H = c.holes || (c.holes = []); H.push({ bi, l, t: this.env.elapsed || 0 }); if (H.length > 30) H.shift(); this.fx.burst(p.slice(), 10, [3, 2.2, 1], 4, 0.3, 0.025, 6); }
   spawnShot(p, v, o) { if (o.from) o.off = [o.from[0] - p[0], o.from[1] - p[1], o.from[2] - p[2]]; this.arrows.push({ p: p.slice(), v: v.slice(), v0: Math.hypot(...v), dist: 0, life: Math.max(2, (o.range || 200) / Math.hypot(...v) * 2.5), stuck: false, ...o });
     if (this.arrows.length > 160) { const i = this.arrows.findIndex((a) => a.stuck); this.arrows.splice(i >= 0 ? i : 0, 1); } }
   // impacto do foguete / granada
@@ -1739,7 +1745,7 @@ export class Game {
           const fall = a.arrow ? Math.min(1.2, sp / 45) : Math.max(0.35, Math.min(1, sp / a.v0) * (a.dist > a.falloff ? Math.max(0.35, 1 - (a.dist - a.falloff) / (a.range * 1.2)) : 1));
           let dmgC = a.dmg * mult * fall * (this.admin ? this.admin.dmgMul(c) : 1);
           if (c.def.robot && !(this.admin && this.admin.on && this.admin.on.oneShot)) { const cal = Math.min(1.4, 0.55 + a.dmg / 90); dmgC = Math.min(dmgC * 0.7 * cal, (c.def.hp || 50) * (0.22 + cal * 0.16)); } // robôs blindados: nenhum morre com 1 tiro (nem na cabeça); calibre maior faz mais estrago
-          this.creatures.damage(c, dmgC, Math.atan2(d[0], d[2]));
+          this.creatures.damage(c, dmgC, Math.atan2(d[0], d[2])); if (a.ti && c.def.robot) this._robotHole(c, hit.p, d); /* bala de titânio fura a blindagem: fica o buraco */
           if (hit.region === 'wing' && c.kind === 'butterfly' && !c.dead) this.creatures.groundButterfly(c);
           if (a.arrow) this.audio.play('arrowHit'); else if (c.def.robot) this.fx.burst(hit.p, 8, [3, 2.2, 1], 5, 0.25, 0.025, 6); else this.fx.burst(hit.p, 10, [0.55, 0.04, 0.04], 2.5, 0.5, 0.04);
           this.guns.hitMark = 0.18; this.guns.hitKill = c.dead; this.guns.lastHitRegion = hit.region; this.audio.play('hitmark');
@@ -1907,6 +1913,11 @@ export class Game {
     for (const b of this.stream.buckets.values()) if (b.glass) for (const gp of b.glass) if (!gp.broken && Math.abs(gp.x - eye[0]) < 90 && Math.abs(gp.z - eye[2]) < 90) items.push({ mesh: this.paneMesh, model: mat4.compose([gp.x, gp.y, gp.z], gp.rot, [gp.w, gp.h, 0.02]), sphere: [gp.x, gp.y, gp.z, gp.w], alpha: 0.3, shadow: false });
     void I;
     // criaturas
+    // buracos das balas de titânio nos robôs (furo escuro com a borda quente que esfria em uns segundos)
+    { if (!this._holeRM) { const mb = new MeshBuilder(); mb.setColor(HX(0x070707), 0.9); mb.sphere(MM(0, 0, 0), 1, 8, 6, HX(0x070707)); this._holeRM = r.createMesh(mb.build()); const m2 = new MeshBuilder(); m2.setColor(HX(0xff7a20), 0.3); m2.sphere(MM(0, 0, 0), 1, 8, 6, HX(0xff7a20)); this._holeGM = r.createMesh(m2.build()); }
+      const now = this.env.elapsed || 0; for (const c of this.creatures.list) { if (!c.holes || !c.holes.length || !c.anim || !c.anim.world || c.gone) continue; if (Math.abs(c.pos[0] - eye[0]) > 60 || Math.abs(c.pos[2] - eye[2]) > 60) continue;
+        for (const h of c.holes) { const W = c.anim.world[h.bi]; if (!W) continue; const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, W), mat4.compose(h.l, 0, 0.046)); items.push({ mesh: this._holeRM, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false });
+          const age = now - h.t; if (age < 6) items.push({ mesh: this._holeGM, model: mat4.mul(mat4.create(), m, mat4.compose([0, 0, 0], 0, 1.35)), emissive: 3 * (1 - age / 6), alpha: 0.6 * (1 - age / 6), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false }); } } }
     for (const c of this.creatures.list) { const d = Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]); if (d > 130 || (c.avatar && c.invis) || c.inVeh) continue; items.push({ mesh: c.mesh, model: c.model, bones: c.anim.boneMats, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2 * c.def.scale], rim: 0.3 });
       if (c.kind === 'mecha') { if (!this.mechaGun) { this.mechaGun = r.createMesh(MECHA.mechaGunMesh()); this.mechaLampM = r.createMesh(MECHA.mechaLampMesh()); } const h = c.heat;
         for (const sd of [-1, 1]) items.push({ mesh: this.mechaGun, model: this.creatures.gunMatrix(c, sd), sphere: [c.pos[0], c.pos[1] + 3, c.pos[2], 3], smooth: true, tint: [1 + h * 2.6, 1 - h * 0.85, 1 - h * 0.9, 1], emissive: h * h * 1.1 });
