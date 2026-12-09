@@ -240,15 +240,27 @@ export class GameAudio {
   // Atualiza camadas ambientais contínuas
   // som em laço preso a um lugar (fogueira acesa, colmeia, drone voando): chamado todo quadro enquanto deve tocar; some sozinho quando para de ser chamado
   // som 3D de verdade (HRTF): sai do lugar da coisa — esquerda/direita E frente/trás (o "stereo" simples só sabia esquerda/direita)
-  _mkPan() { const c = this.ctx; try { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.refDistance = 1; p.maxDistance = 10000; p.rolloffFactor = 0; p.coneInnerAngle = 360;
-      /* direção bem marcada: depois do 3D (HRTF) ainda empurra para o lado certo e abafa o que vem de trás — dá para saber de onde vem o som */
+  // ---- áudio posicional de verdade (Web Audio 3D) ----
+  // O ouvinte (listener) fica na câmera e vira junto com ela a cada quadro; cada som fica parado na posição do MUNDO de onde saiu.
+  // Assim a direção continua certa mesmo quando você gira a câmera depois do som começar. HRTF dá a direção (frente/trás/lados/
+  // cima), um panning estéreo reforça esquerda/direita (alto-falantes e fones comuns) e um filtro abafa o que vem de trás.
+  // A atenuação por distância é feita no ganho de cada som (cai até zero no alcance dele), o panner só cuida da direção.
+  _mkPan() { const c = this.ctx; try { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1e6; p.maxDistance = 1e7; p.rolloffFactor = 0; p.coneInnerAngle = 360; p.coneOuterAngle = 360;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 0.4; const sp = c.createStereoPanner(); AudioNode.prototype.connect.call(p, lp); lp.connect(sp);
       p.connect = (d) => sp.connect(d); p.disconnect = () => { try { sp.disconnect(); lp.disconnect(); AudioNode.prototype.disconnect.call(p); } catch (e) { /* já desligado */ } }; p._sp = sp; p._lp = lp; return p; } catch (e) { return c.createStereoPanner(); } }
-  _aimPan(p, at, smooth) { const L = this.listener && this.listener(); if (!L || !at) return; const c = this.ctx; const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], dy = (at[1] ?? L.eye[1]) - L.eye[1]; const h = Math.hypot(dx, dz), d = Math.hypot(h, dy) || 1; const ang = Math.atan2(dx, dz) - L.yaw; const k = Math.min(1, d / 2.5);
-    const x = -Math.sin(ang) * h / d * k, z = -Math.cos(ang) * h / d * k, y = dy / d * k * 0.6; // ouvinte parado na origem olhando para -z: posição relativa à câmera
-    if (p.pan) { p.pan.setTargetAtTime(Math.max(-1, Math.min(1, x)), c.currentTime, smooth ? 0.08 : 0.005); return; }
-    if (p.positionX) { const t = c.currentTime, tc = smooth ? 0.08 : 0.005; p.positionX.setTargetAtTime(x, t, tc); p.positionY.setTargetAtTime(y, t, tc); p.positionZ.setTargetAtTime(z || -0.001, t, tc); } else p.setPosition(x, y, z || -0.001);
-    if (p._sp) { const t = c.currentTime, tc = smooth ? 0.08 : 0.005; p._sp.pan.setTargetAtTime(Math.max(-1, Math.min(1, x * 0.75)), t, tc); p._lp.frequency.setTargetAtTime(z > 0.25 ? 20000 - 15000 * Math.min(1, (z - 0.25) / 0.6) : 20000, t, tc); } }
+  _listenerTick() { const c = this.ctx, L = this.listener && this.listener(); if (!c || !L || !L.eye) return; const Ls = c.listener, t = c.currentTime, e = L.eye, f = L.fwd || [Math.sin(L.yaw), 0, Math.cos(L.yaw)];
+    const set = (prm, v, old) => { if (prm) prm.setTargetAtTime(v, t, 0.012); };
+    if (Ls.positionX) { set(Ls.positionX, e[0]); set(Ls.positionY, e[1] || 0); set(Ls.positionZ, e[2]); set(Ls.forwardX, f[0]); set(Ls.forwardY, f[1] || 0); set(Ls.forwardZ, f[2]); set(Ls.upX, 0); set(Ls.upY, 1); set(Ls.upZ, 0); }
+    else { Ls.setPosition(e[0], e[1] || 0, e[2]); Ls.setOrientation(f[0], f[1] || 0, f[2], 0, 1, 0); }
+    // sons curtos já tocando: refaz o panning/abafado conforme você vira
+    if (this._live) for (const v of this._live) { if (t > v.until) { this._live.delete(v); continue; } this._aimPan(v.p, v.at, true, true); } }
+  _aimPan(p, at, smooth, again) { const L = this.listener && this.listener(); if (!L || !at) return; const c = this.ctx; const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], dy = (at[1] ?? L.eye[1]) - L.eye[1]; const h = Math.hypot(dx, dz), d = Math.hypot(h, dy) || 1; const ang = Math.atan2(dx, dz) - L.yaw;
+    const side = -Math.sin(ang) * h / d, back = -Math.cos(ang) * h / d; // +1 = direita / +1 = atrás (relativo à câmera)
+    const t = c.currentTime, tc = smooth ? 0.05 : 0.004;
+    if (p.pan && !p.positionX && !p.setPosition) { p.pan.setTargetAtTime(Math.max(-1, Math.min(1, side * Math.min(1, d / 2))), t, tc); return; }
+    const y = at[1] ?? L.eye[1]; if (p.positionX) { p.positionX.setTargetAtTime(at[0], t, tc); p.positionY.setTargetAtTime(y, t, tc); p.positionZ.setTargetAtTime(at[2], t, tc); } else p.setPosition(at[0], y, at[2]);
+    if (p._sp) { const near = Math.min(1, d / 2.5); p._sp.pan.setTargetAtTime(Math.max(-1, Math.min(1, side * 0.7 * near)), t, tc); p._lp.frequency.setTargetAtTime(back > 0.2 ? 20000 - 14000 * Math.min(1, (back - 0.2) / 0.7) * near : 20000, t, tc); }
+    if (!again && !smooth && p._sp) (this._live || (this._live = new Set())).add({ p, at: [at[0], y, at[2]], until: t + 6 }); }
   loopAt(key, name, at, o = {}) { const c = this.ctx; if (!c || c.state !== 'running' || !this.samples || !this.samples[name] || !this.listener) return; const L = this.listener(); if (!L) return;
     const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], d = Math.hypot(dx, dz, (at[1] || 0) - (L.eye[1] || 0)), max = o.max || 40; const vol = d >= max ? 0 : Math.pow(1 - d / max, 1.4) * (o.vol ?? 1) * (this.sampleGain[name] || 1);
     const t = c.currentTime; let s = (this._loops || (this._loops = new Map())).get(key);
@@ -256,7 +268,7 @@ export class GameAudio {
     s.seen = t; s.g.gain.setTargetAtTime(vol, t, 0.2); this._aimPan(s.pan, at, true); if (o.rate) s.src.playbackRate.setTargetAtTime(o.rate, t, 0.2); }
   _loopsTick() { if (!this._loops) return; const t = this.ctx.currentTime; for (const [k, s] of this._loops) if (t - s.seen > 0.35) { s.g.gain.setTargetAtTime(0, t, 0.15); try { s.src.stop(t + 0.7); } catch (e) { /* ok */ } this._loops.delete(k); } }
   update(dt, e) {
-    if (!this.ctx || this.ctx.state !== 'running') return; this._loopsTick();
+    if (!this.ctx || this.ctx.state !== 'running') return; this._loopsTick(); this._listenerTick();
     const t = this.ctx.currentTime, k = 0.15;
     const set = (n, v, f) => { const a = this.amb[n]; if (!a) return; a.g.gain.setTargetAtTime(v, t, k); if (f) a.f.frequency.setTargetAtTime(f, t, 0.5); };
     set('wind', (0.08 + e.wind * 0.12) * (e.inCave ? 0.3 : 1), 300 + e.wind * 300);

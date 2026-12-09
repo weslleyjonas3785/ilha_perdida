@@ -23,19 +23,24 @@ export class SawScorpions {
     // a lâmina tem que ENCOSTAR no tronco: chega perto até a ponta da serra tocar a árvore
     const tip = this.sawTip(c), tr = 0.22 + 0.1 * (T.s || 1), gy = T.y ?? g.world.height(T.x, T.z);
     const touch = tip && Math.hypot(tip[0] - T.x, tip[2] - T.z) < tr + 0.22 && tip[1] > gy + 0.1 && tip[1] < gy + 3.2;
-    if (c.state === 'scGo') { c.sawPose = dd < 3.2; if (touch || dd < 0.75) { c.state = 'scSaw'; c.sawT = c.sawT || 0; } else set(dd > 2.2 ? def.walk : def.walk * 0.35, face); if (c.timer <= 0) this._drop(c); return true; }
-    if (!touch && dd > 0.75) { c.state = 'scGo'; c.timer = Math.max(c.timer, 6); return true; } /* soltou do tronco: encosta de novo */
+    const A = g.audio, key = 'sc' + (c.uid || c._sid), here = [c.pos[0], c.pos[1] + 0.8, c.pos[2]];
+    if (c.state === 'scGo') { c.sawPose = dd < 3.2; c.nearT = dd < 2.4 ? (c.nearT || 0) + dt : 0;
+      // motor ligado em marcha lenta enquanto chega perto da árvore
+      if (dd < 6 && dist < 70) { if (!c.sawOn) { c.sawOn = true; if (A.samples && A.samples.serra_liga) A.play('serra_liga', { at: here, max: 70, vol: 0.9 }); } A.loopAt && A.loopAt(key + 'l', 'serra_lenta', here, { max: 60, vol: 0.7 }); }
+      if (touch || dd < 0.75 || c.nearT > 2.5) { c.state = 'scSaw'; c.sawT = c.sawT || 0; c.nearT = 0; if (A.samples && A.samples.serra_acelera && dist < 70) A.play('serra_acelera', { at: here, max: 70, vol: 0.95 }); }
+      else set(dd > 2.2 ? def.walk : def.walk * 0.35, face); if (c.timer <= 0) this._drop(c); return true; }
+    if (!touch && dd > 1.8) { c.state = 'scGo'; c.timer = Math.max(c.timer, 6); return true; } /* soltou do tronco: encosta de novo */
     // serrando: agarra o tronco com a pinça e a motosserra do rabo corta
     set(0, face); c.sawing = true; c.sawPose = true; c.sawT += dt; const at = tip ? [T.x + (tip[0] - T.x) * 0.5, tip[1], T.z + (tip[2] - T.z) * 0.5] : [T.x, gy + 0.8, T.z];
     if (dist < 60) g.audio.loopAt && g.audio.loopAt('sc' + (c.uid || c._sid), 'serra_corte', at, { max: 55, vol: 0.85, rate: 0.95 + Math.sin(c.sawT * 1.7) * 0.06 });
     if (dist < 70 && Math.random() < dt * 9) g.fx.burst([at[0] - Math.sin(face) * 0.3, at[1], at[2] - Math.cos(face) * 0.3], 3, [0.78, 0.62, 0.38], 2.8, 0.45, 0.035);
-    if (c.sawT >= SAW_T) { g._fellTree(T, c.yaw + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1), { quiet: true }); this._drop(c); c.timer = 12 + Math.random() * 15; }
+    if (c.sawT >= SAW_T) { g._fellTree(T, c.yaw + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1), { quiet: true }); if (dist < 70 && A.samples && A.samples.serra_solta) A.play('serra_solta', { at, max: 70, vol: 0.9 }); c.sawOn = false; this._drop(c); c.timer = 12 + Math.random() * 15; }
     return true; }
   // ponta da lâmina no mundo (último osso do rabo + comprimento da lâmina), com a pose atual
   sawTip(c) { const sk = c.skel, A = c.anim; if (!sk || !A || !A.boneMats || !c.model) return null; const p = sk.bug || {}, n = p.tail || 5, bi = sk.index['tail' + (n - 1)]; if (bi === undefined) return null;
     const ib = sk.invBind.subarray(bi * 16, bi * 16 + 16), W = mat4.invert(mat4.create(), ib); const rest = [W[12], W[13] - 0.01, W[14] - (p.tailSeg || 0.21) - 1.15];
     const m = mat4.mul(mat4.create(), c.model, A.boneMats.subarray(bi * 16, bi * 16 + 16)); return [m[0] * rest[0] + m[4] * rest[1] + m[8] * rest[2] + m[12], m[1] * rest[0] + m[5] * rest[1] + m[9] * rest[2] + m[13], m[2] * rest[0] + m[6] * rest[1] + m[10] * rest[2] + m[14]]; }
-  _drop(c) { c.tree = null; c.sawing = false; c.sawPose = false; c.sawT = 0; c.state = 'scIdle'; c.timer = c.timer > 0 ? c.timer : 6; }
+  _drop(c) { if (c.sawOn && c.sawing && this.g.audio.samples && this.g.audio.samples.serra_solta) this.g.audio.play('serra_solta', { at: [c.pos[0], c.pos[1] + 0.8, c.pos[2]], max: 70, vol: 0.8 }); c.sawOn = false; c.nearT = 0; c.tree = null; c.sawing = false; c.sawPose = false; c.sawT = 0; c.state = 'scIdle'; c.timer = c.timer > 0 ? c.timer : 6; }
   _treeNear(c) { const w = this.g.world; let best = null, bd = 24; for (const t of w.trees || []) { if (t.felled || t.type === 'cactus' || t.type === 'dead' || Math.abs(t.x - c.pos[0]) > bd || Math.abs(t.z - c.pos[2]) > bd) continue; const d = Math.hypot(t.x - c.pos[0], t.z - c.pos[2]); if (d < bd) { bd = d; best = t; } } return best; }
   // rabo para a frente/baixo segurando a serra no tronco (balançando no corte); quando briga também aponta a serra
   pose(c) { const sk = c.skel, A = c.anim; if (!sk || !A || !A.extra) return; const I = sk.index, n = sk.bug ? sk.bug.tail || 5 : 5;
