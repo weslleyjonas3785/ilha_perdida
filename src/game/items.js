@@ -208,6 +208,7 @@ export const ITEMS = {
   ratsuit: { name: 'Roupa R.A.T', icon: '☣️', img: 'ratsuit', stack: 1, type: 'suit', armor: 0.15, warm: 3, desc: 'Roupa de Área Tóxica: máscara de gás e traje selado. Protege da névoa tóxica e da radiação. Ao vestir, as outras roupas e a mochila caem no chão; tem uma mochila própria de 12 espaços (4×3). Encontrada em laboratórios.' },
   pill_green: { name: 'Comprimido verde', icon: '💊', img: 'pill_green', stack: 10, type: 'medical', pill: true, cure: ['poison', 'tox', 'gut'], desc: 'Toxinas, venenos, enjoo e infecção do estômago. A cartela vem com quantidade variada.' },
   spoiledfood: { name: 'Comida estragada', icon: '🤢', img: 'canned', stack: 20, type: 'food', food: 2, risk: 0.9, riskMsg: '🤢 Comida estragada! Intoxicação.', kg: 0.2, desc: 'Ficou tempo demais guardada e estragou. Comer dá intoxicação; serve na composteira.' },
+  bandage_impro: { name: 'Bandagem improvisada', icon: '🩹', img: 'bandage', stack: 10, type: 'medical', heal: 8, cure: ['bleed'], kg: 0.05, desc: 'Fibra trançada com folhas: estanca o sangramento e cura um pouco. Feita na mão.' },
   herbtea: { name: 'Chá de ervas', icon: '🍵', img: 'water', stack: 5, type: 'drink', water: 15, cure: ['flu', 'gut', 'hypo'], desc: 'Chá de folhas e cogumelo fervidos na fogueira. Cura a gripe e a infecção do estômago e aquece o corpo (a pneumonia só sai com antibiótico).' },
   pill_orange: { name: 'Comprimido laranja', icon: '💊', img: 'pill_orange', stack: 10, type: 'medical', pill: true, cure: ['fever'], desc: 'Febre e inflamação.' },
   pill_yellow: { name: 'Comprimido amarelo', icon: '💊', img: 'pill_yellow', stack: 10, type: 'medical', pill: true, cure: ['fatigue'], energy: 25, desc: 'Fadiga, fraqueza e sistema nervoso. +25 energia.' },
@@ -327,7 +328,10 @@ export const RECIPES = [
   { id: 'medkit', out: 'medkit', n: 1, cost: { bandage: 2, mushroom: 2, cloth: 1 }, station: 'bench' },
 ];
 
-// ---------- receitas por bancada (não há mais fabricação na mão) ----------
+// ---------- fabricação na mão (sem bancada) ----------
+export const HAND_RECIPES = [['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
+  ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }]];
+// ---------- receitas por bancada ----------
 const OLD_COST = {}; for (const r of RECIPES) if (r.station !== 'fire' && !OLD_COST[r.out]) OLD_COST[r.out] = r.cost; for (const r of RECIPES) if (!OLD_COST[r.out]) OLD_COST[r.out] = r.cost;
 const KEEP_FIRE = RECIPES.filter((r) => r.station === 'fire' && !['antidote', 'soro', 'iron'].includes(r.out));
 export const BENCH_TIER = {}; // receita → [bancada, nível, habilidade]
@@ -338,6 +342,8 @@ export const BENCH_TIER = {}; // receita → [bancada, nível, habilidade]
     if (!cost) { console.warn('bancada: sem custo', o); continue; } cost = { ...cost }; for (const k of Object.keys(cost)) if (!ITEMS[k] || !(cost[k] > 0)) { console.warn('bancada: ingrediente', o, k); delete cost[k]; }
     let id = o; if (used.has(id)) id = o + '@' + st; used.add(id);
     out.push({ id, out: o, n, cost, station: st }); BENCH_TIER[id] = [st, tier, sk || BENCHES[st].skill]; }
+  /* na mão (sem bancada): ferramentas de pedra e o básico para sobreviver */
+  for (const [o, n, cost] of HAND_RECIPES) if (ITEMS[o]) { const id = 'h_' + o; out.push({ id, out: o, n, cost: { ...cost }, station: null }); }
   RECIPES.length = 0; RECIPES.push(...out); }
 // ---------- habilidades (liberadas lendo o livro de cada uma) ----------
 export const SKILLS = [

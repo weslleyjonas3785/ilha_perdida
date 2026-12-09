@@ -143,6 +143,7 @@
     <div class="mbtns">
       <button id="btnNew">CRIAR NOVO MUNDO</button>
       <button id="btnContinue">CONTINUAR</button>
+      <button id="btnOnline">MUNDOS ONLINE</button>
       <button id="btnJoinIp">ENTRAR COM IP</button>
       <button id="btnSettings">Configurações</button>
       <button id="btnControls">Controles</button>
@@ -184,7 +185,7 @@
     <label>Dificuldade <select id="setDiff"><option value="0.6">Fácil</option><option value="1">Normal</option><option value="1.5">Difícil</option></select></label>
     <button data-back>Voltar</button></div></div>
   <div id="serverPanel" class="menu hidden srvbg"><div class="srvwrap">
-    <div class="srvtabs"><button data-stab="lan" class="on">LAN</button></div>
+    <div class="srvtabs"><button data-stab="oficial" class="on">OFICIAIS</button><button data-stab="lan">LAN</button></div>
     <div class="srvbox"><div class="srvhead" id="srvHead"></div><div class="srvlist" id="srvList"></div></div>
     <div class="srvfoot"><span id="srvNote" class="muted small"></span><button data-back>Voltar</button></div></div></div>
   <div id="createWorldPanel" class="menu hidden dim"><div class="box mp cw"><h2>Criar mundo</h2>
@@ -203,8 +204,8 @@
     <p class="muted small">Você é o dono: o painel de ADM (Ctrl+Shift+F1) funciona só no seu mundo. Quem entrar no seu mundo não tem ADM.</p>
     <div class="cbtns"><button id="cwBack">Voltar</button><button id="cwNext" class="pri">Próximo: personagem ▶</button></div></div></div>
   <div id="multiPanel" class="menu hidden dim"><div class="box mp"><h2>Entrar no mundo de um amigo</h2>
-    <p class="muted small">Coloque o IP do seu amigo (o dono do mundo) e clique em <b>Buscar</b>. Online: entra direto no PC dele (mesma VPN, ex.: Radmin VPN, ou mesma rede). Offline: se o mundo dele estiver na nuvem (Firebase), você entra assim mesmo.</p>
-    <label>IP do amigo <input id="mpIp" placeholder="ex.: 26.12.34.56" autocomplete="off"></label>
+    <p class="muted small">Cole o <b>código do mundo</b> do seu amigo (ele vê no Menu do jogo, ex.: <b>ILHA-7K3QX2</b>) e clique em <b>Buscar</b> — entra direto, sem instalar nada. Também funciona com o IP (Hospedar mundo.bat / Radmin VPN). Se o dono estiver offline e o mundo dele estiver na nuvem, você entra assim mesmo.</p>
+    <label>Código ou IP <input id="mpIp" placeholder="ex.: ILHA-7K3QX2 ou 26.12.34.56" autocomplete="off"></label>
     <label>Seu nome <input id="mpName" maxlength="20" autocomplete="off"></label>
     <button id="mpFind" class="pri">Buscar</button>
     <div id="mpFound" class="mpfound hidden"></div>

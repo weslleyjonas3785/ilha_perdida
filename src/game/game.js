@@ -17,6 +17,7 @@ import { Torch, blowtorchMesh } from './torch.js';
 import { PipeSystem, PIPE_ITEMS, pipeHandMesh } from './pipes.js';
 import { ADDONS } from './addons.js';
 import { Cloud } from './cloud.js';
+import { newCode, normCode, showCode } from './rtc.js';
 import { Storms } from './storms.js';
 import { GroundLoot } from './groundloot.js';
 import { Labs } from './labs.js';
@@ -172,7 +173,7 @@ export class Game {
     await step(1, 'Pronto');
     this.state = 'menu'; ui.showMain(); if (typeof location !== 'undefined' && location.hash.startsWith('#mp=')) setTimeout(() => ui.showMulti(), 50);
     if (OFFICIAL_ROOM && URLQ.get('host') === '1') this._bootDedicated(); // servidor oficial (máquina na nuvem)
-    else if (URLQ.get('menu') === 'oficial') setTimeout(() => ui.showServers('lan'), 50);
+    else if (URLQ.get('menu') === 'oficial') setTimeout(() => ui.showServers('oficial'), 50);
     this.last = performance.now(); requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -256,12 +257,15 @@ export class Game {
   start() { this._safeT = 120; { const S = this.player.stats; if (S) { S.temp = Math.max(S.temp ?? 37, 36.8); S.wet = 0; } } this.input.wantLock = true; this.state = 'playing'; this.ui.showHUD(); this.autoHost(); this.ui.closePanels(true); this.build.cancel(); this.input.enabled = true; this.saveT = 60; }
   pause() { if (this.state !== 'playing' || this.dedicated) return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
   // dono rodando pelo Hospedar mundo.bat: com o mundo aberto (Configurações do mundo), já abre para os amigos ao entrar no jogo
-  async autoHost(force) { const N = this.net, ui = this.ui; if (this.dedicated) return; if (!N || N.active || typeof location === 'undefined' || location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return; const c = ui.worldCfg(); if (c.locked) return;
+  async autoHost(force) { const N = this.net, ui = this.ui; if (this.dedicated || OFFICIAL_ROOM) return; if (!N || N.active || typeof location === 'undefined') return; const c = ui.worldCfg(); if (c.locked) return;
+    let viaBat = location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(location.hostname); if (viaBat) { try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); viaBat = j.game === 'ilha_perdida'; } catch (e) { viaBat = false; } }
+    if (!viaBat) { /* sem o .bat: o próprio navegador hospeda (WebRTC) e o mundo aparece na aba LAN dos amigos com um código */ if (typeof RTCPeerConnection === 'undefined') return; try { await this.cloud.config(); const code = this.worldCode(); await N.startHostRtc(c.name || 'Mundo', c.pass || '', code); } catch (e) { console.warn('hospedar:', e); if (force) throw e; } return; }
     try { const r = await fetch('/mp/info', { cache: 'no-store' }); const j = await r.json(); if (j.game !== 'ilha_perdida') return; await N.startHost(c.name, c.pass || ''); } catch (e) { if (force) throw e; } }
   resume() { this.state = 'playing'; this.ui.showHUD(); }
   toMenu() { if (this.net && this.net.active) this.net.leave(); this.state = 'menu'; this.input.exitLock(); this.ui.showMain(); }
   quit() { this.saveGameIfAny(); this.state = 'menu'; this.ui.showQuit(); }
   saveGameIfAny() { if (this.playTime > 0) this.saveGame(false); }
+  worldCode() { const L = this.worlds(); const w = L.find((q) => q.key === SAVE_KEY); if (w) { if (!w.code) { w.code = newCode(); this._setWorlds(L); } return w.code; } if (!this._tmpCode) this._tmpCode = newCode(); return this._tmpCode; }
   // ---------- vários mundos salvos ----------
   worlds() { let L = this._loadJSON(WORLDS_KEY); if (!Array.isArray(L)) { L = []; if (!OFFICIAL_ROOM) { const old = this._loadJSON('ilhaperdida_save_v1'); if (old) L.push({ id: 'v1', name: (this.settings.world && this.settings.world.name) || 'Meu mundo', key: 'ilhaperdida_save_v1', day: old.env ? old.env.day : 1, at: old.at || Date.now() }); } this._saveJSON(WORLDS_KEY, L); } return L; }
   _setWorlds(L) { this._saveJSON(WORLDS_KEY, L); }
@@ -944,7 +948,6 @@ export class Game {
     if (!this.inv.has(r.cost)) return this.ui.toast('Materiais insuficientes', 'warn');
     if (r.station && r.station !== 'fire' && !this.nearPiece(r.station, 3.5)) return this.ui.toast(`Precisa estar perto de uma ${PIECES[r.station] ? PIECES[r.station].name.toLowerCase() : 'bancada'}`, 'warn');
     if (r.station === 'fire' && !this.nearPiece('campfire', 3, (p) => p.lit)) return this.ui.toast('Precisa estar perto de uma fogueira acesa', 'warn');
-    if (!r.station) return this.ui.toast('Esse item só dá para fabricar numa bancada', 'warn');
     if (this.inv.room(r.out) < r.n && !(LARGE.has(r.out) && (!this.equip.backA || !this.equip.backB))) { // tenta liberar espaço com os ingredientes
       const tmp = new GridInventory(); tmp.conts = this.inv.conts; tmp.load(this.inv.serialize()); tmp.pay(r.cost); if (tmp.room(r.out) < r.n) return this.ui.toast('Inventário cheio', 'warn'); }
     this.inv.pay(r.cost); if (LARGE.has(r.out)) this.give(r.out, r.n); else this.inv.add(r.out, r.n); this.audio.play(r.station === 'fire' ? 'fireLight' : 'craft'); this.ui.toast(`${ITEMS[r.out].icon} ${ITEMS[r.out].name} ${r.station === 'fire' ? 'pronto' : 'fabricado'}`, 'ok');
@@ -1430,6 +1433,7 @@ export class Game {
   }
   // ---------- Projéteis (tiros de energia dos androides) ----------
   spawnProjectile(from, to, speed, dmg, src, small = false) {
+    if (src && src.pos) { const base = [src.pos[0], from[1], src.pos[2]]; const f = this.physics.rayFree(base, from, 0.02, null, { seeGlass: true }); if (f < 0.98) from = [base[0] + (from[0] - base[0]) * f * 0.8, from[1], base[2] + (from[2] - base[2]) * f * 0.8]; } /* cano do outro lado da parede: o tiro sai do lado de quem atirou */
     const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]; const l = Math.hypot(...d) || 1;
     this.projectiles.push({ p: from.slice(), v: d.map((x) => (x / l) * speed), dmg, src, life: 2.2, small });
   }
@@ -1534,7 +1538,7 @@ export class Game {
   _updateProjectiles(dt) {
     const P = this.player; const keep = [];
     for (const b of this.projectiles) {
-      b.life -= dt; const steps = Math.max(3, Math.ceil(Math.hypot(...b.v) * dt / 0.3)); let dead = b.life <= 0;
+      b.life -= dt; const steps = Math.max(3, Math.ceil(Math.hypot(...b.v) * dt / 0.1)); /* passos de 10 cm: a bala não atravessa parede fina */ let dead = b.life <= 0;
       if (b.missile) {
         b.age += dt; const tgt = [P.pos[0], P.pos[1] + 1.0, P.pos[2]]; const sp = Math.hypot(...b.v); const want = [tgt[0] - b.p[0], tgt[1] - b.p[1], tgt[2] - b.p[2]]; const wl = Math.hypot(...want) || 1;
         const turn = Math.min(1, dt * (b.age > 0.35 ? 1.5 : 0.2)); for (let k = 0; k < 3; k++) b.v[k] += ((want[k] / wl) * sp - b.v[k]) * turn;
@@ -1544,13 +1548,13 @@ export class Game {
       }
       for (let k = 0; k < steps && !dead; k++) {
         b.p[0] += b.v[0] * dt / steps; b.p[1] += b.v[1] * dt / steps; b.p[2] += b.v[2] * dt / steps;
-        if (this.net.host && this.net.peers.size) { let hitAv = null; for (const pr of this.net.peers.values()) { const c = pr.av; if (!c || c.dead) continue; const ay = Math.max(c.pos[1] + 0.2, Math.min(c.pos[1] + 1.7, b.p[1])); if (Math.hypot(b.p[0] - c.pos[0], b.p[1] - ay, b.p[2] - c.pos[2]) < (b.missile ? 0.8 : 0.45)) { hitAv = pr; break; } } if (hitAv) { if (b.missile) this.explode(b.p, b.src); else if (!b.web) this.net.sendHitTo(hitAv.id, b.dmg, { ranged: true, shot: true }, b.src); dead = true; break; } }
-        const dy = Math.max(P.pos[1] + 0.2, Math.min(P.pos[1] + 1.7, b.p[1])); const dd = Math.hypot(b.p[0] - P.pos[0], b.p[1] - dy, b.p[2] - P.pos[2]);
-        if (!P.dead && dd < (b.missile ? 0.8 : 0.45)) { if (b.missile) this.explode(b.p, b.src); else if (b.web) { P.webbed = Math.max(P.webbed || 0, 4); this.damage(b.dmg, 'teia da aranha', true); this.audio.play('webHit'); if (!this._webT || this.env.elapsed - this._webT > 3) { this._webT = this.env.elapsed; this.ui.toast('🕸 Você foi atingido por teia! Está mais lento.', 'warn'); } } else { const head = b.p[1] - P.pos[1] > (P.crouch ? 1.05 : 1.5); const chest = !head && b.p[1] - P.pos[1] > (P.crouch ? 0.7 : 1.0); const hm = head ? (this.equip.hat === 'milhelmet' ? 2 : 5) : 1; if (head && this.equip.hat === 'milhelmet') this.wear('hat', 200); this.playerHit(b.dmg * hm, b.src, { ranged: true, chest, cal: b.dmg }); if (head) this.ui.toast(this.equip.hat === 'milhelmet' ? '⛑️ O capacete segurou o tiro na cabeça!' : '💥 Tiro na cabeça!', 'warn'); } dead = true; break; }
         if (b.p[1] < this.world.height(b.p[0], b.p[2])) { dead = true; if (b.missile) this.explode(b.p, b.src); break; }
         { let wall = null; for (const c of this.physics.query(b.p[0], b.p[2], 0.2)) { if (c.ghost || c.creature || c.player || c.camOnly || c.shotThru) continue; if (c.dyn && !(c.vehicle && c.vehicle !== this.vehicles.driving && !b.missile)) continue; if (b.p[1] < c.y0 || b.p[1] > c.y1 || !this.physics.insideXZ(c, b.p[0], b.p[2], 0)) continue; if (c.glass) { this.breakGlass(c.glass, b.p.slice()); continue; } wall = c; break; }
           if (wall) { dead = true; if (b.missile) this.explode(b.p, b.src); else { this.fx.burst(b.p.slice(), 6, [1, 0.8, 0.4], 2.5, 0.25, 0.03); this._envHit(wall, b.p.slice(), b.dmg); } break; } }
-        if (this.physics.pointBlocked(b.p[0], b.p[1], b.p[2], 0.02, null)) { if (b.missile) this.explode(b.p, b.src); else this.fx.burst(b.p, 8, [1, 0.6, 0.25], 2.5, 0.25, 0.04); dead = true; }
+        if (this.physics.pointBlocked(b.p[0], b.p[1], b.p[2], 0.02, null)) { if (b.missile) this.explode(b.p, b.src); else this.fx.burst(b.p, 8, [1, 0.6, 0.25], 2.5, 0.25, 0.04); dead = true; } if (dead) break; /* parede/construção primeiro: quem está atrás dela não leva o tiro */
+        if (this.net.host && this.net.peers.size) { let hitAv = null; for (const pr of this.net.peers.values()) { const c = pr.av; if (!c || c.dead) continue; const ay = Math.max(c.pos[1] + 0.2, Math.min(c.pos[1] + 1.7, b.p[1])); if (Math.hypot(b.p[0] - c.pos[0], b.p[1] - ay, b.p[2] - c.pos[2]) < (b.missile ? 0.8 : 0.45)) { hitAv = pr; break; } } if (hitAv) { if (b.missile) this.explode(b.p, b.src); else if (!b.web) this.net.sendHitTo(hitAv.id, b.dmg, { ranged: true, shot: true }, b.src); dead = true; break; } }
+        const dy = Math.max(P.pos[1] + 0.2, Math.min(P.pos[1] + 1.7, b.p[1])); const dd = Math.hypot(b.p[0] - P.pos[0], b.p[1] - dy, b.p[2] - P.pos[2]);
+        if (!P.dead && dd < (b.missile ? 0.8 : 0.45)) { if (b.missile) this.explode(b.p, b.src); else if (b.web) { P.webbed = Math.max(P.webbed || 0, 4); this.damage(b.dmg, 'teia da aranha', true); this.audio.play('webHit'); if (!this._webT || this.env.elapsed - this._webT > 3) { this._webT = this.env.elapsed; this.ui.toast('🕸 Você foi atingido por teia! Está mais lento.', 'warn'); } } else { const head = b.p[1] - P.pos[1] > (P.crouch ? 1.05 : 1.5); const chest = !head && b.p[1] - P.pos[1] > (P.crouch ? 0.7 : 1.0); const hm = head ? (this.equip.hat === 'milhelmet' ? 2 : 5) : 1; if (head && this.equip.hat === 'milhelmet') this.wear('hat', 200); this.playerHit(b.dmg * hm, b.src, { ranged: true, chest, cal: b.dmg }); if (head) this.ui.toast(this.equip.hat === 'milhelmet' ? '⛑️ O capacete segurou o tiro na cabeça!' : '💥 Tiro na cabeça!', 'warn'); } dead = true; break; }
       }
       if (!dead) keep.push(b);
     }

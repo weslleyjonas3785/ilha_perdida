@@ -69,7 +69,9 @@ function onMsg(c, o, raw) {
     sendJ(host, { t: 'join', from: c.id, name: c.name, pid: o.pid, look: o.look }); console.log(`[${R.key}] ${c.name} entrou (${(c.sock.remoteAddress || '').replace('::ffff:', '')}).`); return; }
   // repasse: to = id | 'all' | (sem 'to' = para o dono)
   o.from = c.id; const m = JSON.stringify(o);
-  if (o.to === 'all') { if (c !== host && host) send(host, m); for (const p of peers.values()) if (p !== c) send(p, m); }
+  if (o.t === 'ps' && Array.isArray(o.p)) { c.pos = o.p; c.psN = (c.psN || 0) + 1; } /* posição de cada jogador (para mandar o estado só para quem está perto) */
+  if (o.to === 'all' && o.t === 'ps' && peers.size > 6) { const far = c.psN % 12 === 0; /* longe: ~1x/s (lista, mapa, nomes) */ if (c !== host && host) send(host, m); for (const p of peers.values()) { if (p === c) continue; if (far || !p.pos || !c.pos || Math.hypot(p.pos[0] - c.pos[0], p.pos[2] - c.pos[2]) < 450) send(p, m); } }
+  else if (o.to === 'all') { if (c !== host && host) send(host, m); for (const p of peers.values()) if (p !== c) send(p, m); }
   else if (typeof o.to === 'number') { const d = o.to === 1 ? host : peers.get(o.to); if (d && d !== c) send(d, m); }
   else if (c !== host && host) send(host, m);
 }

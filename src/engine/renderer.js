@@ -13,7 +13,7 @@ function floatToHalf(v) {
 
 export class Renderer {
   constructor(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', alpha: false });
+    const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', alpha: false }) || canvas.getContext('webgl2', { alpha: false }) || canvas.getContext('webgl2') || canvas.getContext('experimental-webgl2'); /* qualquer navegador: tenta de novo sem antialias/placa dedicada (Opera GX, Brave, Firefox e PCs fracos) */
     if (!gl) throw new Error('WebGL2 não suportado neste navegador.');
     this.gl = gl; this.canvas = canvas; this.programs = new Map();
     this.view = mat4.create(); this.proj = mat4.create(); this.viewProj = mat4.create(); this.invVP = mat4.create();

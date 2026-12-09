@@ -1,3 +1,4 @@
+import { RtcHost, rtcJoin, wrapChannel, showCode } from './rtc.js';
 // Multiplayer por IP (rede local / VPN tipo Radmin): o dono roda o server.js, que serve o jogo e liga os jogadores.
 // O navegador do dono é a "autoridade": simula robôs, NPCs e animais e manda para os outros; cada jogador manda a
 // própria posição/animação, tiros e o que mudou no mundo (construções, fogueiras, baús, loot no chão, árvores, caixas).
@@ -37,8 +38,15 @@ export class Net {
     const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }); g.official = !!o.official;
     this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
-  leave() { if (this.ws) { try { this.ws.close(); } catch (e) { /* ok */ } } this._closed(true); }
-  _closed(quiet) { const was = this.mode; if (!was) return; this.mode = null; this.ws = null; for (const p of this.peers.values()) this._removeAvatar(p); this.peers.clear(); for (const c of this.proxies.values()) this.g.creatures.remove(c); this.proxies.clear(); this._badge(); this._tags();
+  // ---------- direto pelo navegador (WebRTC): o dono hospeda sem instalar nada; o amigo entra pelo código ----------
+  async startHostRtc(name, pass, code) { const g = this.g; const H = new RtcHost(g, this, { name, pass, code }); await H.start(); this.rtc = H; this.ws = H.local; this.id = 1;
+    this.mode = 'host'; this.worldName = name; this.code = code; this._resetSync(); this.status(`🌐 Mundo "${name}" aberto para amigos — código ${showCode(code)} (aparece na aba LAN deles)`, 'ok'); this._badge(); }
+  async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.look }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
+    const o = await new Promise((res, rej) => { let done = false; const ch = wrapChannel(dc, (str) => { let m; try { m = JSON.parse(str); } catch (e) { return; } if (!done) { if (m.t === 'welcome') { done = true; res(m); } return; } this.inbox.push(m); });
+      this.ws = ch; this._pc = pc; dc.onclose = () => { if (!done) { done = true; rej(new Error('A conexão caiu')); return; } this._closed(); }; setTimeout(() => { if (!done) { done = true; rej(new Error('O mundo não respondeu')); } }, 12000); });
+    this.id = o.id; g.official = false; this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || lob.name || ''; this.hostport = 'código ' + showCode(code); this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge(); }
+  leave() { if (this.rtc) { this.rtc.close(); this.rtc = null; } if (this.ws) { try { this.ws.close(); } catch (e) { /* ok */ } } if (this._pc) { try { this._pc.close(); } catch (e) { /* ok */ } this._pc = null; } this._closed(true); }
+  _closed(quiet) { const was = this.mode; if (!was) return; if (this.rtc) { this.rtc.close(); this.rtc = null; } this.mode = null; this.ws = null; for (const p of this.peers.values()) this._removeAvatar(p); this.peers.clear(); for (const c of this.proxies.values()) this.g.creatures.remove(c); this.proxies.clear(); this._badge(); this._tags();
     const g = this.g; if (was === 'client') { g._mpRestore && g._mpRestore(); if (!quiet) { g.toMenu(); g.ui.toast('🌐 A conexão com o mundo caiu (o dono saiu ou a internet/VPN caiu)', 'warn'); } } else if (!quiet) g.ui.toast('🌐 Servidor do mundo desligado', 'warn'); }
   _badge() { let el = document.getElementById('mpBadge'); if (!el) { el = document.createElement('div'); el.id = 'mpBadge'; document.body.appendChild(el); } el.classList.toggle('hidden', !this.mode); if (this.mode) el.textContent = `🌐 ${this.host ? 'Hospedando' : 'Online'} · ${1 + this.peers.size} jogador${this.peers.size ? 'es' : ''}`; }
 
@@ -46,7 +54,7 @@ export class Net {
   update(dt) {
     if (!this.mode) return; this.t += dt; const msgs = this.inbox; this.inbox = []; for (const o of msgs) { try { this._on(o); } catch (e) { console.error('mp', o.t, e); } }
     if (this.client && !this.ready) return;
-    this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / PS_HZ; this._sendPS(); }
+    this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / (this.peers.size > 20 ? 9 : PS_HZ); this._sendPS(); }
     this.tDiff -= dt; if (this.tDiff <= 0) { this.tDiff = 1 / DIFF_HZ; this._diff(); }
     if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
@@ -144,9 +152,12 @@ export class Net {
       g.creatures.spawnT = p.spawnT ?? 1; g.npcs.timer = p.npcT ?? 1; g.player = pr; try { g.creatures.populate(dt); g.npcs.populate(dt); } finally { p.spawnT = g.creatures.spawnT; p.npcT = g.npcs.timer; g.player = P0; g.creatures.spawnT = t0; g.npcs.timer = n0; } } }
   _sendCS() {
     const g = this.g, list = []; const near = (c) => { for (const p of this.peers.values()) if (p.st && Math.hypot(c.pos[0] - p.st.p[0], c.pos[2] - p.st.p[2]) < 230) return true; return false; };
-    for (const c of g.creatures.list) { if (c.net || !near(c)) continue; const A = c.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : '';
-      list.push([c.uid, c.kind, c.variant || 0, +c.pos[0].toFixed(2), +c.pos[1].toFixed(2), +c.pos[2].toFixed(2), +c.yaw.toFixed(2), st ? st.clip.name : 'idle', act, c.dead ? 1 : 0, +(c.hp / c.def.hp).toFixed(2), c.weapon || '', c.deathClip ? c.deathClip.name : '', (c.looted ? 1 : 0) | (c.searched ? 4 : 0), c.target ? 1 : 0, c.state === 'firing' || c.state === 'attack' ? 1 : 0]); }
-    this.send({ to: 'all', t: 'cs', l: list });
+    const row = (c) => { const A = c.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : ''; return [c.uid, c.kind, c.variant || 0, +c.pos[0].toFixed(2), +c.pos[1].toFixed(2), +c.pos[2].toFixed(2), +c.yaw.toFixed(2), st ? st.clip.name : 'idle', act, c.dead ? 1 : 0, +(c.hp / c.def.hp).toFixed(2), c.weapon || '', c.deathClip ? c.deathClip.name : '', (c.looted ? 1 : 0) | (c.searched ? 4 : 0), c.target ? 1 : 0, c.state === 'firing' || c.state === 'attack' ? 1 : 0]; };
+    /* poucos jogadores: uma lista só para todos; muitos (mundos oficiais com até 40): cada um recebe só as criaturas perto dele */
+    if (this.peers.size <= 6) { for (const c of g.creatures.list) { if (c.net || !near(c)) continue; list.push(row(c)); } this.send({ to: 'all', t: 'cs', l: list }); return; }
+    this._csRound = ((this._csRound || 0) + 1) % 2; const cache = new Map(); for (const p of this.peers.values()) { if (!p.st || !p.st.p) continue; const P = p.st.p, mine = [];
+      for (const c of g.creatures.list) { if (c.net || Math.abs(c.pos[0] - P[0]) > 200 || Math.abs(c.pos[2] - P[2]) > 200) continue; let r = cache.get(c); if (!r) { r = row(c); cache.set(c, r); } mine.push(r); }
+      this.send({ to: p.id, t: 'cs', l: mine }); }
   }
   _applyCS(o) {
     const g = this.g, CM = g.creatures, seen = new Set();

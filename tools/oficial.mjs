@@ -1,11 +1,11 @@
 // Servidor OFICIAL da Ilha Perdida: roda o servidor (com as salas oficial1…oficialN) e abre cada mundo oficial
 // num navegador invisível (Chromium sem janela), que é quem simula o mundo 24 horas por dia.
-// Uso (na máquina da nuvem):  node tools/oficial.mjs            (5 mundos, porta 80)
+// Uso (na máquina da nuvem):  node tools/oficial.mjs            (7 mundos, porta 80)
 //                             MUNDOS=3 PORT=8790 node tools/oficial.mjs
 // Precisa do Node.js 18+ e do Playwright com o Chromium:  npm i playwright && npx playwright install --with-deps chromium
 import { spawn } from 'child_process'; import path from 'path'; import os from 'os'; import fs from 'fs'; import { fileURLToPath } from 'url';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const N = Math.max(1, Math.min(9, +(process.env.MUNDOS || 5))), PORT = +(process.env.PORT || 80);
+const N = Math.max(1, Math.min(9, +(process.env.MUNDOS || 7))), PORT = +(process.env.PORT || 80);
 const DATA = process.env.DADOS || path.join(os.homedir(), 'ilha_oficial'); fs.mkdirSync(DATA, { recursive: true });
 let chromium; try { ({ chromium } = await import('playwright')); } catch (e) { console.error('Falta o Playwright: rode  npm i playwright && npx playwright install --with-deps chromium'); process.exit(1); }
 

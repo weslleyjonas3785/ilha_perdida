@@ -1,3 +1,4 @@
+import { DB, LOBBY_TTL, normCode, showCode } from './rtc.js';
 import { BATT, RADV } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
@@ -30,6 +31,7 @@ export class UI {
     for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => this.closePanels();
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => this.tab(t.dataset.tab);
     $('btnNew').onclick = () => { this.click(); this.showCreateWorld(); }; /* CRIAR NOVO MUNDO */
+    if ($('btnOnline')) $('btnOnline').onclick = () => { this.click(); this.showServers('oficial'); }; /* MUNDOS ONLINE: abas OFICIAIS e LAN */
     if ($('btnJoinIp')) $('btnJoinIp').onclick = () => { this.click(); this.showMulti(); }; /* ENTRAR COM IP */
     this._bindServers();
     this._bindCreator();
@@ -85,7 +87,11 @@ export class UI {
     const info = this.game.saveInfo(); $('btnContinue').disabled = !(this.game.worlds && this.game.worlds().length) && !info;
     $('saveInfo').textContent = info ? `Salvamento: Dia ${info.day} · ${new Date(info.at).toLocaleString('pt-BR')}` : (this.game.storageOk ? 'Nenhum jogo salvo ainda.' : 'Armazenamento local indisponível: o progresso não poderá ser salvo neste navegador.');
   }
-  showPause() { this.hideMenus(); this.closePanels(true); $('pauseMenu').classList.remove('hidden'); this.prev = 'pauseMenu'; this.updatePauseInfo(); }
+  showPause() { this.hideMenus(); this.closePanels(true); $('pauseMenu').classList.remove('hidden'); this.prev = 'pauseMenu'; this.updatePauseInfo(); this._codeBox(); }
+  // código do mundo no menu (para passar aos amigos): clicar copia
+  _codeBox() { const g = this.game, N = g.net; let el = $('worldCode'); if (!el) { el = document.createElement('div'); el.id = 'worldCode'; el.style.cssText = 'margin:6px 0 10px;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid #556;font:600 15px system-ui;color:#e8e8e8;cursor:pointer;text-align:center'; const pm = $('pauseMenu'); pm.insertBefore(el, pm.querySelector('.mbtns')); }
+    if (N && N.rtc) { const c = showCode(N.rtc.code); el.innerHTML = `🌐 Código do mundo: <b style="font-size:19px;letter-spacing:1px">${c}</b> <small class="muted">(clique para copiar — os amigos colam em ENTRAR COM IP ou veem o mundo na aba LAN)</small>`; el.onclick = () => { try { navigator.clipboard.writeText(c); this.toast('📋 Código copiado: ' + c, 'ok'); } catch (e) { this.toast(c, 'info'); } }; el.style.display = ''; }
+    else if (N && N.client) { el.innerHTML = `🌐 Jogando no mundo de um amigo (${String(N.worldName || '').replace(/</g, '&lt;')})`; el.onclick = null; el.style.display = ''; } else el.style.display = 'none'; }
   updatePauseInfo() { const i = this.game.saveInfo(); $('pauseInfo').textContent = i ? `Último salvamento: ${new Date(i.at).toLocaleTimeString('pt-BR')} (salvamento automático a cada 60 s)` : ''; }
   // ---------- Novo jogo: OFICIAL (5 mundos abertos na nuvem, sem senha, até 40, sem ADM) e LAN (criar mundo / IP de amigo) ----------
   _bindServers() { for (const b of document.querySelectorAll('[data-stab]')) b.onclick = () => { this.click(); this.showServers(b.dataset.stab); };
@@ -97,26 +103,39 @@ export class UI {
   showCreateWorld() { const c = this.worldCfg(), w = c.wcfg || {}; this.hideMenus(); $('createWorldPanel').classList.remove('hidden'); $('cwName').value = c.name; $('cwPass').value = c.pass || ''; if ($('cwCloud')) $('cwCloud').checked = !!c.cloud; this._cwLocked = !!c.locked; this._cwPaint();
     for (const [id, k] of Object.entries({ cwDiff: 'diff', cwRobots: 'robots', cwNpcs: 'npcs', cwLoot: 'loot', cwDay: 'day', cwHunger: 'hunger' })) if (w[k] !== undefined) $(id).value = String(w[k]); }
   async officialCfg() { if (this._ofc) return this._ofc; try { const r = await fetch('assets/oficiais.json', { cache: 'no-store' }); this._ofc = await r.json(); } catch (e) { this._ofc = { servidor: '', mundos: 5 }; } return this._ofc; }
-  async showServers(tab) { const g = this.game; tab = 'lan'; /* mundos oficiais desativados por enquanto */ this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
-    const list = $('srvList'), head = $('srvHead'); list.innerHTML = ''; $('srvNote').textContent = '';
+  async showServers(tab, refresh) { const g = this.game; tab = tab || 'oficial'; this.hideMenus(); $('serverPanel').classList.remove('hidden'); this.prev = 'mainMenu'; this.srvTab = tab; for (const b of document.querySelectorAll('[data-stab]')) b.classList.toggle('on', b.dataset.stab === tab);
+    const list = $('srvList'), head = $('srvHead'); if (!refresh) list.innerHTML = ''; $('srvNote').textContent = '';
     if (tab === 'lan') { head.style.gridTemplateColumns = '1fr'; head.innerHTML = '<span>Jogar com amigos (mesma rede ou VPN, ex.: Radmin VPN)</span>';
       const row = (ic, t, sub, btn, fn) => { const d = document.createElement('div'); d.className = 'srow big'; d.innerHTML = `<span class="ic">${ic}</span><span>${t}<small>${sub}</small></span>`; const b = document.createElement('button'); b.className = 'pri'; b.textContent = btn; b.onclick = (e) => { e.stopPropagation(); this.click(); fn(); }; d.onclick = () => { this.click(); fn(); }; d.appendChild(b); list.appendChild(d); };
       row('🛠', 'Criar mundo', 'Nome, senha, dificuldade, robôs, NPCs, loot, duração do dia… depois você monta o personagem. Você tem o painel de ADM no seu mundo.', 'Criar', () => this.showCreateWorld());
-      row('🔎', 'Colocar IP de amigo', 'Busca o mundo do seu amigo pelo IP; achando, é só clicar para entrar (com senha, se ele colocou).', 'Buscar', () => this.showMulti());
-      $('srvNote').textContent = 'Para os amigos entrarem no seu mundo, abra o jogo pelo "Hospedar mundo.bat".'; return; }
-    head.style.gridTemplateColumns = ''; head.innerHTML = '<span>Mundo oficial</span><span>Jogadores</span><span>Situação</span><span></span>';
+      row('🔎', 'Colocar código ou IP de amigo', 'Cole o código do mundo do seu amigo (ex.: ILHA-7K3QX2) ou o IP dele e clique em Buscar.', 'Buscar', () => this.showMulti());
+      $('srvNote').textContent = 'Seu mundo já fica aberto para os amigos quando você entra nele (sem instalar nada): ele aparece aqui na lista deles. Se não aparecer, passe o código do mundo (Menu do jogo → Código do mundo).';
+      this._lobbyList(list, refresh); return; }
+    head.style.gridTemplateColumns = ''; head.innerHTML = '<span>Mundo oficial</span><span>Jogadores</span><span>Ping</span><span>Situação</span><span></span>';
     const cfg = await this.officialCfg(); if (this.srvTab !== 'oficial') return; const srv = ((cfg.servidor || '').trim() || (this.mpServed() ? location.host : '')).replace(/^https?:\/\//, '').replace(/\/.*$/, ''); /* sem servidor configurado: se o jogo veio de um servidor, usa ele */ const n = Math.max(1, Math.min(9, cfg.mundos || 5));
     let rooms = null, err = '';
     if (!srv) err = 'Servidor oficial ainda não configurado (assets/oficiais.json).';
     else if (location.protocol === 'https:' || location.host !== srv && !this.mpServed()) err = 'open';
     else { try { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000); const r = await fetch(`http://${srv}/mp/rooms`, { cache: 'no-store', signal: ctl.signal }); clearTimeout(tm); const j = await r.json(); rooms = new Map((j.rooms || []).map((q) => [q.room, q])); } catch (e) { err = 'O servidor oficial não respondeu agora.'; } }
     if (this.srvTab !== 'oficial') return;
-    for (let i = 1; i <= n; i++) { const R = rooms && rooms.get('oficial' + i); const d = document.createElement('div'); d.className = 'srow'; const on = !!(R && R.open), full = on && R.players >= R.max;
-      d.innerHTML = `<span>🌐 Oficial #${i} <span class="muted small">— sem senha · sem ADM</span></span><span>${on ? `${R.players}/${R.max}` : '—/40'}</span><span class="${on ? 'on' : 'off'}">${on ? (full ? 'Cheio' : 'Online') : err === 'open' ? 'Abrir lista' : 'Offline'}</span>`;
+    if (rooms && !this._pinging) { this._pinging = true; (async () => { const pg = {}; await Promise.all([...Array(n).keys()].map(async (k) => { const i = k + 1; try { const t0 = performance.now(); await fetch(`http://${srv}/mp/info?room=oficial${i}`, { cache: 'no-store' }); pg[i] = Math.round(performance.now() - t0); } catch (e) { pg[i] = null; } })); this._ping = pg; this._pinging = false; if (this.srvTab === 'oficial' && !$('serverPanel').classList.contains('hidden')) { clearTimeout(this._srvRef); this._srvRef = setTimeout(() => { if (this.srvTab === 'oficial' && !$('serverPanel').classList.contains('hidden')) this.showServers('oficial', true); }, 4000); this.showServers('oficial', true); } })(); }
+    list.innerHTML = ''; for (let i = 1; i <= n; i++) { const R = rooms && rooms.get('oficial' + i); const d = document.createElement('div'); d.className = 'srow'; const on = !!(R && R.open), full = on && R.players >= R.max;
+      const ping = this._ping && this._ping[i]; const pc = ping == null ? '' : ping < 80 ? 'on' : ping < 160 ? '' : 'off';
+      d.innerHTML = `<span>🌐 Oficial #${i} <span class="muted small">— sem senha · sem ADM</span></span><span>👥 ${on ? `${R.players}/${R.max}` : '—/40'}</span><span class="${pc}">📶 ${ping == null ? '—' : ping + ' ms'}</span><span class="${on ? 'on' : 'off'}">${on ? (full ? 'Cheio' : 'Online') : err === 'open' ? 'Abrir lista' : 'Offline'}</span>`;
       const b = document.createElement('button'); b.className = 'pri'; b.textContent = 'Entrar'; b.disabled = !(on && !full) && err !== 'open';
       b.onclick = async () => { this.click(); if (err === 'open') { location.href = `http://${srv}/?menu=oficial`; return; } $('srvNote').textContent = `Entrando no Oficial #${i}…`; try { if (g.state === 'playing' || g.state === 'paused') g.saveGameIfAny(); await g.net.join(srv, '', 'oficial' + i); this.hideMenus(); } catch (e) { $('srvNote').textContent = e.message; } };
       d.appendChild(b); list.appendChild(d); }
     $('srvNote').innerHTML = err === 'open' ? `Os mundos oficiais abrem pelo endereço do servidor (<b>http://${srv}</b>) — clique em Entrar.` : err || 'Mundos oficiais: qualquer um entra, sem senha, até 40 jogadores. Ninguém tem ADM.'; }
+  // mundos abertos agora (qualquer jogador que está com o mundo aberto: na mesma Radmin VPN ou não)
+  async _lobbyList(list, refresh) { const g = this.game; let L = null; try { await g.cloud.config(); const db = new DB(g); L = await db.get('_lobby'); } catch (e) { L = null; } if (this.srvTab !== 'lan') return;
+    for (const el of list.querySelectorAll('.lobrow')) el.remove(); const mine = g.net && g.net.rtc ? g.net.rtc.code : null; const now = Date.now();
+    const W = Object.values(L || {}).filter((w) => w && w.code && now - (w.seen || 0) < LOBBY_TTL && w.code !== mine).sort((a, b) => (b.players || 0) - (a.players || 0));
+    const hd = document.createElement('div'); hd.className = 'srow lobrow'; hd.style.cssText = 'grid-template-columns:1fr;height:34px;color:#bbb;font-size:14px'; hd.textContent = W.length ? `🌐 Mundos abertos agora (${W.length}) — clique para entrar` : '🌐 Nenhum mundo de amigo aberto agora (atualiza sozinho)'; list.appendChild(hd);
+    for (const w of W) { const d = document.createElement('div'); d.className = 'srow big lobrow'; const esc = (t) => String(t || '').replace(/</g, '&lt;'); d.innerHTML = `<span class="ic">${w.pass ? '🔒' : '🌍'}</span><span>${esc(w.name)} <small>de ${esc(w.owner)} · dia ${w.day || 1} · 👥 ${w.players || 1}/${w.max || 16} · ${showCode(w.code)}</small></span>`;
+      const b = document.createElement('button'); b.className = 'pri'; b.textContent = 'Entrar'; const go = () => { this.click(); if (w.pass) this.askText(`Senha do mundo "${esc(w.name)}"`, '', (v) => this.joinCode(w.code, v)); else this.joinCode(w.code, ''); }; b.onclick = (e) => { e.stopPropagation(); go(); }; d.onclick = go; d.appendChild(b); list.appendChild(d); }
+    clearTimeout(this._lobT); this._lobT = setTimeout(() => { if (this.srvTab === 'lan' && !$('serverPanel').classList.contains('hidden')) this._lobbyList(list, true); }, 5000); }
+  async joinCode(code, pass) { const g = this.game; $('srvNote') && ($('srvNote').textContent = `Entrando no mundo ${showCode(code)}…`); try { if (g.state === 'playing' || g.state === 'paused') { g.saveGameIfAny && g.saveGameIfAny(); if (g.net.active) g.net.leave(); } await g.net.joinCode(code, pass); this.hideMenus(); $('serverPanel') && $('serverPanel').classList.add('hidden'); }
+    catch (e) { this.toast(e.message, 'warn'); if ($('srvNote')) $('srvNote').textContent = e.message; if ($('mpStatus')) $('mpStatus').textContent = e.message; if (e.needPass) $('mpPassRow') && $('mpPassRow').classList.remove('hidden'); } }
   // ---------- multiplayer ----------
   mpServed() { return location.protocol === 'http:' && !!location.port; }
   async showMulti() { const g = this.game, N = g.net; this.menuStack('multiPanel'); $('mpName').value = (g.look && g.look.name) || 'Sobrevivente';
@@ -126,11 +145,17 @@ export class UI {
     if (location.hash.startsWith('#mp=')) { const ip = decodeURIComponent(location.hash.slice(4)); $('mpIp').value = ip; history.replaceState(null, '', location.pathname + location.search); this.mpFind(); } }
   _mpAddr() { let ip = $('mpIp').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\s+/g, ''); if (!ip) return null; if (!/:\d+$/.test(ip)) ip += ':8790'; return ip; }
   // Multiplayer: IP do amigo → Buscar → entra direto (se o mundo tiver senha, pede a senha antes)
-  async mpFind() { const g = this.game, addr = this._mpAddr(); if (!addr) return this.toast('Digite o IP do seu amigo', 'warn'); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; g.settings.lastIp = $('mpIp').value.trim(); g._saveJSON && g._saveJSON('ilha_settings', g.settings);
+  async mpFind() { const g = this.game; { const code = normCode($('mpIp').value); if (code) { const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; $('mpStatus').textContent = 'Procurando o mundo pelo código…'; return this.joinCode(code, $('mpPass') ? $('mpPass').value : ''); } } const addr = this._mpAddr(); if (!addr) return this.toast('Digite o código do mundo ou o IP do seu amigo', 'warn'); const nm = $('mpName').value.trim(); if (nm) g.look.name = nm; g.settings.lastIp = $('mpIp').value.trim(); g._saveJSON && g._saveJSON('ilha_settings', g.settings);
     // mundo na nuvem: se o dono está offline, entra na cópia da nuvem
     { const C = g.cloud; if (C && (await C.config())) { $('mpStatus').textContent = 'Procurando na nuvem…'; const cw = await C.find($('mpIp').value.trim()).catch(() => null);
         if (cw && !cw.online) { $('mpFound').classList.remove('hidden'); $('mpFound').innerHTML = `<b>☁️ ${String(cw.name).replace(/</g, '&lt;')}</b> — dia ${cw.day}<br>O dono (${String(cw.owner || '?').replace(/</g, '&lt;')}) está offline, mas o mundo está na nuvem.`; const b = document.createElement('button'); b.className = 'pri'; b.textContent = 'Entrar no mundo (nuvem)';
           b.onclick = () => { if (cw.pass && $('mpPass').value !== cw.pass) { $('mpPassRow').classList.remove('hidden'); $('mpStatus').textContent = 'Esse mundo tem senha — digite e clique de novo.'; return; } this.hideMenus(); g.joinCloudWorld(cw); }; $('mpFound').appendChild(b); $('mpStatus').textContent = 'Mundo encontrado na nuvem.'; return; } } }
+    // mundos abertos direto no navegador (sem .bat): procura pelo IP do dono na lista; se não achar pelo IP, mostra os mundos abertos agora
+    { let L = null; try { L = await new DB(g).get('_lobby'); } catch (e) { L = null; } const ip = $('mpIp').value.trim().replace(/:.*$/, ''); const now = Date.now(); const W = Object.values(L || {}).filter((w) => w && w.code && now - (w.seen || 0) < LOBBY_TTL);
+      const hit = W.find((w) => (w.ips || []).includes(ip)); if (hit) { $('mpStatus').textContent = `Mundo "${hit.name}" encontrado — entrando…`; return this.joinCode(hit.code, $('mpPass') ? $('mpPass').value : ''); }
+      if (W.length && (location.protocol === 'https:' || location.protocol === 'file:' || !this.mpServed())) { const esc = (t) => String(t || '').replace(/</g, '&lt;'); $('mpFound').classList.remove('hidden'); $('mpFound').innerHTML = `<b>Mundos abertos agora</b> — clique no do seu amigo:`;
+        for (const w of W) { const b = document.createElement('button'); b.className = 'pri'; b.style.cssText = 'display:block;width:100%;margin-top:6px;text-align:left'; b.innerHTML = `${w.pass ? '🔒' : '🌍'} ${esc(w.name)} <small>de ${esc(w.owner)} · 👥 ${w.players || 1}/${w.max || 16} · ${showCode(w.code)}</small>`; b.onclick = () => { if (w.pass && !$('mpPass').value) { $('mpPassRow').classList.remove('hidden'); $('mpStatus').textContent = 'Esse mundo tem senha — digite e clique de novo.'; return; } this.joinCode(w.code, $('mpPass').value); }; $('mpFound').appendChild(b); }
+        $('mpStatus').textContent = 'Não achei o mundo por esse IP, mas esses mundos estão abertos agora. Dica: peça o CÓDIGO do mundo (Menu do jogo do seu amigo).'; return; } }
     // a página do GitHub (https) não pode falar direto com o PC do amigo (http): abre o jogo servido pelo próprio dono
     if (location.protocol === 'https:' || (location.host !== addr && !this.mpServed())) { $('mpStatus').innerHTML = `Abrindo o jogo pelo PC do seu amigo (<b>http://${addr}</b>)…<br>Se aparecer <b>“conexão recusada”</b>: o amigo precisa estar com o <b>Hospedar mundo.bat</b> aberto e ter clicado em <b>Sim/Permitir</b> no aviso do Firewall; confira também se os dois estão conectados na mesma rede da VPN.`; setTimeout(() => { location.href = `http://${addr}/#mp=${encodeURIComponent(addr)}`; }, 2200); return; }
     $('mpStatus').textContent = 'Procurando…'; $('mpFound').classList.add('hidden'); $('mpJoin').classList.add('hidden'); $('mpPassRow').classList.add('hidden');
@@ -420,7 +445,11 @@ export class UI {
     const sk = BD ? (Object.values(BENCH_TIER).find((v) => v[0] === st) || [])[2] : null; const lvOf = (k) => (g.skills.has(k + '3') ? 3 : g.skills.has(k + '2') ? 2 : g.skills.has(k) ? 1 : 0);
     $('craftStation').innerHTML = BD ? `${BD.icon} <b>${BD.name}</b> · livros de ${g.skillName(sk)} lidos: <b>nível ${lvOf(sk)} de 3</b> (cada nível libera mais receitas)` : 'Para fabricar, chegue perto de uma bancada e aperte E nela (as receitas de cada bancada só aparecem lá)';
     if (!BD) {
-      note('Não existe mais fabricação na mão: tudo é feito nas bancadas. Construa uma bancada (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
+      note('Na mão dá para fazer as ferramentas de pedra e o básico. O resto é feito nas bancadas: construa uma (a <b>comum</b> e a de <b>carpintaria</b> não precisam de Territoritek) e aperte E nela.');
+      head('Fabricar na mão (sem bancada)');
+      for (const r of RECIPES.filter((q) => !q.station).sort((a, b) => ITEMS[a.out].name.localeCompare(ITEMS[b.out].name, 'pt'))) { const it = ITEMS[r.out]; const can = g.inv.has(r.cost); const d = document.createElement('div'); d.className = 'recipe';
+        d.innerHTML = `<div class="ic">${this._icon(r.out)}</div><div><div class="nm">${it.name}${r.n > 1 ? ` ×${r.n}` : ''}</div><div class="muted">${it.desc || ''}</div><div class="cost">${costText(r.cost, g.inv)}</div></div>`;
+        const b = document.createElement('button'); b.textContent = 'Fabricar'; b.disabled = !can; b.dataset.recipe = r.id; b.onclick = () => { g.craft(r); this.refresh(); }; d.appendChild(b); list.appendChild(d); }
       head('Estações (posicionar no chão)');
       for (const type of [...HAND_PIECES_UI].sort((a, b) => ((PIECES[a] || {}).name || '').localeCompare((PIECES[b] || {}).name || '', 'pt'))) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
         el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;

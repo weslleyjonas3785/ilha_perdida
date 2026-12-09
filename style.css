@@ -716,9 +716,9 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #serverPanel .srvtabs button { width: 185px; height: 46px; font: 700 22px Barlow, sans-serif; letter-spacing: .02em; background: #1d2021; color: #e8e8e8; border: 1px solid #2c3031; border-bottom: none; border-radius: 3px 3px 0 0; }
 #serverPanel .srvtabs button.on { background: #ececec; color: #111; }
 #serverPanel .srvbox { flex: 1; border: 1px solid #3a3f40; background: rgba(12,13,14,.82); display: flex; flex-direction: column; min-height: 0; }
-#serverPanel .srvhead { height: 44px; background: #000; display: grid; grid-template-columns: 1fr 160px 160px 170px; align-items: center; padding: 0 16px; font: 700 14px Barlow, sans-serif; color: #9aa; letter-spacing: .06em; text-transform: uppercase; }
+#serverPanel .srvhead { height: 44px; background: #000; display: grid; grid-template-columns: 1fr 120px 110px 110px 150px; align-items: center; padding: 0 16px; font: 700 14px Barlow, sans-serif; color: #9aa; letter-spacing: .06em; text-transform: uppercase; }
 #serverPanel .srvlist { flex: 1; overflow: auto; background: repeating-linear-gradient(to bottom, transparent 0, transparent 46px, rgba(255,255,255,.07) 46px, rgba(255,255,255,.07) 47px); }
-#serverPanel .srow { height: 47px; display: grid; grid-template-columns: 1fr 160px 160px 170px; align-items: center; padding: 0 16px; color: #e6e6e6; font: 600 17px Barlow, sans-serif; border-bottom: 1px solid rgba(255,255,255,.07); }
+#serverPanel .srow { height: 47px; display: grid; grid-template-columns: 1fr 120px 110px 110px 150px; align-items: center; padding: 0 16px; color: #e6e6e6; font: 600 17px Barlow, sans-serif; border-bottom: 1px solid rgba(255,255,255,.07); }
 #serverPanel .srow:hover { background: rgba(255,255,255,.05); }
 #serverPanel .srow .on { color: #7fdc7f; } #serverPanel .srow .off { color: #b77; }
 #serverPanel .srow button { height: 34px; font: 700 15px Barlow, sans-serif; }
