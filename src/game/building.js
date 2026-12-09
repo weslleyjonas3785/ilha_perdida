@@ -22,7 +22,7 @@ export class BuildSystem {
     for (const [t, k] of Object.entries(CHESTS)) this.meshes[t] = game.renderer.createMesh(BM.chestMesh(k.kind)); this.meshes.cabinet = game.renderer.createMesh(BM.cabinetMesh()); this.meshes.flag = game.renderer.createMesh(BM.tkBaseMesh()); this.meshes.bed = game.renderer.createMesh(BM.bedMesh()); this.meshes.bench = game.renderer.createMesh(BM.benchCommonMesh()); this.meshes.bench_mech = game.renderer.createMesh(BM.benchMechMesh()); this.meshes.bench_guns = game.renderer.createMesh(BM.benchGunsMesh()); this.meshes.furnace = game.renderer.createMesh(BM.furnaceMesh());
     this.doorLeaf = game.renderer.createMesh(pieceMesh('door'));
     for (const [t, fn] of Object.entries(MACHINE_MESH)) this.meshes[t] = game.renderer.createMesh(fn());
-    for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
+    for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil', 'bench_pilao']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
     for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
   }
   start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.baseRot = null; this.game.ui.setBuildMode(type); }

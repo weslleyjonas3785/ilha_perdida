@@ -214,14 +214,15 @@ export function furnaceMesh() {
   return mb.build(); }
 
 // ---------- rochas de minério (do desenho): ferro (cinza com ferrugem), cobre (marrom com verde), prata (cristais prateados), ouro (cristais dourados) ----------
-export const ORE_KINDS = ['iron', 'copper', 'silver', 'gold'];
+export const ORE_KINDS = ['iron', 'copper', 'silver', 'gold', 'sulfur'];
 export function oreMesh(kind) {
-  const mb = new MeshBuilder(); const r = rnd({ iron: 5, copper: 9, silver: 13, gold: 17 }[kind] || 3); const base = hex(0x8e8c86);
+  const mb = new MeshBuilder(); const r = rnd({ iron: 5, copper: 9, silver: 13, gold: 17, sulfur: 21 }[kind] || 3); const base = hex(0x8e8c86);
   C0(mb, base); mb.cylinder(M(0, -0.05, 0), 1.0, 1.1, 0.12, 9, base); // laje rachada
-  const pal = { iron: [0x6e6e70, 0x5a5a5c, 0x9a5a34], copper: [0x9a5a44, 0x7e4836, 0x3aa07a], silver: [0xc8ccd4, 0xa8aeb8, 0xe8ecf2], gold: [0xe0a848, 0xc88a2a, 0xffd870] }[kind];
+  const pal = { iron: [0x6e6e70, 0x5a5a5c, 0x9a5a34], copper: [0x9a5a44, 0x7e4836, 0x3aa07a], silver: [0xc8ccd4, 0xa8aeb8, 0xe8ecf2], gold: [0xe0a848, 0xc88a2a, 0xffd870], sulfur: [0x6a6558, 0x57534a, 0xe8d030] }[kind];
   const crystal = kind === 'silver' || kind === 'gold';
   const col = (y, dir, rr) => { const n = rr(); return hex(n < 0.2 ? pal[2] : n < 0.6 ? pal[0] : pal[1]); };
   if (!crystal) { mb.flex = 0.88; mb.rockSmooth(M(0, 0.5, 0, 0, [1.0, 1.2, 0.95]), 0.75, 2, 0.35, hex(pal[0]), r, col, 0.3); mb.rockSmooth(M(0.6, 0.22, 0.35, r() * 6), 0.4, 2, 0.35, hex(pal[1]), r, col, 0.3); mb.rockSmooth(M(-0.55, 0.18, 0.4, r() * 6), 0.32, 2, 0.35, hex(pal[1]), r, col, 0.3); }
   else { for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = i ? 0.2 + r() * 0.45 : 0, h = i ? 0.35 + r() * 0.5 : 1.05; const c = hex(pal[i % 3]); mb.setColor(c, 0.5); mb.cylinder(M(Math.cos(a) * d, 0.02, Math.sin(a) * d, r() * 3, 1, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5), 0.12 + r() * 0.1, 0.03, h, 6, c); } }
+  if (kind === 'sulfur') { /* enxofre: crostas e pedrinhas amarelas por cima da rocha */ for (let i = 0; i < 11; i++) { const a = r() * 6.28, d = r() * 0.6, y = 0.55 + r() * 0.45 - d * 0.5; const c = hex(i % 3 ? 0xe8d030 : 0xf6e66a); mb.setColor(c, 0.75); mb.sphere(M(Math.cos(a) * d, y, Math.sin(a) * d), 0.09 + r() * 0.12, 6, 4, c, 0.6 + r() * 0.4); } }
   return mb.build(); }
 function C0(mb, c) { mb.setColor(c, POLY); }

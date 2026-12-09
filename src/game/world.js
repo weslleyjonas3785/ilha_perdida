@@ -524,11 +524,11 @@ export class World {
     for (let q = 0; q < 50 && rocks.length < 18; q++) { const x = x0 + r() * TILE, z = z0 + r() * TILE, rs = [r(), r(), r(), r()]; const h = ok(x, z, 1.5, 0.6); if (h === null || this.inRuins(x, z) || this.onRoad(x, z, 1)) continue;
       if (rs[0] > (h > 25 ? 1 : 0.35)) continue; const rk = { x, y: h, z, s: 0.8 + rs[1] * 1.1, rot: rs[2] * 6.28, seed: Math.floor(rs[3] * 1e6), id: id(nr++) };
       // rochas de minério (sem sortear nada a mais: usa dígitos do próprio sorteio para não mexer no resto do mundo)
-      { const ov = (rs[3] * 7919) % 1, ok2 = (rs[1] * 4513) % 1; if (ov < (h > 25 ? 0.42 : 0.2)) { rk.ore = ok2 < (h > 30 ? 0.42 : 0.55) ? 'iron' : ok2 < (h > 30 ? 0.68 : 0.82) ? 'copper' : ok2 < (h > 30 ? 0.86 : 0.95) ? 'silver' : 'gold'; rk.s = Math.max(0.85, Math.min(1.3, rk.s)); } }
+      { const ov = (rs[3] * 7919) % 1, ok2 = (rs[1] * 4513) % 1; if (ov < (h > 25 ? 0.42 : 0.2)) { rk.ore = ok2 < (h > 30 ? 0.42 : 0.55) ? 'iron' : ok2 < (h > 30 ? 0.68 : 0.82) ? 'copper' : ok2 < (h > 30 ? 0.86 : 0.95) ? 'silver' : 'gold'; rk.s = Math.max(0.85, Math.min(1.3, rk.s)); } else if ((rs[2] * 3571) % 1 < 0.04) { rk.ore = 'sulfur'; rk.s = Math.max(0.85, Math.min(1.3, rk.s)); } } /* enxofre: pouco fora do vulcão */
       rocks.push(rk); }
     // em volta do vulcão: chão rico em minério (muitas rochas de ferro, cobre, prata e ouro)
     { const V = this.volcano; if (V && Math.abs(V.x - (x0 + TILE / 2)) < TILE / 2 + 280 && Math.abs(V.z - (z0 + TILE / 2)) < TILE / 2 + 280) for (let q = 0; q < 70; q++) { const x = x0 + r() * TILE, z = z0 + r() * TILE, d = Math.hypot(x - V.x, z - V.z), o = r(); if (d < 34 || d > 260) continue; const h = ok(x, z, 1.5, 1.1); if (h === null) continue;
-      rocks.push({ x, y: h, z, s: 0.95 + o * 0.45, rot: o * 6.28, seed: Math.floor(o * 1e6), ore: o < 0.4 ? 'iron' : o < 0.65 ? 'copper' : o < 0.85 ? 'silver' : 'gold', volc: true, id: id(nr++) }); } }
+      rocks.push({ x, y: h, z, s: 0.95 + o * 0.45, rot: o * 6.28, seed: Math.floor(o * 1e6), ore: o < 0.45 ? 'sulfur' : o < 0.65 ? 'iron' : o < 0.8 ? 'copper' : o < 0.92 ? 'silver' : 'gold', volc: true, /* o vulcão é rico em enxofre */ id: id(nr++) }); } }
     for (let q = 0; q < 330; q++) { const x = x0 + r() * TILE, z = z0 + r() * TILE, t = r(), rs = [r(), r()]; const h = ok(x, z, 2.2); if (h === null || h > 90) continue;
       const fd = this.forestDensity(x, z);
       if (this.inRuins(x, z)) { if (t < 0.08) pickups.push({ kind: 'stone', x, y: h, z, rot: rs[0] * 6.28, id: id(np++) }); continue; }

@@ -12,6 +12,7 @@ export const BENCHES = {
   bench_mech: { name: 'Bancada mecânica', icon: '🔧', skill: 'mecanica', color: 0x6a6e74, desc: 'Peças, ferramentas e componentes para veículos e máquinas.' },
   bench_med: { name: 'Bancada médica', icon: '⚕️', skill: 'medicina', color: 0xd8dcd8, desc: 'Remédios, curativos, tratamentos e equipamentos médicos.' },
   bench_metal: { name: 'Bancada do ferreiro', icon: '⚒️', skill: 'metalurgia', color: 0x5a4a44, desc: 'Barras, chapas, tubos, pregos e peças de metal; portas, grades e cofres.' },
+  bench_pilao: { name: 'Pilão', icon: '🥣', skill: 'carpintaria', color: 0x8a8882, noFlag: true, desc: 'Pilão de pedra: mói o enxofre e o carvão em pó, faz potássio com osso e junta tudo em PÓLVORA (a pólvora só sai aqui).' },
   bench_textil: { name: 'Bancada têxtil', icon: '🧵', skill: 'costura', color: 0x9a6a8a, desc: 'Roupas, mochilas, equipamentos de proteção e acessórios de tecido.' },
 };
 export const BENCH_COST = {
@@ -23,12 +24,18 @@ export const BENCH_COST = {
   bench_med: { wood: 8, cloth: 4, scrap: 2 },
   bench_metal: { stone: 20, iron: 4, wood: 6 },
   bench_textil: { wood: 8, fiber: 10, cord: 2 },
+  bench_pilao: { stone: 12, stick: 2 },
 };
 
 // ---------- itens novos ----------
 // [nome, emoji, tipo, {extras}, descrição]
 const R = 'resource', M = 'misc', MED = 'medical', CL = 'clothing', MA = 'machine';
 export const NEW_ITEMS = {
+  ore_sulfur: ['Minério de enxofre', '🟡', R, { stack: 30, kg: 1.0, img: 'ore_sulfur' }, 'Rocha com pedras amarelas de enxofre. Tem muito em volta do vulcão e pouco no resto da ilha. No pilão vira enxofre em pó.'],
+  sulfur_dust: ['Enxofre em pó', '🟨', R, { stack: 40, kg: 0.2, img: 'sulfur_dust' }, 'Minério de enxofre moído no pilão. Um dos 3 ingredientes da pólvora.'],
+  charcoal_dust: ['Carvão em pó', '⬛', R, { stack: 40, kg: 0.15, img: 'charcoal_dust' }, 'Carvão (sobra da lenha queimada na fogueira) moído no pilão. Um dos 3 ingredientes da pólvora.'],
+  potassium: ['Potássio', '⬜', R, { stack: 40, kg: 0.15, img: 'potassium' }, 'Osso moído no pilão. Um dos 3 ingredientes da pólvora.'],
+  gunpowder: ['Pólvora', '💥', R, { stack: 40, kg: 0.2, img: 'gunpowder' }, 'Enxofre em pó + carvão em pó + potássio, misturados no pilão. Vai nas minas terrestres e nos explosivos.'],
   // materiais gerais
   plank: ['Tábua de madeira', '🪵', R, { stack: 40 }, 'Madeira serrada: base de móveis, portas e estruturas.'],
   stake: ['Estaca de madeira', '🪵', R, { stack: 30 }, 'Galho grosso apontado. Usada em cercas e defesas.'],
@@ -55,7 +62,7 @@ export const NEW_ITEMS = {
   holster: ['Coldre', '🧷', M, { stack: 1, kg: 0.3 }, 'Coldre de couro para pistola.'],
   sheath: ['Bainha', '🗡️', M, { stack: 1, kg: 0.2 }, 'Bainha de couro para faca.'],
   ammobox: ['Caixa de munição', '📦', MA, { stack: 2, place: 'd_ammobox' }, 'Caixa metálica pequena: guarda 8 tipos de itens. Coloque no chão.'],
-  mine: ['Mina terrestre', '💣', MA, { stack: 4, place: 'd_mine' }, 'Enterrada no chão: explode quando um bicho, robô ou NPC pisa perto. Cuidado: você também ativa.'],
+  mine: ['Mina terrestre', '💣', MA, { stack: 4, place: 'd_mine', img: 'mine' }, 'Fica no chão: QUALQUER coisa que passar por cima (você, outro jogador, NPC, bicho, robô ou veículo) aciona e explode. Leva pólvora.'],
   // tecnologia
   rbat: ['Bateria recarregável', '🔋', M, { stack: 6, kg: 0.06, batt: 1800 }, 'Bateria de lítio: dura como a média e pode ir no carregador quando acaba.'],
   genkit: ['Gerador elétrico', '⛽', MA, { stack: 1, place: 'generator' }, 'Fonte: gerador a combustível (150 W). Abasteça com o galão.'],
@@ -207,7 +214,7 @@ export const DECO = {
   d_spikes: { name: 'Estacas defensivas', icon: '🔺', kit: 'spikeskit', shape: { type: 'box', hx: 1.3, hz: 0.4, h: 1.0 }, hurt: 18 },
   d_trap: { name: 'Armadilha para animais', icon: '🪤', kit: 'trapkit', shape: { type: 'box', hx: 0.35, hz: 0.35, h: 0.15 }, trap: { dmg: 70, big: true }, walk: true },
   d_trap2: { name: 'Armadilha para pequenos animais', icon: '🪤', kit: 'trap2kit', shape: { type: 'box', hx: 0.3, hz: 0.3, h: 0.3 }, trap: { dmg: 200, small: true }, walk: true },
-  d_mine: { name: 'Mina terrestre', icon: '💣', kit: 'mine', shape: { type: 'cyl', r: 0.22, h: 0.08 }, mine: true, walk: true },
+  d_mine: { name: 'Mina terrestre', icon: '💣', img: 'mine', kit: 'mine', shape: { type: 'cyl', r: 0.22, h: 0.08 }, mine: true, walk: true },
   d_watchtower: { name: 'Torre de observação', icon: '🗼', kit: 'towerwkit', shape: { type: 'box', hx: 1.3, hz: 1.3, h: 6.6 }, tower: 6 },
   d_platform: { name: 'Plataforma elevada', icon: '🟫', kit: 'platformkit', shape: { type: 'box', hx: 1.5, hz: 1.5, h: 2.6 }, tower: 2.4 },
   d_bridge: { name: 'Ponte de madeira', icon: '🌉', kit: 'bridgekit', shape: { type: 'box', hx: 1.1, hz: 5.0, h: 0.4 }, bridge: true },
@@ -231,6 +238,7 @@ export const DECO = {
 // ---------- receitas por bancada ----------
 // [saída, quantidade, custo ('item:n item:n' ou '' = mantém o custo antigo do jogo), nível (0 livre, 1-3 livro), habilidade (opcional)]
 export const BENCH_RECIPES = {
+  bench_pilao: [['sulfur_dust', 2, 'ore_sulfur:1', 0], ['charcoal_dust', 2, 'charcoal:1', 0], ['potassium', 2, 'bone:1', 0], ['gunpowder', 3, 'sulfur_dust:1 charcoal_dust:1 potassium:1', 0]],
   bench: [
     ['plank', 2, 'wood:1', 0], ['stick', 4, 'wood:1', 0], ['tripwire', 1, 'stick:2 wire:1', 0], ['stake', 2, 'stick:3', 0], ['cord', 1, 'fiber:4', 0], ['impro_fabric', 1, 'fiber:5', 0], ['rag', 2, 'cloth:1', 0],
     ['fabric_sack', 1, 'impro_fabric:2 cord:1', 0], ['sandbagkit', 1, 'fabric_sack:3 sand:6', 1], ['chestkit', 1, 'plank:6 fiber:2', 0], ['boxkit', 1, 'plank:5 nail:4', 1],
@@ -257,7 +265,7 @@ export const BENCH_RECIPES = {
     ['sil_pistol', 1, '', 2], ['sil_rifle', 1, '', 3], ['rail', 1, 'sheet_iron:1 bolt:2', 1], ['gunkit', 1, 'toolbox:1 cleankit:1 bolt:4 spring:1', 2], ['cleankit', 1, 'cloth:2 rag:2', 0],
     ['vest', 1, 'fabric:4 sheet_steel:2 thread:4', 3], ['milhelmet', 1, 'sheet_steel:2 leather:1', 2], ['holster', 1, 'leather:2 thread:2', 0], ['sheath', 1, 'leather:1 thread:1', 0],
     ['ammobox', 1, 'sheet_iron:2 bolt:2', 1], ['c4', 1, '', 3], ['hg_frag', 1, 'sheet_iron:1 gunparts:1 charcoal:2', 2], ['hg_smoke', 1, 'sheet_iron:1 cloth:1 charcoal:2', 1],
-    ['hg_flash', 1, 'sheet_iron:1 crystal:1 charcoal:2', 2], ['hg_horn', 1, 'sheet_iron:1 circuit:1', 1], ['mine', 1, 'sheet_iron:2 gunparts:1 charcoal:3 spring:1', 3], ['gl', 1, '', 3],
+    ['hg_flash', 1, 'sheet_iron:1 crystal:1 charcoal:2', 2], ['hg_horn', 1, 'sheet_iron:1 circuit:1', 1], ['mine', 1, 'sheet_iron:2 gunpowder:4 spring:1', 3], ['gl', 1, '', 3],
     ['rifle', 1, 'barrel_gun:1 gunstock:1 grip:1 gunparts:4 spring:2 gunkit:1', 3], ['rifle540', 1, 'barrel_gun:1 gunstock:1 grip:1 gunparts:3 spring:2 gunkit:1', 3], ['sniper745', 1, 'barrel_gun:2 gunstock:1 gunparts:5 rail:1 gunkit:1', 3],
     ['gren_he', 2, 'sheet_iron:1 charcoal:3 gunparts:1', 3], ['gren_smoke', 2, 'sheet_iron:1 cloth:1 charcoal:2', 2], ['arrow', 4, 'stick:2 stone:1 leaf:2', 0], ['harpoonammo', 1, '', 2],
     ['scrapspear', 1, '', 1], ['shockspear', 1, '', 3],

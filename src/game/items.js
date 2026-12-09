@@ -438,6 +438,7 @@ export const PIECES = {
 };
 // bancadas (estações) e peças novas que se colocam no chão com o kit fabricado
 for (const [k, b] of Object.entries(BENCHES)) PIECES[k] = { ...(PIECES[k] || {}), name: b.name, icon: b.icon, img: PIECES[k] && PIECES[k].img, cost: BENCH_COST[k], desc: b.desc, shape: { type: 'box', hx: 0.95, hz: 0.48, h: 1.0 }, snap: false, bench: true, noFlag: !!b.noFlag };
+if (PIECES.bench_pilao) PIECES.bench_pilao.shape = { type: 'cyl', r: 0.36, h: 0.75 }; /* pilão: pequeno, no chão */
 for (const [k, d] of Object.entries(DECO)) PIECES[k] = { name: d.name, icon: d.icon, cost: { [d.kit]: 1 }, desc: (ITEMS[d.kit] && ITEMS[d.kit].desc) || '', shape: d.shape, snap: false, kit: true, deco: d, power: d.power };
 // o que agora sai da bancada como kit (para colocar no chão)
 for (const [k, kit] of [['campfire', 'campfirekit'], ['chest', 'chestkit'], ['bed', 'bedkit'], ['tent', 'bedrollkit'], ['cabinet', 'cabinetkit'], ['chest_wi', 'reinfboxkit'], ['chest_iron', 'safekit'], ['rod', 'rodkit']]) if (PIECES[k]) { PIECES[k].cost = { [kit]: 1 }; PIECES[k].kit = true; }

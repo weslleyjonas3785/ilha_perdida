@@ -5,7 +5,7 @@ import { BATT, RADV } from './items.js';
 import * as VEHMOD from './vehicles.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
 const HAND_COST = { campfire: { stone: 5, stick: 4 } }; /* fogueira: monta em qualquer lugar, direto com pedras e galhos */
-const HAND_PIECES_UI = ['campfire', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
+const HAND_PIECES_UI = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
 import { PRINTS, WIRE_MAX, WIRE_PER, BATT_CAP, USE_W, CHARGE_T } from './power.js';
 import { TANK_CAP, PUMP_W } from './pipes.js';
 import * as FIRE from './campfire.js';
