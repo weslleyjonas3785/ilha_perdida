@@ -447,7 +447,7 @@ export class Game {
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
     const driving = !!this.vehicles.driving; const blocked = ui.anyOpen || driving || this.player.fainted > 0;
-    if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
+    if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) || this._choice ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
     if (this.vehicles.riding && act.interact && !ui.anyOpen && !(this.player.fainted > 0)) { this.vehicles.unride(); act = { ...act, interact: false }; } // passageiro: E sai do carro
     const riding = !!this.vehicles.riding; const pa = blocked || riding ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
@@ -1124,6 +1124,9 @@ export class Game {
   _interactPrompt() {
     if (this.build.mode || this.ui.anyOpen || this.player.dead || this.player.fainted > 0) { this.ui.prompt(null); return; }
     const { best, tool } = this._targets(); this._cur = best; this._curTool = tool;
+    // escolha com a rodinha do mouse (ex.: item contaminado no chão com sabonete na mão: Pegar ou Lavar)
+    { const prev = this._choice; this._choice = null; const wo = best && best.kind === 'drop' && this.radwash ? this.radwash.optFor(best.o) : null;
+      if (wo) { const same = prev && prev.o === best.o; this._choice = { o: best.o, idx: same ? prev.idx : 1, opts: [{ label: '✋ Pegar' }, wo] }; const wh = this.input.mouse.wheel; if (wh) { this._choice.idx = (this._choice.idx + (wh > 0 ? 1 : -1) + 2) % 2; this.input.mouse.wheel = 0; } } }
     const k = (key, txt, sub = '') => `<kbd>${this.input.touchActive ? (key === 'E' ? '✋' : '⚔') : key}</kbd>${txt}${sub ? `<span class="sub">${sub}</span>` : ''}`;
     const parts = [];
     if (best) {
@@ -1173,10 +1176,13 @@ export class Game {
     else if (this.equip.hand && ITEMS[this.equip.hand].tool === 'knife' && this.wormSpot()) { const ws = this.wormSpot(); parts.push(ws.ok ? k('🖱', 'Tirar minhocas', '(cavar a terra com a faca)') : `<span class="sub">🪱 ${ws.why}</span>`); }
     else if (this.equip.hand && ITEMS[this.equip.hand].canal && !this._handAddon() && this.player.onGround && !this.player.swimming) { const v = this.digTarget(); const hp = this.digHp && this.digHp.get(v.gi + ',' + v.gj); parts.push(k('🖱', 'Cavar o chão (clique)', `${hp ? `bloco ${hp.n}/${hp.need} · ` : ''}${v.d > 0 ? `buraco ${v.d.toFixed(1)} m · máx. 12 m` : 'mire onde quer cavar'}${this.inv.count('dirt') >= 2 && v.d > 0 ? ' · botão direito: tapar com terra' : ''}`)); }
     if (this.pipes && this.pipes.holding()) parts.unshift(this.pipes.promptHtml()); { const ad = this._handAddon(); if (ad && ad.promptHtml) { const h = ad.promptHtml(); if (h) parts.unshift(h); } }
+    if (this._choice) { const C = this._choice, kb = this.input.touchActive ? '✋' : 'E'; const html = `<kbd>${kb}</kbd>` + C.opts.map((q, i) => i === C.idx ? `<b style="color:#ffe08a">▶ ${q.label}</b>` : `<span class="sub" style="opacity:.6">${q.label}</span>`).join('&nbsp;&nbsp;/&nbsp;&nbsp;') + `<span class="sub">(role o mouse para escolher)</span>`;
+      for (let i = parts.length - 1; i >= 0; i--) if (parts[i].includes(`<kbd>${kb}</kbd>`) || (C.idx === 1 && /segure E/i.test(parts[i]))) parts.splice(i, 1); parts.unshift(html); }
     this.ui.prompt(parts.join('&nbsp;&nbsp;&nbsp;'));
   }
   interact() {
     const t = this._cur; const P = this.player; if (!t || P.dead) return;
+    if (this._choice && !t.eDone && t.o === this._choice.o && this._choice.idx === 1) { this._choice.opts[1].use(); return; }
     const o = t.o; const w = this.world;
     const face = (x, z) => { P.yaw = Math.atan2(x - P.pos[0], z - P.pos[2]); };
     const pick = (fn, x, z) => { if (P.anim.busy || P.swimming) { if (P.swimming) fn(); return; } if (x !== undefined) face(x, z); P.doAction('pickup', (n) => { if (n === 'grab') fn(); }, { faceCam: false }); };

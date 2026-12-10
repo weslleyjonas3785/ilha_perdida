@@ -10,11 +10,11 @@ const WASH_T = 4, USES = 5; /* sabonete na mão: mira num item contaminado e lav
 export class RadWash {
   constructor(g) { this.g = g; this.key = 'radwash'; this._t = 0; this._sp = 0; this.job = null;
     const mb = new MeshBuilder(); const b = hex(0x3aa0c8), c = hex(0xe8e8e8); mb.setColor(b, 0.3); mb.cylinder(M(0, -0.06, 0), 0.035, 0.035, 0.13, 8, b); mb.setColor(c, 0.4); mb.cylinder(M(0, 0.07, 0), 0.012, 0.012, 0.04, 6, c); mb.box(M(0.015, 0.1, 0), 0.04, 0.01, 0.012, c); g.tools.soap = g.renderer.createMesh(mb.build());
-    g.regInteract((p) => { if (g.equip.hand !== 'soap' || g.inv.count('soap') < 1 || this.job) return []; const out = [];
-      for (const d of g.drops) { if (Math.abs(d.x - p[0]) > 3 || Math.abs(d.z - p[2]) > 3) continue; const it = d.items.find((q) => q[2] && RADV(q[2]) > 0); if (!it) continue; const nm = ITEMS[it[0]] ? ITEMS[it[0]].name : it[0];
-        if (/^maleta_s/.test(it[0]) && !this.inWater(d)) { out.push({ x: d.x, y: d.y + 0.15, z: d.z, r: 2.6, prio: 2, label: `💼 A maleta selada só lava dentro da água — jogue ela no rio`, use: () => g.ui.toast('💼 Jogue a maleta selada na água do rio e lave com o sabonete', 'warn') }); continue; }
-        out.push({ x: d.x, y: d.y + 0.15, z: d.z, r: 2.6, prio: 2, label: `🧼 Lavar ${nm} (☢ ${Math.round(RADV(it[2]))}%)`, use: () => this.start(d, it) }); } return out; });
+    // o lavar aparece como escolha no item largado no chão: rolar o mouse escolhe entre PEGAR e LAVAR (ver optFor / game._choice)
     g.regSave('radwash', { save: () => null, load: () => { this.job = null; } }); }
+  optFor(d) { const g = this.g; if (g.equip.hand !== 'soap' || g.inv.count('soap') < 1 || this.job || !d || !d.items) return null; const it = d.items.find((q) => q[2] && RADV(q[2]) > 0); if (!it) return null; const nm = ITEMS[it[0]] ? ITEMS[it[0]].name : it[0];
+    if (/^maleta_s/.test(it[0]) && !this.inWater(d)) return { label: '🧼 Lavar (só dentro da água do rio)', use: () => g.ui.toast('💼 A maleta selada só lava dentro da água — jogue ela no rio e lave com o sabonete', 'warn') };
+    return { label: `🧼 Lavar ${nm} (☢ ${Math.round(RADV(it[2]))}%)`, use: () => this.start(d, it) }; }
   inWater(d) { const w = this.g.world; return d.y < WATER - 0.05 || w.height(d.x, d.z) < WATER - 0.1 || (w.pondWater && w.pondWater(d.x, d.z) !== null); }
   start(d, it) { const g = this.g, P = g.player; this.job = { d, it, t: 0, a: 0 }; P.crouch = true; P.yaw = Math.atan2(d.x - P.pos[0], d.z - P.pos[2]); g.audio.play('wash'); }
   update(dt) { const g = this.g, P = g.player, inv = g.inv;
