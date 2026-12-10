@@ -427,6 +427,8 @@ export class Game {
   }
   update(dt) {
     if (this._safeT > 0) this._safeT -= dt;
+    // proteção: morto mas o jogo ficou em "jogando" (ex.: morreu enquanto entrava no mundo de um amigo) → abre a escolha de renascer
+    if (this.state === 'playing' && this.player.dead) { this._deadStuck = (this._deadStuck || 0) + dt; if (this._deadStuck > 2.5) { this._deadStuck = 0; this.state = 'dead'; const f = document.getElementById('fade'); if (f) f.classList.remove('ko'); const t = document.getElementById('finText'); if (t) t.className = ''; this.input.exitLock(); this.rest.openSpawnMap(false, this._deathCause || ''); } } else this._deadStuck = 0;
     if (this.vehicles && this.vehicles.idle) this.vehicles.idle(dt);
     if (this.windGust > 0) this.windGust = Math.max(0, this.windGust - dt * 1.2); // deslocamento de ar da C4: árvores e folhas sacodem e acalmam
     if (!this.fishLife) this.fishLife = new FishLife(this); this.fishLife.update(dt);
@@ -695,6 +697,7 @@ export class Game {
     for (const b of this.stream.buckets.values()) if (b.glass) for (const gp of b.glass) if (!gp.broken && Math.hypot(gp.x - p[0], gp.y - p[1], gp.z - p[2]) < 30) this.breakGlass(gp);
     this.cam.shake = Math.max(this.cam.shake, Math.max(0.3, 1.4 - Math.hypot(P.pos[0] - p[0], P.pos[2] - p[2]) / 30)); }
   playerDie(cause, finished) {
+    if (!['playing', 'paused', 'dead'].includes(this.state)) { const S = this.player.stats; if (S) S.hp = Math.max(S.hp || 0, 25); return; } /* ainda carregando/entrando no mundo: não morre */
     const P = this.player; let carSeat = null; { const VS = this.vehicles; if (VS.driving) { carSeat = { v: VS.driving, key: 'doorR' }; VS.exit(); } else if (VS.riding) { carSeat = { ...VS.riding }; VS.unride(); } if (carSeat) P.setPosition(...VS.seatPosKey(carSeat.v, carSeat.key)); }
     P.stats.hp = 0; P.die(finished); document.getElementById('fade').classList.remove('on'); if (finished) this.addBloodPool(P.pos[0], P.pos[2], P.yaw); this.state = 'dead'; this.build.cancel(); this.ui.closePanels(true); this.input.exitLock(); this.audio.play('death');
     // itens ficam numa mochila no local da morte
