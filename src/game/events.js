@@ -252,11 +252,26 @@ export class WorldEvents {
   smokeSources() { const out = [], D = this.s.drop, S = this.s.sat; if (D && (D.phase === 'landed' || D.phase === 'open') && D.smokeT > 0) out.push({ x: D.at[0], y: D.at[1] + 2.6, z: D.at[2], cov: false, seed: 0.3, col: [1.35, 1.15, 0.25, 1], big: 0.8 });
     if (S && S.phase === 'down' && this.clock() < (S.smokeUntil || 0)) { out.push({ x: S.at[0], y: S.at[1], z: S.at[2], cov: false, seed: 0.1, col: [0.45, 0.42, 0.4, 1], big: 3 }); out.push({ x: S.at[0] + 5, y: S.at[1], z: S.at[2] - 4, cov: false, seed: 0.6, col: [0.5, 0.47, 0.45, 1], big: 2.5 }); } return out; }
   // ---------- laço ----------
-  update(dt) { const g = this.g; if (g.state !== 'playing' && g.state !== 'paused') return; if (!this.yards) this._buildYards(); if (g.netClient) return;
+  update(dt) { const g = this.g; if (g.state !== 'playing' && g.state !== 'paused') return; if (!this.yards) this._buildYards(); if (g.netClient) { this._clientTick(dt); return; }
     const s = this.s, cl = this.clock(), h = g.env.hours; if (s.nextDrop == null) s.nextDrop = cl + rnd(0.1, 1.5);
     if (!s.drop && cl >= s.nextDrop && h > 6 && h < 19) { this._startDrop(); s.nextDrop = cl + rnd(0.15, 2.2); } /* o avião do drop passa em horários aleatórios (de algumas horas a 2 dias) */
     if (!s.sat && g.env.day % SAT_EVERY === 0 && h >= 9 && s.lastSat !== g.env.day) this._startSat();
     this._dropTick(dt); this._satTick(dt); this._yardGuards(dt); this._hudTick(); }
+  // amigo no multiplayer: o drop e o satélite vêm do dono; aqui roda o som do avião, as paredes do container,
+  // o corte da trava e a desmontagem das peças (no fim, avisa o dono, que abre/desconta para todos)
+  _clientTick(dt) { const g = this.g, D = this.s.drop, S = this.s.sat, P = g.player, Pl = P, T = g.torch, act = (o) => g.net && g.net.mirror.act(o);
+    if (D) { if (D.plane) { const pl = D.plane; pl.p[0] += pl.dir[0] * 75 * dt; pl.p[2] += pl.dir[1] * 75 * dt; /* segue andando entre as atualizações do dono */ if (!pl.voice || pl.voice.done) pl.voice = g.audio.voice && g.audio.samples && (g.audio.samples.aviao ? g.audio.voice('aviao', { at: pl.p, loop: true, max: 2600, vol: 1 }) : null); if (pl.voice) { pl.voice.at = pl.p; pl.voice.update(); } }
+      if ((D.phase === 'landed' || D.phase === 'open') && !(this._dcs && this._dcs.length)) this._dropCol(true);
+      if (D.phase === 'landed' && D.timer !== undefined && D.timer < 30) { D.sirT = (D.sirT || 0) - dt; if (D.sirT <= 0) { D.sirT = 1.1; g.audio.play('alarm', { at: D.at, vol: 1, max: 600 }); } }
+      if (D.cutting) { const pd = Math.hypot(D.at[0] - P.pos[0], D.at[2] - P.pos[2]); const stop = () => { D.cutting = false; g.ui.readProgress(null); if (T) T.extJob = false; Pl.torchPose = false; Pl.torchAim = null; };
+        if (pd > 5 || g.equip.hand !== 'blowtorch' || Pl.dead || D.phase !== 'landed') stop(); else { if (T) T.extJob = true; Pl.vel[0] = Pl.vel[2] = 0; const ry = D.c ? D.c.rot : 0, cc = Math.cos(ry), ss = Math.sin(ry); const lit = !T || T.lit() || !(g.audio.samples && g.audio.samples.macarico_loop);
+          const aim = [D.at[0] + 0.05 * cc + 3.06 * ss, D.at[1] + 1.2 + (lit ? Math.sin((D.cut || 0) * 2.4) * 0.3 : 0), D.at[2] - 0.05 * ss + 3.06 * cc]; Pl.torchPose = true; Pl.torchAim = aim; Pl.yaw = Math.atan2(aim[0] - Pl.pos[0], aim[2] - Pl.pos[2]);
+          if (lit) { D.cut = (D.cut || 0) + dt; if (T) { T.fuel = Math.max(0, T.fuel - 0.4 * dt); T._flame(dt, aim, true); } g.ui.readProgress(Math.min(1, D.cut / 6), 'Cortando a trava (E cancela)'); }
+          if (D.cut >= 6) { stop(); act({ a: 'dropOpen' }); g.audio.play('door', { at: D.at, vol: 1 }); g.ui.toast('🔓 Trava cortada: o container abriu', 'ok'); } } } }
+    if (S && S.dis) { const pd = Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]); if (pd > 6 || g.equip.hand !== 'blowtorch' || P.dead || S.parts <= 0) { S.dis = null; g.ui.readProgress(null); } else { S.dis.t += dt; if (Math.random() < dt * 14) g.fx.burst([S.at[0], S.at[1] + 1.2, S.at[2]], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); g.ui.readProgress(Math.min(1, S.dis.t / 5), 'Desmontando peça');
+        if (S.dis.t >= 5) { S.dis = null; g.ui.readProgress(null); S.parts--; act({ a: 'satPart' }); for (const [id, n] of [...lootOf(SAT_LOOT, 5), ['titanium', 2 + Math.floor(Math.random() * 3)], ['circuit', 2]]) g.give(id, n); g.audio.play('metalHit', { at: S.at }); g.ui.toast(`🛰️ Peça desmontada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); } } }
+    if (S && S.phase === 'down' && S.fireT > 0 && Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]) < 220 && Math.random() < dt * 6) g.fx.fire([S.at[0] + rnd(-6, 6), S.at[1] - 1, S.at[2] + rnd(-6, 6)], 1);
+    this._hudTick(); }
   _satHud() { const S = this.s.sat; let html = ''; if (S && (S.phase === 'sky' || S.phase === 'fall') && !this.g.ui.open) {
       if (S.phase === 'fall') html = '☄️ <b>O OBJETO ESTÁ CAINDO!</b>'; else { const left = Math.max(0, SAT_DAYS - this.satAge(S)) * 1440; const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = Math.floor(left % 60);
         html = `🛰️ <b>Objeto estranho no céu</b><br>Cai em <b>${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m</b>${S.speed > 1 ? ` <span style="color:#ffcf6a">(x${S.speed})</span>` : ''}`; }

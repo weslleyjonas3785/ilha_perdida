@@ -112,9 +112,13 @@ export class Helis {
   update(dt) {
     const g = this.g; this.t += dt; if (g.state !== 'playing' || g.menuMode) { for (const h of this.list) if (h.voice) { h.voice.stop(0.5); h.voice = null; } return; }
     if (!g.netClient) { this.cool -= dt; if (this.cool <= 0 && !this.list.length) { this.spawn(); this.cool = 420 + Math.random() * 300; } }
-    for (const h of [...this.list]) this._tick(h, dt);
+    for (const h of [...this.list]) { if (h.mirror) this._mirrorTick(h, dt); else this._tick(h, dt); }
     for (const w of this.wrecks) this._wreckTick(w, dt);
   }
+  // amigo no multiplayer: o helicóptero vem do mundo do dono (posição a cada 0,2 s); aqui só suaviza, gira o rotor e toca o som
+  _mirrorTick(h, dt) { const g = this.g, T = h.tgt; if (T) { const k = Math.min(1, dt * 6); if (Math.hypot(T.pos[0] - h.pos[0], T.pos[2] - h.pos[2]) > 60) h.pos = T.pos.slice(); else for (let i = 0; i < 3; i++) h.pos[i] += (T.pos[i] - h.pos[i]) * k; h.yaw += angleDiff(h.yaw, T.yaw) * k; h.pitch += (T.pitch - h.pitch) * k; h.roll += (T.roll - h.roll) * k; }
+    if (!h.voice && g.audio.ctx && g.audio.samples && g.audio.samples.helicoptero) h.voice = g.audio.voice('helicoptero', { at: h.pos, loop: true, max: 900, vol: 1.0 }); if (h.voice) { h.voice.at = h.pos; h.voice.mul = h.state === 'fall' ? 1.25 : 1; h.voice.update(); }
+    h.rotA += (h.state === 'fall' ? 11 : 17) * dt; h.trotA = (h.trotA || 0) + (h.state === 'fall' ? 18 : 36) * dt; }
   gunners(h) { return ['g0', 'g1'].map((k) => h.crew[k]).filter((c) => c && !c.dead && c.mount); }
   _tick(h, dt) {
     if (h.hp != null && h.hp < HELI_HP * 0.4 && h.state !== 'fall' && Math.random() < dt * (h.hp < HELI_HP * 0.2 ? 14 : 7)) { const g0 = this.g, ex = this.local(h, [0, 2.6, -2.0]); g0.fx.parts.push({ p: ex, v: [(Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6], life: 2.2, max: 2.2, col: h.hp < HELI_HP * 0.2 ? [0.08, 0.08, 0.08] : [0.35, 0.35, 0.36], size: 0.8, grav: -0.4, smoke: true }); if (h.hp < HELI_HP * 0.15 && Math.random() < 0.3) g0.fx.burst(ex, 2, [6, 3, 0.8], 2, 0.2, 0.08, -1); } /* perto de cair: fumaça (cinza → preta) saindo do motor */
@@ -179,11 +183,11 @@ export class Helis {
         if (ok && t1 > 0) { const t = Math.max(0, t0); if (t < maxT && (!best || t < best.t)) best = { t, p: [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t], heli: h, part: 'body' }; } } }
     return best;
   }
-  shot(h, part, dmg, p) { const g = this.g; if (h.state === 'fall') return false; if (h.state === 'pass') { h.seen = 99; this.engage(h); }
+  shot(h, part, dmg, p) { const g = this.g; if (h.state === 'fall') return false; if (h.mirror) { g.net && g.net.mirror.act({ a: 'heliHit', id: h.netId, part, dmg, p: p && p.map ? p.map((v) => +v.toFixed(2)) : null }); return true; } /* amigo: o tiro vai para o helicóptero do dono */ if (h.state === 'pass') { h.seen = 99; this.engage(h); }
     g.fx.burst(p, 14, [6, 4.2, 1.4], 6, 0.3, 0.025, 7); g.fx.burst(p, 4, [9, 7, 3], 3, 0.12, 0.04, 0); g.audio.play('impactMetal', { at: p, vol: 0.8 }); /* faíscas de bala no metal */
     if (h.hp == null) h.hp = HELI_HP; h.hp -= dmg * 0.5; if (h.hp <= 0) { const pl = h.crew.pilot; if (pl && !pl.dead) g.creatures.damage(pl, 9999, 0, 'explosion'); this.down(h); return !!pl; } return false; }
   // explosão perto (foguete, granada do lança-granadas): derruba
-  blast(p, R) { for (const h of this.list) { if (h.state === 'fall') continue; const d = Math.hypot(h.pos[0] - p[0], h.pos[1] + 1.5 - p[1], h.pos[2] - p[2]); if (d < Math.max(5, R + 3)) { const pl = h.crew.pilot; if (pl && !pl.dead) this.g.creatures.damage(pl, 9999, 0, 'rocket'); this.down(h); } } }
+  blast(p, R) { for (const h of this.list) { if (h.state === 'fall' || h.mirror) continue; const d = Math.hypot(h.pos[0] - p[0], h.pos[1] + 1.5 - p[1], h.pos[2] - p[2]); if (d < Math.max(5, R + 3)) { const pl = h.crew.pilot; if (pl && !pl.dead) this.g.creatures.damage(pl, 9999, 0, 'rocket'); this.down(h); } } }
   down(h) { if (h.state === 'fall') return; h.state = 'fall'; h.spin = 0.5; h.vy = 0; this.g.stats && (this.g.stats.helis = (this.g.stats.helis || 0) + 1); for (const c of this.gunners(h)) c.target = null; if (!this.g.netClient) this.g.ui.toast('🚁🔥 Piloto abatido! O helicóptero perdeu o controle e está caindo', 'ok'); this.g.audio.play('alarm', { at: h.pos, vol: 0.6 }); }
   _fall(h, dt) {
     const g = this.g; h.spin = Math.min(5.5, h.spin + dt * 2.2); h.yaw += h.spin * dt; h.speed = Math.max(4, h.speed - dt * 6); h.vy -= 7 * dt; h.roll += (0.35 - h.roll) * dt; h.pitch += (0.25 - h.pitch) * dt;

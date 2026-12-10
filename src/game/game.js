@@ -273,7 +273,10 @@ export class Game {
   saveGameIfAny() { if (this.playTime > 0) this.saveGame(false); }
   worldCode() { const L = this.worlds(); const w = L.find((q) => q.key === SAVE_KEY); if (w) { if (!w.code) { w.code = newCode(); this._setWorlds(L); } return w.code; } if (!this._tmpCode) this._tmpCode = newCode(); return this._tmpCode; }
   // ---------- vários mundos salvos ----------
-  worlds() { let L = this._loadJSON(WORLDS_KEY); if (!Array.isArray(L)) { L = []; if (!OFFICIAL_ROOM) { const old = this._loadJSON('ilhaperdida_save_v1'); if (old) L.push({ id: 'v1', name: (this.settings.world && this.settings.world.name) || 'Meu mundo', key: 'ilhaperdida_save_v1', day: old.env ? old.env.day : 1, at: old.at || Date.now() }); } this._saveJSON(WORLDS_KEY, L); } return L; }
+  worlds() { let L = this._loadJSON(WORLDS_KEY); if (!Array.isArray(L)) { L = []; if (!OFFICIAL_ROOM) { const old = this._loadJSON('ilhaperdida_save_v1'); if (old) L.push({ id: 'v1', name: (this.settings.world && this.settings.world.name) || 'Meu mundo', key: 'ilhaperdida_save_v1', day: old.env ? old.env.day : 1, at: old.at || Date.now() }); } this._saveJSON(WORLDS_KEY, L); }
+    /* mesmo código = mesmo mundo: tira as cópias repetidas (fica o seu mundo, se for seu; senão uma entrada só do mundo do amigo) */
+    { const seen = new Map(), out = []; let ch = false; for (const w of L) { const c = w.code ? normCode(w.code) : null; if (!c) { out.push(w); continue; } const o = seen.get(c); if (!o) { seen.set(c, w); out.push(w); continue; } ch = true; if (o.remote && !w.remote) { out[out.indexOf(o)] = w; seen.set(c, w); } } if (ch) { L = out; this._saveJSON(WORLDS_KEY, L); } }
+    return L; }
   _setWorlds(L) { this._saveJSON(WORLDS_KEY, L); }
   curWorld() { return this.worlds().find((w) => w.key === SAVE_KEY) || null; }
   useWorld(id) { const w = this.worlds().find((q) => q.id === id); if (w) { SAVE_KEY = w.key; this.worldId = id; } return w; }
@@ -499,7 +502,7 @@ export class Game {
     this.env.update(dt); this.furnace.update(dt);
     { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._mineTick(dt); this._decoTick(dt); this._mineTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.mining.update(dt); this.pipes.update(dt); for (const a of this.addons) if (a.update) a.update(dt); this.grapple.update(dt); this.geiger.update(dt);
     if (this._reading) { this._reading.t += dt; this.ui.readProgress(Math.min(1, this._reading.t / this._reading.T)); if (this.player.dead) this._reading = null; }
-    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
+    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._dropPhysics(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 60; this.saveGame(false); }
     ui.update(dt); this.map.updateHUD(); this.markers.update(act); this._coverStep(act, dt); if (ui.open === 'map' && (this._mapT = (this._mapT || 0) - dt) < 0) { this._mapT = 0.25; this.map.draw(); }
   }
@@ -753,7 +756,7 @@ export class Game {
   // o mundo fica salvo na nuvem (Firebase) e, quando quem hospeda sai, outro jogador assume sozinho e o mundo continua de onde parou. Ninguém tem ADM.
   /* ---------- mundos compartilhados: o mundo fica salvo na nuvem (Firebase) pelo código; quem tiver o código abre e hospeda
      mesmo com o dono offline; quando quem hospeda sai, outro jogador que está nele assume a sala e o mundo continua ---------- */
-  rememberShared(code, name) { code = normCode(code); if (!code) return; const L = this.worlds(); let w = L.find((q) => q.code === code);
+  rememberShared(code, name) { code = normCode(code); if (!code) return; const L = this.worlds(); if (L.some((q) => q.code && normCode(q.code) === code && !q.remote)) return; /* é um mundo seu: não cria outra entrada */ let w = L.find((q) => q.code && normCode(q.code) === code);
     if (w && !w.remote) { if (!w.shared) { w.shared = true; this._setWorlds(L); } return; }
     if (!w) { w = { id: 'r' + code, name: name || 'Mundo ' + showCode(code), key: 'ilhaperdida_save_w_' + code, code, remote: true, at: Date.now(), day: 1 }; L.unshift(w); } else { if (name) w.name = name; w.at = Date.now(); } this._setWorlds(L); }
   async enterShared(code, name, o = {}) { const N = this.net; code = normCode(code); await this.cloud.config(); const db = new RtcDB(this); name = name || 'Mundo ' + showCode(code);
@@ -770,6 +773,7 @@ export class Game {
     throw new Error(`Não deu para abrir "${name}" agora — tente de novo.`); }
   async _hostShared(code, name, claim, o = {}) { const myLook = { ...this.look }; let s = null, cw = null;
     try { cw = await this.cloud.fetchWorld('w_' + code); if (cw && cw.data) s = JSON.parse(cw.data); } catch (e) { s = null; }
+    if (!o.owner && !s && !this._loadJSON('ilhaperdida_save_w_' + code)) { try { const db = new RtcDB(this); await db.del('_lobby/' + code); } catch (e) { /* ok */ } throw new Error('Não deu para baixar esse mundo da nuvem agora (ninguém está nele e a cópia salva não chegou). Tente de novo em instantes ou peça para o dono abrir.'); } /* nunca cria um mundo novo no lugar do mundo do amigo */
     this.sharedCode = code; this.sharedName = name; this.sharedHost = code; this.net.worldName = name; this._guest = null; let pass = o.pass || (cw && cw.pass) || '';
     if (o.owner) { /* o dono abrindo o próprio mundo: se os amigos jogaram nele depois (nuvem mais nova), continua da nuvem mantendo o seu personagem */
       const local = this._loadJSON(SAVE_KEY); if (s && local && (s.at || 0) > (local.at || 0) + 30000) { for (const k of PERSONAL) if (local[k] !== undefined) s[k] = local[k]; this.audio.init(); try { this.applySave(s); const away = (Date.now() - (s.at || Date.now())) / 1000; if (away > 120) this.offlineCatchup(away); this.look = myLook; this.applyLook && this.applyLook(); this.cam.pivot = null; this.start(); } catch (e) { console.error(e); } this.ui.toast('🌐 Seus amigos jogaram no seu mundo enquanto você estava fora — continuando de onde eles pararam', 'info'); } }
@@ -1010,8 +1014,16 @@ export class Game {
     const near = this.drops.find((d) => Math.hypot(d.x - p[0], d.z - p[2]) < 1.2 && !d.death && !d.box && d.items.length === 1 && d.items[0][0] === id); // só empilha com o mesmo item (cada item aparece como ele mesmo no chão)
     if (!near) { const a = Math.random() * 6.283, r0 = this.drops.some((d) => Math.hypot(d.x - p[0], d.z - p[2]) < 0.6) ? 0.55 : 0; p = [p[0] + Math.cos(a) * r0, p[1], p[2] + Math.sin(a) * r0]; }
     const [gy] = this.physics.ground(p[0], p[2], 0.2, p[1] + 0.5, 0.6);
-    if (near) { const e = near.items.find((it) => it[0] === id); if (e) e[1] += qty; else near.items.push([id, qty]); } else this.drops.push({ items: [[id, qty]], x: p[0], y: gy, z: p[2], rot: Math.random() * 6.283, seed: Math.random() * 100 });
+    if (near) { const e = near.items.find((it) => it[0] === id); if (e) e[1] += qty; else near.items.push([id, qty]); }
+    else { const P = this.player, dx = p[0] - P.pos[0], dz = p[2] - P.pos[2], dd = Math.hypot(dx, dz); const d = { items: [[id, qty]], x: p[0], y: gy, z: p[2], rot: Math.random() * 6.283, seed: Math.random() * 100 };
+      if (dd < 2.5 && !P.dead) { d.x = P.pos[0] + dx * 0.5; d.z = P.pos[2] + dz * 0.5; d.y = P.pos[1] + 1.1; d.v = [dx / (dd || 1) * 2.2, 1.6, dz / (dd || 1) * 2.2]; d.spin = (Math.random() - 0.5) * 8; } /* sai da mão e cai com física */
+      this.drops.push(d); }
   }
+  // física dos itens no chão: caem (gravidade), quicam, escorregam um pouco e param; batem em parede e não atravessam
+  _dropPhysics(dt) { const ph = this.physics; for (const d of this.drops) { if (!d.v) continue; const v = d.v; v[1] -= 16 * dt; const nx = d.x + v[0] * dt, nz = d.z + v[2] * dt, ny = d.y + v[1] * dt;
+      if (ph.pointBlocked(nx, ny + 0.12, nz, 0.02)) { v[0] *= -0.3; v[2] *= -0.3; } else { d.x = nx; d.z = nz; } d.y = ny; if (d.spin) d.rot += d.spin * dt;
+      const [gy] = ph.ground(d.x, d.z, 0.12, d.y + 0.35, 0.6); if (d.y <= gy) { d.y = gy; if (v[1] < -2.2) { v[1] = -v[1] * 0.28; v[0] *= 0.55; v[2] *= 0.55; d.spin = (d.spin || 0) * 0.5; } else { v[1] = 0; v[0] *= Math.max(0, 1 - dt * 9); v[2] *= Math.max(0, 1 - dt * 9); if (Math.hypot(v[0], v[2]) < 0.15) { delete d.v; delete d.spin; } } }
+      if (d.y < -50) { d.y = gy; delete d.v; } } }
   nearBench(type) { return this.build.pieces.find((p) => PIECES[p.type] && PIECES[p.type].bench && (!type || p.type === type) && Math.hypot(p.x - this.player.pos[0], p.z - this.player.pos[2]) < 3.5 && Math.abs(p.y - this.player.pos[1]) < 3) || null; }
   craft(r) {
     if (!this.hasSkillFor(r.id)) return this.ui.toast(`🔒 Precisa da habilidade ${this.skillName(SKILL_OF[r.id])} — encontre o livro`, 'warn');
@@ -2013,6 +2025,7 @@ export class Game {
   }
   // cachoeiras (lâmina, laguinho, riacho, gotas e névoa), barra/✔ da composteira e visor do coletor de chuva
   _renderExtras(items, eye) {
+    if (this.net && this.net.active) this.net.renderHands(items, eye);
     const r = this.renderer, w = this.world, night = r.env.night || 0, k = 1 - night * 0.75, t = this.env.elapsed;
     if (!this._xm) { const ub = new MeshBuilder(); ub.setColor([1, 1, 1], 0.86); ub.box(MM(), 1, 1, 1, [1, 1, 1]); const ck = new MeshBuilder(); const g = HX(0x2ee06a); ck.setColor(g, 0.02); ck.box(MM(-0.19, -0.06, 0, 0, 1, 0, 0.76), 0.14, 0.36, 0.08, g); ck.box(MM(0.12, 0.07, 0, 0, 1, 0, -0.67), 0.14, 0.68, 0.08, g);
       this._xm = { box: r.createMesh(ub.build()), check: r.createMesh(ck.build()), falls: [] }; }

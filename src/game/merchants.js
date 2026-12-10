@@ -35,7 +35,11 @@ function stallMesh() { const mb = new MeshBuilder(); const wd = hex(0x7a5a3a), c
 export class Merchants {
   constructor(g) { this.g = g; this.key = 'merchants'; this.list = []; this.open = null;
     g.regSave('merchants', { save: () => this.list.map((m) => ({ x: m.x, z: m.z, yaw: m.yaw, until: m.until, stock: m.stock, name: m.name })), load: (d) => { this._despawnAll(); this.list = Array.isArray(d) ? d.filter((m) => m.until > Date.now()).map((m) => this._mk(m)) : []; } });
-    g.regInteract((p) => { const out = []; for (const m of this.list) { if (!m.c || m.c.dead) continue; const c = m.c; if (Math.abs(c.pos[0] - p[0]) > 4 || Math.abs(c.pos[2] - p[2]) > 4) continue; out.push({ x: c.pos[0], y: c.pos[1] + 1, z: c.pos[2], r: 2.8, prio: 3, label: `🛒 Comprar com ${m.name}`, use: () => this.openShop(m) }); } return out; }); }
+    g.regInteract((p) => { const out = []; for (const m of this.list) { if (Math.abs(m.ax - p[0]) > 4 || Math.abs(m.az - p[2]) > 4) continue; out.push({ x: m.ax, y: m.y + 1, z: m.az, r: 2.8, prio: 3, label: `🛒 Negociar com ${m.name}`, use: () => this.openShop(m) }); } return out; }); }
+  // multiplayer: os mercadores são do mundo do dono; os amigos recebem a lista (lugar e estoque) e mandam as compras para ele
+  applyNet(mc) { const by = new Map(this.list.map((m) => [m.name, m])); const keep = []; for (const o of mc) { const m = by.get(o.name); if (m && Math.abs(m.x - o.x) < 0.1 && Math.abs(m.z - o.z) < 0.1) { m.stock = o.stock; m.until = o.until; keep.push(m); by.delete(o.name); } else keep.push(this._mk(o)); }
+    for (const m of by.values()) this._despawn(m); this.list = keep; if (this.open && !this.list.includes(this.open)) this.closeShop(); else if (this.open) this._render(); }
+  netDeal(o) { const m = this.list.find((q) => q.name === o.name); if (!m) return; for (const [i, n] of Object.entries(o.buy || {})) { const s = m.stock[i]; if (s) s.qty = Math.max(0, s.qty - n); } }
   _mk(o) { return { ...o, y: this.g.world.height(o.x, o.z), ax: o.x + Math.sin(o.yaw) * 1.6, az: o.z + Math.cos(o.yaw) * 1.6, c: null, col: null }; }
   _despawnAll() { for (const m of this.list) this._despawn(m); }
   _despawn(m) { const g = this.g; if (m.c) { g.creatures.remove(m.c); m.c = null; } if (m.col) { g.physics.remove(m.col); m.col = null; } }
@@ -46,11 +50,13 @@ export class Merchants {
       const e = 2, sl = Math.abs(w.height(x + e, z) - w.height(x - e, z)) + Math.abs(w.height(x, z + e) - w.height(x, z - e)); if (sl > 1.2) continue; return [x, z]; } return null; }
   idle(c) { const g = this.g, P = g.player; c.pos[1] = g.world.height(c.pos[0], c.pos[2]); const d = Math.hypot(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); if (d < 10) { const tgt = Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); let df = tgt - c.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); c.yaw += df * 0.08; }
     if (c.clips && c.clips.idle && c.anim && c.anim.cur !== c.clips.idle && !c._idleSet) { c.anim.play(c.clips.idle, 0.3); c._idleSet = true; } }
-  update(dt) { const g = this.g; if (g.state !== 'playing' || g.netClient) return; const now = Date.now(), P = g.player;
+  update(dt) { const g = this.g; if (g.state !== 'playing') return; const now = Date.now(), P = g.player;
+    if (g.netClient) { for (const m of this.list) { const d = Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]); if (d < 170 && !m.col) m.col = g.physics.add({ type: 'box', x: m.x, z: m.z, hx: 1.7, hz: 0.6, rot: m.yaw, y0: m.y, y1: m.y + 1.0 }); else if (d > 230 && m.col) { g.physics.remove(m.col); m.col = null; } }
+      if (this.open && Math.hypot(this.open.ax - P.pos[0], this.open.az - P.pos[2]) > 7) this.closeShop(); return; }
     for (let i = this.list.length - 1; i >= 0; i--) if (now > this.list[i].until || this._bad(this.list[i].x, this.list[i].z)) { this._despawn(this.list[i]); this.list.splice(i, 1); }
     this._t = (this._t || 0) - dt; if (this._t <= 0 && this.list.length < N_MERCH) { this._t = 3; const sp = this._spot(); if (sp) { const r = Math.random, NM = ['Mercador Zé', 'Mercadora Lia', 'Mercador Tonho', 'Mercadora Dora', 'Mercador Bento', 'Mercadora Rosa'];
         const m = this._mk({ x: sp[0], z: sp[1], yaw: r() * 6.283, until: now + MOVE_MS * (0.7 + r() * 0.6), stock: rollStock(r), name: pick(NM.filter((n) => !this.list.some((q) => q.name === n)), r) }); this.list.push(m); if (this.list.length === N_MERCH && !this._told) { this._told = true; g.ui.toast('🛒 Há mercadores pelo mapa (marcados em laranja): compre armas e itens com o seu saldo', 'info'); } } }
-    for (const m of this.list) { const d = Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]);
+    for (const m of this.list) { const d = g.net && g.net.active ? g.net.minDist([m.ax, 0, m.az]) : Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]); /* multiplayer: aparece perto de qualquer jogador */
       if (d < 170 && (!m.c || m.c.dead || !g.creatures.list.includes(m.c))) { const c = g.creatures.spawnAt('merchant', m.ax, g.world.height(m.ax, m.az) + 0.05, m.az); if (c) { c.variant = (m.name.includes('Mercadora') ? 1 : 0); c.yaw = m.yaw + Math.PI; m.c = c; } if (!m.col) m.col = g.physics.add({ type: 'box', x: m.x, z: m.z, hx: 1.7, hz: 0.6, rot: m.yaw, y0: m.y, y1: m.y + 1.0 }); }
       else if (d > 230 && m.c) this._despawn(m);
       if (d < 220) { const R2 = SAFE_R + 6; for (const c of g.creatures.list) { if (c.dead || c === m.c || !c.def.hostile) continue; const dx = c.pos[0] - m.ax, dz = c.pos[2] - m.az, r = Math.hypot(dx, dz); if (r > R2 || r < 0.01) continue;
@@ -99,6 +105,7 @@ export class Merchants {
     for (const [k, n] of Object.entries(T.sell)) { const [id, r] = k.split('#'); let left = n; for (let i = g.inv.items.length - 1; i >= 0 && left > 0; i--) { const e = g.inv.items[i]; if (e.id !== id || !!e.rad !== !!r) continue; const q = Math.min(e.qty, left); e.qty -= q; left -= q; if (e.qty <= 0) g.inv.items.splice(i, 1); }
       if (g.equip.hand === id && g.inv.count(id) <= 0) g.equip.hand = null; }
     g.inv._changed(); const got = []; for (const [i, n] of Object.entries(T.buy)) { const s = m.stock[i]; s.qty -= n; const q = s.pack * n, k = g.inv.add(s.id, q); if (k < q) g.dropNear([[s.id, q - k]], 'Inventário cheio: parte da compra ficou no chão'); got.push(`${q > 1 ? q + '× ' : ''}${ITEMS[s.id].name}`); }
+    if (g.netClient && g.net) g.net.mirror.act({ a: 'mdeal', name: m.name, buy: { ...T.buy } }); /* o estoque é um só: avisa o dono */
     P.addSaldo(sell - buy); this.tr = { buy: {}, sell: {} }; g.audio.play('skill', { vol: 0.6 }); g.ui.toast(`🤝 Negócio fechado${got.length ? ': ' + got.join(', ') : ''}${sell - buy ? ` (${sell - buy > 0 ? '+' : '−'}${fmtSaldo(Math.abs(sell - buy))})` : ''}`, 'ok'); g.ui.refresh && g.ui.refresh(); this._render(); }
   buy(i) { this.tr = { buy: { [i]: 1 }, sell: {} }; this.deal(); }
 }

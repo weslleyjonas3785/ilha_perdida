@@ -54,7 +54,7 @@ export class NukePlant {
     J.t += dt; T.fuel = Math.max(0, T.fuel - spec.gas / spec.t * dt); const k = Math.min(1, J.t / spec.t); this.st.cut[J.key] = k;
     const zig = [J.at[0], J.at[1] + Math.sin(J.t * 2.6) * (J.kind === 'door' ? 0.8 : 0.15), J.at[2]]; P.torchAim = zig; T._flame(dt, zig, true);
     g.ui.readProgress(k, `Cortando ${spec.name}`); if (k >= 1) { delete this.st.cut[J.key]; this._stop(null); this._open(J); } }
-  _open(J) { const g = this.g, N = this.NP, d = this.day(), o = J.o; g.audio.play('metalHit', { at: J.at }); g.fx && g.fx.burst(J.at, 26, [1, 0.6, 0.2], 3, 0.5, 0.04);
+  _open(J) { const g = this.g, N = this.NP, d = this.day(), o = J.o; if (g.netClient && g.net) { (this._pend || (this._pend = {}))[J.kind === 'door' ? 'door' : (J.kind === 'locker' ? 'L' : 'C') + J.i] = performance.now(); g.net.mirror.act({ a: 'plant', k: J.kind, i: J.i }); } /* multiplayer: o dono marca para todos (loot é um só) */ g.audio.play('metalHit', { at: J.at }); g.fx && g.fx.burst(J.at, 26, [1, 0.6, 0.2], 3, 0.5, 0.04);
     if (J.kind === 'door') { this.st.door = 1; this._syncCols(); g.ui.toast('🚪 Porta de aço cortada — entre na usina', 'ok'); return; }
     const items = []; const f = this._front(o, J.kind === 'chest' ? 0.95 : 0.75);
     if (J.kind === 'chest') { this.st.C[J.i] = d; const n = 1 + Math.floor(Math.random() * 5); items.push(['uranio', n, 100]); g.ui.toast(`☢️ Baú aberto: ${n} disco(s) de urânio`, 'ok'); }

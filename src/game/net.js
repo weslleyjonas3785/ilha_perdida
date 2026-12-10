@@ -6,6 +6,7 @@ import { RtcHost, rtcJoin, wrapChannel, showCode, normCode } from './rtc.js';
 // • Criaturas: o dono manda as que estão perto de cada jogador; o dano que os outros causam vai para o dono.
 // • Mundo: sincronizado por diferenças (peças com id único, loot no chão, árvores/pedras/caixas/portas).
 import { mat4, quat } from '../engine/math.js';
+import { NetMirror } from './netmirror.js';
 import { ITEMS } from './items.js';
 
 const PS_HZ = 12, CS_HZ = 8, DIFF_HZ = 3, ENV_T = 4;
@@ -13,7 +14,7 @@ export const MP_PORT = 8790;
 const isGunClip = (n) => n && /rifle|pistol/i.test(n);
 
 export class Net {
-  constructor(game) { this.g = game; this.mode = null; this.ws = null; this.id = 0; this.peers = new Map(); this.t = 0; this.tPS = 0; this.tCS = 0; this.tDiff = 0; this.tEnv = 0; this.lastPieces = new Map(); this.lastDrops = new Map(); this.lastMods = {}; this.proxies = new Map(); this.pendingMods = null; this.inbox = []; this.worldName = ''; }
+  constructor(game) { this.g = game; this.mode = null; this.ws = null; this.id = 0; this.peers = new Map(); this.t = 0; this.tPS = 0; this.tCS = 0; this.tDiff = 0; this.tEnv = 0; this.lastPieces = new Map(); this.lastDrops = new Map(); this.lastMods = {}; this.proxies = new Map(); this.pendingMods = null; this.inbox = []; this.worldName = ''; this.mirror = new NetMirror(this); }
   get active() { return !!this.mode; }
   get host() { return this.mode === 'host'; }
   get client() { return this.mode === 'client'; }
@@ -59,12 +60,12 @@ export class Net {
     if (this.client && !this.ready) return;
     this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / (this.peers.size > 20 ? 9 : PS_HZ); this._sendPS(); }
     this.tDiff -= dt; if (this.tDiff <= 0) { this.tDiff = 1 / DIFF_HZ; this._diff(); }
-    if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); }
+    if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); this.mirror.hostTick(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g;
+    const g = this.g; if (this.mirror.on(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
@@ -119,6 +120,10 @@ export class Net {
       const ov = s.ov && C[s.ov] ? C[s.ov] : null; if (c.anim.setOverlay) c.anim.setOverlay(ov, C.masks && C.masks.upper, 0.15); }
     c.anim.update(dt); this.g.creatures._matrices(c);
   }
+  // o que os outros jogadores seguram na mão (arma, ferramenta, maçarico…) aparece na mão do avatar deles
+  renderHands(items, eye) { const g = this.g; if (!this.mode) return; const T = this._toolOff || (this._toolOff = mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1])); const I = g.playerAssets && g.playerAssets.skel && g.playerAssets.skel.index; if (!I || I.handR === undefined) return; const ks = g.playerAssets.toolScale;
+    for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.h || c.dead || c.invis || c.hidden || !c.anim || !c.anim.world) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; const mesh = g.tools && (g._gunMeshFor ? g._gunMeshFor(s.h) : g.tools[s.h]); if (!mesh) continue;
+      const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]), T); if (ks) mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [ks, ks, ks])); items.push({ smooth: true, mesh, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); } }
   // nomes em cima dos jogadores
   _tags() {
     let box = document.getElementById('nameTags'); if (!box) { box = document.createElement('div'); box.id = 'nameTags'; document.body.appendChild(box); } if (!this.mode) { box.innerHTML = ''; return; }
