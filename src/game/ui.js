@@ -1,6 +1,6 @@
 import { VEINS, RIG_SLOT, RIG_RATE } from './mining.js';
 import { DB, LOBBY_TTL, normCode, showCode } from './rtc.js';
-import { BATT, RADV } from './items.js';
+import { BATT, RADV, CARRY_KG } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
@@ -349,7 +349,7 @@ export class UI {
     L.forEach((e, i) => { const it = ITEMS[e.id]; if (!it) return; const d = document.createElement('div'); d.className = 'nearItem' + (e.rad ? ' rad' : ''); d.title = `${it.name}${e.n > 1 ? ' ×' + e.n : ''}${e.rad ? ' — contaminado por radiação' : ''} · clique para pegar`;
       d.innerHTML = `<span class="ic">${this._icon(e.id)}</span>${e.n > 1 ? `<b class="q">${e.n}</b>` : ''}${e.rad ? '<i class="rb">☢</i>' : ''}`;
       if (e.src === 'jack') { d.classList.add('jackOn'); d.title = `Macaco embaixo do ${VEHMOD.vName(e.v)} — botão direito: Finalizar serviço`; d.innerHTML += '<i class="jk">🔧</i>'; const menu = (ev) => { ev && ev.preventDefault(); this.itemMenu(d, `Macaco — ${VEHMOD.vName(e.v)}`, [['🔧 Finalizar serviço', () => g.finishJack(e.v)]]); }; d.oncontextmenu = menu; d.onclick = menu; }
-      else { d.onclick = () => { const e = L[i], iw = ITEMS[e.id]; const wear = iw && (iw.slot || iw.type === 'backpack' || iw.type === 'suit'); const k = g.takeNear(e); if (k && wear && g.equipFromSlot) { let j = -1; g.inv.slots.forEach((q, n) => { if (q && q.id === e.id) j = n; }); if (j >= 0) g.equipFromSlot(j); } this.click(); this.refresh(); }; /* roupa/mochila no chão: clicou, já veste */ d.oncontextmenu = (ev) => { ev.preventDefault(); this.itemMenu(d, it.name, [['✋ Pegar', () => g.takeNear(L[i])]]); }; }
+      else { d.onclick = (ev) => { const e = L[i]; if (e.src === 'drop' || e.src === 'trunk') { this.click(); this.ctxMenu(ev, g.groundActions(e)); return; } g.takeNear(e); this.click(); this.refresh(); }; /* item no chão: Pegar/Equipar ou Segurar na mão */ d.oncontextmenu = (ev) => { ev.preventDefault(); this.itemMenu(d, it.name, [['✋ Pegar', () => g.takeNear(L[i])]]); }; }
       grid.appendChild(d); });
     box.appendChild(grid); const all = box.querySelector('.nearAll'); if (all) all.onclick = () => { for (const e of g.nearLoot()) g.takeNear(e, true); g.audio.play('pickup'); this.refresh(); };
   }
@@ -391,8 +391,8 @@ export class UI {
         el.innerHTML = `<div class="gimg${e.rot ? ' rot' : ''}" style="--w:${w * C}px;--h:${h * C}px">${this._icon(e.id)}</div><span class="q">${e.qty > 1 ? e.qty : ''}</span>${e.rad ? '<span class="radb">☢</span>' : ''}`;
         el.title = ITEMS[e.id].name + (e.rad ? ' — contaminado por radiação' : ''); if (this.multi.has(i)) el.classList.add('msel'); el.onclick = (ev) => { if (ev.shiftKey) { if (this.multi.has(i)) this.multi.delete(i); else this.multi.add(i); this.renderInv(); return; } if (!this._justDragged) { const I0 = ITEMS[e.id]; if (I0.type === 'backpack' && g.betterPack(e.id)) { g.equipFromSlot(i); this.sel = null; this.refresh(); return; } if (BATT[e.id]) this.cellMenu(i); else if (I0.fish) this.fishMenu(i); else if (I0.type === 'clothing' && I0.slot) this.clothMenu(i); else { this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); return; } } this.sel = this.sel === i ? null : i; this.renderInv(); }; el.dataset.si = i; el.oncontextmenu = (ev) => { ev.preventDefault(); this.sel = i; this.renderInv(); const el2 = this._slotElAt(i); if (el2) this.openItemMenu(el2, i); }; this._dragItem(el, i); gr.appendChild(el); }
       wrap.appendChild(gr); box.appendChild(wrap); });
-    { const kg = g.carryKg ?? inv.kg(); $('invCap').classList.toggle('heavy', kg > 25); }
-    $('invCap').textContent = `Peso: ${(g.carryKg ?? inv.kg()).toFixed(1)} kg${(g.carryKg ?? 0) > 25 ? ' (pesado: você fica mais lento)' : ' / 25 kg sem perder velocidade'} · Ocupado: ${inv.used()}/${inv.size} células${inv.contaminated() ? ` · ☢ ${inv.contaminated()} item(ns) contaminado(s): lave num rio com sabonete líquido` : ''} · arraste para mover · ESPAÇO (ou R) gira ao arrastar`;
+    { const kg = g.carryKg ?? inv.kg(); $('invCap').classList.toggle('heavy', kg > CARRY_KG); }
+    $('invCap').textContent = `Peso: ${(g.carryKg ?? inv.kg()).toFixed(1)} kg${(g.carryKg ?? 0) > CARRY_KG ? ' (muito pesado: você fica mais lento)' : ` / ${CARRY_KG} kg sem perder velocidade`} · Ocupado: ${inv.used()}/${inv.size} células${inv.contaminated() ? ` · ☢ ${inv.contaminated()} item(ns) contaminado(s): lave num rio com sabonete líquido` : ''} · arraste para mover · ESPAÇO (ou R) gira ao arrastar`;
     this.renderNear(); if (this._gc) this._renderGunCheck();
     const det = $('invDetail'); const s = this.sel !== null ? inv.slots[this.sel] : null;
     if (!s) { det.innerHTML = '<p class="muted">Clique num item para ver as ações. Arraste itens dentro da grade para organizar, ou para a barra rápida (1–6) para usar pela tecla.</p>'; return; }

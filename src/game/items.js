@@ -468,7 +468,7 @@ const KG_TYPE = { part: 8, clothing: 0.6, resource: 0.3, food: 0.35, drink: 0.6,
 const KG_ID = { wood: 0.8, stone: 1.0, scrap: 0.6, iron: 1.5, log: 6, stick: 0.2, fiber: 0.05, leaf: 0.02, cloth: 0.1, cord: 0.1, water: 0.6, shells: 0.04, arrow: 0.05, harpoonammo: 0.5,
   pistol: 1.0, pistol35: 0.8, pistol65: 1.3, shotgun: 3.4, rifle: 3.5, rifle540: 3.3, rifle577: 3.8, sniper: 5.5, sniper745: 5.0, sniper790: 6.2, bow: 1.0, harpoon: 1.3, spear: 1.5, scrapspear: 1.8, shockspear: 2.0, axe: 1.6, scrapaxe: 1.8, pickaxe: 2.0, knife: 0.3, scrapknife: 0.35 };
 export function itemKg(id) { const it = ITEMS[id]; if (!it) return 0; return it.kg ?? KG_ID[id] ?? KG_TYPE[it.type] ?? 0.3; }
-export const CARRY_KG = 25, MAX_KG = 60;
+export const CARRY_KG = 45, MAX_KG = 95; // só fica lento com MUITA coisa pesada
 export const CLOTH_SLOTS = ['hat', 'shirt', 'vest', 'gloves', 'pants', 'shoes'];
 export const SLOT_NAMES = { hat: 'Chapéu', shirt: 'Camisa', vest: 'Colete', gloves: 'Luvas', pants: 'Calça', shoes: 'Sapatos' };
 // armas grandes vão para as costas (2 espaços), não para o inventário

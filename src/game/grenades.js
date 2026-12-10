@@ -25,6 +25,11 @@ export function grenadeMesh(id) {
 }
 
 export class Grenades {
+  // zumbido da granada de luz: toca enquanto a visão está branca; quando dá para ver de novo, some em 2 s
+  _ring(on) { const A = this.g.audio, c = A.ctx; if (!c) return; const t = c.currentTime;
+    if (on) { if (this._rn && !this._rn.fade) return; /* já está zumbindo */ const buf = A.samples && A.samples.tinnitus; if (!buf) { A.play('tinnitus', { vol: 0.9 }); return; }
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const gn = c.createGain(), v = 0.95 * (A.sampleGain.tinnitus || 1); gn.gain.value = v; s.connect(gn); gn.connect(A.sfx); s.start(); this._rn = { s, gn, v }; return; }
+    const R = this._rn; if (!R || R.fade) return; R.fade = true; R.gn.gain.cancelScheduledValues(t); R.gn.gain.setValueAtTime(R.gn.gain.value, t); R.gn.gain.linearRampToValueAtTime(0, t + 2); try { R.s.stop(t + 2.05); } catch (e) { /* já parado */ } setTimeout(() => { if (this._rn === R) this._rn = null; }, 2100); }
   constructor(game) { this.g = game; this.list = []; this.held = null; this.charge = null; this.waitRelease = false; this._hintT = 0; this.flashT = 0; this.meshes = {}; }
   // F puxa o pino; segurar o botão esquerdo enche a barra de força (o marcador vai e volta); soltar arremessa
   pull(id) {
@@ -53,7 +58,7 @@ export class Grenades {
     g.audio.play('swing', { vol: 0.4 + pw * 0.4 }); if (g.inv.count(h.id) <= 0 && g.equip.hand === h.id) g.equip.hand = null;
   }
   update(dt) {
-    const g = this.g, w = g.world, P = g.player; this.flashT = Math.max(0, this.flashT - dt); this._hintT = Math.max(0, this._hintT - dt);
+    const g = this.g, w = g.world, P = g.player; this.flashT = Math.max(0, this.flashT - dt); if (this._rn && this.flashT <= 0.05) this._ring(false); this._hintT = Math.max(0, this._hintT - dt);
     if (this.charge && (!this.held || g.equip.hand !== this.held.id || g.ui.anyOpen || P.dead || P.fainted > 0 || g.vehicles.driving)) this.charge = null;
     if (g.ui.throwBar && !(g.thrower && g.thrower.charge)) g.ui.throwBar(this.charge ? this.power() : null, this.held ? this.held.t : 0);
     if (this.held) { this.held.t -= dt; if (g.equip.hand !== this.held.id || P.dead) { if (P.dead || g.inv.count(this.held.id) <= 0) this.held = null; }
@@ -74,7 +79,7 @@ export class Grenades {
     if (n.id === 'hg_frag') { g.explode(p, null, { r: 12, dmg: 170, playerDmg: 100, pr: 10.5, kind: 'grenade', cause: 'granada de fragmentação', vis: 'frag', crater: [4.5, 0.9], flash: 1 }); g.noise && g.noise(p, 120, 'explosão'); n.done = true; return; }
     if (n.id === 'hg_flash') { g.audio.play('flashbang', { at: p, vol: 1 }); g.fx.burst(p, 30, [6, 6, 6], 6, 0.25, 0.08, 0); g.blastLight = { pos: p.slice(), t: 0.5, big: true }; g.noise && g.noise(p, 90, 'flash');
       const dP = Math.hypot(P.pos[0] - p[0], P.pos[2] - p[2]); const pe = [p[0], Math.max(p[1], g.world.height(p[0], p[2])) + 0.35, p[2]]; const los = dP < 3 || g.physics.rayFree([P.pos[0], P.pos[1] + 1.6, P.pos[2]], pe, 0.02) > 0.9; /* o clarão sai um pouco acima do chão (antes o raio batia no chão e ninguém ficava cego) */ const look = Math.abs(((Math.atan2(p[0] - P.pos[0], p[2] - P.pos[2]) - g.cam.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.4;
-      if (!P.dead && los && ((dP < 5) || (dP < 26 && look))) { this.flashT = dP < 8 || look ? 6.5 : 4; /* vale também para quem jogou, se estiver perto ou olhando */ g.audio.play('tinnitus', { vol: 0.9 }); g.audio.play('tinnitus', { vol: 0.5, rate: 0.98 }); g.ui.toast('😵 Cegado pela granada de luz!', 'warn'); }
+      if (!P.dead && los && ((dP < 5) || (dP < 26 && look))) { this.flashT = dP < 8 || look ? 6.5 : 4; /* vale também para quem jogou, se estiver perto ou olhando */ this._ring(true); g.ui.toast('😵 Cegado pela granada de luz!', 'warn'); }
       for (const c of CM.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (d > 20) continue; if (g.physics.rayFree([c.pos[0], c.pos[1] + 1.4, c.pos[2]], p, 0.05) < 0.95) continue; if (c.npc) g.npcs.blind(c, 4); else if (c.def.robot) { c.blindT = 4; c.alerted = 0; if (['chase', 'attack', 'firing'].includes(c.state)) c.state = 'search'; } }
       n.done = true; return; }
     if (n.id === 'hg_smoke') { g.audio.play('smokegren', { at: p, vol: 1 }); const vis = g.blasts.smokeCloud([p[0], g.world.height(p[0], p[2]), p[2]], { dur: 25, R: 11 }); const cl = { p, r: 0.5, t: 25, max: 25, kind: 'smoke', emit: 1e9, noFx: true, vis }; g.clouds.push(cl); n.smoke = cl; n.smokeT = 25; n.done = true; g.npcs && g.npcs.hear(p, 35); return; }

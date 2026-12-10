@@ -89,6 +89,8 @@ function satPieceMeshes() { const W = hex(0x8e908c), Wd = hex(0x62645f), G = hex
   mb = new MeshBuilder(); mb.setColor(K, 0.7); for (let k = 0; k < 7; k++) mb.box(M(-0.9 + k * 0.3, 0.05, (k % 2 ? 0.2 : -0.2), k * 0.7, 1, 0, 1.5), 0.03, 0.9, 0.03, K); P.push(mb.build());
   return P; }
 // onde cada pedaço caiu: [pedaço, distância, ângulo, giro, escala] — 26 pedaços espalhados pela cratera (até ~13 m do centro)
+let SAT_BB = null; /* tamanho de cada peça (para colisão e peso) */
+const satBB = () => SAT_BB || (SAT_BB = satPieceMeshes().map((m) => { const p = m.pos; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 3) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); } return { hx: Math.max(0.15, (x1 - x0) / 2), hz: Math.max(0.15, (z1 - z0) / 2), cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, y0, h: Math.max(0.2, y1 - y0) }; }));
 const SAT_LAYOUT = [[0, 0, 0, 0.4, 1], [1, 3.6, 0.3, 1.9, 1], [2, 4.2, 3.4, -0.6, 1], [3, 6.5, 1.5, 2.4, 1], [4, 7.6, 4.4, 0.9, 1], [5, 5.0, 5.4, 2.8, 1], [6, 8.2, 2.4, 1.2, 1],
   [7, 3.0, 2.2, 0.7, 1], [8, 6.0, 0.9, 2.0, 1], [8, 7.2, 3.9, -1.1, 0.8], [9, 2.4, 4.9, 1.5, 1], [6, 6.8, 5.9, 0.2, 0.8], [7, 8.0, 0.0, -0.4, 0.7], [9, 5.4, 2.9, 2.6, 0.9], [8, 4.0, 6.0, 0.5, 0.7],
   /* mais pedaços espalhados pela cratera inteira */ [8, 9.5, 0.6, 1.1, 0.9], [2, 11.0, 1.2, 0.3, 0.7], [9, 10.5, 1.9, 2.2, 1], [4, 12.0, 2.6, -0.8, 0.8], [6, 9.8, 3.1, 1.7, 0.9], [8, 11.6, 3.7, 0.4, 1], [3, 12.5, 4.3, 2.9, 0.7], [1, 10.2, 4.9, -1.2, 0.7], [7, 12.6, 5.5, 0.8, 0.8], [9, 9.2, 6.1, 1.9, 1], [5, 11.8, 0.1, 2.5, 0.7]];
@@ -228,7 +230,26 @@ export class WorldEvents {
     S.guards = []; for (let k = 0; k < 4; k++) { const a = Math.random() * 6.28, x = back[0] + Math.sin(a) * 2.5, z = back[1] + Math.cos(a) * 2.5; const c = g.creatures.spawnAt('soldier', x, g.world.height(x, z), z); if (c) { c.home = [S.at[0], S.at[2]]; c.eventGuard = true; S.guards.push(c); } }
     S.scav = []; for (let k = 0; k < 2; k++) { const x = back[0] + (k ? 1 : -1), z = back[1]; const c = g.creatures.spawnAt('hunter', x, g.world.height(x, z), z); if (c) { c.scav = true; c.home = [S.at[0], S.at[2]]; c.holdTool = 'blowtorch'; S.scav.push(c); } }
     S.spawned = true; if (Math.hypot(g.player.pos[0] - S.at[0], g.player.pos[2] - S.at[2]) < 400) g.ui.toast('🚚 O caminhão chegou: robôs armados descendo e os sucateiros vão desmontar o satélite!', 'danger'); }
-  _satImpact() { const g = this.g, S = this.s.sat, p = S.at; S.phase = 'down'; S.fireT = 600; S.hitDay = this.clock(); S.smokeUntil = this.clock() + 1; S.p = p.slice();
+  // ---------- peças do satélite com física ----------
+  // na queda elas saem voando do ponto do impacto até onde param (girando, quicando e tombando); paradas viram obstáculo
+  // sólido; explosão perto (granada, C4, foguete) joga elas longe de novo
+  _satLay(S) { const g = this.g, base = (S.at[0] * 0.37 + S.at[2] * 0.13) % 6.283, fresh = this._satFresh && performance.now() - this._satFresh < 4000; const BB = satBB();
+    S._lay = SAT_LAYOUT.map(([pi, d, a, rr, sc], i) => { const x = S.at[0] + Math.sin(a + base) * d, z = S.at[2] + Math.cos(a + base) * d, y = g.world.height(x, z) - 0.05; const q = { pi, x, z, y, rot: rr + base, sc, rx: 0, rz: 0, bb: BB[pi], rest: true, col: null };
+      if (fresh) { const T = 0.9 + (d / 17) * 1.1 + Math.random() * 0.3; q.x = S.at[0]; q.z = S.at[2]; q.y = S.at[1] + 1.5; q.v = [(x - q.x) / T, (y - q.y + 0.5 * 9.8 * T * T) / T, (z - q.z) / T]; q.w = [rnd(-5, 5), rnd(-6, 6), rnd(-5, 5)]; q.rest = false; }
+      else { const h = (i * 7.31) % 1; q.rx = (h - 0.5) * 0.25; q.rz = (((i * 3.7) % 1) - 0.5) * 0.25; } return q; }); }
+  _satCol(q, on) { const g = this.g; if (q.col) { g.physics.remove(q.col); q.col = null; } if (!on) return; const b = q.bb, s = q.sc, c = Math.cos(q.rot), sn = Math.sin(q.rot);
+    q.col = g.physics.add({ type: 'box', x: q.x + (b.cx * c + b.cz * sn) * s, z: q.z + (-b.cx * sn + b.cz * c) * s, hx: b.hx * s * 0.9, hz: b.hz * s * 0.9, rot: q.rot, y0: q.y - 0.2, y1: q.y + (b.y0 + b.h) * s * 0.9, platform: true }); }
+  _satPieces(dt) { const g = this.g, S = this.s.sat; const L = this._layRef;
+    if (!S || S.phase !== 'down' || S.wreckGone) { if (L) { for (const q of L) this._satCol(q, false); this._layRef = null; } return; }
+    if (!S._lay) this._satLay(S); if (L !== S._lay) { if (L) for (const q of L) this._satCol(q, false); this._layRef = S._lay; for (const q of S._lay) if (q.rest) this._satCol(q, true); }
+    const P = g.player.pos; if (Math.hypot(S.at[0] - P[0], S.at[2] - P[2]) > 600) return;
+    for (const q of S._lay) { if (q.rest) continue; const v = q.v; v[1] -= 9.8 * dt; q.x += v[0] * dt; q.y += v[1] * dt; q.z += v[2] * dt; q.rot += q.w[1] * dt; q.rx += q.w[0] * dt; q.rz += q.w[2] * dt;
+      const gy = g.world.height(q.x, q.z) - 0.05; if (q.y <= gy) { q.y = gy; if (v[1] < -2.5) { v[1] = -v[1] * 0.3; v[0] *= 0.55; v[2] *= 0.55; for (let k = 0; k < 3; k++) q.w[k] *= 0.5; if (Math.hypot(q.x - P[0], q.z - P[2]) < 120) g.audio.play('metalHit', { at: [q.x, q.y, q.z], vol: Math.min(1, -v[1] / 6), max: 120 }); if (g.fx && g.fx.dust) g.fx.dust([q.x, q.y + 0.3, q.z], 6); }
+        else { v[1] = 0; v[0] *= Math.max(0, 1 - dt * 6); v[2] *= Math.max(0, 1 - dt * 6); for (let k = 0; k < 3; k++) q.w[k] *= Math.max(0, 1 - dt * 6); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); q.rx = wrap(q.rx) * Math.max(0, 1 - dt * 5); q.rz = wrap(q.rz) * Math.max(0, 1 - dt * 5);
+          if (Math.hypot(v[0], v[2]) < 0.25) { q.rest = true; q.v = null; q.w = null; this._satCol(q, true); } } } } }
+  blastSat(p, R) { const S = this.s.sat; if (!S || !S._lay || S.phase !== 'down') return; for (const q of S._lay) { const dx = q.x - p[0], dz = q.z - p[2], d = Math.hypot(dx, dz); if (d > R + 3) continue; const k = Math.max(0, 1 - d / (R + 3)), m = Math.max(0.4, q.sc * q.bb.hx * q.bb.hz); const f = 14 * k / Math.sqrt(m);
+      if (f < 1) continue; this._satCol(q, false); q.rest = false; q.v = [dx / (d || 1) * f, 3 + f * 0.8, dz / (d || 1) * f]; q.w = [rnd(-4, 4) * k, rnd(-6, 6) * k, rnd(-4, 4) * k]; q.y += 0.1; } }
+  _satImpact() { const g = this.g, S = this.s.sat, p = S.at; this._satFresh = performance.now(); S._lay = null; S.phase = 'down'; S.fireT = 600; S.hitDay = this.clock(); S.smokeUntil = this.clock() + 1; S.p = p.slice();
     g.explode([p[0], p[1] + 1, p[2]], null, { r: 40, dmg: 3000, playerDmg: 0, kind: 'c4', cause: 'queda do satélite', vis: 'c4', wreck: 30 }); g.audio.play('meteoro_caindo', { at: p, vol: 1, max: 7000 }) || g.audio.play('carBoom', { at: p, vol: 1, max: 5000 }); g.audio.play('thunder', { at: p, vol: 1, max: 6000 }); setTimeout(() => g.audio.play('rumble', { at: p, vol: 1, max: 6000 }), 900); /* estrondo longo */
     S.wave = { t: 0 }; S.smokeUntil = this.clock() + 1.5; this.flash(Math.max(0.5, 1 - Math.hypot(p[0] - g.player.pos[0], p[2] - g.player.pos[2]) / 4000)); /* clarão e onda de choque */
     S.deb = []; for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283, sp = 8 + Math.random() * 22; S.deb.push({ p: [p[0], p[1] + 2, p[2]], v: [Math.sin(a) * sp, 10 + Math.random() * 18, Math.cos(a) * sp], r: [Math.random() * 6, Math.random() * 6], w: [rnd(-4, 4), rnd(-4, 4)], s: 0.5 + Math.random() * 0.9, rest: false }); } /* pedaços do satélite voam com física */
@@ -252,7 +273,7 @@ export class WorldEvents {
   smokeSources() { const out = [], D = this.s.drop, S = this.s.sat; if (D && (D.phase === 'landed' || D.phase === 'open') && D.smokeT > 0) out.push({ x: D.at[0], y: D.at[1] + 2.6, z: D.at[2], cov: false, seed: 0.3, col: [1.35, 1.15, 0.25, 1], big: 0.8 });
     if (S && S.phase === 'down' && this.clock() < (S.smokeUntil || 0)) { out.push({ x: S.at[0], y: S.at[1], z: S.at[2], cov: false, seed: 0.1, col: [0.45, 0.42, 0.4, 1], big: 3 }); out.push({ x: S.at[0] + 5, y: S.at[1], z: S.at[2] - 4, cov: false, seed: 0.6, col: [0.5, 0.47, 0.45, 1], big: 2.5 }); } return out; }
   // ---------- laço ----------
-  update(dt) { const g = this.g; if (g.state !== 'playing' && g.state !== 'paused') return; if (!this.yards) this._buildYards(); if (g.netClient) { this._clientTick(dt); return; }
+  update(dt) { const g = this.g; if (g.state !== 'playing' && g.state !== 'paused') return; if (!this.yards) this._buildYards(); this._satPieces(dt); if (g.netClient) { this._clientTick(dt); return; }
     const s = this.s, cl = this.clock(), h = g.env.hours; if (s.nextDrop == null) s.nextDrop = cl + rnd(0.1, 1.5);
     if (!s.drop && cl >= s.nextDrop && h > 6 && h < 19) { this._startDrop(); s.nextDrop = cl + rnd(0.15, 2.2); } /* o avião do drop passa em horários aleatórios (de algumas horas a 2 dias) */
     if (!s.sat && g.env.day % SAT_EVERY === 0 && h >= 9 && s.lastSat !== g.env.day) this._startSat();
@@ -298,8 +319,8 @@ export class WorldEvents {
         for (const d of S.deb || []) items.push({ mesh: this.M.sat, model: mat4.compose(d.p, d.r[0], d.s * 0.35, d.r[1], 0), tint: [0.35, 0.3, 0.25, 1], sphere: [d.p[0], d.p[1], d.p[2], 2] }); }
       if (S.truck && S.truck.p) { const T = S.truck; items.push({ mesh: this.M.truck, model: mat4.compose([T.p[0], T.p[1], T.p[2]], T.yaw), sphere: [T.p[0], T.p[1] + 1.5, T.p[2], 5] }); }
       if (S.phase === 'down' && !S.wreckGone) { const k = S.parts / PARTS, tn = [0.5 + 0.35 * k, 0.49 + 0.35 * k, 0.47 + 0.33 * k, 1]; const base = (S.at[0] * 0.37 + S.at[2] * 0.13) % 6.283; /* pedaços espalhados (~17 m) */
-        if (!S._lay) S._lay = SAT_LAYOUT.map(([pi, d, a, rr, sc]) => { const x = S.at[0] + Math.sin(a + base) * d, z = S.at[2] + Math.cos(a + base) * d; return { pi, x, z, y: g.world.height(x, z) - 0.05, rot: rr + base, sc }; });
-        for (const q of S._lay) items.push({ mesh: this.M.satP[q.pi], model: mat4.compose([q.x, q.y, q.z], q.rot, q.sc), tint: tn, sphere: [q.x, q.y + 1, q.z, 4] }); } }
+        if (!S._lay) this._satLay(S);
+        for (const q of S._lay) items.push({ mesh: this.M.satP[q.pi], model: mat4.compose([q.x, q.y, q.z], q.rot, q.sc, q.rx, q.rz), tint: tn, sphere: [q.x, q.y + 1, q.z, 4] }); } }
     for (const Y of this.yards || []) { if (Math.hypot(Y.x - eye[0], Y.z - eye[2]) > 700) continue; const F = Y.factory; items.push({ mesh: this.M.factory, model: mat4.compose([F.x, F.y, F.z], F.rot), sphere: [F.x, F.y + 6, F.z, 26] });
       for (const c of Y.cars) { const m = this.M.cars[c.t + (c.ci || 0)]; if (!m) continue; items.push({ mesh: m, model: mat4.compose([c.x, c.y, c.z], c.rot, 1, 0, c.tilt), tint: [0.72, 0.58, 0.48, 1], sphere: [c.x, c.y + 0.8, c.z, 3] }); } } }
 }
