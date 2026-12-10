@@ -304,10 +304,10 @@ export class CreatureManager {
     if (canSee && (dist > 2.2 || (def.blindBack && P.crouch)) && !c.hive) { const fov = def.fov || (def.robot ? 1.15 : 1.35); const engaged = (c.state === 'chase' || c.state === 'attack' || c.state === 'firing') && (c.seenT || 0) < 1.2;
       if (!engaged && Math.abs(angleDiff(c.yaw, toP)) > fov) canSee = false;
       else { c.losT2 = (c.losT2 || 0) - dt; if (c.losT2 <= 0) { c.losT2 = 0.2 + Math.random() * 0.1; c.losOK = this._los(c); } if (c.losOK === false) canSee = false; } }
-    if (c.kind === 'mecha' && !c.dead) { /* sentinela: holofote amarelo varre o terreno; só vê o jogador se a luz pegar 80% do corpo (agachado ou escondido escapa) */
+    if (c.kind === 'mecha' && !c.dead) { /* sentinela: holofote amarelo varre o terreno; vê o jogador (em pé ou agachado) quando a luz pega 80% do corpo; fora da luz ou escondido atrás de algo, não vê */
       const eng = ['chase', 'attack', 'firing', 'spinup'].includes(c.state) && (c.seenT || 0) < 3;
       c.lampYaw = eng ? dampAngle(c.lampYaw ?? c.yaw, toP, 4, dt) : dampAngle(c.lampYaw ?? c.yaw, c.yaw + Math.sin(g.env.elapsed * 0.7 + c.uid) * 0.75, 3, dt);
-      if (!eng) { canSee = !P.dead && !P.invis && !P.sleeping && (this._lampSees(c) || (dist < 3 && !P.crouch)); if (canSee) c.lampAlert = 1; } }
+      if (!eng) { canSee = !P.dead && !P.invis && !P.sleeping && this._lampSees(c); /* só vê quem a luz pega (agachado também); atrás de algo que bloqueia a luz, não vê */ if (canSee) c.lampAlert = 1; } }
     if (canSee && g.inSmoke && g.inSmoke(P.pos)) canSee = false; /* jogador dentro da fumaça: oculto para bichos, robôs e sentinelas */
     if (canSee) { c.lastSeen = [pp[0], pp[2]]; c.seenT = 0; } else c.seenT = (c.seenT || 0) + dt;
     const aware = canSee || (c.alerted > 0 && !P.dead && c.state !== 'wander' && c.state !== 'search' && c.state !== 'return' && (c.seenT || 0) < 0.6);
@@ -523,8 +523,8 @@ export class CreatureManager {
   hornTip(c) { return this._boneP(c, 'head', [0, 0.08, 0.42]); }
   gunMuzzle(c) { if (c.kind === 'mecha') { c._gs = -(c._gs || 1); return this._boneP(c, 'chest', [c._gs * 0.6, -0.1, 1.06]); } return this._boneP(c, 'chest', [0, 0.32, 0.5]); }
   lampDir(c) { const y = c.lampYaw ?? c.yaw, pt = LAMP_PITCH; return [Math.sin(y) * Math.cos(pt), Math.sin(pt), Math.cos(y) * Math.cos(pt)]; }
-  _lampSees(c) { const g = this.game, P = g.player; const lp = mat4.transformPoint(this.mechaLamp(c), [0, 0, 0.3]); const dir = this.lampDir(c); const H = P.crouch ? 1.0 : 1.8; let hit = 0; const gh0 = c.collider.ghost; c.collider.ghost = true;
-    for (const f of [0.06, 0.28, 0.5, 0.72, 0.94]) { const y = 1.8 * f; if (y > H) continue; const pt = [P.pos[0], P.pos[1] + y, P.pos[2]]; const v = [pt[0] - lp[0], pt[1] - lp[1], pt[2] - lp[2]]; const L = Math.hypot(v[0], v[1], v[2]); if (L > LAMP_R || L < 0.1) continue;
+  _lampSees(c) { const g = this.game, P = g.player; const lp = mat4.transformPoint(this.mechaLamp(c), [0, 0, 0.3]); const dir = this.lampDir(c); const H = P.prone ? 0.5 : P.crouch ? 1.1 : 1.8; let hit = 0; /* pontos espalhados no corpo inteiro, em pé ou agachado */ const gh0 = c.collider.ghost; c.collider.ghost = true;
+    for (const f of [0.06, 0.28, 0.5, 0.72, 0.94]) { const y = H * f; const pt = [P.pos[0], P.pos[1] + y, P.pos[2]]; const v = [pt[0] - lp[0], pt[1] - lp[1], pt[2] - lp[2]]; const L = Math.hypot(v[0], v[1], v[2]); if (L > LAMP_R || L < 0.1) continue;
       if ((v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / L < Math.cos(LAMP_A)) continue; if (g.physics.rayFree(lp, pt, 0.02, null, { seeGlass: true }) < 0.97) continue; hit++; }
     c.collider.ghost = gh0; c.lampHit = hit / 5; return hit >= 4; }
   mechaLamp(c) { return mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]), mat4.fromTRS(mat4.create(), [0, 0.08, 0.33], [0, 0, 0, 1], [1.3, 1.3, 1.3])); }

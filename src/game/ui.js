@@ -526,7 +526,10 @@ export class UI {
     for (const s of SKILLS) { const lv = g.skills.has(s.id + '3') ? 3 : g.skills.has(s.id + '2') ? 2 : g.skills.has(s.id) ? 1 : 0;
       const rows = [1, 2, 3].map((n) => { const key = n === 1 ? s.id : s.id + n; const unl = [...RECIPES.filter((r) => SKILL_OF[r.id] === key).map((r) => ITEMS[r.out].name), ...Object.keys(PIECES).filter((k) => SKILL_OF[k] === key).map((k) => PIECES[k].name)]; return `<div class="unl">${lv >= n ? '✔' : '🔒'} <b>Nv. ${n}</b>: ${unl.length ? unl.join(', ') : '—'}</div>`; }).join('');
       const d = document.createElement('div'); d.className = 'skill' + (lv ? ' on' : ''); d.innerHTML = `<img class="bk" src="assets/icons/book_${s.id}.png" draggable="false" alt=""><div><div class="nm">${s.name} ${lv ? `<span class="ok">✔ nível ${lv} de 3</span>` : '<span class="lk">🔒 encontre o livro Nv. 1</span>'}</div><div class="muted">${s.desc}</div>${rows}<div class="where">📍 ${s.where} (Nv. 2 e 3 são mais raros)</div></div>`; box.appendChild(d); } }
-  readProgress(p) { const el = $('readRing'); if (p === null || p === undefined) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.querySelector('.rr').style.setProperty('--p', (p * 100).toFixed(1) + '%'); el.querySelector('.rrtx').textContent = p >= 1 ? 'Concluído!' : `Lendo… ${Math.round(p * 100)}%`; }
+  // anel de progresso: lendo (📖), cortando com maçarico (🔥), lavando (🧼), estripando (🔪), desmontando (🔧)…
+  readProgress(p, label) { const el = $('readRing'); if (p === null || p === undefined) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.querySelector('.rr').style.setProperty('--p', (p * 100).toFixed(1) + '%');
+    const L = label || 'Lendo', ic = /^Cort/i.test(L) ? '🔥' : /lava/i.test(L) ? '🧼' : /^(Estrip|Picot)/i.test(L) ? '🔪' : /^Desmont/i.test(L) ? '🔧' : label ? '⏳' : '📖';
+    const inn = el.querySelector('.rrin'); if (inn && inn.textContent !== ic) inn.textContent = ic; el.querySelector('.rrtx').textContent = p >= 1 ? 'Concluído!' : `${L.replace(/…$/, '')}… ${Math.round(p * 100)}%`; }
   // "Verificar": a arma com os acessórios encaixados e os espaços de pente, mira e silenciador
   gunCheck(gid) { this._gc = gid; this._renderGunCheck(); }
   closeGunCheck() { this._gc = null; document.getElementById('gunCheck')?.remove(); }
