@@ -478,6 +478,11 @@ export class Game {
         if (this._ePend) { const E = this._ePend; const held = this.input.down('KeyE') || (this.input.btn && this.input.btn('interact')); E.t += dt;
           const alvo = this.drops.includes(E.o) && Math.hypot(E.o.x - this.player.pos[0], E.o.z - this.player.pos[2]) < 3.5; if (!alvo) this._ePend = null;
           else if (!held || E.t >= 0.45) { this._ePend = null; const keep = this._cur; this._cur = { o: E.o, kind: 'drop', eDone: true, eHold: held && E.t >= 0.45 }; this.interact(); this._cur = keep; } }
+        // E segurado num item do chão com sabonete na mão: abre o menu PEGAR / LAVAR; rola o mouse para escolher e solta o E
+        if (this._eChoice) { const E = this._eChoice, C = this._choice; const held = this.input.down('KeyE') || (this.input.btn && this.input.btn('interact')); E.t += dt;
+          if (!C || C.o !== E.o || !this.drops.includes(E.o)) { this._eChoice = null; this._choiceMenu(null); }
+          else if (held) { if (E.t >= 0.2) { E.open = true; this._choiceMenu(C); } }
+          else { this._eChoice = null; this._choiceMenu(null); const pickIt = !E.open || C.idx === 0; if (pickIt) { const keep = this._cur; this._cur = { o: E.o, kind: 'drop', eDone: true, eHold: false }; this.interact(); this._cur = keep; } else C.opts[1].use(); } }
         // E rápido / E segurado (interruptor, botão, baú, água…): toque faz a ação principal, segurar 0,45 s abre as opções
         if (this._eAlt) { const E = this._eAlt; const held = this.input.down('KeyE') || (this.input.btn && this.input.btn('interact')); E.t += dt; if (!held) { this._eAlt = null; E.tap(); } else if (E.t >= 0.45) { this._eAlt = null; E.hold(); } }
         if (act.demolish && this.power.wiring) this.power.cancelWire('Ligação de fio cancelada');
@@ -1126,7 +1131,7 @@ export class Game {
     const { best, tool } = this._targets(); this._cur = best; this._curTool = tool;
     // escolha com a rodinha do mouse (ex.: item contaminado no chão com sabonete na mão: Pegar ou Lavar)
     { const prev = this._choice; this._choice = null; const wo = best && best.kind === 'drop' && this.radwash ? this.radwash.optFor(best.o) : null;
-      if (wo) { const same = prev && prev.o === best.o; this._choice = { o: best.o, idx: same ? prev.idx : 1, opts: [{ label: '✋ Pegar' }, wo] }; const wh = this.input.mouse.wheel; if (wh) { this._choice.idx = (this._choice.idx + (wh > 0 ? 1 : -1) + 2) % 2; this.input.mouse.wheel = 0; } } }
+      if (wo) { const same = prev && prev.o === best.o; this._choice = { o: best.o, idx: same ? prev.idx : 0, opts: [{ label: '✋ Pegar' }, wo] }; const wh = this.input.mouse.wheel; if (wh) { this._choice.idx = (this._choice.idx + (wh > 0 ? 1 : -1) + 2) % 2; this.input.mouse.wheel = 0; } } }
     const k = (key, txt, sub = '') => `<kbd>${this.input.touchActive ? (key === 'E' ? '✋' : '⚔') : key}</kbd>${txt}${sub ? `<span class="sub">${sub}</span>` : ''}`;
     const parts = [];
     if (best) {
@@ -1176,13 +1181,17 @@ export class Game {
     else if (this.equip.hand && ITEMS[this.equip.hand].tool === 'knife' && this.wormSpot()) { const ws = this.wormSpot(); parts.push(ws.ok ? k('🖱', 'Tirar minhocas', '(cavar a terra com a faca)') : `<span class="sub">🪱 ${ws.why}</span>`); }
     else if (this.equip.hand && ITEMS[this.equip.hand].canal && !this._handAddon() && this.player.onGround && !this.player.swimming) { const v = this.digTarget(); const hp = this.digHp && this.digHp.get(v.gi + ',' + v.gj); parts.push(k('🖱', 'Cavar o chão (clique)', `${hp ? `bloco ${hp.n}/${hp.need} · ` : ''}${v.d > 0 ? `buraco ${v.d.toFixed(1)} m · máx. 12 m` : 'mire onde quer cavar'}${this.inv.count('dirt') >= 2 && v.d > 0 ? ' · botão direito: tapar com terra' : ''}`)); }
     if (this.pipes && this.pipes.holding()) parts.unshift(this.pipes.promptHtml()); { const ad = this._handAddon(); if (ad && ad.promptHtml) { const h = ad.promptHtml(); if (h) parts.unshift(h); } }
-    if (this._choice) { const C = this._choice, kb = this.input.touchActive ? '✋' : 'E'; const html = `<kbd>${kb}</kbd>` + C.opts.map((q, i) => i === C.idx ? `<b style="color:#ffe08a">▶ ${q.label}</b>` : `<span class="sub" style="opacity:.6">${q.label}</span>`).join('&nbsp;&nbsp;/&nbsp;&nbsp;') + `<span class="sub">(role o mouse para escolher)</span>`;
+    if (this._choice) { const C = this._choice, kb = this.input.touchActive ? '✋' : 'E'; const html = `<kbd>${kb}</kbd>` + C.opts.map((q, i) => i === C.idx ? `<b style="color:#ffe08a">▶ ${q.label}</b>` : `<span class="sub" style="opacity:.6">${q.label}</span>`).join('&nbsp;&nbsp;/&nbsp;&nbsp;') + `<span class="sub">(segure E e role o mouse para escolher)</span>`;
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].includes(`<kbd>${kb}</kbd>`) || (C.idx === 1 && /segure E/i.test(parts[i]))) parts.splice(i, 1); parts.unshift(html); }
     this.ui.prompt(parts.join('&nbsp;&nbsp;&nbsp;'));
   }
+  _choiceMenu(C) { let el = document.getElementById('choiceMenu'); if (!C) { if (el) el.style.display = 'none'; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'choiceMenu'; el.style.cssText = 'position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:40;display:flex;gap:10px;pointer-events:none;font:700 17px Barlow,system-ui,sans-serif'; document.body.appendChild(el); }
+    el.style.display = 'flex'; const h = C.opts.map((q, i) => `<div style="padding:10px 16px;border-radius:10px;background:${i === C.idx ? 'rgba(255,200,60,.92)' : 'rgba(20,24,28,.78)'};color:${i === C.idx ? '#1a1406' : '#e8ecef'};border:2px solid ${i === C.idx ? '#fff3c0' : 'rgba(255,255,255,.2)'};box-shadow:0 4px 16px rgba(0,0,0,.5)">${q.label}</div>`).join('') + '<div style="position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;white-space:nowrap;font-size:13px;color:#fff;text-shadow:0 1px 3px #000">🖱 role para escolher · solte o E</div>';
+    if (el._h !== h) { el._h = h; el.innerHTML = h; } }
   interact() {
     const t = this._cur; const P = this.player; if (!t || P.dead) return;
-    if (this._choice && !t.eDone && t.o === this._choice.o && this._choice.idx === 1) { this._choice.opts[1].use(); return; }
+    if (this._choice && !t.eDone && t.o === this._choice.o) { this._eChoice = { o: t.o, t: 0, open: false }; return; } /* segurar E abre o menu Pegar / Lavar */
     const o = t.o; const w = this.world;
     const face = (x, z) => { P.yaw = Math.atan2(x - P.pos[0], z - P.pos[2]); };
     const pick = (fn, x, z) => { if (P.anim.busy || P.swimming) { if (P.swimming) fn(); return; } if (x !== undefined) face(x, z); P.doAction('pickup', (n) => { if (n === 'grab') fn(); }, { faceCam: false }); };

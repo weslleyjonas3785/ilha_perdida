@@ -12,7 +12,7 @@ export class RadWash {
     const mb = new MeshBuilder(); const b = hex(0x3aa0c8), c = hex(0xe8e8e8); mb.setColor(b, 0.3); mb.cylinder(M(0, -0.06, 0), 0.035, 0.035, 0.13, 8, b); mb.setColor(c, 0.4); mb.cylinder(M(0, 0.07, 0), 0.012, 0.012, 0.04, 6, c); mb.box(M(0.015, 0.1, 0), 0.04, 0.01, 0.012, c); g.tools.soap = g.renderer.createMesh(mb.build());
     // o lavar aparece como escolha no item largado no chão: rolar o mouse escolhe entre PEGAR e LAVAR (ver optFor / game._choice)
     g.regSave('radwash', { save: () => null, load: () => { this.job = null; } }); }
-  optFor(d) { const g = this.g; if (g.equip.hand !== 'soap' || g.inv.count('soap') < 1 || this.job || !d || !d.items) return null; const it = d.items.find((q) => q[2] && RADV(q[2]) > 0); if (!it) return null; const nm = ITEMS[it[0]] ? ITEMS[it[0]].name : it[0];
+  optFor(d) { const g = this.g; if (g.equip.hand !== 'soap' || g.inv.count('soap') < 1 || this.job || !d || !d.items) return null; const it = d.items.find((q) => q[2] && RADV(q[2]) > 0); if (!it) return { label: '🧼 Lavar', use: () => g.ui.toast('🧼 Esse item não está contaminado: não precisa lavar', 'info') }; const nm = ITEMS[it[0]] ? ITEMS[it[0]].name : it[0];
     if (/^maleta_s/.test(it[0]) && !this.inWater(d)) return { label: '🧼 Lavar (só dentro da água do rio)', use: () => g.ui.toast('💼 A maleta selada só lava dentro da água — jogue ela no rio e lave com o sabonete', 'warn') };
     return { label: `🧼 Lavar ${nm} (☢ ${Math.round(RADV(it[2]))}%)`, use: () => this.start(d, it) }; }
   inWater(d) { const w = this.g.world; return d.y < WATER - 0.05 || w.height(d.x, d.z) < WATER - 0.1 || (w.pondWater && w.pondWater(d.x, d.z) !== null); }
