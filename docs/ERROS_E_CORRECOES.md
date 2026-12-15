@@ -1,0 +1,20 @@
+# Erros e correções (não repetir)
+
+| Erro | Correção / regra |
+|---|---|
+| Carregamento de 5 min: `w.height` longe do jogador custa ~11 ms | Usar `w.coarseHeight` na geração; ajustar Y depois |
+| `this.g` dentro de `CreatureManager` | Lá é `this.game` |
+| Atualizador travado lendo o corpo da resposta | `fetch` com `AbortController` e timeout; atualização recarrega a página (`location.reload`), nunca `document.write` |
+| `}` faltando ao substituir bloco grande (events.js) | Depois de toda edição: `node --check arquivo.js` |
+| Publicar com `base_version` velha → 409 | Usar a versão `live` informada; manter a atual em `01_PROJETO.md` |
+| Nome errado do módulo (`g.heli`) | Helicópteros são `g.helis` |
+| `readProgress` ignorava o rótulo (mostrava "Lendo") | Passar o rótulo; o ícone sai dele |
+| Item novo no mundo mudou o sorteio de outras coisas (vulcão mudou de lugar) | Gerador próprio `rng(seed+N)` e excluir `nuclear` onde se escolhe lugar por `sites` |
+| Sentinela nunca via o agachado (pontos do corpo só até 1,0 m) | Espalhar os pontos pela altura real do corpo |
+| Som posicional só mirava no começo do som | Ouvinte Web Audio na câmera a cada quadro; som preso no mundo |
+| Tela preta ao morrer entrando no mundo do amigo | Não morrer durante carregamento; vigia abre o renascer |
+| Mundo duplicado com o mesmo código | Deduplicar lista por código; código próprio abre o próprio mundo |
+| Função nova sem multiplayer (helicóptero/eventos só no dono) | Seguir o checklist de [06_MULTIPLAYER.md](06_MULTIPLAYER.md) em todo pedido |
+| Mensagem do amigo para o dono com `to` errado | Dono é `to: 1` |
+| Teste com porta diferente de 8790 no multiplayer LAN falha | O cliente procura na 8790 |
+| `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |

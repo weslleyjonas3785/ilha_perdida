@@ -100,7 +100,7 @@ export class Helis {
   crewModel(c) { const m = c.mount; if (!m || m.fall) return; const S = SEATS[m.seat]; mat4.mul(c.model, this.model(m.h), mat4.compose(S[0], c._sy ?? S[1], 1)); }
   // o jogador está à vista? (céu aberto, sem fumaça, sem teto/árvore no caminho, dentro do alcance)
   canSee(h, maxD) {
-    const g = this.g, P = g.player; if (P.dead || P.hidden || (g.admin && g.admin.on.invis)) return false; const eye = [P.pos[0], P.pos[1] + (P.crouch ? 1.0 : 1.5), P.pos[2]];
+    const g = this.g, P = g.player; if (P.dead || P.hidden || P.invis || (!P.remote && g.admin && g.admin.on.invis)) return false; const eye = [P.pos[0], P.pos[1] + (P.crouch ? 1.0 : 1.5), P.pos[2]];
     const d = Math.hypot(h.pos[0] - eye[0], h.pos[1] - eye[1], h.pos[2] - eye[2]); if (d > maxD) return false; if (P.inCave) return false;
     const from = [h.pos[0], h.pos[1] + 0.5, h.pos[2]]; const L = d; if (g.physics.rayFree(eye, from, 0.05) * L < L - 2) return false;
     // debaixo da copa cheia de uma árvore e escondido (abaixado ou parado): do alto o helicóptero não enxerga
@@ -112,7 +112,8 @@ export class Helis {
   update(dt) {
     const g = this.g; this.t += dt; if (g.state !== 'playing' || g.menuMode) { for (const h of this.list) if (h.voice) { h.voice.stop(0.5); h.voice = null; } return; }
     if (!g.netClient) { this.cool -= dt; if (this.cool <= 0 && !this.list.length) { this.spawn(); this.cool = 420 + Math.random() * 300; } }
-    for (const h of [...this.list]) { if (h.mirror) this._mirrorTick(h, dt); else this._tick(h, dt); }
+    for (const h of [...this.list]) { if (h.mirror) { this._mirrorTick(h, dt); continue; } const N = this.g.net; /* multiplayer: persegue o jogador mais perto (dono ou amigo) */
+      if (N && N.host && N.peers.size) { const P0 = this.g.player, T = N.nearestTarget({ pos: h.pos }); this.g.player = T; try { this._tick(h, dt); } finally { this.g.player = P0; } } else this._tick(h, dt); }
     for (const w of this.wrecks) this._wreckTick(w, dt);
   }
   // amigo no multiplayer: o helicóptero vem do mundo do dono (posição a cada 0,2 s); aqui só suaviza, gira o rotor e toca o som

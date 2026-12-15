@@ -1,0 +1,15 @@
+# Áudio (`audio.js`)
+
+## Uso
+- `g.audio.play(nome, {at:[x,y,z], vol, max, ref, rate})` — som pontual; sem `at` = som do próprio personagem.
+- `loopAt(chave, nome, at, {max, vol})` — laço que precisa ser renovado a cada quadro (para sozinho ~0,35 s depois).
+- `voice(nome, {at, loop, max, vol})` — fonte que se move (`v.at = …; v.update()`).
+- Amostras: `assets/audio/<nome>.mp3`, listadas no array de carregamento em `audio.js` (linha ~20) e com ganho em `sampleGain`.
+
+## Posicional
+- O ouvinte fica na câmera e gira com ela todo quadro (`_listenerTick`); cada som fica preso na posição do mundo.
+- HRTF dá a direção; `StereoPanner` reforça esquerda/direita; filtro abafa o que vem de trás e tira agudos com a distância.
+- Atenuação: `_fall(d, max, ref)` = inverso do quadrado a partir de `ref` (padrão `max/4`) × fade até 0 em `max`. Passos dos outros: `max 38, ref 3`.
+
+## Amostras novas ainda sem uso
+`molotov_acende.mp3`, `garrafa_quebrando.mp3`, `fogo_no_chao.mp3` (para o molotov — ver sprint).

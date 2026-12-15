@@ -634,7 +634,7 @@ export class Game {
   playerHit(dmg, src, opt) {
     if (src && src !== this.player && !src.isPlayer && !(opt && opt.sure) && Math.random() >= HIT_CHANCE) { if (src.pos && !(opt && opt.ranged)) this.audio.play('swing', { at: src.pos }); return false; }
     opt = { ...(opt || {}), sure: true };
-    const P = this.player; if (P.npcProxy) { const n = P.npc; if (n && !n.dead) this.creatures.damage(n, dmg * 0.8, src && src.pos ? Math.atan2(n.pos[0] - src.pos[0], n.pos[2] - src.pos[2]) : 0); return; } /* robô atacando um NPC */ if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return; if (this.missions && this.missions.inSafe(P.pos) && src && src !== P) return; /* área segura do Arthur */
+    const P = this.player; if (P.npcProxy) { const n = P.npc; if (n && !n.dead) this.creatures.damage(n, dmg * 0.8, src && src.pos ? Math.atan2(n.pos[0] - src.pos[0], n.pos[2] - src.pos[2]) : 0); return; } /* robô atacando um NPC */ if (src && src !== P && this.merchants && this.merchants.inSafe(P.pos)) return; /* área segura do mercador (vale para todos) */ if (P.remote) { this.net.sendHitTo(P.id, dmg, opt || {}, src); return; } if (P.dead || P.sleeping) return; if (this.missions && this.missions.inSafe(P.pos) && src && src !== P) return; /* área segura do Arthur */
     if (src && src.pos) this.ui.damageFrom && this.ui.damageFrom(Math.atan2(src.pos[0] - P.pos[0], src.pos[2] - P.pos[2]) - this.cam.yaw);
     if (P.sleeping) this.wake();
     let d = dmg * (this.settings.enemyMul >= 1.5 ? 1.3 : this.settings.enemyMul < 1 ? 0.7 : 1);

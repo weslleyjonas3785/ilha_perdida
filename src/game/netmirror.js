@@ -6,7 +6,13 @@
 export class NetMirror {
   constructor(net) { this.net = net; this.g = net.g; this.tH = 0; this.tE = 0; this.tS = 0; this.last = {}; }
   // ---------- dono ----------
-  hostTick(dt) { const g = this.g, N = this.net; if (!N.host || !N.peers.size) return;
+  // sons do mundo do dono (bichos, robôs, motosserra do escorpião, árvore caindo, alarmes…) tocam também para os amigos perto
+  _hookAudio() { if (this._hooked) return; this._hooked = true; const A = this.g.audio, N = this.net, me = this; const SKIP = new Set(['explosion', 'step', 'pistol', 'rifle', 'shotgun', 'sniper', 'pistol35', 'pistol65']); let budget = 0, bt = 0;
+    const far = (at) => { const P = me.g.player.pos; return Math.hypot(at[0] - P[0], at[2] - P[2]) > 2.5; }, anyNear = (at, max) => { for (const p of N.peers.values()) if (p.st && Math.hypot(p.st.p[0] - at[0], p.st.p[2] - at[2]) < (max || 60)) return true; return false; };
+    const ok = () => { const t = performance.now(); if (t - bt > 1000) { bt = t; budget = 40; } return budget-- > 0; };
+    const play0 = A.play.bind(A); A.play = (name, o = {}) => { const r = play0(name, o); try { if (N.host && N.peers.size && o && o.at && !o._net && !SKIP.has(name) && far(o.at) && anyNear(o.at, o.max) && ok()) N.send({ to: 'all', t: 'wsfx', n: name, p: o.at.map((v) => +(+v).toFixed(2)), v: o.vol, m: o.max, r: o.rate }); } catch (e) { /* som */ } return r; };
+    if (A.loopAt) { const loop0 = A.loopAt.bind(A), lastL = new Map(); A.loopAt = (key, name, at, o = {}) => { const r = loop0(key, name, at, o); try { if (N.host && N.peers.size && at && far(at) && anyNear(at, o.max)) { const t = performance.now(); if (t - (lastL.get(key) || 0) > 180) { lastL.set(key, t); N.send({ to: 'all', t: 'wloop', k: 'h' + key, n: name, p: at.map((v) => +(+v).toFixed(2)), v: o.vol, m: o.max }); } } } catch (e) { /* som */ } return r; }; } }
+  hostTick(dt) { const g = this.g, N = this.net; if (!N.host || !N.peers.size) return; this._hookAudio();
     this.tH -= dt; if (this.tH <= 0) { this.tH = 0.2; const H = g.helis; if (H && (H.list.length || this.last.hl)) { const hl = H.list.map((h) => [h.id, ...h.pos.map((v) => +v.toFixed(2)), +h.yaw.toFixed(3), +(h.pitch || 0).toFixed(3), +(h.roll || 0).toFixed(3), h.state, +(h.door || 0).toFixed(2)]); this.last.hl = hl.length; N.send({ to: 'all', t: 'mh', hl }); } }
     const fast = g.events && g.events.s && ((g.events.s.drop && (g.events.s.drop.phase === 'fly' || g.events.s.drop.phase === 'fall' || g.events.s.drop.plane)) || (g.events.s.sat && (g.events.s.sat.phase === 'fall' || (g.events.s.sat.truck && g.events.s.sat.truck.p))));
     this.tE -= dt; if (this.tE <= 0) { this.tE = fast ? 0.25 : 1; const ev = g.events ? g.events._save() : null; const s = JSON.stringify(ev); if (s !== this.last.ev || (this.tS -= 1) <= 0) { this.last.ev = s; this.tS = 6; N.send({ to: 'all', t: 'me', ev: ev ? { drop: ev.drop, sat: ev.sat } : null }); }
@@ -19,6 +25,9 @@ export class NetMirror {
         if (!h) { h = { id: 'n' + id, netId: id, pos: [x, y, z], yaw, pitch, roll, speed: 0, vy: 0, state, door: door || 0, rotA: 0, trotA: 0, spin: 0, voice: null, life: 0, crew: {}, mirror: true, tgt: null }; H.list.push(h); }
         h.tgt = { pos: [x, y, z], yaw, pitch, roll }; if (h.state !== 'fall' && state === 'fall') g.audio.play('metalHit', { at: [x, y, z], vol: 1, max: 600 }); h.state = state; h.door = door || 0; }
       for (const h of [...H.list]) if (h.mirror && !seen.has(h.netId)) { if (h.voice) h.voice.stop(1.2); H.list.splice(H.list.indexOf(h), 1); } return true; }
+    if (o.t === 'gren' && Array.isArray(o.p) && g.grenades) { if (o.id === 'hg_horn') { g.audio.play('barulhenta', { at: o.p, vol: 0.5, max: 110, _net: true }) || g.audio.play('horn', { at: o.p, vol: 0.45, max: 100, _net: true }); } else g.grenades._activate({ id: o.id, p: o.p, remote: true }); return true; }
+    if (o.t === 'wsfx' && N.client) { g.audio.play(o.n, { at: o.p, vol: o.v, max: o.m, rate: o.r, _net: true }); return true; }
+    if (o.t === 'wloop' && N.client) { const L = g.audio._wl || (g.audio._wl = new Map()); L.set(o.k, { n: o.n, p: o.p, v: o.v, m: o.m, until: performance.now() + 450 }); if (!this._wlT) this._wlT = setInterval(() => { const now = performance.now(); for (const [k, q] of L) { if (now > q.until) { L.delete(k); continue; } g.audio.loopAt(k, q.n, q.p, { vol: q.v, max: q.m }); } if (!L.size) { clearInterval(this._wlT); this._wlT = null; } }, 100); return true; }
     if (o.t === 'me' && N.client && g.events) { this._applyEvents(o.ev || {}); return true; }
     if (o.t === 'mw' && N.client) { this._applyWorld(o); return true; }
     // ações dos amigos (só o dono aplica)

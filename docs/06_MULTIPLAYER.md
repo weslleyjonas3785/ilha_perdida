@@ -1,0 +1,30 @@
+# Multiplayer
+
+## Modelo
+- **Dono (host)** roda o mundo; **amigos (clients)** espelham. Host tem id `1`. `g.net` (`net.js`), `g.netClient` true no amigo.
+- Conexões: WebSocket na LAN (`server.mjs`, porta 8790) ou WebRTC por **código** (Firebase em `rtc.js`/`cloud.js`). Depois de conectado, a lógica é a mesma.
+- Mesmo código = mesmo mundo: a lista de mundos remove duplicados; código do próprio mundo abre o seu. Se o mundo do amigo não baixar da nuvem, dá erro (nunca cria mundo novo).
+
+## O que já é compartilhado
+| Coisa | Como |
+|---|---|
+| Jogadores (posição, anim, mão `st.h`, roupa) | `ps` a cada quadro; mão desenhada por `net.renderHands` |
+| Criaturas/robôs/NPCs | host simula, manda `cs` |
+| Construções, drops, árvores, rochas, caixas saqueadas, portas, carros | diffs `dr`/`wm` (loot único) |
+| Explosões, tiros, sons pontuais | `boom`, `shot`, `sfx/sfxAt`, `wsfx/wloop` (sons do mundo do dono perto do amigo) |
+| Helicóptero | `mh` (0,2 s) → helis espelho (`h.mirror`); persegue o jogador mais perto (dono ou amigo); tiro do amigo vira ação `heliHit` |
+| Drop e satélite | `me` (0,25–1 s); amigo corta trava/desmonta peça → ações `dropOpen`/`satPart` |
+| Usina, mercadores, destroços | `mw`; ações `plant`, `mdeal`; dentro da área do mercador ninguém toma dano de inimigo |
+| Granadas de luz/fumaça/barulhenta | `gren` |
+
+Ações de amigo: `g.net.mirror.act({a:'…', …})` → host aplica em `_hostAct` e manda para todos.
+
+## Checklist obrigatório para toda função nova
+1. Estado no mundo (aberto/fechado, posição, estoque)? → o host é a verdade; mandar para os amigos (`mw`/`me` ou mensagem nova em `netmirror.js`).
+2. O amigo pode mudar esse estado? → ação `mirror.act` + `_hostAct`; marcar local como pendente para não piscar.
+3. Tem som/efeito? → usar `audio.play(..., {at})` no host (vai por `wsfx`) ou mandar evento.
+4. Loot gerado? → sempre como `g.drops` (sincroniza sozinho) e marcar a origem como usada no host.
+5. Testar com `tests/play103.py` (dono + amigo).
+
+## Limites atuais
+Saldo é de cada jogador. Mercador espelhado não tem física de criatura no amigo (vem por `cs`).

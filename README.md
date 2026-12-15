@@ -1,5 +1,7 @@
 # Ilha Perdida — sobrevivência 3D em terceira pessoa
 
+> Documentação técnica (para desenvolver): [docs/INDICE.md](docs/INDICE.md). Este README é o manual do jogador e o histórico de recursos.
+
 Jogo de sobrevivência em mundo aberto feito para navegador, em **WebGL2 puro com módulos ES**. Não depende de bibliotecas nem de etapa de build.
 
 ## Como executar
