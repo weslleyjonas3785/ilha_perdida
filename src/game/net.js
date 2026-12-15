@@ -60,6 +60,7 @@ export class Net {
     if (this.client && !this.ready) return;
     this.tPS -= dt; if (this.tPS <= 0) { this.tPS = 1 / (this.peers.size > 20 ? 9 : PS_HZ); this._sendPS(); }
     this.tDiff -= dt; if (this.tDiff <= 0) { this.tDiff = 1 / DIFF_HZ; this._diff(); }
+    this.mirror.vehTick(dt); /* veículos iguais para todos (dirigir, consertar, capotar, afundar) */
     if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); this.mirror.hostTick(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);

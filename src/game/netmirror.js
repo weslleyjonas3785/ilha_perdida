@@ -5,7 +5,12 @@
 //   armário/baú/porta da usina, comprar no mercador) vão para o dono, que aplica e manda para todos: o loot é um só.
 export class NetMirror {
   constructor(net) { this.net = net; this.g = net.g; this.tH = 0; this.tE = 0; this.tS = 0; this.last = {}; }
-  // ---------- dono ----------
+  // ---------- veículos: quem mexe (dirige, conserta, capota, afunda) manda; todos aplicam ----------
+  vehTick(dt) { const g = this.g, N = this.net, VS = g.vehicles; if (!VS || !N.active || !N.peers.size) return; this.tV = (this.tV || 0) - dt; if (this.tV > 0) return; this.tV = VS.driving ? 0.1 : 0.3;
+    const P = g.player.pos, H = this.vh || (this.vh = new Map()), out = [];
+    for (const v of VS.list) { if (Math.abs(v.x - P[0]) > 300 || Math.abs(v.z - P[2]) > 300) continue; if (v._netDrv && v !== VS.driving) continue; const r = VS.rec(v); const k = JSON.stringify(r); if (H.get(v.id) !== k) { H.set(v.id, k); out.push(r); } }
+    if (out.length) N.send({ to: 'all', t: 'veh', r: out, d: VS.driving ? VS.driving.id : null }); }
+
   // sons do mundo do dono (bichos, robôs, motosserra do escorpião, árvore caindo, alarmes…) tocam também para os amigos perto
   _hookAudio() { if (this._hooked) return; this._hooked = true; const A = this.g.audio, N = this.net, me = this; const SKIP = new Set(['explosion', 'step', 'pistol', 'rifle', 'shotgun', 'sniper', 'pistol35', 'pistol65']); let budget = 0, bt = 0;
     const far = (at) => { const P = me.g.player.pos; return Math.hypot(at[0] - P[0], at[2] - P[2]) > 2.5; }, anyNear = (at, max) => { for (const p of N.peers.values()) if (p.st && Math.hypot(p.st.p[0] - at[0], p.st.p[2] - at[2]) < (max || 60)) return true; return false; };
@@ -29,6 +34,9 @@ export class NetMirror {
     if (o.t === 'pain' && Array.isArray(o.p)) { g.audio.play('pain', { kind: o.k, big: !!o.b, f0: o.f0 || 150, at: o.p, max: 40, ref: 5, _net: true }); return true; } /* gemido de outro jogador perto */
     if (o.t === 'wsfx' && N.client) { g.audio.play(o.n, { at: o.p, vol: o.v, max: o.m, rate: o.r, _net: true }); return true; }
     if (o.t === 'wloop' && N.client) { const L = g.audio._wl || (g.audio._wl = new Map()); L.set(o.k, { n: o.n, p: o.p, v: o.v, m: o.m, until: performance.now() + 450 }); if (!this._wlT) this._wlT = setInterval(() => { const now = performance.now(); for (const [k, q] of L) { if (now > q.until) { L.delete(k); continue; } g.audio.loopAt(k, q.n, q.p, { vol: q.v, max: q.m }); } if (!L.size) { clearInterval(this._wlT); this._wlT = null; } }, 100); return true; }
+    if (o.t === 'veh' && g.vehicles && Array.isArray(o.r)) { const VS = g.vehicles, H = this.vh || (this.vh = new Map()); const by = new Map(VS.list.map((v) => [v.id, v]));
+      for (const v of VS.list) if (v._netDrv === o.from && v.id !== o.d) v._netDrv = null;
+      for (const r of o.r) { const v = by.get(r[0]); if (!v || v === VS.driving) continue; const wasW = v.wrecked; VS.applyRec(v, r); v._netDrv = o.d === v.id ? o.from : null; H.set(v.id, JSON.stringify(VS.rec(v))); if (!wasW && v.wrecked && !v.sunk) v.burnT = 45; } return true; }
     if (o.t === 'me' && N.client && g.events) { this._applyEvents(o.ev || {}); return true; }
     if (o.t === 'mw' && N.client) { this._applyWorld(o); return true; }
     // ações dos amigos (só o dono aplica)

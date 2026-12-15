@@ -15,6 +15,13 @@
 - Maçarico (`torch.js`): gás por cilindro; cortes externos via `extJob`.
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
+## Veículos (`vehicles.js`, `g.vehicles`)
+- **Capô**: mirar na frente do carro + E → abre (`v.hoodOpen`, anima e mostra o motor) e abre o painel; com capô aberto dá para mexer em motor, câmbio e bateria (`ui._vCan`). Fecha sozinho quando quem abriu se afasta 7 m.
+- **Macaco** obrigatório para pneus (`v.jack`) e para **desvirar** carro capotado (`g._startUnflip`: 4 s com o macaco na mão, ele continua na mão).
+- **Capotar** (`flip`): barranco lateral > ~41° ou curva fechada acima de 17 m/s; motorista sai machucado; não dirige até desvirar.
+- **Água funda** (`startSink`): sai do carro, afunda devagar com bolhas e fumaça e explode em 9 s; fica `sunk` (some, não recupera, salvo assim).
+- Registro único por veículo `rec(v)`/`applyRec(v,r)` (salvar e multiplayer); campos novos vão no **fim** do array.
+
 ## Criaturas
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.
 - Helicóptero (`heli.js`, `g.helis`): persegue, tripulação atira, cai com destroços.

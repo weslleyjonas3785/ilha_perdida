@@ -17,4 +17,6 @@
 | Função nova sem multiplayer (helicóptero/eventos só no dono) | Seguir o checklist de [06_MULTIPLAYER.md](06_MULTIPLAYER.md) em todo pedido |
 | Mensagem do amigo para o dono com `to` errado | Dono é `to: 1` |
 | Teste com porta diferente de 8790 no multiplayer LAN falha | O cliente procura na 8790 |
+| Veículos dirigíveis não eram sincronizados no multiplayer (só o loot dos carros de enfeite) | Mensagem `veh` com `rec(v)` (`netmirror.vehTick`) |
+| Estado local que se desfaz sozinho (capô fecha ao se afastar) rodando em todos os jogadores | Só quem fez a ação desfaz (`v._hoodMine`); os outros só recebem |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |
