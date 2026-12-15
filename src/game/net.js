@@ -68,7 +68,7 @@ export class Net {
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return;
+    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
@@ -121,7 +121,7 @@ export class Net {
     if (s.bl && !s.d && Math.random() < dt * 3 && this.g.fx) this.g.fx.burst([c.pos[0], c.pos[1] + 0.9, c.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); /* o outro jogador sangrando: pinga sangue */
     let dy = s.y - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; c.yaw += dy * k; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.75; { const sp = Math.hypot(dx, dz) * 12; const P0 = this.g.player.pos; if (sp > 0.6 && !s.d && Math.hypot(c.pos[0] - P0[0], c.pos[2] - P0[2]) < 38) { p._stT = (p._stT || 0) - dt * Math.min(sp, 7) / 1.7; if (p._stT <= 0) { p._stT = 0.5; this.g.audio.play('step', { at: c.pos.slice(), surface: this.g.surfaceAt ? this.g.surfaceAt(c.pos) : 'grass', vol: sp > 4.5 ? 0.95 : 0.6, run: sp > 4.5, max: 38, ref: 3 }); } } } /* passos dos outros jogadores */
     const wasDead = c.dead; c.dead = !!s.d; c.collider.ghost = c.dead; c.hidden = !!s.dr; c.invis = !!s.iv; /* modo deus invisível: some para os outros */
-    if (c.dead && !wasDead) c.anim.play(C.die || C.idle, 0.15); else if (!c.dead) { const want = C[s.b] || C.idle; if (c._b !== s.b) { c._b = s.b; c.anim.play(want, 0.18); }
+    if (c.dead && !wasDead) { c.anim.play(C.die || C.idle, 0.15); this.g.addBloodPool && this.g.addBloodPool(c.pos[0], c.pos[2], c.yaw); } /* o outro morreu: poça de sangue em volta */ else if (!c.dead) { const want = C[s.b] || C.idle; if (c._b !== s.b) { c._b = s.b; c.anim.play(want, 0.18); }
       if (s.a && s.a !== c._a && C[s.a]) c.anim.playAction(C[s.a], { mask: C.masks && C.masks.upper, fadeIn: 0.08, fadeOut: 0.15 }); c._a = s.a;
       const ov = s.ov && C[s.ov] ? C[s.ov] : null; if (c.anim.setOverlay) c.anim.setOverlay(ov, C.masks && C.masks.upper, 0.15); }
     c.anim.update(dt); this.g.creatures._matrices(c); this._avatarRig(c, s, dt);

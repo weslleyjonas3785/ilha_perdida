@@ -4,9 +4,13 @@
 - Radiação: itens têm `rad` (0–100); zona tóxica contamina; contaminação passa entre itens do inventário (`radwash.js`). Lavar: item no chão + sabonete na mão → segurar E → rolar → Lavar.
 - **Sangue e dor**: ferimento (golpe, tiro, explosão, queda) → `bleed` (proporcional ao dano) + `pain`. Sangramento não para sozinho (só arranhão < 5); bandagem/kit médico estancam e curam a vida do item. Com dor, geme a cada 3,5–9,5 s (`game._moan`, ouvido pelos outros) até tomar **analgésico** (`painkiller`, único que cura `pain`). HUD: 🩸 Sangrando, 😣 Com dor.
 - Gripe → pneumonia conta só tempo jogado (`_personalClock`).
+- **Sujeira** (`stats.dirt`, 0→100 em ~1,5 dia; mais rápido com sangue, correndo, deitado): ≥ 85% pode dar febre/intoxicação. **Banho** (`health.startBath`): na água, sabonete na mão, sem roupa (só a de baixo), 6 s → zera sujeira, sangue e radiação do corpo. Na água com sabonete, segurar E: Beber / Coletar água suja / Tomar banho.
+- **Radiação**: remédio baixa até 15% (o resto só no banho); tomado sem radiação → fica doente (rad 30). Itens no chão não mostram % (só o Geiger); lavados voltam a contaminar em 1–3 min perto de fonte (zona tóxica, item ≥ 40%, urânio, maleta aberta). Roupa no chão dentro da água pode ser lavada (sabonete). Maleta destravada com discos emite radiação em quem está perto.
+- **Dinheiro**: banco = `plant.saldo`; mercador só aceita 💵 `dinheiro` no inventário (vender dá dinheiro). Mercador compra maleta só **travada e lavada** (preço cheio); o Arthur só faz missões. Admin: botões de dropar dinheiro.
+- **HUD**: gota (sede), estômago (fome), lua (sono) e sujeira com % e o ícone secando/enchendo (`#needs`); vida no centro acima da barra (`#vitals`); estamina só aparece segurando Shift.
 - **Desmaio**: cai **de costas** (anim `faint`/`supine`); ao acordar rola de bruços (`player._roll`, o modelo gira no eixo do corpo), fica deitado (`prone`) e a câmera gira junto.
 - **Deitar (Z)**: `player.prone` (altura 0,55, rasteja a 0,8 m/s, anims `proneIdle/crawl`; Z/Espaço levanta, C agacha). Mira: balanço ×0,28 deitado / ×0,55 agachado; dispersão e coice menores (`firearms.js`).
-- Morte: anim `die` cai de costas com os braços ao lado do corpo (nunca levantados).
+- Morte: poça de sangue em volta do corpo (também para os outros jogadores). Anim `die` cai de costas com os braços ao lado do corpo (nunca levantados).
 - Morte: `playerDie` ignora morte fora de `playing/paused/dead`; morto com jogo em `playing` por 2,5 s abre "Escolha onde renascer".
 
 ## Combate

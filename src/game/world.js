@@ -63,7 +63,7 @@ export class World {
     const t0 = performance.now();
     this._genFeatures(); this._findCaves(); this._findSites(); this._genRoadNet(); this._genCoarse();
     this.spawn = this._findSpawn();
-    this._genSettlements(); this.volcano = this._pickVolcano(); this.crates = this.crateSpots.map((t, i) => ({ ...t, id: i, looted: false, regrowAt: 0 }));
+    this._genSettlements(); this.volcano = this._pickVolcano(); if (this.nukeLoot) this.crateSpots.push(...this.nukeLoot); /* no fim: não muda o número das caixas antigas */ this.crates = this.crateSpots.map((t, i) => ({ ...t, id: i, looted: false, regrowAt: 0 }));
     this.genMs = performance.now() - t0;
   }
   // ---------- índice espacial ----------

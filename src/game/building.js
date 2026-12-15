@@ -107,6 +107,7 @@ export class BuildSystem {
       if (g.physics.insideXZ(s.type === 'box' ? { ...s, cos: Math.cos(s.rot), sin: Math.sin(s.rot) } : s, P.pos[0], P.pos[2], 0.36) && s.y1 > P.pos[1] + 0.1 && s.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; }
     }
     if (!reason && Math.hypot(x - P.pos[0], z - P.pos[2]) > 6) reason = 'Longe demais';
+    if (!reason && !this.adminPlace && g.safes && g.safes.inSafe([x, y, z])) reason = 'Área Safe: não é permitido construir aqui';
     if (!reason && type === 'flag' && g.struct && g.struct.foreignFlagNear(x, z, FLAG_GAP)) reason = `Perto demais do território de outro jogador (precisa de ${FLAG_GAP} m)`;
     if (!reason && type === 'flag') { const st = (w.sites || []).find((s) => (s.kind === 'city' || s.kind === 'village' || s.kind === 'military') && Math.hypot(s.x - x, s.z - z) < FLAG_SITE_GAP); if (st) reason = `Muito perto de ${st.kind === 'military' ? 'área militar' : 'cidade'} (${st.name}) — precisa de ${FLAG_SITE_GAP} m`; }
     if (!reason && !this.adminPlace && CHESTS[type] && g.struct && g.struct.foreignFlagNear(x, z, FLAG_R)) reason = 'Território de outro jogador — baú não pode ficar aqui'; // baú: qualquer lugar, menos no território dos outros

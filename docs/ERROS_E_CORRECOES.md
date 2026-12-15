@@ -28,4 +28,6 @@
 | Addon com método `render()` de painel: o jogo chama `a.render(items, eye)` todo quadro em todos os addons | Nome de método de UI diferente (`_draw`) |
 | Bunker em chão baixo: piso (10 m abaixo) ficou abaixo do mar e virou “água” | Altura mínima de 13 m no lugar da entrada |
 | Testes multiplayer longos derrubam o navegador por falta de memória (2 navegadores swiftshader ~4,5 GB) | Dividir em arquivos menores (`play104`, `play105`); `pkill -f chromium` antes |
+| Remédio bloqueado por "não precisa desse remédio" antes da regra de doença | Exceção para remédio de radiação na checagem `cures` |
+| Nada novo no começo de `crateSpots` (muda o id das caixas salvas) | Colocar no fim (`w.nukeLoot`) |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |

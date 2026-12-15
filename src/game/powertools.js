@@ -74,7 +74,7 @@ export class PowerTools {
   // posição de quem usa (som 3D com direção esquerda/direita e atrás), e dá para seguir o barulho até achar a pessoa
   netState() { const id = this.held(); if (!id || !this.on) return 0; return [ITEMS[id].power === 'saw' ? 1 : 2, +this.thr.toFixed(2)]; }
   peerSound(p) { const A = this.g.audio, s = p.st && p.st.pt; if (!A || !A.loopAt || !s || !p.st.p || p.st.d) return; const at = [p.st.p[0], p.st.p[1] + 1.1, p.st.p[2]], thr = s[1] || 0;
-    if (s[0] === 1) { if (thr > 0.1) A.loopAt('ptc' + p.id, 'serra_corte', at, { max: 160, vol: 0.35 + 0.65 * thr, rate: 0.85 + 0.18 * thr }); else A.loopAt('ptl' + p.id, 'serra_lenta', at, { max: 90, vol: 0.9 }); }
+    if (s[0] === 1) { if (thr > 0.1) A.loopAt('ptc' + p.id, 'serra_corte', at, { max: 100, ref: 14, vol: 0.35 + 0.65 * thr, rate: 0.85 + 0.18 * thr }); else A.loopAt('ptl' + p.id, 'serra_lenta', at, { max: 100, ref: 14, vol: 0.9 }); }
     else if (thr > 0.1) A.loopAt('ptd' + p.id, 'minerar', at, { max: 110, vol: 0.4 + 0.6 * thr, rate: 0.8 + 0.5 * thr }); }
   _stopSaw() { if (this._idle) { this._idle.stop(0.3); this._idle = null; } if (this._cut) { this._cut.stop(0.3); this._cut = null; } this._wasWant = false; }
   _stopSound() { this._stopSaw(); if (this._dv) { this._dv.stop(0.2); this._dv = null; } }

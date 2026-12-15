@@ -116,7 +116,8 @@ export class WorldMap {
       c.strokeStyle = '#ff2a2a'; c.lineWidth = 3; c.fillStyle = 'rgba(255,40,40,0.14)'; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.8)'; c.strokeText(bk.name, a, b - rr - 5); c.fillStyle = '#ff6a6a'; c.fillText(bk.name, a, b - rr - 5); }
     if (g.home) { const [a, b] = this.toScreen(g.home[0], g.home[2]); c.font = '700 16px sans-serif'; c.fillStyle = '#ffd36b'; c.fillText(g.homeBed ? '🛏' : '⌂', a, b + 5); }
     if (g.missions) g.missions.drawMap(c, this);
-    if (g.merchants) g.merchants.drawMap(c, this);
+    if (g.merchants) g.merchants.drawMap(c, this); if (g.safes) g.safes.drawMap(c, this);
+    for (const s of w.sites) if (s.kind === 'nuclear') { const [a, b] = this.toScreen(s.x, s.z), [a2] = this.toScreen(s.x + s.r, s.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(150,255,150,0.28)'; c.strokeStyle = 'rgba(150,255,150,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); } /* fábrica radioativa: círculo verde-claro */
     if (g.markers) g.markers.drawMap(c, (x, z) => this.toScreen(x, z));
     this.marks.forEach((m, i) => { const [a, b] = this.toScreen(m.x, m.z); c.fillStyle = COLORS[m.c]; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(a, b); c.lineTo(a - 7, b - 16); c.arc(a, b - 18, 7, Math.PI * 0.85, Math.PI * 0.15); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#000'; c.font = '700 10px sans-serif'; c.fillText(String(i + 1), a, b - 14.5);

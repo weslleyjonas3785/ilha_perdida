@@ -13,6 +13,7 @@ import { mat4 } from '../engine/math.js';
 import { MeshBuilder, M, hex } from '../engine/mesh.js';
 import { ITEMS, CLOTH_SLOTS, RADV } from './items.js';
 import { fireData, foodPos } from './campfire.js';
+import { WATER } from './world.js';
 
 export const WET_SLOTS = [...CLOTH_SLOTS, 'back'];
 const RACK_N = 6, CHILL_T = 120, PNEU_DAYS = 4;
@@ -58,7 +59,10 @@ export class Health {
   tempBoost(dt, P, zone) { const g = this.g, s = P.stats, e = this.E(); let near = false; for (const q of g.build.pieces) if (q.type === 'campfire' && q.lit && Math.hypot(q.x - P.pos[0], q.z - P.pos[2]) < 2.6) { near = true; break; }
     s.fireT = near ? Math.min(600, (s.fireT || 0) + dt) : Math.max(0, (s.fireT || 0) - dt * 3); const hot = zone === 'desert' || zone === 'volcano'; if (e.warmT > 0) e.warmT -= dt;
     return (hot ? Math.min(4, s.fireT / 45) : Math.min(1.6, s.fireT / 90)) + (e.warmT > 0 ? 0.8 : 0); }
-  update(dt) { const g = this.g, P = g.player, s = P.stats; this.wrapInv(); if (P.dead || g.state !== 'playing') return; const e = this.E(); this._washTick(dt);
+  update(dt) { const g = this.g, P = g.player, s = P.stats; this.wrapInv(); if (P.dead || g.state !== 'playing') return; const e = this.E(); this._washTick(dt); this._bathTick(dt);
+    // sujeira: vai subindo com o tempo (mais rápido com sangue, suor e lama); sem banho o corpo adoece
+    { const day = g.env.dayLength || 1200; s.dirt = Math.min(100, (s.dirt || 0) + dt * (100 / (day * 1.5)) * (1 + ((s.blood || 0) > 10 ? 1 : 0) + (P.sprinting ? 0.5 : 0) + (P.prone ? 0.5 : 0)));
+      if (s.dirt >= 85) { this._dirtT = (this._dirtT || 0) + dt; if (this._dirtT > day / 24) { this._dirtT = 0; if (Math.random() < 0.25) { g.addStatus(Math.random() < 0.5 ? 'fever' : 'poison', 18); g.ui.toast('🦠 Sujeira demais: você ficou doente — tome um banho (na água, sem roupa, com sabonete)', 'warn'); } else if (!this._dirtTip) { this._dirtTip = true; g.ui.toast('🟤 Você está muito sujo — tome um banho antes de adoecer', 'warn'); } } } else { this._dirtT = 0; this._dirtTip = false; } }
     // varais: secam e esquentam com a fogueira acesa
     for (const f of g.build.pieces) { if (f.type !== 'campfire' || !f.data || !f.data.rack) continue; if (!f.lit) continue; for (const q of f.data.rack) { q.wet = Math.max(0, q.wet - dt * 1.3); q.warm = true; } }
     const zone = P.inCave ? null : g.climateZone();
@@ -82,6 +86,17 @@ export class Health {
     W.t += dt; W.a -= dt; P.crouch = true; if (W.a <= 0 && !P.anim.busy) { W.a = 0.8; P.doAction('pickup', null, { faceCam: false, cost: 0 }); } if (Math.random() < dt * 5) g.fx.burst([P.pos[0], P.pos[1] + 0.4, P.pos[2]], 3, [0.85, 0.92, 1], 1.4, 0.5, 0.03, -2);
     g.ui.readProgress(Math.min(1, W.t / 3), 'Se lavando'); if (W.t < 3) return; this.wash = null; g.ui.readProgress(null); P.crouch = false; P.stats.blood = 0; const e = this.E();
     for (const k of ['gloves', 'shirt']) if (e[k]) e.wetC[k] = Math.min(100, (e.wetC[k] || 0) + 30); this.skin = Math.min(100, (this.skin || 0) + 40); g.audio.play('splash', { vol: 0.6 }); g.ui.toast('🧼 Você se lavou: sem sangue nas mãos e na roupa', 'ok'); }
+  // banho: dentro da água, sabonete na mão e sem roupa (só a roupa de baixo) — limpa a sujeira, o sangue e a radiação do corpo
+  inWater() { const g = this.g, P = g.player, w = g.world, p = P.pos; return P.swimming || w.height(p[0], p[2]) < WATER - 0.15 || (w.pondWater && w.pondWater(p[0], p[2]) !== null); }
+  startBath() { const g = this.g, P = g.player, e = g.equip; if (P.dead || this.bath) return; if (e.hand !== 'soap' || g.inv.count('soap') < 1) return g.ui.toast('🧼 Segure o sabonete na mão para tomar banho', 'warn'); if (!this.inWater()) return g.ui.toast('🛁 Entre na água (rio ou lago) para tomar banho', 'warn');
+    const UNDER = new Set(['sunga', 'short_f', 'top_f']); const on = ['hat', 'shirt', 'vest', 'pants', 'shoes', 'gloves', 'back', 'suit'].filter((k) => e[k] && !UNDER.has(e[k])); if (e.handPack || g.carryBox) on.push('mãos');
+    if (on.length) return g.ui.toast('👕 Tire toda a roupa (e a mochila) antes do banho — só a roupa de baixo pode ficar', 'warn');
+    this.bath = { t: 0, a: 0 }; g.audio.play('wash'); g.audio.play('splash', { vol: 0.6 }); }
+  _bathTick(dt) { const B = this.bath; if (!B) return; const g = this.g, P = g.player, s = P.stats; if (P.dead || g.equip.hand !== 'soap' || !this.inWater() || Math.hypot(P.vel[0], P.vel[2]) > 2.5) { this.bath = null; g.ui.readProgress(null); return; }
+    B.t += dt; B.a -= dt; if (B.a <= 0 && !P.anim.busy) { B.a = 0.9; P.doAction('pickup', null, { faceCam: false, cost: 0 }); } if (Math.random() < dt * 10) g.fx.burst([P.pos[0] + (Math.random() - 0.5) * 0.6, P.pos[1] + 0.6 + Math.random() * 0.8, P.pos[2] + (Math.random() - 0.5) * 0.6], 3, [0.95, 0.97, 1], 1.2, 0.6, 0.03, -1.5);
+    g.ui.readProgress(Math.min(1, B.t / 6), 'Tomando banho'); if (B.t < 6) return; this.bath = null; g.ui.readProgress(null); const r0 = s.rad || 0; s.dirt = 0; s.blood = 0; s.rad = 0; s.radSick = 0; this.skin = 100;
+    const e = g.equip; e.soapUses = (e.soapUses ?? 5) - 1; if (e.soapUses <= 0) { g.inv.remove('soap', 1); e.soapUses = 5; if (g.inv.count('soap') < 1) e.hand = null; }
+    g.audio.play('splash', { vol: 0.7 }); g.ui.toast(`🛁 Banho tomado: limpinho${r0 > 0 ? ` e sem a radiação que estava no corpo (${Math.round(r0)}%)` : ''}`, 'ok'); }
   // pegou algo estando com radiação: o item fica contaminado
   taint(id) { const s = this.g.player.stats; if ((s.rad || 0) <= 0.5 || !ITEMS[id]) return 0; return Math.max(1, Math.round(s.rad / 5)); }
   render(items, eye) { for (const f of this.g.build.pieces) { if (f.type !== 'campfire' || !f.data || !f.data.rack || !f.data.rack.length) continue; if (Math.hypot(f.x - eye[0], f.z - eye[2]) > 90) continue; const rp = this.rackPos(f), a = (f.rot || 0) + 1.6;

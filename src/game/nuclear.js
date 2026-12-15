@@ -38,27 +38,40 @@ function coolMesh() {
 // ---------- reator (contenção com cúpula rachada) + prédio auxiliar ----------
 function reactMesh() {
   const mb = new MeshBuilder(); const con = hex(0xa8a49a), dk = hex(0x3a3634), burnt = hex(0x241c18); mb.setColor(con, 0.95);
-  mb.cylinder(M(0, 0, 0), 14, 14, 26, 40, con); mb.setColor(con, 0.95);
+  { const NS = 40, wseg = 2 * 14 * Math.sin(Math.PI / NS) + 0.08; for (let k = 0; k < NS; k++) { const a = (k + 0.5) / NS * Math.PI * 2, door = k === NS / 2 - 1 || k === NS / 2; const m = (y0, y1) => mb.box(M(Math.sin(a) * 14, (y0 + y1) / 2, Math.cos(a) * 14, a), wseg, y1 - y0, 0.6, con); if (door) m(4, 26); else m(0, 26); } } // contenção oca (porta do lado do prédio auxiliar)
+  mb.setColor(hex(0x3a3a38), 0.9); mb.cylinder(M(0, 0.03, 0), 13.6, 13.6, 0.06, 40, hex(0x3a3a38)); mb.setColor(hex(0x1a1614), 0.9); mb.cylinder(M(2, 0.5, -1), 4.2, 4.6, 1.0, 20, hex(0x1a1614)); mb.setColor(hex(0xff6a1a), 0.05); mb.cylinder(M(2, 1.02, -1), 3.6, 3.6, 0.05, 20, hex(0xff6a1a)); // núcleo derretido brilhando
+  mb.setColor(con, 0.95);
   const rings = []; for (let k = 0; k <= 8; k++) { const t = k / 8 * Math.PI / 2; rings.push({ y: 26 + Math.sin(t) * 9, rx: Math.cos(t) * 14 + 0.01, rz: Math.cos(t) * 14 + 0.01, col: k > 5 ? burnt : k > 3 ? dk : con }); } mb.loft(rings, 40, con, true, false);
   mb.setColor(burnt, 0.95); mb.cylinder(M(2, 33.5, -1), 4.5, 3.2, 1.6, 12, burnt); // buraco queimado no topo
   for (let k = 0; k < 9; k++) { const a = k * 0.7, d = 3 + (k % 3) * 1.6; mb.box(M(2 + Math.cos(a) * d, 34.2 + (k % 2) * 0.6, -1 + Math.sin(a) * d, a, 1, 0.4 * (k % 2 ? 1 : -1)), 2.2, 0.5, 1.2, k % 2 ? dk : burnt); }
   mb.setColor(shade(con, 0.85), 0.95); mb.cylinder(M(0, 8, 0), 14.06, 14.06, 0.4, 40, shade(con, 0.85)); mb.cylinder(M(0, 17, 0), 14.06, 14.06, 0.4, 40, shade(con, 0.85));
   for (const th of [Math.PI / 2, -Math.PI / 2]) trefoil(mb, towerMap(() => 14, th, 15), 6);
   // prédio auxiliar com janelas estouradas (de onde sai fogo)
-  mb.setColor(hex(0x8e8a82), 0.93); mb.box(M(0, 7, -22), 34, 14, 16, hex(0x8e8a82)); mb.box(M(0, 14.3, -22), 34.4, 0.6, 16.4, shade(hex(0x8e8a82), 0.7));
+  { const ac = hex(0x8e8a82); mb.setColor(ac, 0.93); const T = 0.3; mb.box(M(-17, 7, -22), T, 14, 16, ac); mb.box(M(17, 7, -22), T, 14, 16, ac); // prédio auxiliar oco: porta na frente e passagem para o reator
+    for (const [z, d0, d1, dh] of [[-30, -2, 2, 4], [-14, -1.1, 1.1, 4]]) { mb.box(M((-17 + d0) / 2, 7, z), d0 + 17, 14, T, ac); mb.box(M((17 + d1) / 2, 7, z), 17 - d1, 14, T, ac); mb.box(M(0, (dh + 14) / 2, z), d1 - d0, 14 - dh, T, ac); }
+    mb.box(M(0, 14.3, -22), 34.4, 0.6, 16.4, shade(ac, 0.7)); mb.setColor(hex(0x4a4642), 0.8); mb.box(M(0, 0.04, -22), 33.6, 0.08, 15.6, hex(0x4a4642));
+    const sh = hex(0x6a5a3a); mb.setColor(sh, 0.6); for (const x0 of [-16, 6]) { for (const y of [0.05, 1.15, 2.25]) mb.box(M(x0 + 5, y + 0.05, -15.2), 10, 0.08, 1.1, sh); for (const x of [x0, x0 + 10]) for (const zz of [-15.7, -14.7]) mb.box(M(x, 1.6, zz), 0.08, 3.2, 0.08, sh); } }
   for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) { const x = -14 + i * 4.6, y = 4 + j * 5.5, c = (i + j) % 3 === 0 ? hex(0xff7a1a) : hex(0x1a1c1e); mb.setColor(c, (i + j) % 3 === 0 ? 0.1 : 0.6); mb.box(M(x, y, -30.05), 2.6, 2.4, 0.12, c); mb.box(M(17.05, y, -22 + (i - 3) * 2.1), 0.12, 2.4, 1.4, c); }
   mb.setColor(burnt, 0.95); for (let i = 0; i < 6; i++) mb.box(M(-12 + i * 5, 14.7, -22 + (i % 2 ? 4 : -3)), 3.5, 0.4, 3, burnt);
   trefoil(mb, flatMap(M(0, 8, -30.1, Math.PI)), 4.5);
   return mb.build();
 }
-// ---------- salão das turbinas ----------
+// ---------- salão das turbinas (oco: portas nos dois lados, turbinas e estantes por dentro) ----------
+export const TURB = { W: 44, D: 18, H: 16, T: 0.3, doors: [[9, -15, -9], [9, 1, 7], [-9, -15, -9]], side: [-3, 3], DH: 6 };
 function turbMesh() {
-  const mb = new MeshBuilder(); const wall = hex(0x7e8a90), roof = hex(0x56605f); mb.setColor(wall, 0.6);
-  mb.box(M(0, 8, 0), 44, 16, 18, wall); for (let k = 0; k < 22; k++) mb.box(M(-21.5 + k * 2.05, 8, 9.03), 0.18, 16, 0.08, shade(wall, 0.8)), mb.box(M(-21.5 + k * 2.05, 8, -9.03), 0.18, 16, 0.08, shade(wall, 0.8));
-  mb.setColor(hex(0x22282c), 0.5); mb.box(M(0, 12.5, 9.08), 40, 2.2, 0.1, hex(0x22282c)); mb.box(M(0, 12.5, -9.08), 40, 2.2, 0.1, hex(0x22282c));
-  mb.setColor(roof, 0.6); for (const s of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(0, 17, s * 4.6), M(0, 0, 0, 0, 1, s * 0.18, 0)), 44.6, 0.4, 9.8, roof);
-  mb.setColor(hex(0x9a3a2a), 0.6); for (const x of [-12, 4]) mb.box(M(x, 3, 9.1), 6, 6, 0.1, hex(0x7a3424));
-  for (const z of [9.15, -9.15]) trefoil(mb, flatMap(M(15, 7.5, z, z > 0 ? 0 : Math.PI)), 5);
+  const mb = new MeshBuilder(); const wall = hex(0x7e8a90), roof = hex(0x56605f), { W, D, H, T, DH } = TURB; mb.setColor(wall, 0.6);
+  const wx = (z, x0, x1, y0, y1) => { if (x1 - x0 > 0.05) mb.box(M((x0 + x1) / 2, (y0 + y1) / 2, z), x1 - x0, y1 - y0, T, wall); };
+  for (const zs of [D / 2, -D / 2]) { const ds = TURB.doors.filter((q) => q[0] === zs).sort((a, b) => a[1] - b[1]); let x = -W / 2; for (const [, a, b] of ds) { wx(zs, x, a, 0, H); wx(zs, a, b, DH, H); x = b; } wx(zs, x, W / 2, 0, H); }
+  for (const sx of [-1, 1]) { const x = sx * W / 2; mb.box(M(x, H / 2, (TURB.side[0] - D / 2) / 2), T, H, TURB.side[0] + D / 2, wall); mb.box(M(x, H / 2, (TURB.side[1] + D / 2) / 2), T, H, D / 2 - TURB.side[1], wall); if (sx > 0) mb.box(M(x, (DH + H) / 2, 0), T, H - DH, TURB.side[1] - TURB.side[0], wall); else mb.box(M(x, H / 2, 0), T, H, TURB.side[1] - TURB.side[0], wall); }
+  for (let k = 0; k < 22; k++) { const x = -21.5 + k * 2.05; if (TURB.doors.some(([z, a, b]) => z > 0 && x > a - 0.2 && x < b + 0.2)) continue; mb.box(M(x, 8, D / 2 + 0.18), 0.18, 16, 0.08, shade(wall, 0.8)); }
+  mb.setColor(hex(0x22282c), 0.5); mb.box(M(0, 12.5, D / 2 + 0.2), 40, 2.2, 0.1, hex(0x22282c)); mb.box(M(0, 12.5, -D / 2 - 0.2), 40, 2.2, 0.1, hex(0x22282c));
+  mb.setColor(roof, 0.6); for (const s2 of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(0, 17, s2 * 4.6), M(0, 0, 0, 0, 1, s2 * 0.18, 0)), 44.6, 0.4, 9.8, roof);
+  mb.setColor(hex(0x4a4e4c), 0.7); mb.box(M(0, 0.04, 0), W - 0.4, 0.08, D - 0.4, hex(0x4a4e4c)); // piso
+  // turbinas (cilindros deitados) e o gerador
+  const tb = hex(0x3a6a8a), gr = hex(0x2a2e30); mb.setColor(tb, 0.4); for (const [x0, x1, r] of [[-19, -3, 2.2], [3, 17, 2.0]]) { mb.cylinder(mat4.mul(mat4.create(), M((x0 + x1) / 2, r + 0.4, -3), M(0, 0, 0, 0, 1, 0, Math.PI / 2)), r, r, x1 - x0, 20, tb); mb.setColor(gr, 0.5); mb.box(M((x0 + x1) / 2, 0.25, -3), x1 - x0, 0.5, r * 2 + 0.6, gr); mb.setColor(tb, 0.4); }
+  // estantes de ferro encostadas na parede do fundo (as caixas em cima são loot)
+  const sh = hex(0x6a5a3a); mb.setColor(sh, 0.6); for (const x0 of [-20, -8, 8]) { for (const y of [0.05, 1.15, 2.25]) mb.box(M(x0 + 4, y + 0.05, -7.9), 8, 0.08, 1.1, sh); for (const x of [x0, x0 + 8]) for (const zz of [-8.4, -7.4]) mb.box(M(x, 1.6, zz), 0.08, 3.2, 0.08, sh); }
+  mb.setColor(hex(0x9a3a2a), 0.6); for (const z of [D / 2 + 0.16, -D / 2 - 0.16]) trefoil(mb, flatMap(M(15, 7.5, z, z > 0 ? 0 : Math.PI)), 5);
   return mb.build();
 }
 // ---------- chaminé de ventilação (treliça com faixas vermelhas e brancas) ----------
@@ -123,8 +136,15 @@ export function nkColliders(p, add) {
   const box = (lx, lz, hx, hz, y0, y1, extra = {}) => { const [x, z] = W2(lx, lz); add({ type: 'box', x, z, hx, hz, rot: p.rot, y0: p.y + y0, y1: p.y + y1, ...extra }); };
   const cyl = (lx, lz, r, y0, y1) => { const [x, z] = W2(lx, lz); add({ type: 'cyl', x, z, r, y0: p.y + y0, y1: p.y + y1, noClimb: true }); };
   if (p.kind === 'ncool') { cyl(0, 0, coolR(4) + 0.3, -0.5, 30); cyl(0, 0, coolR(46) + 0.4, 30, COOL_H); }
-  else if (p.kind === 'nreact') { cyl(0, 0, 14.1, -0.5, 33); box(0, -22, 17, 8, -0.5, 14.6, { noClimb: true }); }
-  else if (p.kind === 'nturb') box(0, 0, 22, 9, -0.5, 17, { noClimb: true });
+  else if (p.kind === 'nreact') { const NS = 40; for (let k = 0; k < NS; k++) { const a = (k + 0.5) / NS * Math.PI * 2, door = k === NS / 2 - 1 || k === NS / 2; const [x, z] = W2(Math.sin(a) * 14, Math.cos(a) * 14); add({ type: 'box', x, z, hx: 14 * Math.sin(Math.PI / NS) + 0.05, hz: 0.35, rot: p.rot + a, y0: p.y + (door ? 4 : -0.5), y1: p.y + 33, noClimb: true }); }
+    cyl(2, -1, 4.4, -0.5, 1.0); const T = 0.3; box(-17, -22, T, 8, -0.5, 14.6, { noClimb: true }); box(17, -22, T, 8, -0.5, 14.6, { noClimb: true });
+    for (const [z, d0, d1, dh] of [[-30, -2, 2, 4], [-14, -1.1, 1.1, 4]]) { box((-17 + d0) / 2, z, (d0 + 17) / 2, T, -0.5, 14.6, { noClimb: true }); box((17 + d1) / 2, z, (17 - d1) / 2, T, -0.5, 14.6, { noClimb: true }); box(0, z, (d1 - d0) / 2, T, dh, 14.6, { noClimb: true }); }
+    box(0, -22, 17, 8, 14.0, 14.6, { platform: true }); }
+  else if (p.kind === 'nturb') { const { W, D, H, T, DH } = TURB; const wz = (z, x0, x1, y0, y1) => { if (x1 - x0 > 0.05) box((x0 + x1) / 2, z, (x1 - x0) / 2, T, y0, y1, { noClimb: true }); };
+    for (const zs of [D / 2, -D / 2]) { const ds = TURB.doors.filter((q) => q[0] === zs).sort((a, b) => a[1] - b[1]); let x = -W / 2; for (const [, a, b] of ds) { wz(zs, x, a, -0.5, H); wz(zs, a, b, DH, H); x = b; } wz(zs, x, W / 2, -0.5, H); }
+    for (const sx of [-1, 1]) { box(sx * W / 2, (TURB.side[0] - D / 2) / 2, T, (TURB.side[0] + D / 2) / 2, -0.5, H, { noClimb: true }); box(sx * W / 2, (TURB.side[1] + D / 2) / 2, T, (D / 2 - TURB.side[1]) / 2, -0.5, H, { noClimb: true }); box(sx * W / 2, 0, T, (TURB.side[1] - TURB.side[0]) / 2, sx > 0 ? DH : -0.5, H, { noClimb: true }); }
+    box(0, 0, W / 2, D / 2, 16.6, 17.2, { platform: true }); for (const [x0, x1, r] of [[-19, -3, 2.2], [3, 17, 2.0]]) box((x0 + x1) / 2, -3, (x1 - x0) / 2, r + 0.3, -0.5, r * 2 + 0.4);
+    for (const x0 of [-20, -8, 8]) box(x0 + 4, -7.9, 4, 0.55, -0.5, 0.15); }
   else if (p.kind === 'nstack') cyl(0, 0, 2.6, -0.5, 70);
   else if (p.kind === 'nwall') box(0, 0, (p.len || 10) / 2, 0.32, -1, 6.2, { noClimb: true });
   else if (p.kind === 'nfence') box(0, 0, (p.len || 10) / 2 + 0.05, 0.2, -1, 7.9, { noClimb: true });
@@ -242,6 +262,12 @@ export function genNuclear(w, r, TOXIC) {
     for (const lx of [-12, -10.9]) { const [a, b] = G(lx, 10.3); lockers.push(W2(a, b, gt + Math.PI)); }
     for (const [lx, lz, yy] of [[11, 8, 0], [2, -8.5, 0], [-2, 8.5, 4.8]]) { const [a, b] = G(lx, lz); const o = W2(a, b, gt); o.y += yy; chests.push(o); } }
   for (const lx of [-25, -23.9, -22.8]) lockers.push(W2(lx, 57.4, 0)); for (const [lx, lz] of [[-12, 20], [-14, 10], [5, -30]]) chests.push(W2(lx, lz, 0.4));
+  // salão das turbinas, prédio auxiliar e reator agora abertos: caixas nas estantes (loot) e mais baús de urânio
+  const TU = (kx, kz) => [35 + kz, 15 - kx], RE = (kx, kz) => [-30 - kx, 25 - kz]; const loot = w.nukeLoot = [];
+  const crate = (pl, kind, y, t) => { const [x, z] = P(pl[0], pl[1]); loot.push({ x, z, y: st.y + y, yFix: true, rot: rot + t, site: kind, siteId: st.id, toxic: true }); };
+  for (const x0 of [-20, -8, 8]) for (const dx of [2, 6]) for (const y of [0.13, 1.23]) crate(TU(x0 + dx, -7.9), (x0 + dx) % 4 ? 'lab' : 'military', y, Math.PI / 2);
+  for (const x0 of [-16, 6]) for (const dx of [2.5, 7.5]) for (const y of [0.13, 1.23]) crate(RE(x0 + dx, -15.2), dx > 5 ? 'military' : 'lab', y, Math.PI);
+  for (const [f, kx, kz, t] of [[TU, 19, 5, Math.PI / 2], [TU, -19, 6, Math.PI / 2], [RE, -6, 6, Math.PI], [RE, 7, -8, Math.PI], [RE, -12, -27, Math.PI], [RE, 12, -27, Math.PI]]) { const [a, b] = f(kx, kz); chests.push(W2(a, b, t)); }
   const [dx, dz] = P(0, NP.RF + NP.ENT + 0.9), [hx, hz] = P(-0.75, NP.RF + NP.ENT); w.nukePlant = { door: { x: dx, z: dz, hx, hz, y: st.y + NP.LAND, rot }, lockers, chests, site: st };
   const fire = [], steam = []; { const [x, z] = P(-32, 26); fire.push({ x, y: st.y + 34, z, s: 2.4 }); }
   for (const [lx, lz] of [[-22, 47], [-36, 49], [-30, 43]]) { const [x, z] = P(lx, lz); fire.push({ x, y: st.y + 15, z, s: 1.4 }); }

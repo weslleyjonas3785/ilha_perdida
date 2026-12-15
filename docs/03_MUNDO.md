@@ -20,6 +20,13 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 - Sempre em **chão plano** (variação ≤ 1,6 m num quadrado de 36 m em volta da entrada) e com altura ≥ 13 m (o piso fica 10 m abaixo, acima do mar). Saída também em chão plano.
 - **Sem labirinto**: 6 salas grandes (Laboratório, Alojamento, Sala militar, Arsenal, Enfermaria, Saída) + entrada, ligadas por corredores retos em L (`mazeCells` ficou sem uso). Até 4 bunkers.
 
+## Usina nuclear = Fábrica Radioativa (acessível)
+- Salão das turbinas (`turbMesh`/`TURB`), prédio auxiliar e reator (contenção feita de 40 segmentos, porta do lado do auxiliar) são **ocos**: portas, estantes e turbinas por dentro. Caixas nas estantes = `w.nukeLoot` (somadas no **fim** de `crateSpots` para não mudar o número das caixas antigas). +6 baús de urânio (`nukePlant.chests`). No mapa: círculo verde-claro.
+
+## Áreas Safe (`safezones.js`, `g.safes`)
+- 2 Safes (semente do mundo, mata fechada, ≥ 2600 m uma da outra), raio 100 m, paliçada de 5,5 m com 4 saídas, 14 carros destruídos em volta, círculo amarelo no mapa. Árvores da praça, da paliçada e das saídas são derrubadas (`_clearTrees`); o resto da mata fica e é protegido.
+- Dentro: arma guardada ao entrar e não saca (`isWeapon`, ícone `#safeIcon`), sem dano (`game.damage`), sem construir (`building`/`struct`), hostis empurrados para fora. Fogueira de pedra eterna (só assa carne), barril de água potável infinito, cabana do mercador com balcão + barreira invisível (`S.merchant`, NPC `merchant`), armários (`locker`, 50 espaços + 30 travados, os mesmos nas duas, salvos no jogador), caixa eletrônico (sacar/depositar/transferir por código → `bankTx`), Arthur fixo no motorhome da Safe mais perto (`missions` usa `safes.arthurSpot`) com barraca e obra semidemolida.
+
 ## Galpões (`galpao`)
 30×22×10 m, entra pela porta grande, escada até o mezanino (4,8 m) e até o telhado. Em várias cidades (1–2 no lugar de uma quadra de casas) e 3 dentro da usina.
 

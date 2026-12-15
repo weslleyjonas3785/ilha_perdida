@@ -16,4 +16,5 @@ import { Chat } from './chat.js';
 import { NukePlant } from './plant.js';
 import { Merchants } from './merchants.js';
 import { PlayerList } from './players.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList];
+import { SafeZones } from './safezones.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList, SafeZones];

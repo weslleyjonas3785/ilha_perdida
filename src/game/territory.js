@@ -23,7 +23,7 @@ export const TC_HP = 10000; // Territoritek: o que tem mais vida no jogo — uns
 export class Territory {
   constructor(game) { this.g = game; this.t = 0; this.aim = null; this._warnT = 0; }
   me() { return this.g.struct ? this.g.struct.myId() : 'me'; }
-  cap(p) { if (p.type === 'trunk') return this.g.trunkSlots(p.veh); return p.type === 'cabinet' ? 8 : (CHESTS[p.type] || CHESTS.chest).cap; }
+  cap(p) { if (p.cap) return p.cap; if (p.type === 'trunk') return this.g.trunkSlots(p.veh); return p.type === 'cabinet' ? 8 : (CHESTS[p.type] || CHESTS.chest).cap; }
   deployed(f) { const d = f.data || {}; return !d.dep || d.dep === 'done'; }
 
   // ---------- Territoritek ----------

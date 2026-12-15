@@ -78,8 +78,9 @@ export class Admin {
     const cv = document.createElement('canvas'); cv.id = 'espCanvas'; document.body.appendChild(cv); this.esp = cv;
   }
   _click(e) {
-    const b = e.target.closest('[data-page],[data-tab],[data-god],[data-act],[data-item],[data-x],[data-rm]'); if (!b) return; const d = b.dataset; this.g.audio.play('click', { vol: 0.5 });
+    const b = e.target.closest('[data-page],[data-tab],[data-god],[data-act],[data-item],[data-x],[data-rm],[data-money]'); if (!b) return; const d = b.dataset; this.g.audio.play('click', { vol: 0.5 });
     if (d.x) return this.close();
+    if (d.money) { const g = this.g, n = +d.money, P = g.player.pos, f = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)]; g.drops.push({ items: [['dinheiro', n]], x: P[0] + f[0] * 1.2, y: g.world.height(P[0] + f[0] * 1.2, P[2] + f[1] * 1.2), z: P[2] + f[1] * 1.2, rot: 0 }); g.ui.toast(`💵 ${n.toLocaleString('pt-BR')} em dinheiro no chão`, 'ok'); return; } // dropar dinheiro
     if (d.page) { if (d.page === 'exit') return this.close(); this.page = d.page; return this.render(); }
     if (d.tab) { this.tab = d.tab; return this.render(); }
     if (d.god) { this.set(d.god, !this.on[d.god]); return this.render(); }
@@ -126,7 +127,7 @@ export class Admin {
     const peers = this.g.net && this.g.net.host ? [...this.g.net.peers.values()] : [];
     const dest = `<option value="me" ${this.dest === 'me' ? 'selected' : ''}>Aos meus pés</option><option value="aim" ${this.dest === 'aim' ? 'selected' : ''}>Onde estou mirando</option>${peers.map((p) => `<option value="p${p.id}" ${this.dest === 'p' + p.id ? 'selected' : ''}>Aos pés de ${esc(p.name)} (ID ${p.id})</option>`).join('')}`;
     const cart = this.cart.map((c, i) => `<div class="admCart"><span class="ic">${this._ic(c.id)}</span><span>${esc(this._name(c.id))}</span><b>x${c.n}</b><button data-rm="${i}">✕</button></div>`).join('') || '<div class="muted small">Nada na lista — escolha um item e clique em “Adicionar à lista”.</div>';
-    return `<h3>PAINEL DE CONTROLE GERAL</h3><div class="admTabs"><button data-tab="drop" class="drop ${this.tab === 'drop' ? 'on' : ''}">DROPAR</button><button data-tab="god" class="god ${this.tab === 'god' ? 'on' : ''}">MODO DEUS</button></div>
+    return `<h3>PAINEL DE CONTROLE GERAL</h3><div class="admTabs"><button data-tab="drop" class="drop ${this.tab === 'drop' ? 'on' : ''}">DROPAR</button><button data-tab="god" class="god ${this.tab === 'god' ? 'on' : ''}">MODO DEUS</button></div><div class="admRow"><span>💵 Dropar dinheiro</span>${[1000, 10000, 100000].map((n) => `<button data-money="${n}" class="admBadge on">${n.toLocaleString('pt-BR')}</button>`).join(' ')}</div>
       <div class="admCols"><div class="admCol ${this.tab === 'drop' ? 'act' : ''}"><div class="admSub">ITENS PARA DROPAR</div>
         <div class="admGrid2"><label>Categoria<select id="admCat">${CATS.map(([k, n]) => `<option value="${k}" ${k === this.cat ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Quantidade<div class="admQty"><input id="admQty" type="range" min="1" max="100" value="${Math.min(100, this.qty)}"><input id="admQtyN" type="number" min="1" max="999" value="${this.qty}"></div></label>

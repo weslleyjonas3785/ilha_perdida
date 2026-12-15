@@ -1,6 +1,6 @@
 // Usina nuclear (por dentro): porta de aço do prédio de entrada, armários e baús de urânio — tudo só abre com o MAÇARICO.
 // • Baú: 1 a 5 discos de urânio (o maçarico cheio corta só 2 baús). Armário: maleta de contenção e coisas úteis.
-// • Maleta de contenção: cabem 15 discos; TRAVAR sela a maleta (não abre mais). Lavar no rio com sabonete e vender ao Arthur.
+// • Maleta de contenção: cabem 15 discos; TRAVAR sela a maleta (não abre mais). Lavar no rio com sabonete e vender a um mercador (só compra travada e lavada).
 // • Saldo (🪙): o dinheiro do jogo — vem da venda das maletas e é gasto nos mercadores.
 import { mat4 } from '../engine/math.js';
 import { ITEMS, RADV } from './items.js';
@@ -87,7 +87,7 @@ export class NukePlant {
   _maletaAct(q) { const g = this.g, e = this._me; if (q === 'close') return this.closeMaleta(); if (!e) return; const it = ITEMS[e.id]; if (it.maletaS) return; let n = it.maleta;
     if (q === 'put1' || q === 'putAll') { const k = Math.min(15 - n, q === 'put1' ? 1 : g.inv.count('uranio')); if (k > 0 && g.inv.remove('uranio', k) === k) { n += k; e.id = 'maleta_u' + n; e.rad = 100; g.audio.play('metalHit', { vol: 0.4 }); } this._confirm = false; }
     else if (q === 'take1') { if (n > 0 && g.inv.add('uranio', 1, { rad: 100 })) { n--; e.id = 'maleta_u' + n; } this._confirm = false; }
-    else if (q === 'lock') { if (!this._confirm) { this._confirm = true; } else { e.id = 'maleta_s' + n; e.rad = 100; this._confirm = false; g.audio.play('metalHit'); g.ui.toast(`🔒 Maleta travada com ${n}/15 discos. Agora lave no rio com sabonete e leve ao Arthur.`, 'ok'); } }
+    else if (q === 'lock') { if (!this._confirm) { this._confirm = true; } else { e.id = 'maleta_s' + n; e.rad = 100; this._confirm = false; g.audio.play('metalHit'); g.ui.toast(`🔒 Maleta travada com ${n}/15 discos. Agora lave no rio com sabonete e venda a um mercador.`, 'ok'); } }
     g.inv._changed(); g.ui.refresh && g.ui.refresh(); this._renderMaleta(); }
   // ---------- venda ao Arthur ----------
   sealedIn() { return this.g.inv.items.filter((e) => ITEMS[e.id] && ITEMS[e.id].maletaS); }

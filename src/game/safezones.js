@@ -1,0 +1,120 @@
+// Áreas Safe: duas clareiras dentro da mata fechada (raio 100 m), cercadas por paliçada alta de madeira com 4 saídas e
+// carros destruídos em volta (cobertura). Lá dentro: ninguém saca arma (guarda ao entrar), árvores e construções protegidas,
+// fogueira de pedra com fogo eterno (só para assar carne), barril de água potável infinito, cabana do mercador com balcão,
+// armários de vestiário (os mesmos nas duas Safes), caixa eletrônico (sacar, depositar, transferir) e o Arthur no motorhome.
+import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
+import { mat4, rng } from '../engine/math.js';
+import { ITEMS, RECIPES } from './items.js';
+import { GUNS } from './weapons.js';
+import { TOXIC, HALF } from './world.js';
+import { fmtSaldo } from './plant.js';
+import { rollStock } from './merchants.js';
+
+export const SAFE_R = 100; const GATE = 4.5, WALL_H = 5.5, LOCK_FREE = 50, LOCK_ALL = 80;
+const WEAPON_TOOLS = new Set(['gun', 'grenade', 'knife', 'spear', 'remote']);
+export const isWeapon = (id) => !!id && (!!GUNS[id] || (ITEMS[id] && WEAPON_TOOLS.has(ITEMS[id].tool)) || /^(c4|molotov|gren_|mine)/.test(id));
+// lugares locais (x para a direita, z para a frente) de cada coisa na Safe
+const L = { fire: [0, 0], barrel: [3.6, 1.2], cabin: [0, -16], counter: -12.9, merch: [0, -14.6], lockers: [-11, -6], atm: [10, -6], van: [17, 10], tent: [17, 17.5], ruins: [26, 3] };
+
+export class SafeZones {
+  constructor(g) { this.g = g; this.key = 'safes'; g.safes = this; this.list = null; this.cols = []; this.locker = new Array(LOCK_FREE).fill(null); this.inside = false;
+    g.regSave('safes', { save: () => ({ locker: this.locker }), load: (d) => { this.locker = (d && Array.isArray(d.locker) ? d.locker : []).slice(0, LOCK_FREE); while (this.locker.length < LOCK_FREE) this.locker.push(null); } });
+    g.regInteract((p) => this._targets(p)); }
+  // ---------- lugar (determinístico pela semente do mundo) ----------
+  _gen() { const g = this.g, w = g.world; if (!w || this._w === w) return; this._w = w; this._clear(); const r = rng((w.seed || 7) * 31 + 9001); const out = [];
+    for (let t = 0; t < 6000 && out.length < 2; t++) { const x = (r() * 2 - 1) * HALF * 0.8, z = (r() * 2 - 1) * HALF * 0.8; if (Math.hypot(x - TOXIC.x, z - TOXIC.z) < TOXIC.r + 500) continue; if (w.biome && w.biome(x, z) !== 'forest' && t < 4000) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 2600)) continue; if (w.siteAt && w.siteAt(x, z, SAFE_R + 80)) continue; if (w.inLake && w.inLake(x, z, SAFE_R + 20)) continue;
+      let lo = 1e9, hi = -1e9, ok = true; for (let k = 0; k < 24 && ok; k++) { const a = k / 24 * 6.283, d = k % 2 ? SAFE_R + 12 : SAFE_R * 0.5; const h = w.baseHeight(x + Math.cos(a) * d, z + Math.sin(a) * d); if (h < 3 || h > 80) ok = false; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      const hc = w.baseHeight(x, z); if (!ok || hi - lo > 9 || hc < 3) continue; out.push({ x, z, y: hc, rot: r() * 6.283, name: out.length ? 'Safe Leste' : 'Safe Oeste', id: out.length }); }
+    this.list = out; for (const S of out) { S.c = Math.cos(S.rot); S.s = Math.sin(S.rot); S.stock = rollStock(rng((w.seed || 7) + S.id * 77)); S.merchant = { name: `Mercador da ${S.name}`, stock: S.stock, safe: true }; this._addCols(S); }
+    this._fellT = 0; }
+  W(S, lx, lz) { return [S.x + lx * S.c + lz * S.s, S.z - lx * S.s + lz * S.c]; }
+  L(S, x, z) { const dx = x - S.x, dz = z - S.z; return [dx * S.c - dz * S.s, dx * S.s + dz * S.c]; }
+  y(S, lx, lz) { const [x, z] = this.W(S, lx, lz); return this.g.world.height(x, z); }
+  at(p) { if (!this.list) return null; for (const S of this.list) if (Math.abs(p[0] - S.x) < SAFE_R && Math.abs(p[2] - S.z) < SAFE_R && Math.hypot(p[0] - S.x, p[2] - S.z) < SAFE_R) return S; return null; }
+  inSafe(p) { return !!this.at(p); }
+  arthurSpot(P) { if (!this.list || !this.list.length) return null; let b = null, bd = 1e9; for (const S of this.list) { const d = Math.hypot(S.x - P[0], S.z - P[2]); if (d < bd) { bd = d; b = S; } } const [x, z] = this.W(b, L.van[0], L.van[1]); return [x, z, b.rot + Math.PI / 2, b]; }
+  // ---------- colisores ----------
+  _clear() { for (const c of this.cols) this.g.physics.remove(c); this.cols = []; }
+  _box(S, lx, lz, hx, hz, y0, y1, turn = 0, ex = {}) { const [x, z] = this.W(S, lx, lz), y = this.y(S, lx, lz); this.cols.push(this.g.physics.add({ type: 'box', x, z, hx, hz, rot: S.rot + turn, y0: y + y0, y1: y + y1, noClimb: true, ...ex })); }
+  _gates() { return [0, Math.PI / 2, Math.PI, Math.PI * 1.5]; }
+  _ring(S, fn) { const n = 150; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; const gap = this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.3); if (gap) continue; fn(a, 2 * SAFE_R * Math.sin(Math.PI / n) + 0.15); } }
+  _addCols(S) { this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a + Math.PI / 2));
+    const [cx, cz] = L.cabin; this._box(S, cx - 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx + 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx, cz - 3, 4, 0.15, -0.5, 3.2); // cabana (fundo e lados)
+    this._box(S, cx, L.counter, 4, 0.35, -0.5, 2.8); // balcão + barreira invisível (ninguém pula)
+    this._box(S, L.lockers[0], L.lockers[1] - 0.3, 2.8, 0.3, -0.5, 2.0); this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
+    for (const [x, z, hx, hz, h] of this._ruinParts()) this._box(S, L.ruins[0] + x, L.ruins[1] + z, hx, hz, -0.5, h);
+    this._box(S, L.tent[0], L.tent[1], 1.6, 1.4, -0.5, 1.8);
+    for (const [a, d, t] of this._wrecks(S)) this._box(S, Math.sin(a) * d, Math.cos(a) * d, 2.1, 0.95, -0.5, 1.5, t); }
+  _ruinParts() { return [[0, 0, 3, 0.15, 2.2], [-3, 2.5, 0.15, 2.5, 3.0], [3, 3, 0.15, 1.6, 1.2], [0, 5.5, 1.8, 0.15, 1.6]]; }
+  _wrecks(S) { const r = rng((S.x | 0) * 13 + (S.z | 0)); const out = []; for (let k = 0; k < 14; k++) { let a = (k + 0.5) / 14 * Math.PI * 2; if (this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < 0.12)) a += 0.18; out.push([a, SAFE_R + 9 + r() * 10, r() * 3]); } return out; }
+  // ---------- malhas ----------
+  _mesh() { if (this.M) return this.M; const R = this.g.renderer, b = (f) => R.createMesh(f());
+    const log = hex(0x6a4a2c), logD = shade(log, 0.75), stone = hex(0x7a7672), wood = hex(0x8a6a44), roof = hex(0x5a3a26), met = hex(0x6a6e72);
+    this.M = {
+      wall: b(() => { const mb = new MeshBuilder(); mb.setColor(log, 0.85); for (let i = 0; i < 5; i++) { const x = -1.9 + i * 0.95; mb.cylinder(M(x, WALL_H / 2 - 0.5, 0), 0.24, 0.26, WALL_H + 1, 7, i % 2 ? log : logD); mb.cylinder(M(x, WALL_H + 0.55, 0), 0.02, 0.24, 0.5, 7, logD); } mb.box(M(0, WALL_H * 0.75, -0.3), 4.2, 0.22, 0.14, logD); mb.box(M(0, 1.2, -0.3), 4.2, 0.22, 0.14, logD); return mb.build(); }),
+      fire: b(() => { const mb = new MeshBuilder(); mb.setColor(stone, 0.9); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; mb.roundBox(M(Math.sin(a) * 0.75, 0.18, Math.cos(a) * 0.75, a), 0.42, 0.36, 0.34, k % 2 ? stone : shade(stone, 0.8), 0.08, 1); } mb.setColor(hex(0x2a1a10), 0.9); for (let k = 0; k < 4; k++) mb.cylinder(mat4.mul(mat4.create(), M(0, 0.22, 0, k * 0.8), M(0, 0, 0, 0, 1, 0, Math.PI / 2 - 0.3)), 0.07, 0.07, 1.1, 6, hex(0x2a1a10)); mb.setColor(met, 0.5); mb.box(M(0, 0.75, 0), 1.3, 0.04, 0.9, met); for (const sx of [-0.7, 0.7]) mb.box(M(sx, 0.4, 0), 0.05, 0.8, 0.05, met); return mb.build(); }),
+      flame: b(() => { const mb = new MeshBuilder(); mb.setColor(hex(0xff8a20), 0.02); mb.cylinder(M(0, 0.45, 0), 0.02, 0.32, 0.55, 7, hex(0xff8a20)); mb.setColor(hex(0xffd040), 0.02); mb.cylinder(M(0.05, 0.4, 0.05), 0.01, 0.18, 0.4, 6, hex(0xffd040)); return mb.build(); }),
+      barrel: b(() => { const mb = new MeshBuilder(); const bl = hex(0x2a5a8a); mb.setColor(bl, 0.6); mb.cylinder(M(0, 0.5, 0), 0.42, 0.42, 1.0, 14, bl); mb.setColor(met, 0.5); for (const y of [0.2, 0.8]) mb.cylinder(M(0, y, 0), 0.44, 0.44, 0.05, 14, met); mb.box(M(0.42, 0.45, 0), 0.18, 0.05, 0.05, met); mb.box(M(0.5, 0.4, 0), 0.04, 0.1, 0.04, met); return mb.build(); }),
+      cabin: b(() => { const mb = new MeshBuilder(); mb.setColor(wood, 0.85); mb.box(M(0, 1.6, -3), 8.3, 3.2, 0.3, wood); for (const sx of [-1, 1]) mb.box(M(sx * 4, 1.6, 0), 0.3, 3.2, 6, wood); mb.setColor(roof, 0.8); for (const sz of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(0, 3.6, sz * 1.7), M(0, 0, 0, 0, 1, sz * 0.32, 0)), 9, 0.2, 3.9, roof);
+        mb.setColor(shade(wood, 0.8), 0.8); mb.box(M(0, 0.55, 3.1), 8, 1.1, 0.6, shade(wood, 0.8)); mb.box(M(0, 1.12, 3.1), 8.2, 0.06, 0.8, shade(wood, 0.6)); mb.setColor(hex(0x4a3a2a), 0.8); mb.box(M(0, 0.04, 0), 8, 0.08, 6, hex(0x4a3a2a));
+        mb.setColor(hex(0x8a7a5a), 0.8); for (let i = 0; i < 3; i++) mb.box(M(-2.4 + i * 2.4, 1.6 + (i % 2) * 0.6, -2.7), 2, 0.06, 0.45, hex(0x8a7a5a)); mb.setColor(hex(0xe0c060), 0.4); mb.box(M(0, 3.05, 3.05), 3.2, 0.5, 0.06, hex(0xe0c060)); return mb.build(); }),
+      lockers: b(() => { const mb = new MeshBuilder(); const c = hex(0x4a6a8a), d = hex(0x2a3a4a); for (let i = 0; i < 6; i++) { const x = -2.5 + i; mb.setColor(c, 0.4); mb.box(M(x, 1.0, 0), 0.94, 2.0, 0.55, c); mb.setColor(d, 0.4); for (const y of [1.65, 1.55]) mb.box(M(x, y, 0.28), 0.5, 0.03, 0.01, d); mb.box(M(x + 0.32, 1.0, 0.29), 0.04, 0.16, 0.02, hex(0xc0c0c0)); } return mb.build(); }),
+      atm: b(() => { const mb = new MeshBuilder(); const c = hex(0x3a3e44); mb.setColor(c, 0.4); mb.box(M(0, 0.95, 0), 0.9, 1.9, 0.7, c); mb.setColor(hex(0x2a8ac8), 0.1); mb.box(M(0, 1.35, 0.36), 0.5, 0.36, 0.02, hex(0x2a8ac8)); mb.setColor(hex(0x1a1a1a), 0.4); mb.box(M(0, 1.0, 0.38), 0.4, 0.05, 0.1, hex(0x1a1a1a)); mb.setColor(hex(0x2fa84a), 0.3); mb.box(M(0, 1.8, 0.36), 0.8, 0.16, 0.02, hex(0x2fa84a)); return mb.build(); }),
+      tent: b(() => { const mb = new MeshBuilder(); const t = hex(0x5a6a3a); mb.setColor(t, 0.9); for (const s of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(s * 0.8, 0.9, 0), M(0, 0, 0, 0, 1, 0, s * 0.72)), 0.06, 2.3, 2.8, t); mb.setColor(hex(0x3a2a1a), 0.8); mb.cylinder(M(0, 0.9, 1.4), 0.04, 0.04, 1.8, 6, hex(0x3a2a1a)); return mb.build(); }),
+      ruins: b(() => { const mb = new MeshBuilder(); const br = hex(0x9a5a3e); for (const [x, z, hx, hz, h] of this._ruinParts()) { mb.setColor(br, 0.9); mb.box(M(x, h / 2, z), hx * 2, h, hz * 2, br); for (let k = 0; k < 3; k++) mb.box(M(x + (k - 1) * hx * 0.6, h + 0.12, z + (k - 1) * hz * 0.6, k), 0.4, 0.25, 0.3, shade(br, 0.8)); } mb.setColor(hex(0x8a8680), 0.9); for (let k = 0; k < 8; k++) mb.box(M(-1 + (k % 4), 0.15, 1 + Math.floor(k / 4), k), 0.5, 0.3, 0.4, hex(0x8a8680)); mb.setColor(hex(0x5a5a5a), 0.6); for (const x of [-2, 2]) mb.box(M(x, 1.8, 1.5), 0.12, 3.6, 0.12, hex(0x5a5a5a)); mb.box(M(0, 3.5, 1.5), 4.2, 0.12, 0.12, hex(0x5a5a5a)); return mb.build(); }),
+      wreck: b(() => { const mb = new MeshBuilder(); const rust = hex(0x5a3a2a), burnt = hex(0x2a2220); mb.setColor(rust, 0.9); mb.box(M(0, 0.6, 0), 4.0, 0.7, 1.75, rust); mb.setColor(burnt, 0.9); mb.box(M(-0.3, 1.2, 0, 0, 1, 0.06), 2.0, 0.6, 1.6, burnt); for (const x of [-1.4, 1.4]) for (const z of [-0.85, 0.85]) mb.cylinder(mat4.mul(mat4.create(), M(x, 0.3, z), M(0, 0, 0, 0, 1, Math.PI / 2, 0)), 0.3, 0.3, 0.2, 10, hex(0x1a1a1a)); return mb.build(); }),
+      noGun: null };
+    return this.M; }
+  // ---------- desenho ----------
+  render(items, eye) { this._gen(); if (!this.list) return; const m = this._mesh(); const g = this.g;
+    for (const S of this.list) { if (Math.abs(S.x - eye[0]) > SAFE_R + 260 || Math.abs(S.z - eye[2]) > SAFE_R + 260) continue;
+      const put = (mesh, lx, lz, turn = 0, dy = 0, extra = {}) => { const [x, z] = this.W(S, lx, lz); const y = this.y(S, lx, lz) + dy; items.push({ mesh, model: mat4.compose([x, y, z], S.rot + turn), sphere: [x, y + 1.5, z, 6], ...extra }); };
+      this._ring(S, (a, len) => { if (len < 3.5) return; put(m.wall, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, a + Math.PI / 2); });
+      put(m.fire, L.fire[0], L.fire[1]); put(m.flame, L.fire[0], L.fire[1], g.env.elapsed * 2, 0, { emissive: 1 }); put(m.barrel, L.barrel[0], L.barrel[1]);
+      put(m.cabin, L.cabin[0], L.cabin[1]); put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2); put(m.ruins, L.ruins[0], L.ruins[1]);
+      for (const [a, d, t] of this._wrecks(S)) put(m.wreck, Math.sin(a) * d, Math.cos(a) * d, t, 0, { tint: [0.8, 0.75, 0.7, 1] }); } }
+  _lightsUnused(out) { if (!this.list) return; for (const S of this.list) { const [x, z] = this.W(S, L.fire[0], L.fire[1]); out.push({ pos: [x, this.y(S, 0, 0) + 0.9, z], col: [3, 1.6, 0.5], range: 12 }); } }
+  drawMap(c, map) { if (!this.list) return; for (const S of this.list) { const [a, b] = map.toScreen(S.x, S.z), [a2] = map.toScreen(S.x + SAFE_R, S.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(255,230,110,0.22)'; c.strokeStyle = 'rgba(255,220,90,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('🛡 ' + S.name, a, b - rr - 6); } }
+  // ---------- regras da Safe ----------
+  update(dt) { const g = this.g; if (g.state !== 'playing') return; this._gen(); if (!this.list) return; const P = g.player, S = this.at(P.pos);
+    if ((this._fellT -= dt) <= 0) { this._fellT = 5; this._clearTrees(); }
+    // mercador atrás do balcão (aparece quando alguém chega perto)
+    for (const Z of this.list) { const d = Math.hypot(Z.x - P.pos[0], Z.z - P.pos[2]); const [mx, mz] = this.W(Z, L.merch[0], L.merch[1]);
+      if (d < 220 && (!Z.mc || !g.creatures.list.includes(Z.mc))) { const c = g.creatures.spawnAt('merchant', mx, g.world.height(mx, mz), mz); if (c) { c.quest = true; c.safeMerch = true; Z.mc = c; } }
+      else if (d > 260 && Z.mc) { g.creatures.remove(Z.mc); Z.mc = null; }
+      if (Z.mc) { const c = Z.mc; c.pos[0] = mx; c.pos[2] = mz; c.pos[1] = g.world.height(mx, mz); c.yaw = Z.rot; c.state = 'idle'; c.target = null; } }
+    if (S && !this.inside) { this.inside = true; if (isWeapon(g.equip.hand)) g.equip.hand = null; g.ui.toast('🛡 Você entrou em uma área Safe, aqui você está seguro', 'ok'); }
+    else if (!S && this.inside) { this.inside = false; g.ui.toast(`Você saiu da área Safe`, 'info'); }
+    if (S && isWeapon(g.equip.hand)) { g.equip.hand = null; if (!(this._wT > g.env.elapsed)) { this._wT = g.env.elapsed + 3; g.ui.toast('🚫 Não é permitido sacar armas na área Safe', 'warn'); } }
+    let el = document.getElementById('safeIcon'); if (!el) { el = document.createElement('div'); el.id = 'safeIcon'; el.className = 'safe-icon'; el.innerHTML = '<span class="g">🔫</span><span class="x"></span><small>SAFE</small>'; document.body.appendChild(el); } el.style.display = S && !g.ui.anyOpen ? 'flex' : 'none';
+    // nada hostil entra na Safe
+    for (const c of g.creatures.list) { if (c.dead || !c.def.hostile || c.net) continue; const Z = this.at(c.pos); if (!Z) continue; const dx = c.pos[0] - Z.x, dz = c.pos[2] - Z.z, d = Math.hypot(dx, dz) || 1; c.pos[0] = Z.x + dx / d * (SAFE_R + 2); c.pos[2] = Z.z + dz / d * (SAFE_R + 2); c.target = null; c.state = 'wander'; }
+    // a fogueira assando
+    const J = this.roast; if (J) { if (!S || Math.hypot(...[0, 2].map((i) => J.p[i] - P.pos[i])) > 3.5 || P.dead) { this.roast = null; g.ui.readProgress(null); } else { J.t += dt; g.ui.readProgress(Math.min(1, J.t / 6), 'Assando a carne'); if (J.t >= 6) { this.roast = null; g.ui.readProgress(null); if (g.inv.count(J.r.in) > 0) { g.inv.remove(J.r.in, 1); g.give(J.r.out, 1); g.audio.play('cooked'); } } } } }
+  // árvores no caminho da paliçada, da praça e das construções somem (a mata em volta fica)
+  _clearTrees() { const g = this.g, w = g.world; for (const S of this.list) for (const t of w.trees || []) { if (t.felled || Math.abs(t.x - S.x) > SAFE_R + 25 || Math.abs(t.z - S.z) > SAFE_R + 25) continue; const [lx, lz] = this.L(S, t.x, t.z), d = Math.hypot(lx, lz);
+      const clear = d < 34 || Math.abs(d - SAFE_R) < 3 || this._wrecks(S).some(([a, dd]) => Math.hypot(lx - Math.sin(a) * dd, lz - Math.cos(a) * dd) < 4) || this._gates().some((q) => Math.hypot(lx - Math.sin(q) * SAFE_R, lz - Math.cos(q) * SAFE_R) < 10);
+      if (!clear) continue; t.felled = true; t.regrowAt = 1e9; t.safeClear = true; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); } catch (e) { /* grupo */ } } }
+  // ---------- E: fogueira, barril, mercador, armários, caixa eletrônico ----------
+  _targets(p) { this._gen(); const g = this.g, out = []; const S = this.at(p); if (!S) return out; const [lx, lz] = this.L(S, p[0], p[2]); const near = (q, r) => Math.hypot(lx - q[0], lz - q[1]) < r; const pt = (q, h) => { const [x, z] = this.W(S, q[0], q[1]); return { x, y: this.y(S, q[0], q[1]) + h, z }; };
+    if (near(L.fire, 3)) out.push({ ...pt(L.fire, 0.8), r: 2.6, prio: 2, label: () => this.roast ? 'Assando…' : 'Fogueira (fogo eterno) — assar carne', use: () => this._roastStart(S) });
+    if (near(L.barrel, 2.6)) out.push({ ...pt(L.barrel, 1), r: 2.2, prio: 2, label: 'Barril de água potável — beber / encher garrafa', use: () => g.ui.choose('🛢️ Água potável (infinita)', [['🥤 Beber', () => { const st = g.player.stats; st.thirst = Math.min(100, st.thirst + 35); g.audio.play('drink'); g.ui.toast('💧 Água limpa: +35 sede', 'ok'); }], ['🫙 Encher garrafa (água potável)', () => { if (g.inv.room('water') < 1) return g.ui.toast('Inventário cheio', 'warn'); g.give('water', 1); g.audio.play('pour'); }]]) });
+    if (near([L.merch[0], L.counter + 1.6], 2.8)) out.push({ ...pt(L.merch, 1.5), r: 3, prio: 3, label: `Falar com o ${S.merchant.name}`, use: () => g.merchants && g.merchants.openShop(S.merchant) });
+    if (near([L.lockers[0], L.lockers[1] + 0.8], 3.2)) out.push({ ...pt(L.lockers, 1.2), r: 2.8, prio: 2, label: 'Seu armário (o mesmo nas duas Safes)', use: () => this.openLocker() });
+    if (near([L.atm[0], L.atm[1] + 0.8], 2.4)) out.push({ ...pt(L.atm, 1.3), r: 2.2, prio: 2, label: 'Caixa eletrônico', use: () => this.openATM() });
+    return out; }
+  _roastStart(S) { const g = this.g; if (this.roast) return; const r = RECIPES.find((q) => q.station === 'fire' && /^cooked_?(meat|cow|boar|chicken|deer|fillet)|^cookedmeat$/.test(q.out) && Object.keys(q.cost).every((k) => g.inv.count(k) >= q.cost[k]));
+    if (!r) return g.ui.toast('🔥 Essa fogueira serve só para assar carne — você não tem carne crua', 'info'); const [x, z] = this.W(S, L.fire[0], L.fire[1]); this.roast = { t: 0, p: [x, 0, z], r: { in: Object.keys(r.cost)[0], out: r.out } }; g.audio.play('sizzle'); }
+  // armário compartilhado: 50 espaços livres, o resto travado (X vermelho)
+  openLocker() { const g = this.g, me = this; g.ui.openPanel('chest', { piece: { type: 'loot', cap: LOCK_FREE, title: '🗄️ Seu armário da Safe (o mesmo nas duas)', lockedSlots: LOCK_ALL - LOCK_FREE, get items() { return me.locker; }, set items(x) { me.locker = (x || []).slice(0, LOCK_FREE); while (me.locker.length < LOCK_FREE) me.locker.push(null); g.saveGame && g.saveGame(false); }, data: {} } }); g.audio.play('door'); }
+  // caixa eletrônico: saldo do banco ↔ dinheiro na mão; transferência pelo código do jogador
+  openATM() { const g = this.g, B = g.plant; if (!B) return; const cash = () => g.inv.count('dinheiro');
+    const ask = (txt, fn) => g.ui.askText(txt, '', (v) => { const n = Math.floor(+String(v || '').replace(/\D/g, '')); if (!(n > 0)) return g.ui.toast('Valor inválido', 'warn'); fn(n); });
+    g.ui.choose(`🏧 <b>Caixa eletrônico</b><br><small>No banco: ${fmtSaldo(B.saldo)} · Na mão: 💵 ${cash().toLocaleString('pt-BR')}</small>`, [
+      ['💵 Sacar', () => ask('Quanto sacar?', (n) => { if (n > B.saldo) return g.ui.toast('Saldo insuficiente', 'warn'); const k = g.inv.add('dinheiro', n); if (k < n) g.dropNear([['dinheiro', n - k]]); B.addSaldo(-n); g.audio.play('click'); g.ui.toast(`💵 Sacou ${n.toLocaleString('pt-BR')}`, 'ok'); })],
+      ['🏦 Depositar', () => ask('Quanto depositar?', (n) => { if (n > cash()) return g.ui.toast('Você não tem esse dinheiro na mão', 'warn'); g.inv.remove('dinheiro', n); B.addSaldo(n); g.audio.play('click'); g.ui.toast(`🏦 Depositou ${n.toLocaleString('pt-BR')}`, 'ok'); })],
+      ['🔁 Transferir', () => g.ui.askText('Código do jogador (ID):', '', (code) => { const id = 'p' + String(code || '').replace(/[^a-z0-9]/gi, '').toLowerCase(); const N = g.net, pr = N && N.active && [...N.peers.values()].find((q) => q.pid === id); if (!pr) return g.ui.toast('Esse jogador não está online no seu mundo', 'warn');
+        ask(`Quanto transferir para ${pr.name}?`, (n) => { if (n > B.saldo) return g.ui.toast('Saldo insuficiente', 'warn'); B.addSaldo(-n); N.send({ to: pr.id, t: 'bankTx', v: n, name: (g.look && g.look.name) || 'Jogador' }); g.ui.toast(`🔁 ${n.toLocaleString('pt-BR')} transferido para ${pr.name}`, 'ok'); }); })]]); }
+  onNet(o) { if (o.t !== 'bankTx') return false; const g = this.g; if (g.plant && o.v > 0) { g.plant.addSaldo(o.v); g.ui.toast(`🏦 ${o.name} transferiu ${fmtSaldo(o.v)} para você`, 'ok'); g.audio.play('skill', { vol: 0.6 }); } return true; }
+}

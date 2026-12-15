@@ -279,6 +279,7 @@ export class StructSystem {
     if (!best) { this.ghost = null; g.ui.buildStatus && g.ui.buildStatus({ type, reason: d.kind === 'wall' ? 'Mire na borda de uma fundação ou telhado' : d.kind === 'ceil' ? 'Mire em cima das paredes ou na borda de outro telhado' : d.kind === 'ladder' ? 'Mire numa parede ou alçapão' : 'Mire numa fundação ou telhado', valid: false, struct: true }); return; }
     if (!reason && !this.ownFlagAt(best.x, best.z)) reason = this.flags().length ? 'Fora da área da sua bandeira' : 'Coloque uma Bandeira de território primeiro';
     if (!reason && Math.hypot(best.x - P.pos[0], best.z - P.pos[2]) > 9) reason = 'Longe demais';
+    if (!reason && g.safes && g.safes.inSafe([best.x, 0, best.z])) reason = 'Área Safe: não é permitido construir aqui';
     if (!reason && !best.free && d.kind !== 'ladder') for (const s of structShapes(type, best.x, best.y, best.z, best.rot)) { if (s.leaf) continue; const sh = { ...s, hx: s.hx ? s.hx * 0.9 : s.hx, hz: s.hz ? s.hz * 0.9 : s.hz, y0: s.y0 + 0.08, y1: s.y1 - 0.08 };
       const hit = g.physics.overlaps(sh, (c) => c.dyn || c.isPlayer || (c.piece && STYPES[c.piece.type] && compat(type, c.piece.type))); if (hit) { this._lastHit = hit; reason = 'Sem espaço'; break; }
       if (sh.type === 'box' && g.physics.insideXZ({ ...sh, cos: Math.cos(sh.rot), sin: Math.sin(sh.rot) }, P.pos[0], P.pos[2], 0.36) && sh.y1 > P.pos[1] + 0.1 && sh.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; } }

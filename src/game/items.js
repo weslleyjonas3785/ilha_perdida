@@ -228,6 +228,7 @@ export const ITEMS = {
   pill_yellow: { name: 'Comprimido amarelo', icon: '💊', img: 'pill_yellow', stack: 10, type: 'medical', pill: true, cure: ['fatigue'], energy: 25, desc: 'Fadiga, fraqueza e sistema nervoso. +25 energia.' },
   pill_blue: { name: 'Comprimido azul', icon: '💊', img: 'pill_blue', stack: 10, type: 'medical', pill: true, cure: ['hypo'], desc: 'Hipotermia, falta de ar e mente. Aquece o corpo.' },
   radpills: { name: 'Remédio antirradiação', icon: '☢️', img: 'radpills', stack: 6, type: 'medical', bottle: true, cure: ['rad'], desc: 'Frasco de iodeto. Única cura para a contaminação por radiação. Encontrado em laboratórios e bases militares.' },
+  dinheiro: { name: 'Dinheiro', icon: '💵', stack: 10000000, type: 'misc', kg: 0, desc: 'Dinheiro vivo. Os mercadores só aceitam dinheiro na mão — saque no caixa eletrônico das áreas Safe.' },
   soap: { img: 'soap', name: 'Sabonete líquido', icon: '🧴', stack: 3, type: 'tool', tool: 'soap', desc: 'Segure o sabonete na mão, mire num item contaminado no chão e aperte E: lava UM item por vez (4 s) e tira toda a radiação dele. Cada frasco lava 5 itens.' },
   antidote: { img: 'antidote', name: 'Antídoto', icon: '🧪', stack: 5, type: 'medical', heal: 5, cure: ['poison'], desc: 'Neutraliza veneno de escorpião.' },
 };
