@@ -20,6 +20,7 @@
 - **Macaco** obrigatório para pneus (`v.jack`) e para **desvirar** carro capotado (`g._startUnflip`: 4 s com o macaco na mão, ele continua na mão).
 - **Capotar** (`flip`): barranco lateral > ~41° ou curva fechada acima de 17 m/s; motorista sai machucado; não dirige até desvirar.
 - **Água funda** (`startSink`): sai do carro, afunda devagar com bolhas e fumaça e explode em 9 s; fica `sunk` (some, não recupera, salvo assim).
+- **Empurrar** (tecla **P**, `g._pushStart/_pushTick/_pushEnd` + `VS.pushContact/_pushMove`): encosta, põe as duas mãos (anim `pushWalk/pushIdle`) e W empurra para longe de si (frente → trás, trás → frente, lado → de lado, mais pesado). Física: força × atrito (pneu faltando/furado, de lado, SUV/picape) × inclinação; solto, ainda rola e para; trava em obstáculo; gasta energia; água funda → afunda. Sem pneus suficientes, no macaco, capotado ou usado por outro jogador: não empurra. **P não pausa mais** (só Esc).
 - Registro único por veículo `rec(v)`/`applyRec(v,r)` (salvar e multiplayer); campos novos vão no **fim** do array.
 
 ## Criaturas

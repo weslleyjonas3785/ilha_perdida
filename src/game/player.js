@@ -354,6 +354,7 @@ export class Player {
     if (this.swimming) { clip = hs > 0.4 ? C.swim : C.swimIdle; sp = hs > 2.6 ? 1.4 : 1; }
     else if (!this.onGround && (this.airTime > 0.22 || this.jumpTime > 0)) { this.jumpTime -= dt; clip = this.jumpTime > 0 && this.vel[1] > 0 ? C.jump : C.fall; }
     else if (this.slide && C.slide) { clip = C.slide; sp = 1; }
+    else if (this.pushing && C.pushWalk) { const ps = this.pushSpd || 0; clip = ps > 0.12 ? C.pushWalk : C.pushIdle; sp = Math.max(0.5, ps / 1.1); } // empurrando veículo
     else if (this.crouch) { clip = hs > 0.25 ? C.crouchWalk : C.crouchIdle; sp = Math.max(0.6, hs / 1.5); }
     else if (hs < 0.2) {
       const yr = Math.abs(angleDiff(this.lastYaw, this.yaw)) / Math.max(dt, 1e-3);

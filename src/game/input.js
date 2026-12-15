@@ -114,7 +114,7 @@ export class Input {
       pin: h('KeyF') || this.btnHit('pin'), throwItem: h('KeyG') || this.btnHit('throwItem'), throwHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'), touchUse: this.touchActive && this.btnHit('attack'),
       block: (this.enabled && this.mouse.right) || this.btn('block'), shoulder: h('KeyQ') || this.btnHit('shoulder'),
       inventory: h('Tab') || this.btnHit('inventory'), map: h('KeyM') || this.btnHit('map'), equipment: h('KeyI'), nvg: h('KeyN'), build: h('KeyB') || this.btnHit('build'),
-      pause: h('Escape') || h('KeyP') || this.btnHit('pause'), rotate: h('KeyR') || this.btnHit('rotate'), reload: h('KeyR') || this.btnHit('reload'), lights: h('KeyL') || this.btnHit('lights'), horn: h('KeyH') || this.btnHit('horn'), reloadHeld: k('KeyR') || (this.enabled && this.touch.buttons.has('reload')), demolish: h('KeyX'), ammoNext: h('KeyT'),
+      pause: h('Escape') || this.btnHit('pause'), push: h('KeyP'), rotate: h('KeyR') || this.btnHit('rotate'), reload: h('KeyR') || this.btnHit('reload'), lights: h('KeyL') || this.btnHit('lights'), horn: h('KeyH') || this.btnHit('horn'), reloadHeld: k('KeyR') || (this.enabled && this.touch.buttons.has('reload')), demolish: h('KeyX'), ammoNext: h('KeyT'),
       slot: [1, 2, 3, 4, 5, 6, 7, 8].find((n) => h('Digit' + n)) || 0, unequip: h('Digit0') || h('KeyH') || this.btnHit('unequip'),
       ping: (this.enabled && this.mouse.midPressed) || this.btnHit('ping'),
       cancel: h('Escape') || (this.enabled && this.mouse.rightPressed) || this.btnHit('cancel'),

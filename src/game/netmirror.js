@@ -6,10 +6,10 @@
 export class NetMirror {
   constructor(net) { this.net = net; this.g = net.g; this.tH = 0; this.tE = 0; this.tS = 0; this.last = {}; }
   // ---------- veículos: quem mexe (dirige, conserta, capota, afunda) manda; todos aplicam ----------
-  vehTick(dt) { const g = this.g, N = this.net, VS = g.vehicles; if (!VS || !N.active || !N.peers.size) return; this.tV = (this.tV || 0) - dt; if (this.tV > 0) return; this.tV = VS.driving ? 0.1 : 0.3;
+  vehTick(dt) { const g = this.g, N = this.net, VS = g.vehicles; if (!VS || !N.active || !N.peers.size) return; this.tV = (this.tV || 0) - dt; if (this.tV > 0) return; const dv = VS.driving || (g._push && g._push.v) || null; this.tV = dv ? 0.1 : 0.3; const did = dv ? dv.id : null, dch = did !== this._vd; this._vd = did;
     const P = g.player.pos, H = this.vh || (this.vh = new Map()), out = [];
     for (const v of VS.list) { if (Math.abs(v.x - P[0]) > 300 || Math.abs(v.z - P[2]) > 300) continue; if (v._netDrv && v !== VS.driving) continue; const r = VS.rec(v); const k = JSON.stringify(r); if (H.get(v.id) !== k) { H.set(v.id, k); out.push(r); } }
-    if (out.length) N.send({ to: 'all', t: 'veh', r: out, d: VS.driving ? VS.driving.id : null }); }
+    if (out.length || dch) N.send({ to: 'all', t: 'veh', r: out, d: did }); }
 
   // sons do mundo do dono (bichos, robôs, motosserra do escorpião, árvore caindo, alarmes…) tocam também para os amigos perto
   _hookAudio() { if (this._hooked) return; this._hooked = true; const A = this.g.audio, N = this.net, me = this; const SKIP = new Set(['explosion', 'step', 'pistol', 'rifle', 'shotgun', 'sniper', 'pistol35', 'pistol65']); let budget = 0, bt = 0;

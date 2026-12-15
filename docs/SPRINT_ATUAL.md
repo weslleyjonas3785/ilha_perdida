@@ -50,6 +50,7 @@ Regra geral do pedido: **tudo também no multiplayer** (ver checklist em [06_MUL
 - [ ] Círculo amarelo claro no mapa. Ao entrar: mensagem grande "Você entrou em uma área Safe, aqui você está seguro" + ícone de pistola apagada com X no canto. Armas guardadas sozinhas e bloqueadas ("Você não pode puxar armas aqui, saia da área safe para fazer isso"). Árvores e construções indestrutíveis lá dentro.
 
 ## Feito (últimas entregas)
+- 15/12: **empurrar veículos** (P encosta e põe as mãos, W empurra para longe de si com física e relevo; visível no multiplayer).
 - 15/12: **manutenção e destruição de veículos** (capô com E, macaco para pneus e desvirar, carro afunda e explode na água; veículos sincronizados no multiplayer).
 - 15/12: **sangue, dor e cura** (sangra ao se ferir, gemidos audíveis para quem está perto até tomar analgésico; bandagem/kit médico estancam).
 - 15/12: docs organizados; sons do molotov guardados em `assets/audio`; publicadas as melhorias de multiplayer de outra sessão (helicóptero persegue o mais perto, sons do mundo do dono, granadas de luz/fumaça para todos, sem dano na área do mercador).

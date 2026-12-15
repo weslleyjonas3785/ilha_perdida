@@ -295,10 +295,35 @@ export class VehicleSystem {
         g.creatures.damage(cr, sp * (cr.def.heavyArmor ? 0 : (T.moto ? 4 : 6)), v.yaw); g.audio.play('metalHit', { at: cr.pos }); } } }
   idle(dt) { this.runOver(dt); this._hpBar(dt); const g = this.g, P = g.player, ph = g.physics; if (this.riding) { const R0 = this.riding, v = R0.v; if (v.wrecked || !this.list.includes(v)) this.unride(); else { P.pos = this.seatPosKey(v, R0.key); P.yaw = v.yaw; P.vel = [0, 0, 0]; P.seatPitch = v.pitch || 0; P.seatRoll = v.roll || 0; } } for (const v of this.list) { if (v.sinkT !== undefined && !v.sunk) { this._sinkTick(v, dt); continue; } if (v.sunk) continue;
       if (v.hoodOpen && v._hoodMine && Math.hypot(v.x - P.pos[0], v.z - P.pos[2]) > 7 && !(g.ui.veh === v && !document.getElementById('vehiclePanel').classList.contains('hidden'))) { v.hoodOpen = false; v._hoodMine = false; g.audio.play('door', { at: [v.x, v.y + 1, v.z], vol: 0.8 }); } /* quem abriu e se afastou: fecha */
+      if (v !== this.driving && (v.pv > 0 || v.pushing)) this._pushMove(v, dt); if (v.sinkT !== undefined) continue;
       if (v === this.driving || Math.abs(v.x - P.pos[0]) > 140 || Math.abs(v.z - P.pos[2]) > 140) continue; if (v.burnT > 0) v.burnT -= dt;
       v.col.ghost = true; const gy = ph.ground(v.x, v.z, 0.3, v.y + 0.5, 0.9)[0]; v.col.ghost = false;
       if (v.y > gy + 0.06 || (v.vy || 0) > 0) { v.vy = (v.vy || 0) - 9.8 * dt; v.y += v.vy * dt; if (v.y <= gy) { const imp = -v.vy; v.y = gy; v.vy = 0; if (imp > 7) { this.damage(v, (imp - 7) * 70); g.audio.play('metalHit', { at: [v.x, v.y, v.z] }); } } this._syncCol(v); }
       else if (v.y < gy - 0.02) { v.y = gy; this._syncCol(v); } } }
+  // ===== empurrar =====
+  pushable(v) { return !!v && !v.sunk && v.sinkT === undefined && !v.flipped && !v.jack && !v.wrecked && v !== this.driving && !v._netDrv && !(this.riding && this.riding.v === v); }
+  // lado em que o jogador encostou: ponto de contato (local, fora da lataria) e direção do empurrão (local, para longe do jogador)
+  pushContact(v, p) { const T = VTYPES[v.type], [lx, , lz] = this.toL(v, p), hx = T.W / 2, hz = T.L / 2, cl = (a, m) => Math.max(-m, Math.min(m, a));
+    const ex = Math.abs(lx) - hx, ez = Math.abs(lz) - hz;
+    if (ez > ex) { const s = Math.sign(lz) || 1; return { side: s > 0 ? 'frente' : 'traseira', px: cl(lx, Math.max(0, hx - 0.3)), pz: s * (hz + 0.45), d: [0, -s], gap: Math.max(ex, ez) }; }
+    const s = Math.sign(lx) || 1; return { side: 'lateral', px: s * (hx + 0.45), pz: cl(lz, Math.max(0, hz - 0.45)), d: [-s, 0], gap: Math.max(ex, ez) }; }
+  // física do empurrão: força do jogador contra atrito (rodas que faltam e empurrar de lado pesam) e a inclinação do terreno
+  _pushMove(v, dt) { const g = this.g, w = g.world, ph = g.physics, T = VTYPES[v.type], d = v.pdir || [0, 1];
+    const fw = [Math.sin(v.yaw), Math.cos(v.yaw)], rt = [Math.cos(v.yaw), -Math.sin(v.yaw)], wx = rt[0] * d[0] + fw[0] * d[1], wz = rt[1] * d[0] + fw[1] * d[1];
+    const slope = (w.height(v.x + wx * 1.3, v.z + wz * 1.3) - w.height(v.x - wx * 1.3, v.z - wz * 1.3)) / 2.6; v.pslope = slope;
+    const side = d[0] !== 0, miss = Math.max(0, T.wheels - v.wheels) + (v.flats || []).length * 0.5;
+    const fric = (T.moto ? 0.5 : 0.9) + miss * 1.3 + (side ? (T.moto ? 1.0 : 1.5) : 0) + (v.type === 'pickup' || v.type === 'suv' ? 0.3 : 0);
+    const force = v.pushing ? (T.moto ? 3.4 : 2.8) : 0, vmax = (T.moto ? 2.0 : 1.5) * (side && !T.moto ? 0.55 : 1);
+    const a = force - fric * Math.sign(v.pv || (v.pushing ? 1 : 0)) - 9.8 * slope * (side ? 0.4 : 0.75); v.pv = Math.max(0, Math.min(v.pushing ? vmax : 6, (v.pv || 0) + a * dt));
+    if (!v.pushing && v.pv < 0.05) { v.pv = 0; return; }
+    const mv = v.pv * dt; if (mv <= 0) return; v.col.ghost = true; let bump = 0; v.x += wx * mv; v.z += wz * mv;
+    for (const o of T.moto ? [0.55, -0.55] : [T.L * 0.3, 0, -T.L * 0.3]) { const pt = [v.x + fw[0] * o, v.y + 0.3, v.z + fw[1] * o], b = [pt[0], pt[2]]; ph.resolve(pt, T.W / 2 + 0.05, 1.2, 0.55); const dx = pt[0] - b[0], dz = pt[2] - b[1]; if (dx || dz) { v.x += dx / 3; v.z += dz / 3; bump = Math.max(bump, Math.hypot(dx, dz)); } }
+    if (bump > 0.02) { if (v.pv > 1.2) g.audio.play('metalHit', { at: [v.x, v.y + 0.5, v.z], vol: 0.4 }); v.pv = 0; }
+    const gy = (x, z) => ph.ground(x, z, 0.3, v.y + 0.7, 0.9)[0]; const hf = gy(v.x + fw[0] * T.wf, v.z + fw[1] * T.wf), hb = gy(v.x + fw[0] * T.wb, v.z + fw[1] * T.wb);
+    let hl = hf, hr = hb; if (!T.moto) { hl = gy(v.x - rt[0] * T.W / 2, v.z - rt[1] * T.W / 2); hr = gy(v.x + rt[0] * T.W / 2, v.z + rt[1] * T.W / 2); }
+    v.y = (hf + hb) / 2; v.vy = 0; v.pitch = damp(v.pitch || 0, -Math.atan2(hf - hb, T.wf - T.wb), 8, dt); if (!T.moto) v.roll = damp(v.roll || 0, Math.atan2(hr - hl, T.W), 8, dt);
+    v.spin = (v.spin || 0) + (side ? 0 : d[1] * v.pv * dt / T.wr); v.col.ghost = false; this._syncCol(v);
+    if (w.height(v.x, v.z) < WATER - 1.3) { v.pushing = false; v.pv = 0; this.startSink(v); } }
   damaged(v) { const b = v.bad || {}; const m = []; if (v.engine && b.engine) m.push(VTYPES[v.type].moto ? 'motor de moto danificado' : 'motor danificado'); if (v.gear && b.gear) m.push('câmbio danificado'); if (b.flat && v.wheels) m.push(`${Math.min(b.flat, v.wheels)} pneu(s) furado(s)`); if (v.bat === 2) m.push('bateria descarregada'); return m; }
   usable(v) { return this.complete(v) && !this.damaged(v).length; }
   missing(v) { const T = VTYPES[v.type]; const m = []; if (v.flipped) m.push('capotado (desvire com o macaco)'); if (v.wheels < T.wheels) m.push(`${T.wheels - v.wheels} ${T.moto ? 'pneu(s) de moto' : 'pneu(s)'}`); if (!v.engine) m.push(T.moto ? 'motor de moto' : 'motor'); if (!v.gear) m.push('câmbio'); if (!v.bat) m.push('bateria de carro'); return m; }

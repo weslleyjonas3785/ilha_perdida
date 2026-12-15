@@ -16,7 +16,7 @@
 | Drop e satélite | `me` (0,25–1 s); amigo corta trava/desmonta peça → ações `dropOpen`/`satPart` |
 | Usina, mercadores, destroços | `mw`; ações `plant`, `mdeal`; dentro da área do mercador ninguém toma dano de inimigo |
 | Granadas de luz/fumaça/barulhenta | `gren` |
-| Veículos (dirigir, peças, capô, capotar, afundar) | `veh` a cada 0,1–0,3 s: quem mexe manda os `rec` que mudaram; carro dirigido por outro fica marcado `_netDrv` |
+| Veículos (dirigir, empurrar, peças, capô, capotar, afundar) | `veh` a cada 0,1–0,3 s: quem mexe manda os `rec` que mudaram; `d` = carro que ele dirige/empurra → os outros marcam `_netDrv` (não empurram nem dirigem); ao soltar manda `d` nulo. Pose de empurrar vai no clipe do `ps` |
 | Gemidos de dor e sangue pingando | `pain` (som no lugar do jogador, alcance 40 m); `ps.bl` faz o avatar pingar sangue |
 
 Ações de amigo: `g.net.mirror.act({a:'…', …})` → host aplica em `_hostAct` e manda para todos.
