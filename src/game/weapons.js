@@ -33,6 +33,7 @@ export const GUNS = {
 };
 // armas que usam munição com versão de titânio: segurando R escolhe entre a normal e a reforçada
 for (const G of Object.values(GUNS)) if (G.ammo && /^(ammo\d+|shells)$/.test(G.ammo) && !G.ammoTypes) G.ammoTypes = [G.ammo, G.ammo + '_ti'];
+for (const G of Object.values(GUNS)) if (G.ammo === 'arrow' && !G.ammoTypes) G.ammoTypes = ['arrow', 'arrow_shock', 'arrow_exp']; // arco/besta: flecha comum, de choque e explosiva (segure R)
 
 GUNS.bow2 = { ...GUNS.bow, model: 'bow', dmg: 62, range: 175, speed: 64 }; // arco composto: mais força
 GUNS.crossbow = { ...GUNS.bow, model: 'bow', dmg: 80, rate: 1.7, range: 190, speed: 78, spread: 0.002 }; // besta: lenta para recarregar, muito forte

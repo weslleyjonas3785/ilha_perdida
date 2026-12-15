@@ -25,6 +25,7 @@
 | Arma nas mãos / mirando | `ps.am` (mirando) e `ps.ap` (inclinação) → IK no avatar (`_avatarRig`) |
 | Satélite: peças desmontadas | `S.gone` vai no estado dos eventos; amigo manda `satPart` com o índice |
 | Gemidos de dor e sangue pingando | `pain` (som no lugar do jogador, alcance 40 m); `ps.bl` faz o avatar pingar sangue |
+| Choque, fogo e maçarico | `zap` (arcos + cada um paralisa o próprio), `fz` (fogo do Molotov), `brn` (jogador pegando fogo), `tch` (luz e som do maçarico aceso) |
 
 Ações de amigo: `g.net.mirror.act({a:'…', …})` → host aplica em `_hostAct` e manda para todos.
 

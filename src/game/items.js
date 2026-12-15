@@ -4,7 +4,7 @@ import { BENCHES, BENCH_COST, NEW_ITEMS, DECO, BENCH_RECIPES } from './benches.j
 export const RADV = (r) => (r === true ? 30 : Math.max(0, Math.min(100, +r || 0)));
 export const ITEMS = {
   wood: { img: 'wood', name: 'Madeira', icon: '🪵', stack: 40, type: 'resource', desc: 'Obtida derrubando árvores.' },
-  sand: { img: 'sand', name: 'Areia', icon: '🟫', stack: 60, type: 'resource', kg: 0.3, desc: 'Cavada do chão com a picareta. Cave buracos fundos para fazer uma base embaixo da terra.' },
+  sand: { img: 'sand', name: 'Areia', icon: '🟫', stack: 60, type: 'resource', kg: 0.3, desc: 'Coletada com a pá (segure E + scroll para o modo Coletar areia; praia e deserto rendem mais) ou cavando o chão. No forno, 3 areias viram 1 garrafa de vidro.' },
   stone: { img: 'stone', name: 'Pedra', icon: '🪨', stack: 40, type: 'resource', desc: 'Coletada no chão ou minerando rochas.' },
   stick: { img: 'stick', name: 'Galho', icon: '🥢', stack: 40, type: 'resource', desc: 'Galhos secos encontrados na floresta.' },
   leaf: { img: 'leaf', name: 'Folhas', icon: '🍃', stack: 50, type: 'resource', desc: 'Folhagem de arbustos e árvores.' },
@@ -147,6 +147,10 @@ export const ITEMS = {
   flashlight: { name: 'Lanterna', icon: '🔦', img: 'flashlight', stack: 1, type: 'tool', tool: 'flashlight', dmg: 3, reach: 1.3, kg: 0.3, desc: 'Lanterna a pilha: ilumina forte na frente enquanto está na mão. Precisa de bateria (comum, média ou grande) — clique numa bateria e escolha a lanterna.' },
   nvcell_dead: { name: 'Bateria descarregada', icon: '🪫', img: 'nvcell_dead', stack: 8, type: 'misc', kg: 0.05, desc: 'Bateria sem carga. Não serve mais para os aparelhos.' },
   hg_frag: { name: 'Granada de fragmentação', icon: '💣', img: 'hg_frag', stack: 5, type: 'tool', tool: 'grenade', kg: 0.4, desc: 'F puxa o pino (na mão explode em 5 s); segure o botão esquerdo para escolher a força e solte para jogar. Explode 3 s depois de jogada: bola de fogo com clarão forte, abre uma cratera no chão e fere todos num raio de 9 m (mata de perto).' },
+  bottle: { name: 'Garrafa de vidro vazia', icon: '🍾', stack: 10, type: 'tool', tool: 'bottle', kg: 0.3, desc: 'Achada nas casas ou feita no forno com areia (3 areias = 1 garrafa). Com ela na mão: encha de água na beira do rio/lago (segure E), ou de combustível numa bomba de posto (E) ou do galão (clique). Garrafa com combustível + pano = Molotov.' },
+  bottle_fuel: { name: 'Garrafa com combustível', icon: '🧪', stack: 5, type: 'resource', kg: 0.9, desc: 'Garrafa de vidro cheia de gasolina. Junte com 1 pano (fabricar na mão) para fazer um Molotov.' },
+  molotov: { name: 'Molotov', icon: '🔥', stack: 5, type: 'tool', tool: 'grenade', kg: 0.9, desc: 'F acende o pano; segure o botão esquerdo para a força e solte para jogar. Quebra no impacto e espalha fogo por uns 3 m durante 7 s (não passa parede). Quem pisa pega fogo (5 s, 4 s na chuva; a água apaga). Cuidado: um tiro na garrafa na sua mão faz ela estourar em você.' },
+  hg_shock: { name: 'Granada de choque', icon: '⚡', stack: 5, type: 'tool', tool: 'grenade', kg: 0.4, desc: 'Feita com Núcleo de energia. F puxa o pino; segure e solte o botão esquerdo para jogar. 3 s depois descarrega: arcos elétricos pulam para tudo em volta (7 m) — paralisa jogadores e faz dano massivo em robôs. Não atravessa paredes.' },
   hg_flash: { name: 'Granada de luz (flash)', icon: '💥', img: 'hg_flash', stack: 5, type: 'tool', tool: 'grenade', kg: 0.3, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar. Ativa 3 s depois de jogada: quem estiver perto e olhando fica com a tela branca por 4 s e zumbido no ouvido, e depois a visão volta embaçada aos poucos. NPCs cobrem o rosto e robôs perdem o alvo.' },
   hg_smoke: { name: 'Granada de fumaça', icon: '🌫️', img: 'hg_smoke', stack: 5, type: 'tool', tool: 'grenade', kg: 0.35, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar. Ativa 3 s depois de jogada: uma nuvem densa e baixa que cobre a área onde caiu (uns 8 m) e esconde tudo o que está dentro, por 15 s. Robôs não te veem lá dentro; os NPCs ficam em alerta e só atiram se te virem.' },
   hg_horn: { name: 'Granada barulhenta', icon: '📯', img: 'hg_horn', stack: 5, type: 'tool', tool: 'grenade', kg: 0.35, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar: 3 s depois toca uma sirene por 7 s, que vai abaixando até parar. Robôs correm até ela atirando e as sentinelas jogam bombas; NPCs que ouvem vão procurar no barulho (dos que já tinham te visto, só alguns vão; os outros continuam atrás de você).' },
@@ -180,6 +184,8 @@ export const ITEMS = {
   cord: { img: 'cord', name: 'Corda de fibra', icon: '🪢', stack: 20, type: 'resource', desc: 'Fibras trançadas. Usada no arco e em amarrações.' },
   bow: { name: 'Arco', icon: '🏹', stack: 1, type: 'tool', tool: 'gun', dmg: 5, reach: 1.5, desc: 'Arma silenciosa de longo alcance. Botão direito mira; a flecha cai com a distância.' },
   arrow: { img: 'arrow', name: 'Flecha', icon: '➶', stack: 50, type: 'ammo', desc: 'Ponta de pedra. Pode ser recolhida depois do disparo.' },
+  arrow_shock: { img: 'arrow', name: 'Flecha de choque', icon: '⚡', stack: 30, type: 'ammo', kg: 0.06, desc: 'Ponta com célula do Núcleo de energia: no impacto solta arcos elétricos nos alvos perto (até 7 m). Paralisa jogadores por uns segundos e faz dano enorme em robôs. No arco/besta, segure R para escolher a flecha.' },
+  arrow_exp: { img: 'arrow', name: 'Flecha explosiva', icon: '💥', stack: 30, type: 'ammo', kg: 0.08, desc: 'Carga de pólvora na ponta: explode no impacto. Explosão menor que a da granada de fragmentação (raio ~4 m), mas com muito dano em quem for atingido. Segure R no arco/besta para escolher.' },
   gl: { name: 'Lança-granadas improvisado', icon: '💣', img: 'gl', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, kg: 4.5, desc: 'Feito de sucata, vergalhão e trapos — só dá para fabricar. Tiro único em arco. T troca a munição: amarela (fragmentação), verde (gás tóxico), cinza (fumaça). 14 granadas derrubam um mecha.' },
   rpg: { name: 'Lança-foguetes', icon: '🚀', img: 'rpg', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, kg: 6.5, desc: 'Arma antitanque: 2 foguetes derrubam um mecha. Só é achado na área militar da zona tóxica.' },
   rocket: { name: 'Foguete', icon: '🚀', img: 'rocket', stack: 4, type: 'ammo', kg: 2.2, desc: 'Munição do lança-foguetes. Só cai de robôs dentro da zona tóxica (raramente).' },
@@ -346,13 +352,13 @@ export const RECIPES = [
 
 // ---------- fabricação na mão (sem bancada) ----------
 export const HAND_RECIPES = [['arrow', 5, { stick: 2, stone: 1, feather: 1 }, 'h_arrow_pena'], ['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
-  ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }]];
+  ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }], ['molotov', 1, { bottle_fuel: 1, cloth: 1 }]];
 // bala reforçada de titânio: junta uma caixa (30 balas) da munição normal com 1 lingote de titânio — dá mais dano e
 // atravessa melhor a blindagem; a arma escolhe qual usar segurando R
 export const TI_AMMO = ['ammo35', 'ammo42', 'ammo65', 'ammo540', 'ammo555', 'ammo577', 'ammo745', 'ammo769', 'ammo790', 'shells'], TI_DMG = 1.4;
 for (const b of TI_AMMO) { const B = ITEMS[b]; if (!B) continue; const nm = b === 'shells' ? 'Cartuchos de escopeta reforçados de titânio' : B.name + ' reforçada de titânio';
-  ITEMS[b + '_ti'] = { ...B, img: b + '_ti', name: nm, desc: `${B.desc} Ponta de titânio: 40% mais dano e fura melhor a blindagem dos robôs. Feita na mão juntando 30 da munição normal com 1 lingote de titânio.` };
-  HAND_RECIPES.push([b + '_ti', 30, { [b]: 30, ingot_titanium: 1 }]); }
+  ITEMS[b + '_ti'] = { ...B, img: b + '_ti', name: nm, desc: `${B.desc} Ponta de titânio: 40% mais dano e fura melhor a blindagem dos robôs. Feita na bancada de armas juntando 30 da munição normal com 1 lingote de titânio.` };
+  BENCH_RECIPES.bench_guns.push([b + '_ti', 30, `${b}:30 ingot_titanium:1`, 2]); } /* titânio só na bancada de armas */
 // ---------- receitas por bancada ----------
 const OLD_COST = {}; for (const r of RECIPES) if (r.station !== 'fire' && !OLD_COST[r.out]) OLD_COST[r.out] = r.cost; for (const r of RECIPES) if (!OLD_COST[r.out]) OLD_COST[r.out] = r.cost;
 const KEEP_FIRE = RECIPES.filter((r) => r.station === 'fire' && !['antidote', 'soro', 'iron'].includes(r.out));

@@ -68,7 +68,7 @@ export class Net {
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return;
+    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
@@ -78,6 +78,7 @@ export class Net {
       case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${p.name} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
       case 'cs': if (this.client) this._applyCS(o); break;
       case 'cargo': if (g.torch) g.torch.setCargo(o.cid, o.st, true); break;
+      case 'tch': if (g.torch) g.torch.remoteTip(o); break;
       case 'env': if (this.client) { g.env.load(o.env); if (g.trains && typeof o.tr === 'number' && Math.abs(g.trains.T - o.tr) > 1) g.trains.T = o.tr; } break;
       case 'hit': if (o.to === this.id) this._takeHit(o); break;
       case 'radTouch': if (o.to === this.id) { const st = g.player.stats; if ((st.rad || 0) < o.v) { st.rad = Math.min(100, (st.rad || 0) + Math.min(5, o.v)); g.ui.toast('☢️ Você encostou em alguém contaminado — pegou radiação!', 'warn'); } } break;

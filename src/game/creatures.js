@@ -105,8 +105,8 @@ export const DEFS = {
   hauler: { name: 'Robô transportador industrial', robot: true, hostile: false, retaliate: true, ai: 'melee', hp: 420, dmg: 30, walk: 1.0, run: 3.4, detect: 12, range: 2.6, rig: 'bug', scale: 2.0, radius: 1.3, charge: 7, loot: [['scrap', 8, 12], ['core', 1, 2], ['circuit', 2, 3], ['cloth', 1, 3]] },
   drone: { name: 'Drone de vigilância', robot: true, hostile: true, ai: 'sentinel', flyerSentinel: true, hp: 30, dmg: 0, walk: 2.2, run: 5.5, detect: 34, range: 0, rig: 'bug', scale: 1.0, radius: 0.4, alt: 6.0, shoot: { min: 4, max: 26, cd: 2.6, dmg: 6, speed: 102, y: 0.1, burst: 2 }, loot: [['circuit', 1, 2], ['scrap', 1, 2]] },
   spidertank: { name: 'Aranha-tanque', robot: true, hostile: true, ai: 'ranged', hp: 220, dmg: 16, walk: 1.1, run: 3.2, detect: 30, range: 2.2, rig: 'bug', scale: 1.25, radius: 0.95, shoot: { min: 6, max: 28, cd: 2.2, dmg: 14, speed: 95, y: 1.25 }, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
-  fly: { name: 'Libélula de ataque', robot: true, hostile: true, ai: 'flyer', hp: 20, dmg: 6, walk: 3.0, run: 6.5, detect: 22, range: 1.2, rig: 'bug', scale: 0.8, radius: 0.35, alt: 2.4, loot: [['circuit', 0, 1], ['scrap', 0, 1]] },
-  wasp: { name: 'Abelha cibernética', robot: true, hostile: true, ai: 'flyer', bee: true, hp: 14, dmg: 5, walk: 3.0, run: 8.5, detect: 24, range: 1.0, rig: 'bug', scale: 0.55, radius: 0.25, alt: 3.0, loot: [['scrap', 1, 1], ['circuit', 0, 1]] },
+  fly: { name: 'Libélula de ataque', robot: true, hostile: false, retaliate: true, ai: 'flyer', /* pacífica: só ataca se levar dano */ hp: 20, dmg: 6, walk: 3.0, run: 6.5, detect: 22, range: 1.2, rig: 'bug', scale: 0.8, radius: 0.35, alt: 2.4, loot: [['circuit', 0, 1], ['scrap', 0, 1]] },
+  wasp: { name: 'Abelha cibernética', robot: true, hostile: false, retaliate: true, ai: 'flyer', bee: true, /* só ataca de muito perto da colmeia, pegando mel ou levando dano */ hp: 14, dmg: 5, walk: 3.0, run: 8.5, detect: 24, range: 1.0, rig: 'bug', scale: 0.55, radius: 0.25, alt: 3.0, loot: [['scrap', 1, 1], ['circuit', 0, 1]] },
   butterfly: { name: 'Borboleta solar', robot: true, hostile: false, ai: 'flee', flee: true, noAttack: true, hp: 40, dmg: 0, walk: 1.6, run: 3.6, detect: 30, range: 0, rig: 'bug', scale: 1.0, radius: 0.9, alt: 3.5, loot: [['solarpanel', 2, 4], ['circuit', 0, 1]] },
   // humanos (NPCs): saqueadores dos acampamentos e soldados das bases militares
   bandit: { name: 'Saqueador', human: true, hostile: true, ai: 'npc', hp: 100, dmg: 12, walk: 1.4, run: 5.0, detect: 38, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
@@ -123,6 +123,8 @@ export const DEFS = {
   eagle: { name: 'Águia de aço', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 70, dmg: 15, walk: 4.0, run: 10, detect: 34, range: 1.6, rig: 'bird', scale: 1.6, radius: 0.6, alt: 7.0, loot: [['scrap', 2, 3], ['circuit', 1, 1]] },
 };
 export const LAMP_R = 42, LAMP_A = 0.3, LAMP_PITCH = -0.2;
+// sucata e circuitos dos robôs só saem cortando a carcaça com o maçarico (não caem mais no revistar)
+for (const d of Object.values(DEFS)) if (d.robot && d.loot) { d.salvage = d.loot.filter((l) => l[0] === 'scrap' || l[0] === 'circuit'); d.loot = d.loot.filter((l) => l[0] !== 'scrap' && l[0] !== 'circuit'); if (d.lootChance) d.lootChance = d.lootChance.filter((l) => l[0] !== 'scrap'); }
 const FLYERS = new Set(['drone', 'fly', 'wasp', 'butterfly', 'raven', 'eagle']);
 
 export function buildCreatureAssets(renderer) {
@@ -330,7 +332,7 @@ export class CreatureManager {
     else if ((def.missile || def.gatling) && !def.noRoar && aware && c.state === 'wander') { this._roar(c); }
     else if (hostileNow && def.ai !== 'sentinel' && !c.hive && canSee && (c.state === 'wander' || c.state === 'search' || c.state === 'return')) { c.state = 'chase'; c.alertT = 0; if (def.robot) g.audio.play('servo', { at: c.pos, max: 120, vol: clamp(1 - dist / 40, 0.15, 1) }); }
     if (c.soundT <= 0) { c.soundT = 5 + Math.random() * 9; if (dist < 40 && def.robot) g.audio.play(c.kind === 'hauler' ? 'engine' : c.flyer && c.kind !== 'raven' && c.kind !== 'eagle' ? 'buzz' : 'servo', { vol: clamp(1 - dist / 40, 0.08, 0.6) }); }
-    if (c.hive && c.hive.angry > 0 && (c.state === 'guard' || c.state === 'wander')) { c.state = 'chase'; c.alerted = 30; }
+    if (c.hive && c.hive.angry > 0) { c.angry = Math.max(c.angry, 1); if (c.state === 'guard' || c.state === 'wander') { c.state = 'chase'; c.alerted = 30; } }
     // os que só revidam (pássaros, javali, transportador) se acalmam quando a raiva passa
     if (def.retaliate && !hostileNow && !c.hive && ['chase', 'attack', 'roar', 'dive'].includes(c.state)) { c.state = 'wander'; c.alerted = 0; }
     if (def.shoot && def.rig === 'human' && c.clips.rifleAim) { const want = c.dead ? null : (c.state === 'chase' || c.state === 'attack' || c.state === 'cover') && canSee ? c.clips.rifleAim : c.clips.rifleHold; if (c._ov !== want) { c._ov = want; c.anim.setOverlay(want, want ? c.clips.masks.upper : null, 0.2); } }
@@ -647,7 +649,7 @@ export class CreatureManager {
     const hp = [c.pos[0], c.pos[1] + 0.8 * c.def.scale, c.pos[2]];
     if (c.def.robot) { g.fx.burst(hp, 12, [1, 0.75, 0.3], 4, 0.35, 0.04); g.fx.burst(hp, 6, [0.35, 0.35, 0.38], 2, 0.6, 0.06); } else g.fx.burst(hp, 14, [0.6, 0.05, 0.05], 3, 0.6);
     const kb = 0.35 / Math.max(1, c.def.scale); c.pos[0] += Math.sin(fromYaw) * kb; c.pos[2] += Math.cos(fromYaw) * kb;
-    c.alerted = 10;
+    c.alerted = 10; if (c.hive && c.hp > 0) c.hive.angry = Math.max(c.hive.angry || 0, 20); // abelha ferida: a colmeia toda revida
     if (c.hp <= 0) { c.dead = true; c.anim.action = null; c.anim.play(c.clips.die, 0.1); c.deadTime = 0; c.vy = 0; g.audio.play(c.def.robot ? 'robotDie' : 'enemyDie', { vol: 0.9 }); if (c.hive) { c.hive.killed = (c.hive.killed || 0) + 1; c.hive.angry = Math.max(c.hive.angry || 0, 15); } g.onCreatureKilled(c); return; }
     if (c.def.retaliate) { c.angry = 25; if (c.def.ai === 'flyer') for (const o of this.list) if (o !== c && o.kind === c.kind && !o.dead && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) o.angry = 20; } // o bando revida junto
     if (c.npc) { if (c.hp > 0 && (!c.anim.busy)) c.anim.playAction(c.clips.hit, { mask: c.clips.masks.upper, fadeIn: 0.04, fadeOut: 0.15 }); return; }

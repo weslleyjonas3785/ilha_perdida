@@ -10,7 +10,8 @@ import { mat4 } from '../engine/math.js';
 
 export const GREN = {
   hg_frag: { name: 'Granada de fragmentação', fuse: 3, color: 0x4a5236 }, hg_flash: { name: 'Granada de luz (flash)', fuse: 3, color: 0xb8bcc0 },
-  hg_smoke: { name: 'Granada de fumaça', fuse: 3, color: 0x6a9ac0 }, hg_horn: { name: 'Granada barulhenta', fuse: 3, color: 0x6a7040 },
+  hg_smoke: { name: 'Granada de fumaça', fuse: 3, color: 0x6a9ac0 }, hg_horn: { name: 'Granada barulhenta', fuse: 3, color: 0x6a7040 }, hg_shock: { name: 'Granada de choque', fuse: 3, color: 0x2a5a9a },
+  molotov: { name: 'Molotov', fuse: 30, color: 0x6a8a3a, impact: true, handFuse: 25 }, /* quebra no impacto */
 };
 export const HAND_FUSE = 5;
 
@@ -18,6 +19,8 @@ export function grenadeMesh(id) {
   const mb = new MeshBuilder(); const c = hex(GREN[id].color), steel = hex(0x8a8e92), dark = hex(0x2a2c2e);
   if (id === 'hg_frag') { mb.setColor(c, 0.86); for (let k = 0; k < 5; k++) mb.cylinder(M(0, 0.01 + k * 0.022, 0), 0.034 + Math.sin((k + 0.5) / 5 * Math.PI) * 0.012, 0.034 + Math.sin((k + 1) / 5 * Math.PI) * 0.012, 0.021, 8, shade(c, k % 2 ? 0.85 : 1)); }
   else if (id === 'hg_flash') { mb.setColor(c, 0.5); mb.cylinder(M(0, 0, 0), 0.03, 0.03, 0.11, 8, c); mb.setColor(dark, 0.5); for (const y of [0.035, 0.07]) mb.cylinder(M(0, y, 0), 0.031, 0.031, 0.012, 8, dark); }
+  else if (id === 'molotov') { mb.setColor(c, 0.15); mb.cylinder(M(0, -0.02, 0), 0.04, 0.04, 0.13, 10, c); mb.cylinder(M(0, 0.07, 0), 0.04, 0.016, 0.05, 10, c); mb.cylinder(M(0, 0.11, 0), 0.016, 0.016, 0.05, 8, c); mb.setColor(hex(0xd8c8a0), 0.95); mb.box(M(0, 0.15, 0, 0, 1, 0, 0.3), 0.03, 0.07, 0.03, hex(0xd8c8a0)); mb.setColor(hex(0xc08a30), 0.3); mb.cylinder(M(0, -0.05, 0), 0.041, 0.041, 0.06, 10, hex(0xc08a30)); mb.setColor(hex(0x8a8e92), 0.5); return mb.build(); }
+  else if (id === 'hg_shock') { mb.setColor(c, 0.5); mb.cylinder(M(0, 0, 0), 0.032, 0.032, 0.1, 10, c); mb.setColor(hex(0x9ad8ff), 0.2); for (const y of [0.02, 0.05, 0.08]) mb.cylinder(M(0, y, 0), 0.034, 0.034, 0.008, 10, hex(0x9ad8ff)); }
   else if (id === 'hg_smoke') { mb.setColor(c, 0.86); mb.cylinder(M(0, 0, 0), 0.034, 0.034, 0.11, 10, c); mb.setColor(shade(c, 0.7), 0.86); for (let k = 0; k < 4; k++) mb.cylinder(M(0, 0.015 + k * 0.025, 0), 0.036, 0.036, 0.006, 10, shade(c, 0.7)); }
   else { mb.setColor(c, 0.86); mb.cylinder(M(0, 0, 0), 0.035, 0.03, 0.09, 8, c); mb.setColor(hex(0xc03020), 0.5); mb.cylinder(M(0.04, 0.115, 0, 0, 1, 0, -Math.PI / 2), 0.012, 0.035, 0.07, 10, hex(0xc03020)); mb.box(M(0, 0.105, 0), 0.06, 0.018, 0.018, steel); }
   mb.setColor(steel, 0.5); mb.cylinder(M(0, 0.1, 0), 0.014, 0.014, 0.025, 6, steel); mb.box(M(0.022, 0.08, 0, 0, 1, 0, 0.25), 0.012, 0.07, 0.016, steel); mb.cylinder(M(-0.024, 0.115, 0, 0, 1, Math.PI / 2, 0), 0.014, 0.014, 0.004, 8, steel);
@@ -34,8 +37,8 @@ export class Grenades {
   // F puxa o pino; segurar o botão esquerdo enche a barra de força (o marcador vai e volta); soltar arremessa
   pull(id) {
     const g = this.g, P = g.player; if (P.dead || P.anim.busy || g.inv.count(id) <= 0) return;
-    this.held = { id, t: HAND_FUSE }; this.charge = null; this.waitRelease = true; g.audio.play('pin', { vol: 0.9 }); g.noise && g.noise(P.pos, 4, 'pino');
-    P.doAction('use', null, { speed: 1.6 }); g.ui.toast(`📌 Pino puxado — ${GREN[id].name}: segure o botão esquerdo para a força e solte para jogar (5 s!)`, 'warn');
+    this.held = { id, t: GREN[id].handFuse || HAND_FUSE }; this.charge = null; this.waitRelease = true; if (id === 'molotov') g.audio.play(g.audio.samples && g.audio.samples.molotov_acende ? 'molotov_acende' : 'fireLight', { vol: 0.9 }); else g.audio.play('pin', { vol: 0.9 }); g.noise && g.noise(P.pos, 4, 'pino');
+    P.doAction('use', null, { speed: 1.6 }); g.ui.toast(id === 'molotov' ? '🔥 Molotov aceso — segure o botão esquerdo para a força e solte para jogar (não segure demais!)' : `📌 Pino puxado — ${GREN[id].name}: segure o botão esquerdo para a força e solte para jogar (5 s!)`, 'warn');
   }
   // força: 0 = perto (verde) … 0,5 = meio (amarelo) … 1 = longe (vermelho); enche e seca a cada 1,6 s
   power() { if (!this.charge) return 0; const T = 1.6, x = (this.charge.t % T) / T; return x < 0.5 ? x * 2 : 2 - x * 2; }
@@ -45,7 +48,7 @@ export class Grenades {
     if (!act.throwHeld) this.waitRelease = false;
     if ((act.pin || (act.touchUse && !mine)) && !mine) { this.pull(id); return; }
     if (act.pin && mine && !this.charge) g.ui.toast('O pino já foi puxado — segure o botão esquerdo e solte para jogar', 'info');
-    if (!mine) { if (act.use && !act.pin && !this._hintT) { this._hintT = 2; g.ui.toast('Aperte F para puxar o pino da granada', 'info'); } return; }
+    if (!mine) { if (act.use && !act.pin && !this._hintT) { this._hintT = 2; g.ui.toast(id === 'molotov' ? 'Aperte F para acender o Molotov' : 'Aperte F para puxar o pino da granada', 'info'); } return; }
     if (act.throwHeld && !this.waitRelease && !this.charge && !P.anim.busy) this.charge = { t: 0 };
     if (this.charge) { if (act.throwHeld) this.charge.t += dt; else { const pw = this.power(); this.charge = null; this.lastPower = pw; P.anim.setOverlay(null, null, 0.05); if (!P.doAction(P.clips.throwGo ? 'throwGo' : 'throw', (n) => { if (n === 'release') this._throw(pw); }, { faceCam: true, speed: 1 })) this._throw(pw); } }
   }
@@ -63,10 +66,11 @@ export class Grenades {
     if (g.ui.throwBar && !(g.thrower && g.thrower.charge)) g.ui.throwBar(this.charge ? this.power() : null, this.held ? this.held.t : 0);
     if (this.held) { this.held.t -= dt; if (g.equip.hand !== this.held.id || P.dead) { if (P.dead || g.inv.count(this.held.id) <= 0) this.held = null; }
       if (this.held && this.held.t <= 0) { const id = this.held.id; this.held = null; g.inv.remove(id, 1); if (g.inv.count(id) <= 0 && g.equip.hand === id) g.equip.hand = null; const hp = P.handWorldPos(); this._activate({ id, p: hp, thrower: 'player', inHand: true }); } }
+    this._litFx();
     for (const n of this.list) {
       if (!n.rest) { n.v[1] -= 9.8 * dt; const np = [n.p[0] + n.v[0] * dt, n.p[1] + n.v[1] * dt, n.p[2] + n.v[2] * dt];
-        const free = g.physics.rayFree(n.p, np, 0.05); if (free < 0.99) { n.v[0] *= -0.35; n.v[2] *= -0.35; np[0] = n.p[0]; np[2] = n.p[2]; g.audio.play('metalHit', { at: n.p, vol: 0.25 }); }
-        const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05) { np[1] = gy + 0.05; if (Math.abs(n.v[1]) > 1.0) { g.audio.play('metalHit', { at: np, vol: Math.min(0.6, 0.15 + Math.abs(n.v[1]) * 0.05), max: 40 }); g.audio.play('impactDirt', { at: np, vol: 0.3, max: 30 }); } n.v[1] = Math.abs(n.v[1]) * 0.3; n.v[0] *= 0.55; n.v[2] *= 0.55; if (Math.hypot(n.v[0], n.v[1], n.v[2]) < 0.6) n.rest = true; }
+        const free = g.physics.rayFree(n.p, np, 0.05); if (free < 0.99 && GREN[n.id].impact && !n.done) { n.done = true; this._activate(n); continue; } if (free < 0.99) { n.v[0] *= -0.35; n.v[2] *= -0.35; np[0] = n.p[0]; np[2] = n.p[2]; g.audio.play('metalHit', { at: n.p, vol: 0.25 }); }
+        const gy = w.height(np[0], np[2]); if (np[1] < gy + 0.05 && GREN[n.id].impact && !n.done) { n.p = [np[0], gy + 0.05, np[2]]; n.done = true; this._activate(n); continue; } if (np[1] < gy + 0.05) { np[1] = gy + 0.05; if (Math.abs(n.v[1]) > 1.0) { g.audio.play('metalHit', { at: np, vol: Math.min(0.6, 0.15 + Math.abs(n.v[1]) * 0.05), max: 40 }); g.audio.play('impactDirt', { at: np, vol: 0.3, max: 30 }); } n.v[1] = Math.abs(n.v[1]) * 0.3; n.v[0] *= 0.55; n.v[2] *= 0.55; if (Math.hypot(n.v[0], n.v[1], n.v[2]) < 0.6) n.rest = true; }
         n.p = np; n.spin += dt * 9; }
       n.fuse -= dt; if (n.fuse <= 0 && !n.done) { n.done = true; this._activate(n); }
       if (n.horn) this._hornTick(n, dt);
@@ -78,6 +82,8 @@ export class Grenades {
     const g = this.g, P = g.player, p = [n.p[0], n.p[1] + 0.1, n.p[2]], CM = g.creatures;
     if (!n.remote && g.net && g.net.active && (n.id === 'hg_flash' || n.id === 'hg_smoke' || n.id === 'hg_horn')) g.net.send({ to: 'all', t: 'gren', id: n.id, p: n.p.map((v) => +(+v).toFixed(2)) }); /* multiplayer: todos veem/ouvem (e o clarão cega quem estiver olhando) */
     if (n.id === 'hg_frag') { g.explode(p, null, { r: 12, dmg: 170, playerDmg: 100, pr: 10.5, kind: 'grenade', cause: 'granada de fragmentação', vis: 'frag', crater: [4.5, 0.9], flash: 1 }); g.noise && g.noise(p, 120, 'explosão'); n.done = true; return; }
+    if (n.id === 'molotov') { if (g.flames) { g.flames.zone(p); if (n.inHand) g.flames.ignite('O Molotov estourou na sua mão!'); } n.done = true; return; }
+    if (n.id === 'hg_shock') { if (g.shock) g.shock.zap(p, { kind: 'grenade', mul: 1.2 }); g.noise && g.noise(p, 60, 'choque'); n.done = true; return; }
     if (n.id === 'hg_flash') { g.audio.play('flashbang', { at: p, vol: 1 }); g.fx.burst(p, 30, [6, 6, 6], 6, 0.25, 0.08, 0); g.blastLight = { pos: p.slice(), t: 0.5, big: true }; g.noise && g.noise(p, 90, 'flash');
       const dP = Math.hypot(P.pos[0] - p[0], P.pos[2] - p[2]); const pe = [p[0], Math.max(p[1], g.world.height(p[0], p[2])) + 0.35, p[2]]; const los = dP < 3 || g.physics.rayFree([P.pos[0], P.pos[1] + 1.6, P.pos[2]], pe, 0.02) > 0.9; /* o clarão sai um pouco acima do chão (antes o raio batia no chão e ninguém ficava cego) */ const look = Math.abs(((Math.atan2(p[0] - P.pos[0], p[2] - P.pos[2]) - g.cam.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 1.4;
       if (!P.dead && los && ((dP < 5) || (dP < 26 && look))) { this.flashT = dP < 8 || look ? 6.5 : 4; /* vale também para quem jogou, se estiver perto ou olhando */ this._ring(true); g.ui.toast('😵 Cegado pela granada de luz!', 'warn'); }
@@ -114,6 +120,7 @@ export class Grenades {
     this.list.push({ id: 'hg_frag', p: from, v: [dx / T, dy / T + 0.5 * 9.8 * T, dz / T], fuse: T + 0.6, spin: 0, rest: false, thrower: 'robot', src: c });
     this.g.audio.play('swing', { at: c.pos, vol: 0.8 }); this.bombs = (this.bombs || 0) + 1;
   }
+  _litFx() { const g = this.g; for (const n of this.list) if (n.id === 'molotov' && !n.done) g.fx.fire([n.p[0], n.p[1] + 0.12, n.p[2]], 0.35); if (this.held && this.held.id === 'molotov' && g.player.handWorldPos) { const h = g.player.handWorldPos(); g.fx.fire([h[0], h[1] + 0.15, h[2]], 0.3); } }
   render(items) {
     const g = this.g, r = g.renderer; for (const id of Object.keys(GREN)) if (!this.meshes[id]) this.meshes[id] = r.createMesh(grenadeMesh(id));
     for (const n of this.list) { if (n.horn && n.horn.over) continue; items.push({ mesh: this.meshes[n.id], model: mat4.compose(n.p, n.spin, 1.6, n.rest ? Math.PI / 2 : n.spin * 0.7), sphere: [n.p[0], n.p[1], n.p[2], 0.5] }); }

@@ -62,6 +62,7 @@ export const NEW_ITEMS = {
   holster: ['Coldre', '🧷', M, { stack: 1, kg: 0.3 }, 'Coldre de couro para pistola.'],
   sheath: ['Bainha', '🗡️', M, { stack: 1, kg: 0.2 }, 'Bainha de couro para faca.'],
   ammobox: ['Caixa de munição', '📦', MA, { stack: 2, place: 'd_ammobox' }, 'Caixa metálica pequena: guarda 8 tipos de itens. Coloque no chão.'],
+  mine_shock: ['Mina de choque', '⚡', MA, { stack: 4, place: 'd_mine_shock' }, 'Feita com Núcleo de energia. Fica no chão: quem passar por cima solta uma descarga — paralisa jogadores e arrasa robôs (arcos até 7 m, não atravessa parede).'],
   mine: ['Mina terrestre', '💣', MA, { stack: 4, place: 'd_mine', img: 'mine' }, 'Fica no chão: QUALQUER coisa que passar por cima (você, outro jogador, NPC, bicho, robô ou veículo) aciona e explode. Leva pólvora.'],
   // tecnologia
   rbat: ['Bateria recarregável', '🔋', M, { stack: 6, kg: 0.06, batt: 1800 }, 'Bateria de lítio: dura como a média e pode ir no carregador quando acaba.'],
@@ -218,6 +219,7 @@ export const DECO = {
   d_spikes: { name: 'Estacas defensivas', icon: '🔺', kit: 'spikeskit', shape: { type: 'box', hx: 1.3, hz: 0.4, h: 1.0 }, hurt: 18 },
   d_trap: { name: 'Armadilha para animais', icon: '🪤', kit: 'trapkit', shape: { type: 'box', hx: 0.35, hz: 0.35, h: 0.15 }, trap: { dmg: 70, big: true }, walk: true },
   d_trap2: { name: 'Armadilha para pequenos animais', icon: '🪤', kit: 'trap2kit', shape: { type: 'box', hx: 0.3, hz: 0.3, h: 0.3 }, trap: { dmg: 200, small: true }, walk: true },
+  d_mine_shock: { name: 'Mina de choque', icon: '⚡', kit: 'mine_shock', shape: { type: 'cyl', r: 0.22, h: 0.08 }, mine: true, shock: true, walk: true },
   d_mine: { name: 'Mina terrestre', icon: '💣', img: 'mine', kit: 'mine', shape: { type: 'cyl', r: 0.22, h: 0.08 }, mine: true, walk: true },
   d_watchtower: { name: 'Torre de observação', icon: '🗼', kit: 'towerwkit', shape: { type: 'box', hx: 1.3, hz: 1.3, h: 6.6 }, tower: 6 },
   d_platform: { name: 'Plataforma elevada', icon: '🟫', kit: 'platformkit', shape: { type: 'box', hx: 1.5, hz: 1.5, h: 2.6 }, tower: 2.4 },
@@ -244,9 +246,10 @@ export const DECO = {
 export const BENCH_RECIPES = {
   bench_pilao: [['sulfur_dust', 2, 'ore_sulfur:1', 0], ['charcoal_dust', 2, 'charcoal:1', 0], ['potassium', 2, 'bone:1', 0], ['gunpowder', 3, 'sulfur_dust:1 charcoal_dust:1 potassium:1', 0]],
   bench: [
+    ['cabinetkit', 1, 'plank:10 iron:2 nail:6', 1], /* armário de território: bancada comum nível 1 */
     ['plank', 2, 'wood:1', 0], ['stick', 4, 'wood:1', 0], ['tripwire', 1, 'stick:2 wire:1', 0], ['stake', 2, 'stick:3', 0], ['cord', 1, 'fiber:4', 0], ['impro_fabric', 1, 'fiber:5', 0], ['rag', 2, 'cloth:1', 0],
     ['fabric_sack', 1, 'impro_fabric:2 cord:1', 0], ['sandbagkit', 1, 'fabric_sack:3 sand:6', 1], ['chestkit', 1, 'plank:6 fiber:2', 0], ['boxkit', 1, 'plank:5 nail:4', 1],
-    ['barrelkit', 1, 'plank:6 wire:2', 1], ['campfirekit', 1, 'stone:5 stick:4', 0], ['torch', 1, '', 0], ['bedrollkit', 1, 'stick:6 leaf:8 fiber:4', 0], ['bedkit', 1, 'plank:10 cloth:6 fiber:6', 1],
+    ['barrelkit', 1, 'plank:6 wire:2', 1], ['campfirekit', 1, 'stone:5 stick:4', 0], ['torch', 1, '', 0], ['bedkit', 1, 'plank:10 cloth:6 fiber:6', 1],
     ['chairkit', 1, 'plank:4 nail:4', 1], ['tablekit', 1, 'plank:6 nail:6', 1], ['fencekit', 1, 'stake:4 cord:2', 0],
     ['kit_s_ladder', 1, 'plank:4 cord:2', 1], ['hammer', 1, '', 0], ['blueprint', 1, '', 0], ['axe', 1, '', 0], ['pickaxe', 1, '', 0], ['knife', 1, '', 0], ['spear', 1, '', 0],
     ['bow', 1, '', 1], ['arrow', 1, '', 1], ['trapkit', 1, 'stake:2 wire:3 spring:1', 2], ['trap2kit', 1, 'stick:4 cord:2', 0], ['fishing_rod', 1, '', 0], ['hook', 4, 'bone:1', 0], ['bobber', 2, 'stick:1 leaf:1', 0],
@@ -258,7 +261,7 @@ export const BENCH_RECIPES = {
     ['plank', 2, 'wood:1', 0], ['nail', 10, 'iron:1', 0], ['sheet_iron', 1, 'iron:2', 1], ['stick', 4, 'wood:1', 0], ['stake', 2, 'stick:3', 0],
     ['kit_s_door', 1, 'plank:6 nail:4', 1], ['kit_s_window', 1, 'plank:5 nail:4', 1], ['kit_s_window2', 1, 'plank:4 sheet_iron:1 nail:4', 2],
     ['towerwkit', 1, 'plank:24 wood:8 nail:20 cord:4', 2], ['platformkit', 1, 'plank:14 wood:4 nail:12', 1], ['fence2kit', 1, 'stake:6 plank:2 nail:6', 1], ['spikeskit', 1, 'stake:8 cord:2', 0],
-    ['barricadekit', 1, 'plank:6 stake:4 nail:6', 1], ['cabinetkit', 1, 'plank:10 iron:2 nail:6', 2], ['shelfkit', 1, 'plank:6 nail:6', 1], ['reinfboxkit', 1, 'plank:8 iron:3 nail:6', 2],
+    ['barricadekit', 1, 'plank:6 stake:4 nail:6', 1], ['shelfkit', 1, 'plank:6 nail:6', 1], ['reinfboxkit', 1, 'plank:8 iron:3 nail:6', 2],
     ['bridgekit', 1, 'plank:20 wood:6 cord:6 nail:16', 3], ['lock_wood', 1, '', 1], ['chestkit', 1, 'plank:6 fiber:2', 0],
   ],
   bench_guns: [
@@ -269,7 +272,7 @@ export const BENCH_RECIPES = {
     ['sil_pistol', 1, '', 2], ['sil_rifle', 1, '', 3], ['rail', 1, 'sheet_iron:1 bolt:2', 1], ['gunkit', 1, 'toolbox:1 cleankit:1 bolt:4 spring:1', 2], ['cleankit', 1, 'cloth:2 rag:2', 0],
     ['vest', 1, 'fabric:4 sheet_steel:2 thread:4', 3], ['milhelmet', 1, 'sheet_steel:2 leather:1', 2], ['holster', 1, 'leather:2 thread:2', 0], ['sheath', 1, 'leather:1 thread:1', 0],
     ['ammobox', 1, 'sheet_iron:2 bolt:2', 1], ['c4', 1, '', 3], ['hg_frag', 1, 'sheet_iron:1 gunparts:1 charcoal:2', 2], ['hg_smoke', 1, 'sheet_iron:1 cloth:1 charcoal:2', 1],
-    ['hg_flash', 1, 'sheet_iron:1 crystal:1 charcoal:2', 2], ['hg_horn', 1, 'sheet_iron:1 circuit:1', 1], ['mine', 1, 'sheet_iron:2 gunpowder:4 spring:1', 3], ['gl', 1, '', 3],
+    ['hg_flash', 1, 'sheet_iron:1 crystal:1 charcoal:2', 2], ['hg_horn', 1, 'sheet_iron:1 circuit:1', 1], ['mine', 1, 'sheet_iron:2 gunpowder:4 spring:1', 3], ['arrow_shock', 4, 'arrow:4 core:1 copperwire:1', 2], ['hg_shock', 1, 'sheet_iron:1 core:1 copperwire:2', 2], ['mine_shock', 1, 'sheet_iron:2 core:1 spring:1 copperwire:2', 3], ['arrow_exp', 4, 'arrow:4 gunpowder:2 cloth:1', 2], /* choque (Núcleo de energia dos robôs) e flecha explosiva */ ['gl', 1, '', 3],
     ['rifle', 1, 'barrel_gun:1 gunstock:1 grip:1 gunparts:4 spring:2 gunkit:1', 3], ['rifle540', 1, 'barrel_gun:1 gunstock:1 grip:1 gunparts:3 spring:2 gunkit:1', 3], ['sniper745', 1, 'barrel_gun:2 gunstock:1 gunparts:5 rail:1 gunkit:1', 3],
     ['gren_he', 2, 'sheet_iron:1 charcoal:3 gunparts:1', 3], ['gren_smoke', 2, 'sheet_iron:1 cloth:1 charcoal:2', 2], ['arrow', 4, 'stick:2 stone:1 leaf:2', 0], ['harpoonammo', 1, '', 2],
     ['scrapspear', 1, '', 1], ['shockspear', 1, '', 3],
@@ -322,11 +325,12 @@ export const BENCH_RECIPES = {
     ['iron', 1, '', 0], ['bar_iron', 1, 'iron:2', 0], ['bar_steel', 1, 'iron:2 charcoal:2', 2], ['sheet_iron', 1, 'iron:2', 1], ['sheet_steel', 1, 'bar_steel:1', 2], ['wire', 4, 'iron:1', 0],
     ['tube_iron', 1, 'iron:2', 1], ['pipe_s', 2, 'iron:1', 0], ['cookstand', 1, 'iron:1 wire:3', 0], ['pot', 1, 'iron:1 sheet_iron:1', 0], ['pipe_l', 2, 'iron:1', 0], ['pipe_t', 1, 'iron:1', 0], ['tube_steel', 1, 'bar_steel:1', 2], ['nail', 10, 'iron:1', 0], ['kit_s_bars', 1, 'bar_iron:4 nail:4', 2], ['kit_s_doorm', 1, 'sheet_steel:3 bar_steel:1 bolt:6', 3],
     ['kit_s_gatem', 1, 'bar_steel:3 sheet_iron:2 bolt:6', 3], ['kit_s_stairsm', 1, 'sheet_iron:3 bar_iron:2 bolt:8', 2], ['mwardrobekit', 1, 'sheet_steel:4 bolt:8', 3], ['safekit', 1, 'sheet_steel:6 bar_steel:2 bolt:10 gear:2', 3],
-    ['axe_titan', 1, 'ingot_titanium:3 stick:2 leather:1', 2], ['tsafekit', 1, 'ingot_titanium:8 bolt:6', 3], ['pickaxe_titan', 1, 'ingot_titanium:4 stick:2', 2], ['armor_titan', 1, 'ingot_titanium:8 leather:3', 3],
+    ['axe_titan', 1, 'ingot_titanium:3 stick:2 leather:1', 2], ['tsafekit', 1, 'ingot_titanium:8 bolt:6', 3], ['pickaxe_titan', 1, 'ingot_titanium:4 stick:2', 2], 
     ['axe_iron', 1, 'bar_iron:2 stick:2 leather:1', 1], ['pickaxe_iron', 1, 'bar_iron:3 stick:2', 1], ['knife_iron', 1, 'iron:1 leather:1', 0], ['machete', 1, 'bar_iron:1 sheet_iron:1 leather:1', 1], /* ferramentas de ferro do ferreiro */
     ['lock_iron', 1, '', 2], ['lock_gold', 1, '', 3], ['scrapaxe', 1, '', 1], ['scrapknife', 1, '', 1], ['scraparmor', 1, '', 3],
   ],
   bench_textil: [
+    ['armor_titan', 1, 'ingot_titanium:8 leather:3 thread:4', 3], /* titânio só nas bancadas próprias */
     ['cloth', 1, 'fiber:3', 0], ['fabric', 1, 'cloth:2 thread:2', 1], ['thread', 4, 'fiber:2', 0], ['fishline', 1, 'thread:3', 0], ['sewneedle', 2, 'bone:1', 0], ['scraps', 3, 'cloth:1', 0], ['impro_clothes', 1, 'scraps:4 thread:2', 0],
     ['shirt', 1, '', 1], ['pants', 1, '', 1], ['shorts', 1, 'cloth:3 thread:2', 1], ['parka', 1, '', 3], ['coat', 1, 'fabric:4 leather:2 thread:4', 3], ['hoodie', 1, 'fabric:3 thread:3', 2],
     ['milshirt', 1, 'fabric:3 thread:3', 2], ['milpants', 1, 'fabric:3 thread:3', 2], ['camo', 1, 'fabric:3 leaf:6 thread:3', 2], ['clothboots', 1, 'fabric:2 leather:1 thread:2', 1],

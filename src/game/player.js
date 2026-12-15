@@ -76,7 +76,7 @@ export class Player {
     if (this.slide) return this._slideStep(dt, act);
 
     const wantSprint = act.sprint && moving && !this.carryBox && !this.prone && !this.staminaLock && !this.crouch && !this.blocking && !this.aiming && (this.anim.action ? false : true);
-    let speed = (this.swimming ? (wantSprint ? 3.4 : 2.1) : this.crouch ? 1.7 : this.blocking ? 1.6 : (act.walk || act.analog < 0.55) ? 1.9 : wantSprint ? 6.9 : 4.3) * (this.weightMul || 1) * (this.webbed > 0 ? 0.35 : 1);
+    let speed = (this.swimming ? (wantSprint ? 3.4 : 2.1) : this.crouch ? 1.7 : this.blocking ? 1.6 : (act.walk || act.analog < 0.55) ? 1.9 : wantSprint ? 6.9 : 4.3) * (this.weightMul || 1) * (this.webbed > 0 ? 0.35 : 1) * (this.stunT > 0 ? 0 : 1); /* choque: paralisado */
     const lowEnergy = st.energy < 15 ? 0.75 : 1; speed *= lowEnergy * this.moveSlow;
     if (this.carryBox && !this.swimming) speed = Math.min(speed, 1.55); // carregando baú: só anda, não corre
     if (this.prone && !this.swimming) speed = Math.min(speed, this.aiming ? 0.35 : 0.8); // rastejando
@@ -101,7 +101,7 @@ export class Player {
     else if (this.blocking) this.yaw = dampAngle(this.yaw, this.blockFace ?? camYaw, 10, dt);
 
     // pulo / escalada
-    if (act.jump && this.onGround && !this.swimming && !this.anim.busy && this.locked <= 0 && !this.carryBox) {
+    if (act.jump && this.onGround && !this.swimming && !this.anim.busy && this.locked <= 0 && !this.carryBox && !(this.stunT > 0)) {
       if (this.crouch) { if (this._canStand()) this.crouch = false; }
       else if (!this._tryVault() && !this._tryClimb()) {
         if (st.stamina >= 8) { this.vel[1] = 7.4; this.onGround = false; this.jumpTime = 0.32; st.stamina -= 8; this.staminaDelay = 0.9; this.anim.play(this.clips.jump, 0.08, 1, true); g.audio.play('jump'); }

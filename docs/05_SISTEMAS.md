@@ -23,6 +23,10 @@
 - Armas nas mãos dos outros jogadores e NPCs: IK de duas mãos (`GunRig`) — fuzil/escopeta com a esquerda no guarda-mão (`net._avatarRig`, `npcs.rigStep`).
 - **Cercas das casas** (`wfence`) quebram no ponto atingido (`g.breakFence`): tiro ±0,22 m, explosão até ±3 m, carro na largura dele. Buracos em `g.fenceHoles` (chave pela posição, `fenceKey`), salvos, no snapshot e na mensagem `fence`; o `stream` monta só os pedaços inteiros.
 - Granada de luz: tela branca por `grenades.flashT`; zumbido em laço (`_ring`) que some 2 s depois de voltar a ver.
+- **Choque** (`shock.js`, `g.shock.zap(p)`): flecha `arrow_shock`, granada `hg_shock`, mina `d_mine_shock`. Arcos azuis para alvos até 7,5 m com visão livre (não passa parede); robôs levam ~320 de dano, bichos 28 e ficam em `stun`; jogador até 5 m fica paralisado (`P.stunT` ~3,5 s: velocidade 0, sem pulo, sem tiro) com faíscas no corpo. Rede: `zap` (cada um paralisa o próprio).
+- **Flecha explosiva** (`arrow_exp`): `_boom` → explosão r 4,5 / dano 210 (menor que a granada). Arco/besta: `ammoTypes` = comum, choque, explosiva (segurar R).
+- **Explosões e paredes**: bichos/robôs atrás de parede não levam dano (vale também para a C4); jogador atrás de parede só desmaia com a C4 (onda de choque, `bigExplosion` → `behind`). C4 de outro jogador também derruba quem está perto (`explode` com `fxOnly`).
+- **Fogo** (`flames.js`, `g.flames`): Molotov (`molotov`, granada com `impact`: quebra ao bater). `zone(p)`: até ~3 m por 7 s, cada ponto testado com raio a partir do centro (não passa parede); na água apaga. Fogo no corpo `P.burnT` 5 s (4 s na chuva), 5 de dano a cada 0,5 s, apaga entrando na água. Tiro com Molotov na mão: 30% de estourar (`handBreak`). Rede: `fz` (área) e `brn` (jogador pegando fogo).
 
 ## Controles e interface
 - **Esc → Suicídio** (confirmação) mata e abre a escolha de renascer. **Inventário**: sem o painel do lado; clicar no item abre o menu ali mesmo (nome, descrição, ações). Segurar e arrastar costas/roupa/mochila do boneco: para a grade guarda, para fora (ou “Próximo”) larga no chão, costas↔costas troca, para a Mão segura.
@@ -32,7 +36,8 @@
 
 ## Ferramentas
 - Gancho: sendo puxado, **Espaço** solta e lança com o embalo (`player._grappleStep`; `_flingT` reduz o controle no ar para o embalo durar; não passa pelo freio do `endGrapple`).
-- Maçarico (`torch.js`): gás por cilindro; cortes externos via `extJob`.
+- Maçarico (`torch.js`): gás por cilindro; cortes externos via `extJob`. Chama acesa (`burning()`): luz azul forte (`lights`, alcance 26 m), som de metal retorcendo; em rede manda `tch` a cada 0,4 s e os outros veem a luz e ouvem (`remoteTip`). **Carcaça de robô + maçarico** (E): `_startSalvage`/`_updateSalvage` → sucata e circuitos (a única forma de tirar isso de robô).
+- Pá (`trench.js`): segurar E + scroll alterna `mode` **valeta**/**areia**; areia: clique no chão (praia/deserto 3, resto 1).
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
 ## Veículos (`vehicles.js`, `g.vehicles`)
@@ -51,6 +56,7 @@
 - Com carro a até 9 m, o menu tem **Arrastar para o porta-malas** (3 s, vale mesmo cheio/pesado). No carro fica em `v.bags` com `chest: 1` (até 2 por carro, moto não); no porta-malas: “Pegar na mão” (checa peso) ou “Tirar e pôr no chão” (sem limite).
 
 ## Criaturas
+- Abelha (`wasp`) e libélula (`fly`): `hostile: false, retaliate: true`. Abelha da colmeia ataca se chegar a 5,5 m da colmeia, correr perto dela, pegar o mel ou ferir uma abelha (`hive.angry`). Libélula só revida.
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.
 - Helicóptero (`heli.js`, `g.helis`): persegue, tripulação atira, cai com destroços. Piloto com capacete + fone e microfone (`hatKind: 'pilot'` em `chibi.js`, malha `milsoldierPilot`), visível pelas janelas da cabine e atingível; no multiplayer vai como `variant 99`.
 

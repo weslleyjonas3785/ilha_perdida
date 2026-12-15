@@ -29,7 +29,15 @@ export class Torch {
   _syncDoors() { const w = this.g.world; for (const p of w.cargos || []) if (p.doorCol) p.doorCol.ghost = this.isOpen(p); }
   holding() { return this.g.equip.hand === 'blowtorch'; }
   // ---------- por quadro ----------
-  update(dt, act) { this._update(dt, act); this._sound(dt); }
+  update(dt, act) { this._update(dt, act); this._sound(dt); this._share(dt); }
+  // chama acesa: luz forte (vê-se de longe à noite) e, em multiplayer, os outros veem a luz e ouvem o maçarico e o metal retorcendo
+  burning() { const on = this.active || !!this.auto || !!this.carJob || !!this.extJob; return on && this.lit() && !!this._tip; }
+  _share(dt) { const g = this.g, N = g.net; const now = performance.now(); this.remote = (this.remote || []).filter((r) => r.until > now);
+    if (!this.burning()) return; if ((this._metT = (this._metT || 0) - dt) <= 0) { this._metT = 1.4 + Math.random() * 1.6; g.audio.play('metalHit', { at: this._tip, vol: 0.4, rate: 0.55 + Math.random() * 0.2 }); }
+    if (N && N.active && (this._shT = (this._shT || 0) - dt) <= 0) { this._shT = 0.4; N.send({ to: 'all', t: 'tch', p: this._tip.map((v) => +(+v).toFixed(2)) }); } }
+  remoteTip(o) { if (!Array.isArray(o.p)) return; const g = this.g, now = performance.now(); let r = this.remote.find((q) => Math.hypot(q.p[0] - o.p[0], q.p[2] - o.p[2]) < 3); if (!r) { r = { p: o.p, until: 0, snd: 0 }; this.remote.push(r); g.audio.play('macarico_liga', { at: o.p, vol: 0.8, max: 60 }); } r.p = o.p; r.until = now + 700;
+    if (now - r.snd > 1900) { r.snd = now; g.audio.play(g.audio.samples && g.audio.samples.macarico_loop ? 'macarico_loop' : 'torchHiss', { at: o.p, vol: 0.7, max: 60 }); } if (Math.random() < 0.18) g.audio.play('metalHit', { at: o.p, vol: 0.45, rate: 0.6, max: 60 }); if (Math.random() < 0.5) g.fx.burst(o.p, 3, [1, 0.7, 0.2], 2.5, 0.35, 0.025, -6); }
+  lights(list) { const t = performance.now() / 1000; const fl = 0.8 + 0.2 * Math.sin(t * 47) * Math.sin(t * 13); const add = (p) => list.push({ pos: [p[0], p[1] + 0.15, p[2]], range: 26, col: [3.2 * fl, 4.4 * fl, 7.5 * fl] }); if (this.burning()) add(this._tip); for (const r of this.remote || []) add(r.p); }
   // som real do maçarico: acende (liga), chama contínua (laço) enquanto corta, e desliga no fim ou ao cancelar
   _sound(dt) { const g = this.g, A = g.audio; if (!A || !A.samples || !A.samples.macarico_loop) return; const now = performance.now(), on = this.active || !!this.auto || !!this.carJob || !!this.extJob; const at = this.g.player.pos.slice();
     if (on && !this._burn) { this._burn = now; A.play('macarico_liga', { vol: 0.9 }); }

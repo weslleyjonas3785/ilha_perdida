@@ -36,3 +36,6 @@
 | Abelhas dentro da Safe voltavam sempre (colmeia renasce as vespas) | `updateHives` ignora colmeia dentro da Safe; `spawnNear` não cria nada lá dentro |
 | Estamina parada em 100 no modo Vitalidade infinita (admin forçava 100) | Admin só impede zerar (`max(stamina,1)`) |
 | Muro e grade da usina atravessados (radiais) | Giro do pedaço em anel = ângulo `am` (local x tangente); `am + π/2` deixa radial |
+| `audio.play` não retorna nada: `play(a) || play(b)` tocava os dois sons | Escolher pelo `audio.samples[nome]` antes de tocar |
+| `rollLoot` com multiplicador de loot saía antes do filtro (sucata voltava) | Filtrar antes do bloco `LOOT_MUL` |
+| Dois navegadores no mesmo teste MP + testes longos estouram memória | Teste MP novo em arquivo separado (`play106.py`) |
