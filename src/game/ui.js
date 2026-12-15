@@ -281,6 +281,7 @@ export class UI {
     const ch = C.filter(([k]) => (k === 'rad' ? (st.rad || 0) > 0.5 : k === 'wet' ? (st.wet || 0) > 35 : k === 'blood' ? (st.blood || 0) > 10 : (st[k] || 0) > 0.5)).map(([k, ic, col, tip]) => `<span class="cond ${col}${k === 'rad' ? ' blink' : ''}" title="${tip}">${ic}${k === 'rad' ? `<small>${Math.round(st.rad)}</small>` : ''}</span>`).join('');
     if (ch !== this._cdHtml) { this._cdHtml = ch; $('conds').innerHTML = ch; }
     const html = tags.join(''); if (html !== this._stHtml) { this._stHtml = html; $('status').innerHTML = html; }
+    if (!document.body.classList.contains('touch') && !document.body.classList.contains('mobile')) { const bb = $('bars').getBoundingClientRect(); const want = Math.round(window.innerHeight - bb.top + 8); if (want !== this._stB && bb.height > 0) { this._stB = want; $('status').style.bottom = want + 'px'; } } /* avisos (sangrando, molhado…) sempre acima dos ícones, sem cobrir nada */
     for (const el of [...$('dmgDir').children]) { const t = (+el.dataset.t) - 1 / 60; el.dataset.t = t; el.style.opacity = Math.max(0, t); if (t <= 0) el.remove(); }
   }
   // indicador de direção do dano (ângulo relativo à câmera)

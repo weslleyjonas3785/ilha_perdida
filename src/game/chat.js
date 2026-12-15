@@ -8,7 +8,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Chat {
   constructor(g) { this.g = g; this.key = 'chat'; this.ch = 2; this.open = false; this.msgs = []; if (typeof document === 'undefined') return;
     const st = document.createElement('style'); st.textContent = `
-#chatBox{position:fixed;left:12px;bottom:236px;width:min(420px,46vw);z-index:40;font:500 13px system-ui,sans-serif;pointer-events:none}
+#chatBox{position:fixed;left:12px;top:96px;bottom:auto;width:min(420px,46vw);z-index:40;font:500 13px system-ui,sans-serif;pointer-events:none}
 #chatLog{max-height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
 #chatBox.open #chatLog{overflow-y:auto;pointer-events:auto;background:rgba(0,0,0,.28);border-radius:6px;padding:4px}
 .cmsg{color:#eee;text-shadow:0 1px 2px #000,0 0 3px #000;padding:1px 4px;border-radius:4px;transition:opacity .6s;line-height:1.35;word-break:break-word;display:flex;gap:6px;align-items:flex-start}
