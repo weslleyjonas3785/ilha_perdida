@@ -548,7 +548,7 @@ export class Game {
   }
   addStatus(kind, amt) {
     const s = this.player.stats; const had = (s[kind] || 0) > 0.5; s[kind] = Math.min(kind === 'rad' ? 100 : 90, (s[kind] || 0) + amt); if (!had && s[kind] <= 0.5) return;
-    if (!had) this.ui.toast({ bleed: '🩸 Você está sangrando! Use uma bandagem.', poison: '🤢 Intoxicado! Tome um comprimido verde.', fever: '🌡️ Febre e inflamação! Tome um comprimido laranja.', fatigue: '⚡ Fadiga e fraqueza! Tome um comprimido amarelo.', hypo: '❄️ Hipotermia! Aqueça-se ou tome um comprimido azul.', breath: '🫁 Falta de ar! Tome um comprimido azul.', rad: '☢️ Você absorveu radiação.' }[kind] || '', 'warn');
+    if (!had) this.ui.toast({ bleed: '🩸 Você está sangrando! Use uma bandagem ou um kit médico.', pain: '😣 Você está com dor: vai gemer até tomar um analgésico.', poison: '🤢 Intoxicado! Tome um comprimido verde.', fever: '🌡️ Febre e inflamação! Tome um comprimido laranja.', fatigue: '⚡ Fadiga e fraqueza! Tome um comprimido amarelo.', hypo: '❄️ Hipotermia! Aqueça-se ou tome um comprimido azul.', breath: '🫁 Falta de ar! Tome um comprimido azul.', rad: '☢️ Você absorveu radiação.' }[kind] || '', 'warn');
   }
   // temperatura ambiente (°C) no local do jogador
   // clima da região: neve (frio), deserto e vulcão (calor). Cada um pede a sua roupa (2 peças = proteção total)
@@ -576,7 +576,9 @@ export class Game {
     s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1));
     if (s.hunger <= 0) this.damage(0.45 * dt, 'fome', true); if (s.thirst <= 0) this.damage(0.7 * dt, 'sede', true);
     // ferimentos: sangramento e veneno
-    if (s.bleed > 0) { this.damage(0.55 * dt * Math.min(2, 0.5 + s.bleed / 20), 'sangramento', true); s.bleed = Math.max(0, s.bleed - dt * 0.08); if (Math.random() < dt * 3) this.fx.burst([P.pos[0], P.pos[1] + 0.9, P.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); }
+    if (s.bleed > 0) { this.damage(0.55 * dt * Math.min(2, 0.5 + s.bleed / 20), 'sangramento', true); if (s.bleed < 5) s.bleed = Math.max(0, s.bleed - dt * 0.05); /* só arranhão estanca sozinho; o resto precisa de bandagem/kit médico */ if (Math.random() < dt * 3) this.fx.burst([P.pos[0], P.pos[1] + 0.9, P.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); }
+    // dor: geme de tempos em tempos (todos perto ouvem) até tomar um analgésico
+    if (s.pain > 0 && s.hp > 0 && !P.dead) { this._painT = (this._painT ?? 5) - dt; if (this._painT <= 0) { this._painT = (s.hp < 35 ? 3.5 : 5.5) + Math.random() * 4; if (!P.sleeping) this._moan(s.bleed > 0 ? 'golpe' : 'golpe', s.hp < 35); } }
     if (s.poison > 0) { this.damage(0.8 * dt, 'veneno', true); s.poison = Math.max(0, s.poison - dt * 0.35); s.stamina = Math.max(0, s.stamina - 3 * dt); }
     this._conditions(dt, s, P); if (this.nvgOn && this.equip.hat !== 'nvg') this.toggleNvg(false);
     if (this.nvgOn) { this.equip.nvgCell = Math.max(0, (this.equip.nvgCell || 0) - dt); if (this.equip.nvgCell <= 0) { this.toggleNvg(false); this.ui.toast('🪫 A bateria do óculos acabou — a luz verde apagou', 'warn'); } }
@@ -606,6 +608,8 @@ export class Game {
     this._warnT = (this._warnT || 0) - dt;
     if (this._warnT <= 0) { if (s.thirst < 20) { this.ui.toast('Você está com muita sede! Beba água (E perto de rio/lago).', 'warn'); this._warnT = 25; } else if (s.hunger < 20) { this.ui.toast('Você está faminto! Coma algo.', 'warn'); this._warnT = 25; } }
   }
+  // gemido de dor: toca aqui e para os jogadores perto (multiplayer)
+  _moan(kind, big) { const P = this.player, f0 = this.look && this.look.voice ? this.look.voice : 150; this.audio.play('pain', { kind, big, f0 }); if (this.net && this.net.active && !P.dead) this.net.send({ to: 'all', t: 'pain', p: P.pos.map((v) => +v.toFixed(2)), k: kind, b: big ? 1 : 0, f0 }); }
   // qual dor tocar para cada causa de dano
   painKind(cause, o) { const c = String(cause || '').toLowerCase(); if (o && o.shot) return 'tiro';
     if (/tiro|bala|baleado|flecha|arpão/.test(c)) return 'tiro'; if (/queda|pulou|caiu/.test(c)) return 'queda'; if (/explos|c4|granada|onda de choque|raio|míssil|missil/.test(c)) return 'explosao';
@@ -625,7 +629,9 @@ export class Game {
     P.stats.hp -= n; this._lastCause = cause;
     if (!silent) { P.hitReact(); this.audio.play('hurt'); this.cam.shake = Math.min(1, n / 15); }
     // gemido de dor a cada dano (pequenos danos contínuos — sangramento, fome, frio — gemem com menos frequência)
-    { const now = this.env.elapsed, kind = this.painKind(cause, o), cont = !(n >= 4 && !silent), gap = cont ? 6 : 0.45; /* danos contínuos (fome, sede, frio, doença, sangramento) gemem a cada ~6 s */ if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0) { this._groanT = now; this.audio.play('pain', { kind, big: n >= 15, f0: this.look && this.look.voice ? this.look.voice : 150 }); } }
+    { const now = this.env.elapsed, kind = this.painKind(cause, o), cont = !(n >= 4 && !silent), gap = cont ? 6 : 0.45; /* danos contínuos (fome, sede, frio, doença, sangramento) gemem a cada ~6 s */ if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0) { this._groanT = now; this._moan(kind, n >= 15); }
+      // ferimento de verdade (golpe, tiro, explosão, queda, fogo): sangra e fica com DOR (gemidos até tomar analgésico)
+      if (!cont && ['golpe', 'tiro', 'explosao', 'queda', 'fogo'].includes(kind) && P.stats.hp > 0) { if (kind !== 'fogo') this.addStatus('bleed', Math.min(40, 3 + n * 0.5)); this.addStatus('pain', 1); this._painT = 4 + Math.random() * 3; } }
     if (P.stats.hp <= 0) this.playerDie(cause);
   }
   // defesa (botão direito) só com armas brancas; tiros e explosões não podem ser defendidos
@@ -998,7 +1004,7 @@ export class Game {
       if ((it.type === 'food' || it.type === 'drink') && (st.blood || 0) > 10 && Math.random() < 0.7 && !(st.gut > 0)) { st.gut = 1; after = after || (() => this.ui.toast('🤮 Você comeu com a mão suja de sangue — infecção no estômago! Lave-se na água. Cura: chá de ervas, comprimido verde ou antibiótico.', 'warn')); }
       if (it.food) st.hunger = Math.min(100, st.hunger + it.food); if (it.water) st.thirst = Math.min(100, st.thirst + it.water); if (it.heal) st.hp = Math.min(100, st.hp + it.heal); if (it.energy) st.energy = Math.min(100, st.energy + it.energy);
       if (it.cure) for (const k of it.cure) if ((st[k] || 0) > 0) { if (k === 'rad') { st.rad = Math.max(0, st.rad - 60); if (st.rad > 0) { this.ui.toast(st.rad >= 50 ? `☢️ Radiação reduzida para ${Math.round(st.rad)}% — ainda contaminado, tome mais um` : `☢️ Contaminação curada (${Math.round(st.rad)}% restante, o corpo elimina o resto)`, st.rad >= 50 ? 'warn' : 'ok'); continue; } } else st[k] = 0; if (k === 'fever') st.infect = 0; if (k === 'hypo') st.temp = Math.max(st.temp ?? 37, 36.6);
-        this.ui.toast({ bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada', flu: '🤧 Gripe curada', pneu: '🫁 Pneumonia curada', gut: '🤮 Infecção do estômago curada' }[k] || 'Curado', 'ok'); }
+        this.ui.toast({ pain: '😮‍💨 A dor passou', bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada', flu: '🤧 Gripe curada', pneu: '🫁 Pneumonia curada', gut: '🤮 Infecção do estômago curada' }[k] || 'Curado', 'ok'); }
       if (it.cure && it.cure.includes('hypo')) { st.breath = 0; st.temp = Math.max(st.temp ?? 37, 36.6); }
       if (rad) { this.addStatus('rad', 15); this.ui.toast('☢️ Você consumiu algo contaminado!', 'warn'); }
       if (it.risk && Math.random() < it.risk) { this.addStatus('poison', 25); st.thirst = Math.max(0, st.thirst - 10); this.ui.toast(it.riskMsg || '🤢 Intoxicação! Asse a carne na fogueira.', 'warn'); }

@@ -100,7 +100,7 @@ export class Net {
   _sendPS() {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
-    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0 };
+    const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0, bl: (P.stats.bleed || 0) > 0 ? 1 : 0 };
     const LF = { ...(g.look || {}), ...(g.clothLook ? g.clothLook() : {}) }; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
@@ -113,6 +113,7 @@ export class Net {
   _stepAvatar(p, dt) {
     const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); const C = c.clips;
     const k = Math.min(1, dt * 12); const dx = s.p[0] - c.pos[0], dz = s.p[2] - c.pos[2]; if (Math.hypot(dx, dz) > 12) { c.pos[0] = s.p[0]; c.pos[1] = s.p[1]; c.pos[2] = s.p[2]; } else { c.pos[0] += dx * k; c.pos[1] += (s.p[1] - c.pos[1]) * k; c.pos[2] += dz * k; }
+    if (s.bl && !s.d && Math.random() < dt * 3 && this.g.fx) this.g.fx.burst([c.pos[0], c.pos[1] + 0.9, c.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); /* o outro jogador sangrando: pinga sangue */
     let dy = s.y - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; c.yaw += dy * k; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.75; { const sp = Math.hypot(dx, dz) * 12; const P0 = this.g.player.pos; if (sp > 0.6 && !s.d && Math.hypot(c.pos[0] - P0[0], c.pos[2] - P0[2]) < 38) { p._stT = (p._stT || 0) - dt * Math.min(sp, 7) / 1.7; if (p._stT <= 0) { p._stT = 0.5; this.g.audio.play('step', { at: c.pos.slice(), surface: this.g.surfaceAt ? this.g.surfaceAt(c.pos) : 'grass', vol: sp > 4.5 ? 0.95 : 0.6, run: sp > 4.5, max: 38, ref: 3 }); } } } /* passos dos outros jogadores */
     const wasDead = c.dead; c.dead = !!s.d; c.collider.ghost = c.dead; c.hidden = !!s.dr; c.invis = !!s.iv; /* modo deus invisível: some para os outros */
     if (c.dead && !wasDead) c.anim.play(C.die || C.idle, 0.15); else if (!c.dead) { const want = C[s.b] || C.idle; if (c._b !== s.b) { c._b = s.b; c.anim.play(want, 0.18); }

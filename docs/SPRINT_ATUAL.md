@@ -3,7 +3,7 @@
 Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e manter o "A fazer" na ordem em que o dono pediu.
 
 ## Em andamento
-- Documentação organizada em `docs/` (pedido de 15/12). ✅ entregue nesta rodada.
+- Nada em andamento.
 
 ## A fazer — pedido grande de 10/12 (ainda não começado)
 Regra geral do pedido: **tudo também no multiplayer** (ver checklist em [06_MULTIPLAYER.md](06_MULTIPLAYER.md)).
@@ -50,6 +50,7 @@ Regra geral do pedido: **tudo também no multiplayer** (ver checklist em [06_MUL
 - [ ] Círculo amarelo claro no mapa. Ao entrar: mensagem grande "Você entrou em uma área Safe, aqui você está seguro" + ícone de pistola apagada com X no canto. Armas guardadas sozinhas e bloqueadas ("Você não pode puxar armas aqui, saia da área safe para fazer isso"). Árvores e construções indestrutíveis lá dentro.
 
 ## Feito (últimas entregas)
+- 15/12: **sangue, dor e cura** (sangra ao se ferir, gemidos audíveis para quem está perto até tomar analgésico; bandagem/kit médico estancam).
 - 15/12: docs organizados; sons do molotov guardados em `assets/audio`; publicadas as melhorias de multiplayer de outra sessão (helicóptero persegue o mais perto, sons do mundo do dono, granadas de luz/fumaça para todos, sem dano na área do mercador).
 - 10/12: satélite com física, zumbido da granada de luz, menu Pegar/Equipar/Segurar, peso só acima de 45 kg.
 - 09/12: multiplayer compartilhado (helicóptero, drop, satélite, usina, mercadores, mão), usina nuclear, maleta/urânio, mercadores, galpões, enxofre/pólvora/pilão, mina nova, sentinela, áudio posicional.

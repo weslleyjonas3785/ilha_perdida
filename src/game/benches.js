@@ -132,7 +132,7 @@ export const NEW_ITEMS = {
   antiseptic: ['Antisséptico', '🧴', MED, { stack: 5, heal: 10, cure: ['bleed'] }, 'Limpa ferimentos: estanca sangramento leve e recupera 10 de vida.'],
   alcohol: ['Álcool medicinal', '🧴', R, { stack: 10 }, 'Desinfeta instrumentos e curativos.'], peroxide: ['Água oxigenada', '🧴', R, { stack: 10 }, 'Limpa ferimentos.'],
   saline: ['Soro fisiológico', '💧', 'drink', { stack: 5, water: 40, heal: 15 }, 'Hidrata e recupera 15 de vida.'],
-  painkiller: ['Analgésico', '💊', MED, { stack: 10, heal: 15, cure: ['fatigue'], pill: true }, 'Tira a dor: recupera 15 de vida e cura o cansaço.'],
+  painkiller: ['Analgésico (comprimido para dor)', '💊', MED, { stack: 10, heal: 15, cure: ['pain', 'fatigue'], pill: true }, 'Comprimido para dor: para os gemidos de dor, recupera 15 de vida e cura o cansaço. É o único remédio que tira a dor.'],
   antibiotic: ['Antibiótico', '💊', MED, { stack: 10, cure: ['fever', 'poison', 'tox', 'flu', 'pneu', 'gut'], pill: true }, 'Cura infecção, febre, intoxicação, gripe, pneumonia e infecção do estômago.'],
   antiinflam: ['Anti-inflamatório', '💊', MED, { stack: 10, heal: 8, cure: ['fever'], pill: true }, 'Inflamação e febre.'],
   antiallergic: ['Antialérgico', '💊', MED, { stack: 10, cure: ['breath'], pill: true }, 'Alergia e falta de ar.'],
