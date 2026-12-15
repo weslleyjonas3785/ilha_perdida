@@ -217,7 +217,7 @@ export class Admin {
     const g = this.g, P = g.player, s = P.stats; if (!this.any) { this._espClear(); return; }
     if (this.isOpen && this.page === 'system') { this._sysT = (this._sysT || 0) - dt; if (this._sysT <= 0) { this._sysT = 1; this.render(); } }
     if (this.on.immortal) { s.hp = Math.max(s.hp, 100); if (P.dead && P.revive) { P.revive(); g.ui.hideDeath && g.ui.hideDeath(); } }
-    if (this.on.vital) { s.hunger = Math.max(s.hunger, 99); s.thirst = Math.max(s.thirst, 99); s.energy = 100; s.stamina = 100; P.staminaLock = false; }
+    if (this.on.vital) { s.hunger = Math.max(s.hunger, 99); s.thirst = Math.max(s.thirst, 99); s.energy = 100; s.stamina = Math.max(s.stamina, 1); P.staminaLock = false; } /* estamina gasta e recarrega normalmente (só nunca zera) */
     if (this.on.regen) { s.hp = Math.min(100, s.hp + 15 * dt); s.fever = 0; if (s.poison) s.poison = 0; if (s.bleed) s.bleed = 0; }
     if (this.on.env) { s.rad = 0; s.temp = 37; if (s.wet) s.wet = 0; }
     if (this.on.dur) { const E = g.equip; if (E.dur) for (const k of Object.keys(E.dur)) { const id = E[k]; if (id && ITEMS[id] && ITEMS[id].dur) E.dur[k] = ITEMS[id].dur; } }

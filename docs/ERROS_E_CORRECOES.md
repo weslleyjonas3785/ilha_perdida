@@ -32,3 +32,6 @@
 | Nada novo no começo de `crateSpots` (muda o id das caixas salvas) | Colocar no fim (`w.nukeLoot`) |
 | `setTimeout` depois de fechar o menu não rodou no teste (suicídio) | Fazer a ação direto no clique de confirmação |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |
+| Muro da Safe em pedaços retos de 4 m, cada um na altura do chão do meio (flutua/frestas no relevo) | Cada tora no próprio chão (`_wallMesh`, 16 pedaços) |
+| Abelhas dentro da Safe voltavam sempre (colmeia renasce as vespas) | `updateHives` ignora colmeia dentro da Safe; `spawnNear` não cria nada lá dentro |
+| Estamina parada em 100 no modo Vitalidade infinita (admin forçava 100) | Admin só impede zerar (`max(stamina,1)`) |

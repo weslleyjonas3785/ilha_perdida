@@ -1140,7 +1140,7 @@ export class Game {
       if (c.car && this.equip.hand === 'jerrycan' && !c.car.fuelTaken) consider(c.car, 'carfuel', c.x, c.z, Math.max(c.hx, c.hz) + 1.4, c.car.y);
       if (c.hdoor && !c.ghost) consider(c.hdoor, 'hdoor', c.x, c.z, 1.9, c.hdoor.y);
     }
-    if (this.missions && this.missions.c && !this.missions.c.dead) { const c = this.missions.c; consider(this.missions, 'arthur', c.pos[0], c.pos[2], 2.8, c.pos[1]); }
+    if (this.missions && this.missions.c && !this.missions.c.dead) { const c = this.missions.c; consider(this.missions, 'arthur', c.pos[0], c.pos[2], 2.8, c.pos[1]); } if (this.missions && this.missions.c2 && !this.missions.c2.dead) { const c = this.missions.c2; consider(this.missions, 'helena', c.pos[0], c.pos[2], 2.8, c.pos[1]); }
     for (const b of this.world.bunk2 || []) if (b.reader && Math.abs(b.reader[0] - p[0]) < 3 && Math.abs(b.reader[2] - p[2]) < 3) consider(b, 'bkreader', b.reader[0], b.reader[2], 1.7, b.reader[1] - 1.3);
     for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) for (const c of near(this.groups[k], p, 3)) if (!c.taken) consider(c, 'pickup', c.x, c.z, 2.0, c.y);
     for (const c of near(this.groups.bushB, p, 3)) consider(c, 'bush', c.x, c.z, 2.1, c.y);
@@ -1188,6 +1188,7 @@ export class Game {
         case 'water': t = best.salt ? 'Beber água do mar (salgada!)' : 'Beber água contaminada'; if (!best.salt && this.equip.hand === 'soap') parts.push('<span class="sub">🧼 segure E: Beber · Coletar água suja · Tomar banho</span>'); if (!best.salt) parts.push(`<span class="sub">⚠ toda água natural é contaminada: pode dar infecção — ferva na fogueira</span>`, k('🖱', 'Encher garrafa', '(água suja)')); if (!best.salt && this.inv.contaminated()) t = this.inv.count('soap') > 0 ? `Lavar ${this.inv.contaminated()} item(ns) contaminado(s) (gasta 1 sabonete)` : t + ' · ☢ precisa de sabonete líquido para lavar a radiação'; break;
         case 'hdoor': t = o.open ? 'Fechar porta' : o.bkIdx !== undefined && !this._bkInside(o) ? `Porta ${BK_COR[o.bkIdx]} trancada` : 'Abrir porta'; if (!o.open && o.bkIdx !== undefined && !this._bkInside(o)) parts.push(`<span class="sub">💳 passe o cartão ${BK_COR[o.bkIdx]} no leitor na parede, do lado direito da porta</span>`); break;
         case 'arthur': t = 'Falar com o Arthur'; parts.push('<span class="sub">📖 livro de missões</span>'); break;
+        case 'helena': t = 'Falar com a Helena'; parts.push('<span class="sub">📖 livro de missões</span>'); break;
         case 'bkreader': { const d = this._bkDoor(o), card = this.countAll('bkcard' + o.idx) > 0, cor = BK_COR[o.idx]; t = d && (d.open || d.bkPend) ? 'Porta do bunker aberta' : card ? `Passar o cartão ${cor}` : `Leitor de cartão (${cor})`; parts.push(`<span class="sub">${card ? '💳 abre a porta do ' + o.name : '🔒 precisa do Cartão ' + cor + ' — ' + o.name}</span>`); break; }
         case 'cargo': t = this.torch.promptFor(o) || 'Contêiner'; break;
         case 'carcut': t = this.torch.carJob ? 'Desmontando…' : 'Desmontar o carro com o maçarico (sucata e peças)'; break;
@@ -1278,7 +1279,7 @@ export class Game {
         pick(() => { st.thirst = Math.min(100, st.thirst + 25); this.audio.play('drink'); if ((st.blood || 0) > 10 && !(st.gut > 0) && Math.random() < 0.6) { st.gut = 1; this.ui.toast('🤮 Bebeu com a mão suja de sangue — infecção no estômago!', 'warn'); } if (Math.random() < 0.45) { this.addStatus('poison', 18); this.ui.toast('🤢 A água estava contaminada — infecção intestinal! Ferva a água na fogueira ou junte água da chuva.', 'warn'); } else this.ui.toast('💧 Você bebeu água contaminada (+25 sede) — dessa vez não fez mal', 'info'); }); break; }
       case 'piece': this._usePiece(o); break;
       case 'hdoor': if (o.bkIdx !== undefined && !o.open) { if (o.bkPend) break; if (this._bkInside(o)) { this.bunkerOpen(o); break; } this.ui.toast(`🔒 Porta trancada — passe o cartão ${BK_COR[o.bkIdx]} no leitor ao lado da porta`, 'warn'); this.audio.play('click', { at: [o.x, o.y + 1, o.z] }); break; } this.toggleHouseDoor(o); break;
-      case 'arthur': this.missions.openBook(); break;
+      case 'arthur': case 'helena': this.missions.openBook(); break;
       case 'bkreader': { const d = this._bkDoor(o); if (!d || d.open || d.bkPend) break; if (this.countAll('bkcard' + o.idx) < 1) { this.ui.toast(`🔒 Acesso negado — precisa do Cartão ${BK_COR[o.idx]} do ${o.name}`, 'warn'); this.audio.play('click', { at: o.reader }); this.audio.play('error', { at: o.reader }); break; } this.player.doAction && this.player.doAction('pickup', () => {}, { faceCam: false, cost: 0 }); this.useCard(o.idx); this.ui.toast(`💳 Cartão ${BK_COR[o.idx]} aceito (o leitor ficou com ele) — a porta do ${o.name} vai abrir`, 'ok'); this.bunkerOpen(d); break; }
       case 'cargo': this.torch.interact(o); break;
       case 'carcut': this.torch.carCut(o); break;

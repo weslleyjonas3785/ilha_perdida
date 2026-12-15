@@ -134,14 +134,15 @@ export class Missions {
 
   // ---------- por quadro ----------
   update(dt) { const g = this.g; if (g.state !== 'playing' && !g.dedicated) return; const now = Date.now(); const P = g.player;
-    { const sp = g.safes && g.safes.arthurSpot(P.pos); if (sp) { if (!this.ar || Math.hypot(this.ar.x - sp[0], this.ar.z - sp[1]) > 1) this._placeAt(sp[0], sp[1], sp[2], 1e15, !!this.ar); } /* o Arthur fica fixo no motorhome das Áreas Safe (a mais perto de você) */
+    { const sp = g.safes && g.safes.arthurSpot(P.pos); if (sp) { if (!this.ar || Math.hypot(this.ar.x - sp[0], this.ar.z - sp[1]) > 1) this._placeAt(sp[0], sp[1], sp[2], 1e15, !!this.ar); } /* o Arthur fica fixo no motorhome da Safe Sul */
       else if (!this.ar || now > this.ar.until) { const [x, z, yaw] = this._pickSpot(); this._placeAt(x, z, yaw, now + MOVE_MS); } }
     const A = this.ar, d = Math.hypot(A.ax - P.pos[0], A.az - P.pos[2]);
+    { const h = g.safes && g.safes.questSpot2 && g.safes.questSpot2(); this.ar2 = h; const d2 = h ? Math.hypot(h[0] - P.pos[0], h[1] - P.pos[2]) : 1e9; /* Helena: missões na Safe Norte (mesmo livro do Arthur) */
+      if (h && d2 < 170 && (!this.c2 || this.c2.dead || !g.creatures.list.includes(this.c2))) { const c = g.creatures.spawnAt('helena', h[0], g.world.height(h[0], h[1]) + 0.05, h[1]); if (c) { c.quest = true; c.yaw = h[2]; this.c2 = c; } }
+      else if (this.c2 && (!h || d2 > 230)) { g.creatures.remove(this.c2); this.c2 = null; }
+      if (this.c2) { const c = this.c2; c.pos[0] = h[0]; c.pos[2] = h[1]; } this._d2 = d2; }
     if (d < 170 && (!this.c || this.c.dead || !g.creatures.list.includes(this.c))) { const c = g.creatures.spawnAt('arthur', A.ax, A.ay + 0.05, A.az); if (c) { c.quest = true; c.yaw = A.yaw + Math.PI / 2; this.c = c; } }
     else if (d > 230 && this.c) this._despawnArthur();
-    // área segura: ninguém hostil entra; quem estiver dentro é empurrado para fora e esquece você
-    const R2 = SAFE_R + 6; for (const c of g.creatures.list) { if (c.dead || c === this.c || !c.def.hostile) continue; const dx = c.pos[0] - A.ax, dz = c.pos[2] - A.az, r = Math.hypot(dx, dz); if (r > R2 || r < 0.01) continue;
-      const push = Math.min(R2 - r, 6 * dt); c.pos[0] += dx / r * push; c.pos[2] += dz / r * push; c.alerted = 0; c.angry = 0; if (c.state === 'chase' || c.state === 'attack' || c.state === 'search') { c.state = 'wander'; c.goal = [A.ax + dx / r * (R2 + 15), A.az + dz / r * (R2 + 15)]; } c.target = null; c.lastSeen = null; }
     // missão: cria os alvos quando você chega perto do lugar marcado
     const cur = this.cur; if (cur) { const m = this._tpl(cur.tier, cur.id);
       if (cur.mark && Math.hypot(cur.mark.x - P.pos[0], cur.mark.z - P.pos[2]) < 200) {
@@ -149,17 +150,15 @@ export class Missions {
         if (m.fetch && m.fetch.where === 'bandits' && g.inv.count('q_doc') < 1 && !g.drops.some((q) => (q.items || []).some((x) => x && x[0] === 'q_doc')) && !this._targets().some((c) => !c.dead && c.qmDoc)) this._spawnBandits(); }
       if (m.kill && m.kill.spawn === 'near' && cur.kills < m.kill.n) { this._nearT = (this._nearT || 0) - dt; if (this._nearT <= 0) { this._nearT = 20; if (!this._targets().some((c) => !c.dead)) this._spawnKill(true); } }
       if (m.fetch && m.fetch.where !== 'bandits' && g.inv.count(m.fetch.item) < 1 && !g.drops.some((q) => (q.items || []).some((x) => x && x[0] === m.fetch.item))) this._dropQuestItem(); /* sumiu? volta para o lugar */ }
-    if (this.open && d > 6) this.closeBook(); if (this.open) { const sig = JSON.stringify(this.progress()); if (sig !== this._sig) { this._sig = sig; this._renderBook(); } } }
+    if (this.open && Math.min(d, this._d2 ?? 1e9) > 6) this.closeBook(); if (this.open) { const sig = JSON.stringify(this.progress()); if (sig !== this._sig) { this._sig = sig; this._renderBook(); } } }
   inSafe(p) { const A = this.ar; return !!A && Math.hypot(p[0] - A.ax, p[2] - A.az) < SAFE_R; }
-  quest() { const c = this.c; if (!c) return; const P = this.g.player; c.pos[1] = this.g.world.height(c.pos[0], c.pos[2]); const d = Math.hypot(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); if (d < 9) { const tgt = Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); let df = tgt - c.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); c.yaw += df * 0.08; }
+  quest(cc) { const c = cc || this.c; if (!c) return; const P = this.g.player; c.pos[1] = this.g.world.height(c.pos[0], c.pos[2]); const d = Math.hypot(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); if (d < 9) { const tgt = Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]); let df = tgt - c.yaw; df = Math.atan2(Math.sin(df), Math.cos(df)); c.yaw += df * 0.08; }
     if (c.clips && c.clips.idle && c.anim && c.anim.cur !== c.clips.idle && !c._idleSet) { c.anim.play(c.clips.idle, 0.3); c._idleSet = true; } }
 
   // ---------- desenho ----------
   render(items) { const A = this.ar; if (!A) return; const g = this.g, eye = g.cam.eye; if (Math.abs(A.x - eye[0]) > 220 || Math.abs(A.z - eye[2]) > 220) return;
     if (!this._vanMesh) this._vanMesh = g.renderer.createMesh(carMesh(this._vanSeed())); items.push({ mesh: this._vanMesh, model: mat4.compose([A.x, A.y, A.z], A.yaw), sphere: [A.x, A.y + 1, A.z, 4] }); }
-  drawMap(c, map) { const A = this.ar; if (!A) return; const [a, b] = map.toScreen(A.ax, A.az), [a2] = map.toScreen(A.ax + 70, A.az); const rr = Math.max(10, Math.abs(a2 - a));
-    c.save(); c.strokeStyle = '#ffd400'; c.lineWidth = 3; c.fillStyle = 'rgba(255,212,0,0.18)'; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#ffd400'; c.beginPath(); c.arc(a, b, 4, 0, 6.29); c.fill();
-    c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.strokeText('Arthur (missões)', a, b - rr - 5); c.fillText('Arthur (missões)', a, b - rr - 5);
+  drawMap(c, map) { /* o Arthur e a Helena ficam nas Áreas Safe (o mapa já mostra as Safes) */ c.save(); c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3;
     const m = this.cur && this.cur.mark; if (m) { const [x, y] = map.toScreen(m.x, m.z); c.strokeStyle = '#ff9a1a'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 9, 0, 6.29); c.stroke(); c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x + 6, y); c.moveTo(x, y - 6); c.lineTo(x, y + 6); c.stroke(); c.fillStyle = '#ffb04a'; c.strokeStyle = 'rgba(0,0,0,0.85)'; const t = '📖 ' + (this._tpl(this.cur.tier, this.cur.id).name); c.strokeText(t, x, y - 14); c.fillText(t, x, y - 14); }
     c.restore(); }
 }

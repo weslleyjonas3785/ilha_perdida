@@ -26,6 +26,7 @@ export const NPC_LOOKS = {
   ],
   merchant: [{ sex: 'm', hair: 0x2a1a10, hairStyle: 'curto', jacket: 0x2e5a3a, shirt: 0xe0c060, pants: 0x4a3a2a, shoes: 0x2a1e14, hatKind: 'straw', humanArms: true }, { sex: 'f', hair: 0x5a2a14, hairStyle: 'rabo', jacket: 0x7a2e5a, shirt: 0xe8e0d0, pants: 0x2e3a4a, shoes: 0x2a2020, humanArms: true }],
   arthur: [{ sex: 'm', hair: 0x8a8a86, hairStyle: 'curto', jacket: 0x7a5a32, shirt: 0xd8cfb8, pants: 0x3a4a5a, shoes: 0x3a2a1c, hatKind: 'straw', humanArms: true }], /* Arthur: jaqueta de couro e chapéu */
+  helena: [{ sex: 'f', hair: 0x6a3a22, hairStyle: 'coque', jacket: 0x3a5a4a, shirt: 0xe8e0d0, pants: 0x2a2a34, shoes: 0x2a1c14, humanArms: true }], /* Helena: missões na Safe Norte */
   porter: [{ hair: 0x2a1a10, hairStyle: 'curto', jacket: 0x55603e, shirt: 0x4a5436, pants: 0x4e5636, shoes: 0x3a2c22, vestCol: 0x3c4428, hatKind: 'helmet', humanArms: true }],
   bandit: [
     { hair: 0x4a2a16, hairStyle: 'curto', jacket: 0xb02a26, shirt: 0xe2ddd0, pants: 0x3a5a8a, shoes: 0x5a3a22, humanArms: true }, // camisa xadrez vermelha e jeans

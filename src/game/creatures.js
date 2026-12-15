@@ -115,6 +115,7 @@ export const DEFS = {
   survivor: { name: 'Andarilho', human: true, hostile: true, ai: 'npc', hp: 110, dmg: 12, walk: 1.5, run: 5.2, detect: 42, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   porter: { name: 'Carregador', human: true, hostile: true, ai: 'npc', hp: 160, dmg: 0, walk: 1.3, run: 4.4, detect: 40, range: 1.7, rig: 'human', scale: 1.0, radius: 0.42, loot: [] },
   arthur: { name: 'Arthur', human: true, hostile: false, invuln: true, ai: 'quest', hp: 1e6, dmg: 0, walk: 1.2, run: 3, detect: 0, range: 1.5, rig: 'human', scale: 1.0, radius: 0.36, loot: [] }, /* NPC de missões */
+  helena: { name: 'Helena', human: true, hostile: false, invuln: true, ai: 'quest', hp: 1e6, dmg: 0, walk: 1.2, run: 3, detect: 0, range: 1.5, rig: 'human', scale: 1.0, radius: 0.36, loot: [] }, /* NPC de missões da Safe Norte */
   merchant: { name: 'Mercador', human: true, hostile: false, invuln: true, ai: 'shop', hp: 1e6, dmg: 0, walk: 1.2, run: 3, detect: 0, range: 1.5, rig: 'human', scale: 1.0, radius: 0.36, loot: [] }, /* mercador (área segura) */
   milsoldier: { name: 'Soldado', human: true, hostile: true, ai: 'npc', hp: 140, dmg: 12, walk: 1.4, run: 4.8, detect: 55, range: 1.7, rig: 'human', scale: 1.0, radius: 0.36, loot: [] },
   // aves
@@ -140,7 +141,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
-  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
+  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'helena', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
   return { rigs, meshes };
 }
 
@@ -175,6 +176,7 @@ export class CreatureManager {
       if (!DEFS[kind].robot && !this.force && w.toxicAt(x, z) > 0) continue; // zona tóxica: só robôs e sentinelas (nada de animais ou NPCs)
       if (!FLYERS.has(kind)) { if (w.normal(x, z)[1] < 0.75) continue; if (g.physics.query(x, z, 1.5).some((c) => g.physics.insideXZ(c, x, z, DEFS[kind].radius + 0.5))) continue; }
       if (g.nearBase(x, z, 25) && DEFS[kind].hostile) continue;
+      if (g.safes && g.safes.at && g.safes.at([x, 0, z]) && !this.force) continue; // nada nasce dentro das Áreas Safe
       const c = new Creature(kind, x, h, z, this.assets); if (c.flyer) c.pos[1] = h + (c.def.alt || 4);
       this.list.push(c); g.physics.dynamic.push(c.collider); return c;
     }
@@ -290,7 +292,7 @@ export class CreatureManager {
       return;
     }
     if (def.ai === 'npc') { if (g.npcs) g.npcs.think(c, dt, dist); return; }
-    if (def.ai === 'quest') { if (g.missions) g.missions.quest(); return; }
+    if (def.ai === 'quest') { if (g.missions) g.missions.quest(c); return; }
     if (def.ai === 'shop') { if (g.merchants) g.merchants.idle(c); return; }
     c.attackCd = Math.max(0, c.attackCd - dt); c.leapCd = (c.leapCd || 0) - dt; c.coverCd = (c.coverCd || 0) - dt; c.shootCd -= dt; c.missileCd -= dt; c.gunCd -= dt; c.chargeCd -= dt; c.diveCd -= dt; c.timer -= dt; c.soundT -= dt; c.alarmCd -= dt;
     c.alerted = Math.max(0, c.alerted - dt); c.angry = Math.max(0, c.angry - dt);
@@ -546,6 +548,7 @@ export class CreatureManager {
   updateHives(dt) {
     const g = this.game, P = g.player.pos, day = g.env.day;
     for (const hv of g.world.hives) {
+      if (g.safes && g.safes.at && g.safes.at([hv.x, 0, hv.z])) continue; // colmeia dentro da Safe: sem abelhas
       const d = Math.hypot(hv.x - P[0], hv.z - P[2]); if (d < 20 && hv.honey !== undefined && !hv.destroyed) g.audio.loopAt('hive' + hv.id, 'colmeia', [hv.x, hv.y, hv.z], { max: 18 }); // zumbido em volta da colmeia
       if (hv.killedDay !== day) { hv.killedDay = day; hv.killed = 0; }
       if (d < 80) { const alive = this.list.filter((c) => c.hive === hv && !c.dead).length; const want = 4 - alive - hv.killed;

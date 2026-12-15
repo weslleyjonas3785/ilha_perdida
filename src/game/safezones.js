@@ -1,7 +1,7 @@
 // Áreas Safe: duas clareiras dentro da mata fechada (raio 100 m), cercadas por paliçada alta de madeira com 4 saídas e
 // carros destruídos em volta (cobertura). Lá dentro: ninguém saca arma (guarda ao entrar), árvores e construções protegidas,
 // fogueira de pedra com fogo eterno (só para assar carne), barril de água potável infinito, cabana do mercador com balcão,
-// armários de vestiário (os mesmos nas duas Safes), caixa eletrônico (sacar, depositar, transferir) e o Arthur no motorhome.
+// armários de vestiário (os mesmos nas duas Safes), caixa eletrônico (sacar, depositar, transferir) o Arthur (Safe Sul, motorhome) e a Helena (Safe Norte, barraca) dão as missões. Nenhuma criatura nasce ou fica lá dentro.
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, rng } from '../engine/math.js';
 import { ITEMS, RECIPES } from './items.js';
@@ -10,7 +10,7 @@ import { TOXIC, HALF } from './world.js';
 import { fmtSaldo } from './plant.js';
 import { rollStock } from './merchants.js';
 
-export const SAFE_R = 100; const GATE = 4.5, WALL_H = 5.5, LOCK_FREE = 50, LOCK_ALL = 80;
+export const SAFE_R = 100; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK_FREE = 50, LOCK_ALL = 80;
 const WEAPON_TOOLS = new Set(['gun', 'grenade', 'knife', 'spear', 'remote']);
 export const isWeapon = (id) => !!id && (!!GUNS[id] || (ITEMS[id] && WEAPON_TOOLS.has(ITEMS[id].tool)) || /^(c4|molotov|gren_|mine)/.test(id));
 // lugares locais (x para a direita, z para a frente) de cada coisa na Safe
@@ -26,6 +26,7 @@ export class SafeZones {
       if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 2600)) continue; if (w.siteAt && w.siteAt(x, z, SAFE_R + 80)) continue; if (w.inLake && w.inLake(x, z, SAFE_R + 20)) continue;
       let lo = 1e9, hi = -1e9, ok = true; for (let k = 0; k < 24 && ok; k++) { const a = k / 24 * 6.283, d = k % 2 ? SAFE_R + 12 : SAFE_R * 0.5; const h = w.baseHeight(x + Math.cos(a) * d, z + Math.sin(a) * d); if (h < 3 || h > 80) ok = false; lo = Math.min(lo, h); hi = Math.max(hi, h); }
       const hc = w.baseHeight(x, z); if (!ok || hi - lo > 9 || hc < 3) continue; out.push({ x, z, y: hc, rot: r() * 6.283, name: out.length ? 'Safe Leste' : 'Safe Oeste', id: out.length }); }
+    if (out.length === 2) { const [a, b] = out[0].z <= out[1].z ? [out[0], out[1]] : [out[1], out[0]]; a.name = 'Safe Norte'; a.side = 'N'; b.name = 'Safe Sul'; b.side = 'S'; } /* norte = z menor (topo do mapa) */
     this.list = out; for (const S of out) { S.c = Math.cos(S.rot); S.s = Math.sin(S.rot); S.stock = rollStock(rng((w.seed || 7) + S.id * 77)); S.merchant = { name: `Mercador da ${S.name}`, stock: S.stock, safe: true }; this._addCols(S); }
     this._fellT = 0; }
   W(S, lx, lz) { return [S.x + lx * S.c + lz * S.s, S.z - lx * S.s + lz * S.c]; }
@@ -33,13 +34,15 @@ export class SafeZones {
   y(S, lx, lz) { const [x, z] = this.W(S, lx, lz); return this.g.world.height(x, z); }
   at(p) { if (!this.list) return null; for (const S of this.list) if (Math.abs(p[0] - S.x) < SAFE_R && Math.abs(p[2] - S.z) < SAFE_R && Math.hypot(p[0] - S.x, p[2] - S.z) < SAFE_R) return S; return null; }
   inSafe(p) { return !!this.at(p); }
-  arthurSpot(P) { if (!this.list || !this.list.length) return null; let b = null, bd = 1e9; for (const S of this.list) { const d = Math.hypot(S.x - P[0], S.z - P[2]); if (d < bd) { bd = d; b = S; } } const [x, z] = this.W(b, L.van[0], L.van[1]); return [x, z, b.rot + Math.PI / 2, b]; }
+  arthurSpot() { if (!this.list || !this.list.length) return null; const b = this.list.find((S) => S.side === 'S') || this.list[0]; const [x, z] = this.W(b, L.van[0], L.van[1]); return [x, z, b.rot + Math.PI / 2, b]; } /* Arthur: motorhome da Safe Sul */
+  questSpot2() { if (!this.list || this.list.length < 2) return null; const b = this.list.find((S) => S.side === 'N'); if (!b) return null; const [x, z] = this.W(b, L.tent[0] - 2.6, L.tent[1]); return [x, z, b.rot - Math.PI / 2, b]; } /* Helena: barraca da Safe Norte */
   // ---------- colisores ----------
   _clear() { for (const c of this.cols) this.g.physics.remove(c); this.cols = []; }
   _box(S, lx, lz, hx, hz, y0, y1, turn = 0, ex = {}) { const [x, z] = this.W(S, lx, lz), y = this.y(S, lx, lz); this.cols.push(this.g.physics.add({ type: 'box', x, z, hx, hz, rot: S.rot + turn, y0: y + y0, y1: y + y1, noClimb: true, ...ex })); }
   _gates() { return [0, Math.PI / 2, Math.PI, Math.PI * 1.5]; }
-  _ring(S, fn) { const n = 150; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; const gap = this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.3); if (gap) continue; fn(a, 2 * SAFE_R * Math.sin(Math.PI / n) + 0.15); } }
-  _addCols(S) { this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a + Math.PI / 2));
+  _ring(S, fn) { const n = 148; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; const gap = this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.3); if (gap) continue; fn(a, 2 * SAFE_R * Math.sin(Math.PI / n) + 0.15); } }
+  _addCols(S) { this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a)); /* muro fechando em volta (tangente) */
+    for (const q of this._gates()) for (const sd of [-1, 1]) { const ax = q + sd * (GATE + 0.6) / SAFE_R; this._box(S, Math.sin(ax) * SAFE_R, Math.cos(ax) * SAFE_R, 0.6, 0.6, -1, WALL_H + 4); const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); this._box(S, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, 0.15, LEAF / 2, -1, WALL_H, q); } /* portões enormes abertos (folhas viradas para fora) */
     const [cx, cz] = L.cabin; this._box(S, cx - 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx + 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx, cz - 3, 4, 0.15, -0.5, 3.2); // cabana (fundo e lados)
     this._box(S, cx, L.counter, 4, 0.35, -0.5, 2.8); // balcão + barreira invisível (ninguém pula)
     this._box(S, L.lockers[0], L.lockers[1] - 0.3, 2.8, 0.3, -0.5, 2.0); this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
@@ -52,7 +55,8 @@ export class SafeZones {
   _mesh() { if (this.M) return this.M; const R = this.g.renderer, b = (f) => R.createMesh(f());
     const log = hex(0x6a4a2c), logD = shade(log, 0.75), stone = hex(0x7a7672), wood = hex(0x8a6a44), roof = hex(0x5a3a26), met = hex(0x6a6e72);
     this.M = {
-      wall: b(() => { const mb = new MeshBuilder(); mb.setColor(log, 0.85); for (let i = 0; i < 5; i++) { const x = -1.9 + i * 0.95; mb.cylinder(M(x, WALL_H / 2 - 0.5, 0), 0.24, 0.26, WALL_H + 1, 7, i % 2 ? log : logD); mb.cylinder(M(x, WALL_H + 0.55, 0), 0.02, 0.24, 0.5, 7, logD); } mb.box(M(0, WALL_H * 0.75, -0.3), 4.2, 0.22, 0.14, logD); mb.box(M(0, 1.2, -0.3), 4.2, 0.22, 0.14, logD); return mb.build(); }),
+      gate: b(() => { const mb = new MeshBuilder(); const GH = WALL_H + 4; mb.setColor(logD, 0.85); for (const sd of [-1, 1]) { mb.cylinder(M(sd * (GATE + 0.6), (GH - 3) / 2, 0), 0.6, 0.66, GH + 3, 8, logD); mb.cylinder(M(sd * (GATE + 0.6), GH + 0.35, 0), 0.05, 0.62, 0.7, 8, logD); } mb.setColor(log, 0.85); mb.box(M(0, GH - 0.6, 0), GATE * 2 + 2.8, 0.9, 0.9, log); mb.box(M(0, GH - 1.6, 0), GATE * 2 + 1.6, 0.35, 0.6, logD); mb.setColor(hex(0xe8c84a), 0.6); mb.box(M(0, GH - 0.6, 0.47), 6, 0.6, 0.04, hex(0xe8c84a)); mb.box(M(0, GH - 0.6, -0.47), 6, 0.6, 0.04, hex(0xe8c84a)); return mb.build(); }),
+      leaf: b(() => { const mb = new MeshBuilder(); const n = Math.round(LEAF / 0.58); mb.setColor(log, 0.85); for (let i = 0; i < n; i++) mb.box(M(-LEAF / 2 + 0.29 + i * 0.58, WALL_H / 2 - 0.6, 0), 0.5, WALL_H + 0.4, 0.22, i % 2 ? log : logD); mb.setColor(logD, 0.85); for (const y of [0.8, WALL_H / 2, WALL_H - 1.0]) mb.box(M(0, y, 0.15), LEAF, 0.3, 0.1, logD); const ang = Math.atan2(LEAF - 0.6, WALL_H - 1.8); mb.box(mat4.mul(mat4.create(), M(0, WALL_H / 2 - 0.1, 0.17), M(0, 0, 0, 0, 1, 0, ang)), 0.3, Math.hypot(LEAF - 0.6, WALL_H - 1.8), 0.1, logD); return mb.build(); }),
       fire: b(() => { const mb = new MeshBuilder(); mb.setColor(stone, 0.9); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; mb.roundBox(M(Math.sin(a) * 0.75, 0.18, Math.cos(a) * 0.75, a), 0.42, 0.36, 0.34, k % 2 ? stone : shade(stone, 0.8), 0.08, 1); } mb.setColor(hex(0x2a1a10), 0.9); for (let k = 0; k < 4; k++) mb.cylinder(mat4.mul(mat4.create(), M(0, 0.22, 0, k * 0.8), M(0, 0, 0, 0, 1, 0, Math.PI / 2 - 0.3)), 0.07, 0.07, 1.1, 6, hex(0x2a1a10)); mb.setColor(met, 0.5); mb.box(M(0, 0.75, 0), 1.3, 0.04, 0.9, met); for (const sx of [-0.7, 0.7]) mb.box(M(sx, 0.4, 0), 0.05, 0.8, 0.05, met); return mb.build(); }),
       flame: b(() => { const mb = new MeshBuilder(); mb.setColor(hex(0xff8a20), 0.02); mb.cylinder(M(0, 0.45, 0), 0.02, 0.32, 0.55, 7, hex(0xff8a20)); mb.setColor(hex(0xffd040), 0.02); mb.cylinder(M(0.05, 0.4, 0.05), 0.01, 0.18, 0.4, 6, hex(0xffd040)); return mb.build(); }),
       barrel: b(() => { const mb = new MeshBuilder(); const bl = hex(0x2a5a8a); mb.setColor(bl, 0.6); mb.cylinder(M(0, 0.5, 0), 0.42, 0.42, 1.0, 14, bl); mb.setColor(met, 0.5); for (const y of [0.2, 0.8]) mb.cylinder(M(0, y, 0), 0.44, 0.44, 0.05, 14, met); mb.box(M(0.42, 0.45, 0), 0.18, 0.05, 0.05, met); mb.box(M(0.5, 0.4, 0), 0.04, 0.1, 0.04, met); return mb.build(); }),
@@ -66,16 +70,26 @@ export class SafeZones {
       wreck: b(() => { const mb = new MeshBuilder(); const rust = hex(0x5a3a2a), burnt = hex(0x2a2220); mb.setColor(rust, 0.9); mb.box(M(0, 0.6, 0), 4.0, 0.7, 1.75, rust); mb.setColor(burnt, 0.9); mb.box(M(-0.3, 1.2, 0, 0, 1, 0.06), 2.0, 0.6, 1.6, burnt); for (const x of [-1.4, 1.4]) for (const z of [-0.85, 0.85]) mb.cylinder(mat4.mul(mat4.create(), M(x, 0.3, z), M(0, 0, 0, 0, 1, Math.PI / 2, 0)), 0.3, 0.3, 0.2, 10, hex(0x1a1a1a)); return mb.build(); }),
       noGun: null };
     return this.M; }
+  // muro: cada tora no próprio chão (segue o relevo, sem frestas), enterrada 2,5 m; travessas por dentro; 16 pedaços (recorte de câmera)
+  _wallMesh(S) { if (S.wall) return S.wall; const R = this.g.renderer, log = hex(0x6a4a2c), logD = shade(log, 0.75), N = 16, out = [];
+    const n = Math.round(2 * Math.PI * SAFE_R / 0.5), gap = (a) => this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.0); const r = rng((S.x | 0) * 7 + 3);
+    for (let c = 0; c < N; c++) { const mb = new MeshBuilder(); let cx = 0, cz = 0, cy = 0, k0 = Math.floor(c * n / N), k1 = Math.floor((c + 1) * n / N), cnt = 0; const hs = [];
+      for (let k = k0; k < k1; k++) { const a = (k + 0.5) / n * Math.PI * 2; const v = r(); if (gap(a)) { hs.push(null); continue; } const lx = Math.sin(a) * SAFE_R, lz = Math.cos(a) * SAFE_R, h = this.y(S, lx, lz) - S.y; hs.push([a, h]);
+        const top = WALL_H + (v - 0.5) * 0.5, col = k % 2 ? log : logD; mb.setColor(col, 0.85); mb.cylinder(M(lx, h + (top - 2.5) / 2, lz), 0.26, 0.28, top + 2.5, 6, col); mb.cylinder(M(lx, h + top + 0.22, lz), 0.02, 0.26, 0.45, 6, logD); cx += lx; cz += lz; cy += h; cnt++; }
+      mb.setColor(logD, 0.85); for (let i = 0; i + 1 < hs.length; i += 8) { const seg = hs.slice(i, i + 9).filter(Boolean); if (seg.length < 2) continue; const a0 = seg[0][0], a1 = seg[seg.length - 1][0], am = (a0 + a1) / 2, len = (a1 - a0) * SAFE_R + 0.3, hm = Math.min(...seg.map((q) => q[1])); const rr = SAFE_R - 0.34; for (const y of [1.1, WALL_H * 0.72]) mb.box(M(Math.sin(am) * rr, hm + y, Math.cos(am) * rr, am), len, 0.22, 0.14, logD); }
+      if (!cnt) continue; cx /= cnt; cz /= cnt; cy /= cnt; const [wx, wz] = this.W(S, cx, cz); out.push({ mesh: R.createMesh(mb.build()), model: mat4.compose([S.x, S.y, S.z], S.rot), c: [wx, S.y + cy + 2, wz, 2 * Math.PI * SAFE_R / N * 0.6 + 6] }); }
+    return (S.wall = out); }
   // ---------- desenho ----------
   render(items, eye) { this._gen(); if (!this.list) return; const m = this._mesh(); const g = this.g;
     for (const S of this.list) { if (Math.abs(S.x - eye[0]) > SAFE_R + 260 || Math.abs(S.z - eye[2]) > SAFE_R + 260) continue;
       const put = (mesh, lx, lz, turn = 0, dy = 0, extra = {}) => { const [x, z] = this.W(S, lx, lz); const y = this.y(S, lx, lz) + dy; items.push({ mesh, model: mat4.compose([x, y, z], S.rot + turn), sphere: [x, y + 1.5, z, 6], ...extra }); };
-      this._ring(S, (a, len) => { if (len < 3.5) return; put(m.wall, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, a + Math.PI / 2); });
+      for (const ch of this._wallMesh(S)) if (Math.hypot(ch.c[0] - eye[0], ch.c[2] - eye[2]) < 420) items.push({ mesh: ch.mesh, model: ch.model, sphere: ch.c });
+      for (const q of this._gates()) { put(m.gate, Math.sin(q) * SAFE_R, Math.cos(q) * SAFE_R, q); for (const sd of [-1, 1]) { const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); put(m.leaf, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, q + Math.PI / 2); } }
       put(m.fire, L.fire[0], L.fire[1]); put(m.flame, L.fire[0], L.fire[1], g.env.elapsed * 2, 0, { emissive: 1 }); put(m.barrel, L.barrel[0], L.barrel[1]);
       put(m.cabin, L.cabin[0], L.cabin[1]); put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2); put(m.ruins, L.ruins[0], L.ruins[1]);
       for (const [a, d, t] of this._wrecks(S)) put(m.wreck, Math.sin(a) * d, Math.cos(a) * d, t, 0, { tint: [0.8, 0.75, 0.7, 1] }); } }
   _lightsUnused(out) { if (!this.list) return; for (const S of this.list) { const [x, z] = this.W(S, L.fire[0], L.fire[1]); out.push({ pos: [x, this.y(S, 0, 0) + 0.9, z], col: [3, 1.6, 0.5], range: 12 }); } }
-  drawMap(c, map) { if (!this.list) return; for (const S of this.list) { const [a, b] = map.toScreen(S.x, S.z), [a2] = map.toScreen(S.x + SAFE_R, S.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(255,230,110,0.22)'; c.strokeStyle = 'rgba(255,220,90,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('🛡 ' + S.name, a, b - rr - 6); } }
+  drawMap(c, map) { if (!this.list) return; for (const S of this.list) { const [a, b] = map.toScreen(S.x, S.z), [a2] = map.toScreen(S.x + SAFE_R, S.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(255,230,110,0.22)'; c.strokeStyle = 'rgba(255,220,90,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('🛡 ' + S.name, a, b - rr - 6); c.font = '600 11px Barlow, sans-serif'; c.fillStyle = '#ffd400'; c.fillText(S.side === 'S' ? '📖 Arthur (missões)' : S.side === 'N' ? '📖 Helena (missões)' : '', a, b + rr + 14); } }
   // ---------- regras da Safe ----------
   update(dt) { const g = this.g; if (g.state !== 'playing') return; this._gen(); if (!this.list) return; const P = g.player, S = this.at(P.pos);
     if ((this._fellT -= dt) <= 0) { this._fellT = 5; this._clearTrees(); }
@@ -89,7 +103,7 @@ export class SafeZones {
     if (S && isWeapon(g.equip.hand)) { g.equip.hand = null; if (!(this._wT > g.env.elapsed)) { this._wT = g.env.elapsed + 3; g.ui.toast('🚫 Não é permitido sacar armas na área Safe', 'warn'); } }
     let el = document.getElementById('safeIcon'); if (!el) { el = document.createElement('div'); el.id = 'safeIcon'; el.className = 'safe-icon'; el.innerHTML = '<span class="g">🔫</span><span class="x"></span><small>SAFE</small>'; document.body.appendChild(el); } el.style.display = S && !g.ui.anyOpen ? 'flex' : 'none';
     // nada hostil entra na Safe
-    for (const c of g.creatures.list) { if (c.dead || !c.def.hostile || c.net) continue; const Z = this.at(c.pos); if (!Z) continue; const dx = c.pos[0] - Z.x, dz = c.pos[2] - Z.z, d = Math.hypot(dx, dz) || 1; c.pos[0] = Z.x + dx / d * (SAFE_R + 2); c.pos[2] = Z.z + dz / d * (SAFE_R + 2); c.target = null; c.state = 'wander'; }
+    if ((this._crT = (this._crT || 0) - dt) <= 0) { this._crT = 0.5; for (const c of [...g.creatures.list]) { if (c.net || c.avatar || c.playerBody || c.quest || c.safeMerch || c.mount) continue; if (this.at(c.pos)) g.creatures.remove(c); } } /* nenhuma criatura dentro da Safe (só o mercador e quem dá missão) */
     // a fogueira assando
     const J = this.roast; if (J) { if (!S || Math.hypot(...[0, 2].map((i) => J.p[i] - P.pos[i])) > 3.5 || P.dead) { this.roast = null; g.ui.readProgress(null); } else { J.t += dt; g.ui.readProgress(Math.min(1, J.t / 6), 'Assando a carne'); if (J.t >= 6) { this.roast = null; g.ui.readProgress(null); if (g.inv.count(J.r.in) > 0) { g.inv.remove(J.r.in, 1); g.give(J.r.out, 1); g.audio.play('cooked'); } } } } }
   // árvores no caminho da paliçada, da praça e das construções somem (a mata em volta fica)
