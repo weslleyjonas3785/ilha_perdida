@@ -30,4 +30,5 @@
 | Testes multiplayer longos derrubam o navegador por falta de memória (2 navegadores swiftshader ~4,5 GB) | Dividir em arquivos menores (`play104`, `play105`); `pkill -f chromium` antes |
 | Remédio bloqueado por "não precisa desse remédio" antes da regra de doença | Exceção para remédio de radiação na checagem `cures` |
 | Nada novo no começo de `crateSpots` (muda o id das caixas salvas) | Colocar no fim (`w.nukeLoot`) |
+| `setTimeout` depois de fechar o menu não rodou no teste (suicídio) | Fazer a ação direto no clique de confirmação |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |

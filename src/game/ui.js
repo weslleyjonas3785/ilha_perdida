@@ -42,6 +42,7 @@ export class UI {
     $('btnQuit').onclick = () => { this.click(); game.quit(); };
     $('btnBackFromQuit').onclick = () => this.showMain();
     $('btnResume').onclick = () => { this.click(); game.resume(); };
+    $('btnSuicide').onclick = () => { this.click(); this.ask('☠ Tem certeza? Seu personagem vai morrer aqui (o que você carrega fica no corpo) e você escolhe renascer na cama da base ou num lugar aleatório.', () => { game.resume(); game.player.stats.hp = 0; game.damage(99999, 'suicídio', true); }); }; /* menu Esc: suicídio com confirmação */
     $('btnOpenWorld').onclick = () => { this.click(); this.showWorld(); };
     for (const b of document.querySelectorAll('.wlock button')) b.onclick = () => { this.click(); this._wLocked = b.dataset.lock === '1'; this._wPaint(); };
     $('mpFind').onclick = () => { this.click(); this.mpFind(); };
@@ -57,7 +58,7 @@ export class UI {
     this._bindSettings();
   }
   _bindCreator() {
-    const g = this.game; const P = { hair: [0x3b2417, 0x271b18, 0x120f0e, 0x6b4426, 0xc9a25a, 0x8a2a1c, 0x9aa0a8, 0x2a63c8, 0xd94a8a], jacket: [0x3b3c42, 0x23314a, 0x1c1d20, 0x5b3b2a, 0x3b4a2c, 0x2a3f6a, 0x7a1f1f, 0xb8b6ae], shirt: [0xb8b8ba, 0x182337, 0xece9e2, 0x3a3a3c, 0xc9a85a, 0x5d7e9a, 0x9a4a3a], pants: [0x2b2b30, 0x191f30, 0x4a3a2e, 0x3d4a2e, 0x2a3550, 0x6a6a6e], shoes: [0x2a2a2e, 0xe0e0e0, 0x6b4a33, 0xa83a2a] };
+    const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22] }; /* sem roupa na criação: pele, cabelo e cor do cabelo */
     const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
     for (const [k, list] of Object.entries(P)) { const box = $('cc' + k[0].toUpperCase() + k.slice(1)); for (const c of list) { const b = document.createElement('button'); b.style.background = hexs(c); b.dataset.v = c; b.title = hexs(c); b.onclick = () => { g.look[k] = c; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } }
     for (const [k, label] of Object.entries(g.constructor.HAIR_STYLES || {})) { const b = document.createElement('button'); b.textContent = label; b.dataset.v = k; b.onclick = () => { g.look.hairStyle = k; g.applyLook(); this.syncCreator(); }; $('ccHairStyle').appendChild(b); }
@@ -66,7 +67,7 @@ export class UI {
     $('btnCreateStart').onclick = () => { this.click(); g.look.name = $('ccName').value.trim() || 'Sobrevivente'; $('createPanel').classList.add('hidden'); g.newGame(); };
     $('btnCreateBack').onclick = () => { this.click(); $('createPanel').classList.add('hidden'); g.toMenu(); };
   }
-  syncCreator() { const L = this.game.look; for (const k of ['hair', 'jacket', 'shirt', 'pants', 'shoes']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
+  syncCreator() { const L = this.game.look; for (const k of ['hair', 'skin']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
     for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); $('ccName').value = L.name; }
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
@@ -365,6 +366,15 @@ export class UI {
       const it = id && ITEMS[id]; const max = it && it.dur, cur = g.equip.dur && g.equip.dur[k]; const durBar = k === 'hat' && id === 'nvg' ? `<div class="dur nv"><i style="width:${Math.max(0, Math.min(100, (g.equip.nvgCell || 0) / 9))}%"></i></div>` : max && max < 9000 && cur !== undefined ? `<div class="dur"><i style="width:${Math.max(0, Math.min(100, cur / max * 100)).toFixed(0)}%"></i></div>` : '';
       d.innerHTML = `<small>${SN[k][0]}</small><div class="ic">${id ? this._icon(id) : `<span class="muted">${SN[k][1]}</span>`}</div>${durBar}`; d.title = id ? `${it.name}${it.pockets ? ` · ${it.pockets[0] * it.pockets[1]} bolsos` : ''}${it.armor ? ` · proteção ${Math.round(it.armor * 100)}%` : ''} — ${k === 'backA' || k === 'backB' ? 'clique: segurar na mão · clique direito: guardar no inventário' : k === 'hand' ? 'clique para guardar' : 'clique para tirar'}` : `${SN[k][0]}: vazio`;
       if (id) { d.onclick = () => { if (k === 'backA' || k === 'backB') { g.equip.hand = g.equip.hand === id ? null : id; g.audio.play('pickup'); } else g.unequip(k); this.refresh(); }; d.oncontextmenu = (e) => { e.preventDefault(); if (k === 'hat' && id === 'nvg') return this.askRemoveCell(); if (GUNS[id] && ITEMS[id].tool === 'gun') return this.ctxMenu(e, [['🔧 Verificar', () => this.gunCheck(id)], [k === 'hand' ? 'Guardar da mão' : 'Guardar no inventário', () => g.unequip(k)]]); g.unequip(k); this.refresh(); }; }
+      if (id && k !== 'hand') d.onpointerdown = (e0) => { if (e0.button !== 0) return; const sx = e0.clientX, sy = e0.clientY; let ghost = null; /* segurar e arrastar: costas, roupa e mochila */
+        const mv = (ev) => { if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { ghost = d.cloneNode(true); ghost.classList.add('ghost', 'gghost'); ghost.style.position = 'fixed'; ghost.style.pointerEvents = 'none'; ghost.style.zIndex = 99999; ghost.style.width = d.offsetWidth + 'px'; document.body.appendChild(ghost); } if (ghost) { ghost.style.left = ev.clientX - 28 + 'px'; ghost.style.top = ev.clientY - 28 + 'px'; } };
+        const up = (ev) => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); if (!ghost) return; ghost.remove(); this._justDragged = true; setTimeout(() => { this._justDragged = false; }, 50); d.onclick = null;
+          const tgt = document.elementFromPoint(ev.clientX, ev.clientY); const eq = tgt && tgt.closest('.eqs'); const panel = tgt && tgt.closest('#invPanel, .panel');
+          if (eq && eq.dataset.eq && eq.dataset.eq !== k && (k === 'backA' || k === 'backB') && (eq.dataset.eq === 'backA' || eq.dataset.eq === 'backB')) { const o = eq.dataset.eq; [g.equip[k], g.equip[o]] = [g.equip[o], g.equip[k]]; g.audio.play('pickup'); }
+          else if (eq && eq.dataset.eq === 'hand' && (k === 'backA' || k === 'backB')) { g.equip.hand = id; g.audio.play('pickup'); }
+          else if (!panel || (tgt && tgt.closest('#invNear'))) { const before = g.inv.count(id); g.unequip(k); if (g.inv.count(id) > before) { const i = g.inv.slots.findIndex((q) => q && q.id === id); if (i >= 0) g.dropFromSlot(i, 1); } }
+          else g.unequip(k); this.refresh(); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); };
       if ((CLOTH_SLOTS.includes(k) || k === 'back') && g.equip.suit) d.classList.add('off'); doll.appendChild(d); };
     doll.innerHTML = `<svg class="sil" viewBox="0 0 60 120"><circle cx="30" cy="13" r="10"/><rect x="17" y="25" width="26" height="38" rx="8"/><rect x="6" y="27" width="9" height="34" rx="4"/><rect x="45" y="27" width="9" height="34" rx="4"/><rect x="18" y="62" width="10" height="50" rx="4"/><rect x="32" y="62" width="10" height="50" rx="4"/></svg>`;
     eslot('hat', 'a'); eslot('shirt', 'b'); eslot('pants', 'c'); eslot('vest', 'd'); eslot('gloves', 'e'); eslot('shoes', 'f'); eslot('suit', 'g'); eslot('back', 'h'); eslot('hand', 'i'); eslot('backA', 'j'); eslot('backB', 'k');
@@ -554,7 +564,7 @@ export class UI {
     const list = p.querySelector('.gcInv'); const seen = new Set(); g.inv.slots.forEach((e, i) => { if (!e || seen.has(e.id) || !fits(gid, e.id)) return; seen.add(e.id); const b = document.createElement('button'); b.className = 'gcItem'; b.title = `${ITEMS[e.id].name} — encaixar`; b.innerHTML = `${this._icon(e.id)}<span>${ITEMS[e.id].name}</span>`; b.onclick = () => { g.attachItem(i, gid); this.refresh(); }; list.appendChild(b); });
     if (slots.length && !seen.size) list.innerHTML = '<p class="muted">Nenhum acessório compatível na mochila.</p>'; }
   _slotElAt(i) { return document.querySelector(`#invPanel [data-si="${i}"]`); }
-  openItemMenu(el, i) { const s = this.game.inv.slots[i]; if (!s) return; this.itemMenu(el, `${ITEMS[s.id].name}${s.qty > 1 ? ' ×' + s.qty : ''}`, this.itemActions(i)); }
+  openItemMenu(el, i) { const s = this.game.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; this.itemMenu(el, `${it.name}${s.qty > 1 ? ' ×' + s.qty : ''}${s.rad ? ' <b class="radt">☢</b>' : ''}</div><div class="imd">${(it.desc || '').slice(0, 160)}`, this.itemActions(i)); }
   // menu de opções preso ao lado do item (direita, ou esquerda se não couber); fecha ao clicar fora, Esc ou depois da ação
   itemMenu(anchor, title, entries) { this.closeItemMenu(); const m = document.createElement('div'); m.className = 'imenu'; m.innerHTML = `<div class="imt">${title}</div>`;
     for (const [label, fn] of entries) { const b = document.createElement('button'); b.innerHTML = label; b.onclick = (e) => { e.stopPropagation(); this.closeItemMenu(); fn(); this.refresh(); }; m.appendChild(b); }

@@ -1,7 +1,7 @@
 // Mapa do mundo (tecla M): relevo, rios, estradas, cidades e sítios; zoom e arraste; clique marca um ponto.
 // As marcações aparecem no jogo (rótulo com distância na tela e na bússola) e são salvas.
 import { fmtGeo, geo, fmtLat, fmtLon } from './geo.js';
-import { NC, CC, HALF, SIZE } from './world.js';
+import { NC, CC, HALF, SIZE, TOXIC } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = ['#ffcc33', '#4fd1ff', '#ff6b6b', '#7dff7a', '#d38bff', '#ff9f43', '#ffffff', '#ff5fd2'];
@@ -117,7 +117,7 @@ export class WorldMap {
     if (g.home) { const [a, b] = this.toScreen(g.home[0], g.home[2]); c.font = '700 16px sans-serif'; c.fillStyle = '#ffd36b'; c.fillText(g.homeBed ? '🛏' : '⌂', a, b + 5); }
     if (g.missions) g.missions.drawMap(c, this);
     if (g.merchants) g.merchants.drawMap(c, this); if (g.safes) g.safes.drawMap(c, this);
-    for (const s of w.sites) if (s.kind === 'nuclear') { const [a, b] = this.toScreen(s.x, s.z), [a2] = this.toScreen(s.x + s.r, s.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(150,255,150,0.28)'; c.strokeStyle = 'rgba(150,255,150,0.75)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); } /* fábrica radioativa: círculo verde-claro */
+    { const [a, b] = this.toScreen(TOXIC.x, TOXIC.z), [a2] = this.toScreen(TOXIC.x + TOXIC.r, TOXIC.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(150,255,150,0.25)'; c.strokeStyle = 'rgba(150,255,150,0.8)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#c8ffc0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('☣ Área tóxica (gás)', a, b - rr - 6); } /* toda a área onde o gás pega */
     if (g.markers) g.markers.drawMap(c, (x, z) => this.toScreen(x, z));
     this.marks.forEach((m, i) => { const [a, b] = this.toScreen(m.x, m.z); c.fillStyle = COLORS[m.c]; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(a, b); c.lineTo(a - 7, b - 16); c.arc(a, b - 18, 7, Math.PI * 0.85, Math.PI * 0.15); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#000'; c.font = '700 10px sans-serif'; c.fillText(String(i + 1), a, b - 14.5);

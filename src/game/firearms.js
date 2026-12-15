@@ -239,6 +239,7 @@ export class Firearms {
     else if (s === 'stone') { g.fx.burst(h.p, 8, [0.6, 0.58, 0.55], 3, 0.5, 0.035); g.fx.burst(h.p, 3, [2.5, 2, 1.2], 4, 0.12, 0.02, 6); g.audio.play('impactMetal', { vol: vol * 0.5 }); }
     else { g.fx.burst(h.p, 10, [0.42, 0.34, 0.24], 2.5, 0.7, 0.04); g.fx.burst(h.p, 4, [0.5, 0.45, 0.38], 0.8, 1.0, 0.09, -0.3); g.audio.play('impactDirt', { vol }); }
     // árvores e rochas recebem dano leve de tiro (não derruba, mas marca)
+    if (h.col && h.col.fence && g.breakFence) g.breakFence(h.col.fence, h.p, 0.22); /* tiro quebra o pedaço da cerca */
     if (h.col && !h.veh && !(h.col.tree) && h.t !== undefined) { const L = g.bulletHoles || (g.bulletHoles = []); L.push([h.p[0], h.p[1], h.p[2], s === 'metal' ? 1 : 0, (g.env.elapsed || 0)]); if (L.length > 220) L.shift(); } // furo de bala fica marcado na parede/construção
   }
 }

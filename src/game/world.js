@@ -724,7 +724,7 @@ export class World {
     // quadras
     const blocks = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const cx = Lq(i) + P / 2, cz = Lq(j) + P / 2; const [wx, wz] = W(cx, cz); if (inMil(wx, wz, 26)) continue; blocks.push({ i, j, cx, cz, d: Math.hypot(cx, cz) + (i * 7 + j * 3) % 5 * 0.01 }); }
     blocks.sort((a, b) => a.d - b.d);
-    const spec = tox ? ['hospital', 'pharmapt', 'labs', 'church', 'shopgarage', 'labs', 'pharmapt', 'labs', 'shopgarage', 'hospital'] : N >= 3 ? ['hospital', 'church', 'shopgarage', 'park', 'pharmapt'] : ['church', 'shopgarage'];
+    const spec = tox ? ['hospital', 'park', 'apartments', 'labs', 'church', 'pharmapt', 'park', 'apartments', 'shopgarage', 'labs', 'apartments', 'park', 'pharmapt', 'hospital', 'apartments', 'labs'] : /* cidade tóxica: prédios, casas, praças */ N >= 3 ? ['hospital', 'church', 'shopgarage', 'park', 'pharmapt'] : ['church', 'shopgarage'];
     if (!tox && N >= 4) spec.push('apartments', 'shopgarage'); if (!tox && N >= 5) spec.push('busstation', 'apartments', 'pharmapt');
     const fences = new Set(); const D = P / 2 - HC;
     const halves = (bk) => { const zs = (bk.i + bk.j) % 2 === 0; return [-1, 1].map((s) => (zs ? { fx: bk.cx, fz: bk.cz + s * D, dir: [0, s], lat: [1, 0] } : { fx: bk.cx + s * D, fz: bk.cz, dir: [s, 0], lat: [0, 1] })); };
@@ -754,9 +754,9 @@ export class World {
         for (const lz of [-3, 3]) { const [cx2, cz2] = L2W(-10, lz); this.crateSpots.push({ x: cx2, z: cz2, y: 0, rot, site: 'shop', siteId: sid }); } { const [cx2, cz2] = L2W(6, 10.5); this.crateSpots.push({ x: cx2, z: cz2, y: 0, rot, site: 'busstation', siteId: sid }); } return; }
       if (kind === 'labs') { for (const hl of hs) place(hl, 'lab', 16, 12, 2, { set: 2.5 }); return; }
       if (kind === 'apartments') { for (const hl of hs) place(hl, 'apartment', 14 + Math.floor(r() * 3), 11, tox ? 3 + Math.floor(r() * 3) : 2 + Math.floor(r() * 2), { set: 2.5 }); return; }
-      for (const hl of hs) { if (tox && r() < 0.05) { for (let k = 0; k < 3; k++) { const [x, z] = W(hl.fx - hl.dir[0] * (4 + r() * 10) + hl.lat[0] * (r() - 0.5) * 24, hl.fz - hl.dir[1] * (4 + r() * 10) + hl.lat[1] * (r() - 0.5) * 24); pushP({ kind: 'rubble', x, z, rot: r() * 6.28, s: 0.5 + r() * 0.7, seed: Math.floor(r() * 1e6) }); } continue; }
+      for (const hl of hs) { if (tox && r() < 0) { for (let k = 0; k < 3; k++) { const [x, z] = W(hl.fx - hl.dir[0] * (4 + r() * 10) + hl.lat[0] * (r() - 0.5) * 24, hl.fz - hl.dir[1] * (4 + r() * 10) + hl.lat[1] * (r() - 0.5) * 24); pushP({ kind: 'rubble', x, z, rot: r() * 6.28, s: 0.5 + r() * 0.7, seed: Math.floor(r() * 1e6) }); } continue; }
         this._houseLot(r, { W, rot0: C.rot, fx: hl.fx, fz: hl.fz, dir: hl.dir, lat: hl.lat, Wd: 2 * D, Dp: D, y, sid, site: 'ruins', tox, fences, dense: true }, B, props); } });
-    if (tox) for (let k = 0; k < 40; k++) { const t = (r() - 0.5) * 2 * h, q = Lq(Math.floor(r() * (N + 1))); const [x, z] = r() < 0.5 ? W(t, q + (r() - 0.5) * 5) : W(q + (r() - 0.5) * 5, t); if (inMil(x, z, 6)) continue; pushP({ kind: 'rubble', x, z, rot: r() * 6.28, s: 0.4 + r() * 0.6, seed: Math.floor(r() * 1e6) }); }
+    if (tox) for (let k = 0; k < 14; k++) { const t = (r() - 0.5) * 2 * h, q = Lq(Math.floor(r() * (N + 1))); const [x, z] = r() < 0.5 ? W(t, q + (r() - 0.5) * 5) : W(q + (r() - 0.5) * 5, t); if (inMil(x, z, 6)) continue; pushP({ kind: 'rubble', x, z, rot: r() * 6.28, s: 0.4 + r() * 0.6, seed: Math.floor(r() * 1e6) }); }
     for (let k = 0; k < 4; k++) { const q = Lq(Math.floor(r() * (N + 1))), t = (r() - 0.5) * 2 * (h - 8); const [x, z] = r() < 0.5 ? W(t, q + HC - 0.8) : W(q + HC - 0.8, t); this.crateSpots.push({ x, z, y: 0, rot: r() * 6.28, site: 'ruins', siteId: sid }); }
   }
 }

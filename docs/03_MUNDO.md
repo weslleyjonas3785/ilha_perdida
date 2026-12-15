@@ -7,6 +7,7 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 - Terreno plano: `w.pads.push({x,z,y,R})` antes de gerar os blocos.
 
 ## Zona tóxica (Cidade Morta)
+- No mapa: círculo verde-claro do tamanho de `TOXIC.r` (toda a área onde o gás pega). Cidade tóxica com prédios, casas, praças (`spec` tóxico em `world.js`), pouco entulho. A usina fica do lado **oposto** da base militar tóxica (`genNuclear`, `milA`).
 - `TOXIC = {x,z,r:640}` (export em `world.js`); `w.toxicAt(x,z)` 0–1. Tem cidade tóxica e base militar tóxica (torres/cerca com símbolo de radiação).
 
 ## Usina nuclear (`nuclear.js` → `genNuclear`)
@@ -21,7 +22,7 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 - **Sem labirinto**: 6 salas grandes (Laboratório, Alojamento, Sala militar, Arsenal, Enfermaria, Saída) + entrada, ligadas por corredores retos em L (`mazeCells` ficou sem uso). Até 4 bunkers.
 
 ## Usina nuclear = Fábrica Radioativa (acessível)
-- Salão das turbinas (`turbMesh`/`TURB`), prédio auxiliar e reator (contenção feita de 40 segmentos, porta do lado do auxiliar) são **ocos**: portas, estantes e turbinas por dentro. Caixas nas estantes = `w.nukeLoot` (somadas no **fim** de `crateSpots` para não mudar o número das caixas antigas). +6 baús de urânio (`nukePlant.chests`). No mapa: círculo verde-claro.
+- Salão das turbinas (`turbMesh`/`TURB`), prédio auxiliar e reator (contenção feita de 40 segmentos, porta do lado do auxiliar) são **ocos**: portas, estantes e turbinas por dentro. Caixas nas estantes (salão, auxiliar e as prateleiras dos 3 galpões da usina) = `w.nukeLoot` (somadas no **fim** de `crateSpots` para não mudar o número das caixas antigas). +6 baús de urânio (`nukePlant.chests`). No mapa: círculo verde-claro.
 
 ## Áreas Safe (`safezones.js`, `g.safes`)
 - 2 Safes (semente do mundo, mata fechada, ≥ 2600 m uma da outra), raio 100 m, paliçada de 5,5 m com 4 saídas, 14 carros destruídos em volta, círculo amarelo no mapa. Árvores da praça, da paliçada e das saídas são derrubadas (`_clearTrees`); o resto da mata fica e é protegido.

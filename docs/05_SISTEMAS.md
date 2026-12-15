@@ -21,9 +21,12 @@
 - **Territoritek** destrutível: `TC_HP` 10.000 (`territory.js`), C4 grudado tira 1/5 (5 C4), perto bem menos; foguete/granada arranham. Destruído (`destroyTC`): peças da área ficam `data.orphan` → perdem vida sozinhas (~4× a falta de manutenção), levam ×1,6 de dano, trancas travam para todos (só arrombando). Um Territoritek novo cobrindo a área tira o `orphan`.
 - **Trem** derruba qualquer construção nos trilhos (`trains._smash`, só o dono/sozinho): peças caem, baús soltam o loot, Territoritek é destruído.
 - Armas nas mãos dos outros jogadores e NPCs: IK de duas mãos (`GunRig`) — fuzil/escopeta com a esquerda no guarda-mão (`net._avatarRig`, `npcs.rigStep`).
+- **Cercas das casas** (`wfence`) quebram no ponto atingido (`g.breakFence`): tiro ±0,22 m, explosão até ±3 m, carro na largura dele. Buracos em `g.fenceHoles` (chave pela posição, `fenceKey`), salvos, no snapshot e na mensagem `fence`; o `stream` monta só os pedaços inteiros.
 - Granada de luz: tela branca por `grenades.flashT`; zumbido em laço (`_ring`) que some 2 s depois de voltar a ver.
 
 ## Controles e interface
+- **Esc → Suicídio** (confirmação) mata e abre a escolha de renascer. **Inventário**: sem o painel do lado; clicar no item abre o menu ali mesmo (nome, descrição, ações). Segurar e arrastar costas/roupa/mochila do boneco: para a grade guarda, para fora (ou “Próximo”) larga no chão, costas↔costas troca, para a Mão segura.
+- **Criação**: sem roupa; tom de pele (`SKIN_TONES`, 6), 10 cabelos (`HAIR_STYLES`, +raspado/careca/black power/coque/tranças), 22 cores de cabelo. `look.skin` pinta o corpo (também a modelo feminina).
 - **Rodinha do mouse**: troca a ferramenta/arma da barra (`_wheelSlot`, pula comida/remédio, passa pela mão vazia). Câmera fixa em terceira pessoa (sem zoom; o save não muda a distância).
 - **P**: lista de jogadores online (`players.js`, `g.players`): nome, código, amizade (pedido → o outro aceita/recusa), amigos com distância/direção e **📍 no mapa**; amizades salvas no navegador (`ilha_friends`). Encostado num veículo, P empurra.
 
@@ -38,6 +41,7 @@
 - **Capotar** (`flip`): barranco lateral > ~41° ou curva fechada acima de 17 m/s; motorista sai machucado; não dirige até desvirar.
 - **Água funda** (`startSink`): sai do carro, afunda devagar com bolhas e fumaça e explode em 9 s; fica `sunk` (some, não recupera, salvo assim).
 - **Empurrar** (tecla **P**, `g._pushStart/_pushTick/_pushEnd` + `VS.pushContact/_pushMove`): encosta, põe as duas mãos (anim `pushWalk/pushIdle`) e W empurra para longe de si (frente → trás, trás → frente, lado → de lado, mais pesado). Física: força × atrito (pneu faltando/furado, de lado, SUV/picape) × inclinação; solto, ainda rola e para; trava em obstáculo; gasta energia; água funda → afunda. Sem pneus suficientes, no macaco, capotado ou usado por outro jogador: não empurra. **P não pausa mais** (só Esc).
+- **Atropelar**: gente e bicho pequeno ficam sem colisão para o carro (passa por cima) e levam `v²·2,2` de dano (~30 km/h mata); bicho grande segura o carro. **Batida** acima de 9 m/s desmaia `(v−9)·1,4` s (2–20 s, `faintPlayer(t, msg, exact)`). O carro arrebenta a cerca no ponto da frente.
 - Registro único por veículo `rec(v)`/`applyRec(v,r)` (salvar e multiplayer); campos novos vão no **fim** do array.
 
 ## Baús (`CHESTS`: chest, chest_wi, chest_iron)

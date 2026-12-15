@@ -45,12 +45,19 @@ function femBody(mb, I, L) { const parts = femParts(); if (!parts) return false;
       const cx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3; mb.setBone(femBone(nm, I, cx, cy));
       let col; if (q.C) { const d = q.C.data, n = q.C.n; col = [d[a * n], d[a * n + 1], d[a * n + 2]]; } else col = [0.8, 0.6, 0.5];
       if (rec) { const lum = (col[0] + col[1] + col[2]) / 3; const f = /^(hair|bang|lock|ponytail)/.test(nm) ? Math.max(0.6, Math.min(1.4, lum / (0.153))) : 1; col = shade(rec, f); }
-      if (/^brow/.test(nm)) col = shade(hairC, 0.75);
+      if (/^brow/.test(nm)) col = shade(hairC, 0.75); else if (!rec && L.skin != null && col[0] > col[2] * 1.25 && col[0] > 0.3) { const sk = hex(L.skin), base = [0.82, 0.52, 0.32]; col = [Math.min(1, col[0] * sk[0] / base[0]), Math.min(1, col[1] * sk[1] / base[1]), Math.min(1, col[2] * sk[2] / base[2])]; } /* tom de pele escolhido */
       mb.setColor(col, flex); const V = (i) => femMap(nm, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); mb.flatTri(V(a), V(b), V(c), col); } }
   return true; }
 
 export const LOOK_DEFAULT = { name: 'Sobrevivente', sex: 'm', hair: 0x3b2417, hairStyle: 'espetado', jacket: 0x34353b, shirt: 0xb4b4b8, pants: 0x29292e, shoes: 0x2a2a2e };
-export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano', rabo: 'Rabo de cavalo' };
+export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano', rabo: 'Rabo de cavalo', raspado: 'Raspado', careca: 'Careca', afro: 'Black power', coque: 'Coque', trancas: 'Tranças' };
+const NEWH = new Set(['raspado', 'careca', 'afro', 'coque', 'trancas']);
+export const SKIN_TONES = [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22]; // branca, clara, parda, bronzeada, morena, preta
+function newHair(mb, S, st, hy, hair, hairD, spike) { S(hair, FAB);
+  if (st === 'raspado') { mb.roundBox(M(0, hy + 0.055, -0.02), 0.212, 0.1, 0.222, hair, 0.05, 2); return; }
+  if (st === 'afro') { mb.sphere(M(0, hy + 0.08, -0.03), 0.17, 14, 10, hair, 1.0); return; }
+  if (st === 'coque') { mb.roundBox(M(0, hy + 0.06, -0.02), 0.218, 0.11, 0.228, hair, 0.05, 2); S(hairD, FAB); mb.sphere(M(0, hy + 0.15, -0.09), 0.06, 10, 8, hairD, 1.0); return; }
+  if (st === 'trancas') { mb.roundBox(M(0, hy + 0.06, -0.02), 0.218, 0.11, 0.228, hair, 0.05, 2); for (let i = 0; i < 9; i++) { const a = -1.2 + i * 0.3, x = Math.sin(a) * 0.1, z = -0.04 - Math.cos(a) * 0.08; spike([x, hy + 0.06, z], [x * 0.6, -1, z * 0.6 - 0.1], 0.24, 0.018, i % 2 ? hair : hairD); } return; } }
 const SKIN = 0.76, FAB = 0.83, MET = 0.5, RUB = 0.7, GLOW = 0.02;
 const B = (name, parent, pos) => ({ name, parent, pos });
 
@@ -71,7 +78,7 @@ const alignTo = (from, dir) => { const l = Math.hypot(...dir) || 1; const n = di
 export function buildChibiMesh(skel, look = {}) {
   const L = { ...LOOK_DEFAULT, ...look }; const I = skel.index; const r = rng(7);
   const mb = new MeshBuilder({ skinned: true });
-  const skin = hex(0xe2ae88), skinD = hex(0xc98e6c), hair = hex(L.hair), hairD = shade(hair, 0.72), jacket = hex(L.jacket), jacketD = shade(jacket, 0.7), jacketL = shade(jacket, 1.25);
+  const skin = hex(L.skin ?? 0xe2ae88), skinD = shade(skin, 0.88), hair = hex(L.hair), hairD = shade(hair, 0.72), jacket = hex(L.jacket), jacketD = shade(jacket, 0.7), jacketL = shade(jacket, 1.25);
   const shirt = hex(L.shirt), shirtD = shade(shirt, 0.82), pants = hex(L.pants), pantsD = shade(pants, 0.72), shoe = hex(L.shoes), sole = hex(0xc4c4c6), metal = hex(0x4a4d55), metalD = hex(0x26282d), metalL = hex(0x7a7e88), blue = hex(0x2aa8ff), blueD = hex(0x1d4a6e), eyeC = hex(0x1c1410), white = hex(0xf2f2f2), belt = hex(0x1a1a1c), buckle = hex(0x9ea0a6);
   const S = (c, f) => mb.setColor(c, f);
   const spike = (base, dir, len, rad, c, seg = 4) => { S(c, FAB); mb.cylinder(alignTo(base, dir), rad, 0.002, len, seg, c); };
@@ -130,7 +137,8 @@ export function buildChibiMesh(skel, look = {}) {
   S(shade(skinD, 0.75), SKIN); mb.box(M(0, hy - 0.075, fz - 0.002), 0.035, 0.008, 0.008, shade(skinD, 0.75));
   // cabelo em blocos espetados com franja
   const st = L.hairStyle; const big = st === 'curto' ? 0.55 : 1;
-  if (st !== 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.07, -0.02), 0.225, 0.13, 0.235, hair, 0.05, 2); mb.roundBox(M(0, hy + 0.005, -0.065), 0.215, 0.15, 0.12, hair, 0.04, 2);
+  if (NEWH.has(st)) newHair(mb, S, st, hy, hair, hairD, spike);
+  else if (st !== 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.07, -0.02), 0.225, 0.13, 0.235, hair, 0.05, 2); mb.roundBox(M(0, hy + 0.005, -0.065), 0.215, 0.15, 0.12, hair, 0.04, 2);
     for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.1, hy + 0.035, 0.03), 0.026, 0.08, 0.1, hair, 0.012, 1); }
   else { S(hair, FAB); mb.roundBox(M(0, hy + 0.1, -0.02), 0.07, 0.09, 0.22, hair, 0.03, 2); }
   if (st === 'espetado' || st === 'curto') for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, el = 0.15 + r() * 1.25; const dx = Math.cos(a) * Math.cos(el), dz = Math.sin(a) * Math.cos(el) - 0.25, dy = Math.sin(el);
@@ -142,7 +150,7 @@ export function buildChibiMesh(skel, look = {}) {
   if (st === 'moicano') for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.13 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); }
   if (st === 'longo') { for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025; spike([x, hy + 0.05, -0.08 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.15 + r() * 0.04, 0.034, i % 3 ? hair : hairD); }
     for (const sd of [-1, 1]) spike([sd * 0.095, hy + 0.05, 0.04], [sd * 0.25, -1, 0.1], 0.12, 0.028, hair); }
-  if (st !== 'moicano') for (let i = 0; i < 6; i++) { const x = -0.075 + i * 0.03; spike([x, hy + 0.115, 0.075], [x * 1.4 + (r() - 0.5) * 0.4, -0.7, 1.0], (st === 'curto' ? 0.04 : 0.07) + r() * 0.02, 0.026, i % 2 ? hair : hairD); }
+  if (st !== 'moicano' && !NEWH.has(st)) for (let i = 0; i < 6; i++) { const x = -0.075 + i * 0.03; spike([x, hy + 0.115, 0.075], [x * 1.4 + (r() - 0.5) * 0.4, -0.7, 1.0], (st === 'curto' ? 0.04 : 0.07) + r() * 0.02, 0.026, i % 2 ? hair : hairD); }
   // ---------- braços: manga curta da jaqueta + braço robótico com luzes azuis ----------
   for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1;
     if (L.bareTop && L.humanArms) { mb.setBone(I['shoulder' + sd]); S(skin, SKIN); mb.sphere(M(x - o * 0.02, 1.43, 0), 0.07, 10, 7, skin, 1.0); mb.setBone(I['upperArm' + sd]); mb.cylinder(M(x, 1.2), 0.05, 0.06, 0.24, 8, skin); mb.sphere(M(x, 1.31, 0.012), 0.05, 8, 6, skin, 1.4); }
@@ -183,7 +191,7 @@ export function buildChibiMesh(skel, look = {}) {
 // sobrancelhas marcadas, rabo de cavalo alto, top esportivo e calcinha de biquíni (cores = camiseta e calça escolhidas) ----------
 function femBody2(mb, I, L, r, spike) {
   const S = (c, f) => mb.setColor(c, f);
-  const skin = hex(0xd27e46), skinD = hex(0xb06232), skinL = hex(0xe0905a), hair = hex(L.hair), hairD = shade(hair, 0.7), hairL = shade(hair, 1.25);
+  const skin = hex(L.skin ?? 0xd27e46), skinD = shade(skin, 0.84), skinL = shade(skin, 1.07), hair = hex(L.hair), hairD = shade(hair, 0.7), hairL = shade(hair, 1.25);
   const top = hex(L.shirt), topD = shade(top, 0.7), brief = hex(L.pants), briefD = shade(brief, 0.72);
   const iris = hex(0x5a3218), pupil = hex(0x1a0e08), white = hex(0xf6f2ee), lash = hex(0x140c08), lip = hex(0xb4604e);
   // quadril e calcinha
@@ -228,7 +236,8 @@ function femBody2(mb, I, L, r, spike) {
   S(lip, SKIN); mb.box(M(0, hy - 0.072, fz - 0.002), 0.034, 0.008, 0.008, lip); mb.box(M(0, hy - 0.08, fz - 0.004), 0.024, 0.006, 0.008, shade(lip, 1.1));
   // cabelo
   const st = L.hairStyle;
-  if (st === 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.1, -0.02), 0.07, 0.09, 0.22, hair, 0.03, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.13 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); } }
+  if (NEWH.has(st)) newHair(mb, S, st, hy, hair, hairD, spike);
+  else if (st === 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.1, -0.02), 0.07, 0.09, 0.22, hair, 0.03, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.13 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); } }
   else {
     S(hair, FAB); mb.roundBox(M(0, hy + 0.075, -0.015), 0.22, 0.12, 0.235, hair, 0.05, 2); mb.roundBox(M(0, hy + 0.01, -0.07), 0.21, 0.15, 0.11, hair, 0.04, 2);
     for (const sd of [-1, 1]) mb.roundBox(M(sd * 0.098, hy + 0.045, 0.02), 0.026, 0.07, 0.11, hair, 0.012, 1);

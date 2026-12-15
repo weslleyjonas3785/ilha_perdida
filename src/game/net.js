@@ -93,6 +93,7 @@ export class Net {
       case 'boom': g.explode(o.p, null, { ...o.o, fxOnly: true }); break;
       case 'crq': if (this.host) { const c = g.world.crates[o.id]; if (c) { if (!c.looted) g._crateItems(c); this.send({ to: o.from, t: 'crs', id: o.id, items: c.looted ? [] : c.lootItems || [], lt: c.looted ? 1 : 0, ask: o.open ? 1 : 0 }); } } break;
       case 'crs': this._applyCrate(o); break;
+      case 'fence': { g.fenceHoles = g.fenceHoles || new Map(); g.fenceHoles.set(o.k, o.h || []); const S = g.stream; if (S && S.byBucket) for (const src of S.byBucket.values()) for (const p of src.props || []) if (p.kind === 'wfence' && `${Math.round(p.x * 10)},${Math.round(p.z * 10)}` === o.k) { S.reloadPropBucket(p); break; } break; }
       case 'pc': this._applyPieces(o); break;
       case 'dr': this._applyDrops(o); break;
       case 'wm': this._applyMods(o); break;
@@ -209,9 +210,9 @@ export class Net {
   }
 
   // ---------- mundo: fotografia inicial + diferenças ----------
-  _snapshot() { const g = this.g; return { world: g._worldState(), pieces: g.build.serialize(), drops: g.drops.map((d) => this._dropRec(d)), logs: g.logs.map((l) => [l.x, l.y, l.z, l.rot]), env: g.env.serialize(), host: { pos: g.player.pos, name: g.look?.name }, peers: [...this.peers.values()].map((p) => ({ id: p.id, name: p.name, look: p.look })) }; }
-  _applySnap(o) {
-    const g = this.g; this.ready = false; g._mpEnterClient(o); this._resetSync(); for (const pr of o.peers || []) if (pr.id !== this.id) this._peer(pr.id, pr.name, null, pr.look);
+  _snapshot() { const g = this.g; return { fh: [...(g.fenceHoles || new Map())], world: g._worldState(), pieces: g.build.serialize(), drops: g.drops.map((d) => this._dropRec(d)), logs: g.logs.map((l) => [l.x, l.y, l.z, l.rot]), env: g.env.serialize(), host: { pos: g.player.pos, name: g.look?.name }, peers: [...this.peers.values()].map((p) => ({ id: p.id, name: p.name, look: p.look })) }; }
+  _applySnap(o) { if (Array.isArray(o.fh)) this.g.fenceHoles = new Map(o.fh); /* cercas quebradas */
+    const g = this.g; this.ready = false; g._mpEnterClient(o); if (Array.isArray(o.fh)) g.fenceHoles = new Map(o.fh); this._resetSync(); for (const pr of o.peers || []) if (pr.id !== this.id) this._peer(pr.id, pr.name, null, pr.look);
     this.ready = true; this.status(`🌐 Você entrou em "${this.worldName}"`, 'ok'); this._badge();
   }
   _resetSync() { const g = this.g; this.lastPieces = new Map(g.build.pieces.map((p) => [this._uid(p), this._pieceHash(p)])); this.lastDrops = new Map(g.drops.map((d) => [this._duid(d), this._dropHash(d)])); this.lastMods = this._modSets(); }

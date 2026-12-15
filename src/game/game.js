@@ -5,7 +5,8 @@ import { Renderer } from '../engine/renderer.js';
 import { MeshBuilder } from '../engine/mesh.js';
 import { mat4, quat, clamp, rng, angleDiff } from '../engine/math.js';
 import { World, WATER, RUINS, TOXIC } from './world.js';
-import { WorldStream } from './stream.js';
+import { WorldStream, fenceKey } from './stream.js';
+const STREAM = { fenceKey };
 import { rollLoot, FURN_NAMES, LOOT_MUL } from './loot.js';
 import { PowerSystem, PRINTS } from './power.js';
 import { BK_COR } from './bunkers.js';
@@ -51,7 +52,7 @@ import { ThirdPersonCamera } from './camera.js';
 import { Player } from './player.js';
 import { makeHumanSkeleton, buildHumanClips } from './humanoid.js';
 import { Thrower } from './throwing.js';
-import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES, FEM_LOOK } from './chibi.js';
+import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES, FEM_LOOK, SKIN_TONES } from './chibi.js';
 import * as P from './props.js';
 import { makeFoliageAtlas } from './textures.js';
 import { Firearms } from './firearms.js';
@@ -125,7 +126,7 @@ const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, sw
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
 export const HAND_PIECES = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
 export class Game {
-  static HAIR_STYLES = HAIR_STYLES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
+  static HAIR_STYLES = HAIR_STYLES; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -174,7 +175,7 @@ export class Game {
     this._buildScenery();
     await step(0.8, 'Preparando sistemas…');
     this.map = new WorldMap(this);
-    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.cloud = new Cloud(this); this.power = new PowerSystem(this); this.mining = new Mining(this); this.pipes = new PipeSystem(this); this.addons = ADDONS.map((C) => new C(this)); for (const a of this.addons) if (a.key) this[a.key] = a; this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
+    this.brokenGlass = new Set(); this.openDoors = new Set(); this.graves = []; this.blockedTrees = new Set(); this.c4s = []; this.webs = []; this.cocoons = []; this.player = new Player(this, this.playerAssets); this.cloud = new Cloud(this); this.power = new PowerSystem(this); this.mining = new Mining(this); this.pipes = new PipeSystem(this); this.addons = ADDONS.map((C) => new C(this)); this.regSave('fences', { save: () => [...(this.fenceHoles || new Map())], load: (d) => { this.fenceHoles = new Map(Array.isArray(d) ? d : []); } }); for (const a of this.addons) if (a.key) this[a.key] = a; this.grapple = new Grapple(this); this.geiger = new Geiger(this); this.toxicZone = TOXIC; this.build = new BuildSystem(this); this.creatures = new CreatureManager(this, this.creatureAssets);
     this.applySettings();
     this.stream.flush([w.spawn.x, w.spawn.y, w.spawn.z]);
     this.resetWorld(); this.player.setPosition(w.spawn.x, w.spawn.y, w.spawn.z);
@@ -1517,7 +1518,7 @@ export class Game {
   // desmaio: dura 10 a 15 s (choque forte pode durar mais) e o que estava na mão cai no chão
   dropHeld() { const id = this.equip.hand, P = this.player; if (this.equip.handPack) { this.dropHandPack(); return; } if (!id || this.equip.debugHand) return; const at = [P.pos[0] + Math.sin(P.yaw) * 0.6, P.pos[1] + 0.3, P.pos[2] + Math.cos(P.yaw) * 0.6];
     if (this.equip.backA === id) this.equip.backA = null; else if (this.equip.backB === id) this.equip.backB = null; else if (this.inv.count(id) > 0) this.inv.remove(id, 1); else return; this.equip.hand = null; this.dropItem(id, 1, at); this.syncQuick && this.syncQuick(); }
-  faintPlayer(t, msg) { const P = this.player; if (P.dead) return; t = t >= 15 ? t : 10 + Math.random() * 5 + Math.max(0, t - 10); if (!(P.fainted > 0) && !this.vehicles.driving) this.dropHeld(); /* desmaiou dirigindo: fica no banco e o carro segue sozinho até bater ou parar */ this.build.cancel(); this.ui.closePanels(true); this._butcher = null; this._reading = null; this.grenades && (this.grenades.held = null, this.grenades.charge = null);
+  faintPlayer(t, msg, exact) { const P = this.player; if (P.dead) return; t = exact ? t : t >= 15 ? t : 10 + Math.random() * 5 + Math.max(0, t - 10); if (!(P.fainted > 0) && !this.vehicles.driving) this.dropHeld(); /* desmaiou dirigindo: fica no banco e o carro segue sozinho até bater ou parar */ this.build.cancel(); this.ui.closePanels(true); this._butcher = null; this._reading = null; this.grenades && (this.grenades.held = null, this.grenades.charge = null);
     P.faint(t); document.getElementById('fade').classList.add('on'); this.ui.toast(msg || '💫 Você desmaiou', 'warn'); this.noise(P.pos, 8, 'queda'); }
   addBloodPool(x, z, yaw) { if (!this.bloodPools) this.bloodPools = []; this.bloodPools.push({ x, z, y: this.world.height(x, z), yaw: yaw || 0, t: 0 }); if (this.bloodPools.length > 40) this.bloodPools.shift(); }
   _renderBlood(items) { const L = this.bloodPools; if (!L || !L.length) return; const r = this.renderer;
@@ -1649,6 +1650,7 @@ export class Game {
     const pr = o.pr || 4, R = o.r || 3.5; const cover = (q) => { const e = [p[0], p[1] + 0.3, p[2]]; const L = Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]); return this.physics.rayFree(q, e, 0.02, null) * L < L - 0.8; }; if (!P.dead && d < pr && !cover([P.pos[0], P.pos[1] + 1.0, P.pos[2]])) { if (src) this.playerHit((o.playerDmg || 34) * (1 - d / pr) + 6, src, { ranged: true, sure: true }); else this.damage((o.playerDmg || 34) * (1 - d / pr) + 6, o.cause || 'explosão de C4'); this.knockback(Math.atan2(P.pos[0] - p[0], P.pos[2] - p[2]), 12 * (1 - d / pr)); if (!P.dead && !(P.fainted > 0) && d < pr * 0.75) this.faintPlayer(10 + (1 - d / pr) * 8, '💥 O choque da explosão te apagou!'); } else if (!P.dead && !(P.fainted > 0) && d < pr * 0.45) this.faintPlayer(10, '💥 A onda de choque te apagou!'); // choque: desmaia 10 s ou mais
     for (const c of this.creatures.list) { if (c === src || c.dead) continue; if (src && src !== 'player' && NPCMOD.milAlly(src, c)) continue; const dc = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (dc < R && (o.vis === 'c4' || !cover([c.pos[0], c.pos[1] + 0.6, c.pos[2]]))) this.creatures.damage(c, (o.dmg || 40) * (1 - dc / R * 0.7), Math.atan2(c.pos[0] - p[0], c.pos[2] - p[2]), o.kind); }
     if (this.struct) this.struct.blast(p, R, o.dmg || 40, o.kind, o.target);
+    for (const c of this.physics.query(p[0], p[2], Math.min(12, R + 1))) if (c.fence) { const f = c.fence, cc = Math.cos(f.rot), ss = Math.sin(f.rot), lx = Math.max(-f.len / 2, Math.min(f.len / 2, (p[0] - f.x) * cc - (p[2] - f.z) * ss)); const q = [f.x + lx * cc, 0, f.z - lx * ss]; const d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d < R) this.breakFence(f, q, Math.min(3, Math.max(0.6, (R - d) * 0.6))); } /* explosão abre buraco na cerca */
     if (this.vehicles && o.kind !== 'c4' && !o.vehBoom) this.vehicles.blast(p, R * 0.35, (o.dmg || 40) * 1.5);
     if (this.territory) this.territory.blast(p, R, o.kind, o.target);
     if (this.helis) this.helis.blast(p, R);
@@ -1766,7 +1768,11 @@ export class Game {
     this.projectiles = keep;
   }
   // tiro de NPC/robô que acerta construção ou veículo: causa dano (barra de vida aparece em cima) e deixa o furo
-  _envHit(col, p, dmg) { if (col.vehicle) { this.vehicles.shot(col.vehicle, p, dmg); return; } if (col.piece && this.struct) { if (!(this.territory && this.territory.shot(col.piece, dmg * 0.5, p))) this.struct.shot(col.piece, dmg * 0.8, p); } if (!col.tree) { const L = this.bulletHoles || (this.bulletHoles = []); L.push([p[0], p[1], p[2], col.vehicle ? 1 : 0, this.env.elapsed || 0]); if (L.length > 220) L.shift(); } }
+  // cerca de casa: quebra só o pedaço atingido (tiro, explosão, carro); fica salvo e vai para todos
+  breakFence(f, p, hw, net) { if (!f || f.kind !== 'wfence') return; const k = STREAM.fenceKey(f), c = Math.cos(f.rot), s = Math.sin(f.rot); const lx = (p[0] - f.x) * c - (p[2] - f.z) * s; const L2 = f.len / 2; const a = Math.max(-L2, lx - hw), b = Math.min(L2, lx + hw); if (b <= a) return;
+    const H = (this.fenceHoles || (this.fenceHoles = new Map())); const list = (H.get(k) || []).concat([[a, b]]).sort((u, v) => u[0] - v[0]); const out = []; for (const q of list) { const o = out[out.length - 1]; if (o && q[0] <= o[1] + 0.2) o[1] = Math.max(o[1], q[1]); else out.push(q.slice()); } H.set(k, out);
+    this.fx.burst([p[0], f.y + 0.6, p[2]], 12, [0.55, 0.42, 0.28], 3, 0.8, 0.06); this.audio.play('chop', { at: [p[0], f.y + 0.6, p[2]], vol: 0.6 }); if (this.stream && this.stream.reloadPropBucket) this.stream.reloadPropBucket(f); if (!net && this.net && this.net.active) this.net.send({ to: 'all', t: 'fence', k, h: out }); }
+  _envHit(col, p, dmg) { if (col.fence) this.breakFence(col.fence, p, 0.22); if (col.vehicle) { this.vehicles.shot(col.vehicle, p, dmg); return; } if (col.piece && this.struct) { if (!(this.territory && this.territory.shot(col.piece, dmg * 0.5, p))) this.struct.shot(col.piece, dmg * 0.8, p); } if (!col.tree) { const L = this.bulletHoles || (this.bulletHoles = []); L.push([p[0], p[1], p[2], col.vehicle ? 1 : 0, this.env.elapsed || 0]); if (L.length > 220) L.shift(); } }
   envBulletHit(from, to, dmg) { const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]; const L = Math.hypot(...d) || 1; for (let k = 0; k < 3; k++) d[k] /= L; const h = this.guns._worldTrace(from, d, L + 4); if (!h) return null; if (h.col) this._envHit(h.col, h.p, dmg); this.guns._impact({ ...h, t: undefined }); return h; }
   knockback(yaw, force) { const P = this.player; if (P.dead) return; P.vel[0] += Math.sin(yaw) * force; P.vel[2] += Math.cos(yaw) * force; if (!P.swimming) { P.vel[1] = 4; P.onGround = false; P.airTime = 0.3; } }
   // ---------- cavar com a picareta: abre um buraco (até 6 m), dá areia; as paredes ficam com no máximo ~45° (alargue para ir mais fundo) ----------

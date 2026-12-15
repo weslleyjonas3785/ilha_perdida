@@ -777,3 +777,6 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #vitals .track{height:14px;border-radius:8px;background:rgba(30,32,36,.75);border:2px solid rgba(0,0,0,.55);overflow:hidden}#vitals .bar[data-k=hp] .fill{background:linear-gradient(#ff4a3a,#c8201a)}#vitals .bar[data-k=stamina] .fill{background:linear-gradient(#ffd23a,#d89a10)}
 #vitals .bar[data-k=stamina]{opacity:0;transition:opacity .25s}#vitals.run .bar[data-k=stamina]{opacity:1}
 body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile #vitals{bottom:110px;transform:translateX(-50%) scale(.7)}
+/* inventário: sem o painel do lado — as opções aparecem no próprio item clicado */
+#invDetail{display:none!important}.invwrap3{grid-template-columns:228px auto}
+.imenu .imd{font-size:11px;opacity:.75;max-width:240px;padding:0 8px 6px;line-height:1.3}

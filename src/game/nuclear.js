@@ -233,7 +233,8 @@ export function doorMesh() { const mb = new MeshBuilder(); const st = hex(0x6a70
 export function genNuclear(w, r, TOXIC) {
   const city = w.sites.find((s) => s.kind === 'city' && s.toxic), mil = w.sites.find((s) => s.kind === 'military' && s.toxic);
   const R = NP.R; let best = null;
-  for (const relax of [0, 1]) { for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2; for (let d = 400; d <= 540; d += 15) { const x = TOXIC.x + Math.cos(a) * d, z = TOXIC.z + Math.sin(a) * d;
+  const milA = mil ? Math.atan2(mil.z - TOXIC.z, mil.x - TOXIC.x) : null; /* a usina fica do lado oposto da base militar */
+  for (const relax of [0, 1]) { for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2; if (milA !== null && Math.cos(a - milA) > (relax ? 0 : -0.6)) continue; for (let d = 400; d <= 540; d += 15) { const x = TOXIC.x + Math.cos(a) * d, z = TOXIC.z + Math.sin(a) * d;
     if (city) { const [lx, lz] = w.cityL(city, x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < city.half + R + (relax ? 0 : 25)) continue; }
     if (mil && Math.hypot(x - mil.x, z - mil.z) < mil.r + R + 30) continue; if (w.siteAt(x, z, R + 10)) continue;
     let lo = 1e9, hi = -1e9, bad = false; for (let q = 0; q < 25 && !bad; q++) { const rr = q ? (q % 2 ? R + 6 : R * 0.6) : 0, aa = q * 0.2618; const px = x + Math.cos(aa) * rr, pz = z + Math.sin(aa) * rr; const h = w.baseHeight(px, pz); if (h < 2.5 || h > 70) bad = true; lo = Math.min(lo, h); hi = Math.max(hi, h);
@@ -267,6 +268,7 @@ export function genNuclear(w, r, TOXIC) {
   const crate = (pl, kind, y, t) => { const [x, z] = P(pl[0], pl[1]); loot.push({ x, z, y: st.y + y, yFix: true, rot: rot + t, site: kind, siteId: st.id, toxic: true }); };
   for (const x0 of [-20, -8, 8]) for (const dx of [2, 6]) for (const y of [0.13, 1.23]) crate(TU(x0 + dx, -7.9), (x0 + dx) % 4 ? 'lab' : 'military', y, Math.PI / 2);
   for (const x0 of [-16, 6]) for (const dx of [2.5, 7.5]) for (const y of [0.13, 1.23]) crate(RE(x0 + dx, -15.2), dx > 5 ? 'military' : 'lab', y, Math.PI);
+  for (const [gx, gz, gt] of GAL) { const gc = Math.cos(gt), gs = Math.sin(gt); for (const sz of [-3.5, 0.5]) for (const sx of [-6, -1, 4]) for (const y of [0.19, 1.34]) crate([gx + sx * gc + sz * gs, gz - sx * gs + sz * gc], sx > 0 ? 'military' : 'lab', y, gt); } /* prateleiras dos galpões: tudo looteável */
   for (const [f, kx, kz, t] of [[TU, 19, 5, Math.PI / 2], [TU, -19, 6, Math.PI / 2], [RE, -6, 6, Math.PI], [RE, 7, -8, Math.PI], [RE, -12, -27, Math.PI], [RE, 12, -27, Math.PI]]) { const [a, b] = f(kx, kz); chests.push(W2(a, b, t)); }
   const [dx, dz] = P(0, NP.RF + NP.ENT + 0.9), [hx, hz] = P(-0.75, NP.RF + NP.ENT); w.nukePlant = { door: { x: dx, z: dz, hx, hz, y: st.y + NP.LAND, rot }, lockers, chests, site: st };
   const fire = [], steam = []; { const [x, z] = P(-32, 26); fire.push({ x, y: st.y + 34, z, s: 2.4 }); }

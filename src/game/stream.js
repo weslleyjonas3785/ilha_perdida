@@ -23,6 +23,7 @@ export function appendRaw(mb, d, m) {
   for (const i of d.idx) mb.idx.push(i + base);
 }
 
+export const fenceKey = (p) => `${Math.round(p.x * 10)},${Math.round(p.z * 10)}`;
 export class WorldStream {
   constructor(game) {
     this.g = game; this.fine = new Map(); this.coarse = new Map(); this.objs = new Map(); this.buckets = new Map(); this.queue = []; this.center = null; this.htCenter = null;
@@ -170,7 +171,8 @@ export class WorldStream {
       if (NK.NK_KINDS.has(p.kind)) { appendRaw(mb, cached(NK.nkKey(p), () => NK.nkMesh(p)), m); NK.nkColliders(p, add); continue; }
       if (p.kind === 'street') { appendRaw(mb, cached(`st${p.L}${p.zA ? 1 : 0}${p.zB ? 1 : 0}${p.toxic ? 1 : 0}`, () => T.streetMesh(p)), m); continue; }
       if (p.kind === 'xing') { appendRaw(mb, cached(`x${p.arms.map((a) => (a ? 1 : 0)).join('')}${p.toxic ? 1 : 0}`, () => T.crossMesh(p)), m); continue; }
-      if (p.kind === 'wfence') { appendRaw(mb, cached(`f${Math.round(p.len * 4)}${p.toxic ? 1 : 0}`, () => T.fenceMesh(Math.round(p.len * 4) / 4, p.toxic)), m); box(p.len / 2, 0.09, 1.0, { noClimb: true }); continue; }
+      if (p.kind === 'wfence') { const holes = g.fenceHoles && g.fenceHoles.get(fenceKey(p)); if (!holes || !holes.length) { appendRaw(mb, cached(`f${Math.round(p.len * 4)}${p.toxic ? 1 : 0}`, () => T.fenceMesh(Math.round(p.len * 4) / 4, p.toxic)), m); box(p.len / 2, 0.09, 1.0, { noClimb: true, fence: p }); continue; }
+        /* cerca quebrada: só os pedaços inteiros entre os buracos */ const c = Math.cos(p.rot), s2 = Math.sin(p.rot); let a = -p.len / 2; for (const [h0, h1] of [...holes, [p.len / 2, p.len / 2]]) { const b = Math.min(h0, p.len / 2); if (b - a > 0.25) { const L = Math.round((b - a) * 4) / 4, cx = (a + b) / 2; appendRaw(mb, cached(`f${Math.round(L * 4)}${p.toxic ? 1 : 0}`, () => T.fenceMesh(L, p.toxic)), mat4.compose([p.x + cx * c, p.y, p.z - cx * s2], p.rot)); add({ type: 'box', x: p.x + cx * c, z: p.z - cx * s2, hx: (b - a) / 2, hz: 0.09, rot: p.rot, y0: p.y - 0.5, y1: p.y + 1.0, noClimb: true, fence: p }); } a = Math.max(a, h1); } continue; }
       if (p.kind === 'ytree') { appendRaw(mb, cached(`t${p.seed % 6}${p.variant}`, () => T.yardTreeMesh(p.seed % 6, p.variant)), m); add({ type: 'cyl', x: p.x, z: p.z, r: 0.3, y0: p.y - 0.5, y1: p.y + 4.5, noClimb: true }); continue; }
       if (p.kind === 'wtower') { appendRaw(mb, cached('wt', () => T.waterTowerMesh()), m); const c = Math.cos(p.rot), s2 = Math.sin(p.rot); for (const [lx, lz] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) add({ type: 'cyl', x: p.x + lx * c + lz * s2, z: p.z - lx * s2 + lz * c, r: 0.25, y0: p.y - 0.5, y1: p.y + 12, noClimb: true }); continue; }
       if (p.kind === 'tires') { appendRaw(mb, cached(`ti${p.seed % 4}`, () => T.tiresMesh(p.seed % 4)), m); add({ type: 'cyl', x: p.x, z: p.z, r: 0.42, y0: p.y - 0.5, y1: p.y + 1.0 }); continue; }
