@@ -8,6 +8,8 @@ import { RtcHost, rtcJoin, wrapChannel, showCode, normCode } from './rtc.js';
 import { mat4, quat } from '../engine/math.js';
 import { NetMirror } from './netmirror.js';
 import { ITEMS } from './items.js';
+import { GUNS } from './weapons.js';
+import { GunRig } from './gunrig.js';
 
 const PS_HZ = 12, CS_HZ = 8, DIFF_HZ = 3, ENV_T = 4;
 export const MP_PORT = 8790;
@@ -66,7 +68,7 @@ export class Net {
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g; if (this.mirror.on(o)) return;
+    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
@@ -104,7 +106,7 @@ export class Net {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
     const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0, bl: (P.stats.bleed || 0) > 0 ? 1 : 0 };
-    const LF = g.fullLook ? g.fullLook() : { ...(g.look || {}) }; o.bk = [g.equip.backA || null, g.equip.backB || null]; o.cb = g.carryBox ? g.carryBox.type : null; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
+    const LF = g.fullLook ? g.fullLook() : { ...(g.look || {}) }; o.bk = [g.equip.backA || null, g.equip.backB || null]; o.cb = g.carryBox ? g.carryBox.type : null; o.am = g.guns && g.guns.aiming ? 1 : 0; o.ap = +((g.cam && g.cam.pitch) || 0).toFixed(2); const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
   _makeAvatar(p) {
@@ -122,11 +124,17 @@ export class Net {
     if (c.dead && !wasDead) c.anim.play(C.die || C.idle, 0.15); else if (!c.dead) { const want = C[s.b] || C.idle; if (c._b !== s.b) { c._b = s.b; c.anim.play(want, 0.18); }
       if (s.a && s.a !== c._a && C[s.a]) c.anim.playAction(C[s.a], { mask: C.masks && C.masks.upper, fadeIn: 0.08, fadeOut: 0.15 }); c._a = s.a;
       const ov = s.ov && C[s.ov] ? C[s.ov] : null; if (c.anim.setOverlay) c.anim.setOverlay(ov, C.masks && C.masks.upper, 0.15); }
-    c.anim.update(dt); this.g.creatures._matrices(c);
+    c.anim.update(dt); this.g.creatures._matrices(c); this._avatarRig(c, s, dt);
   }
+  // arma de fogo na mão do outro jogador: as duas mãos na arma (fuzil/escopeta: mão esquerda no guarda-mão), apontando quando ele mira
+  _avatarRig(c, s, dt) { const G = s && s.h && GUNS[s.h]; if (!G || c.dead || s.d || s.f || s.dr || s.cb) { c._rigOn = false; return; } const g = this.g, e = g.cam && g.cam.eye; if (e && Math.hypot(c.pos[0] - e[0], c.pos[2] - e[2]) > 90) { c._rigOn = false; return; }
+    if (!c._rig) { const prx = { assets: { skel: c.skel }, toolModel: mat4.create(), game: g }; Object.defineProperties(prx, { anim: { get: () => c.anim }, model: { get: () => c.model }, pos: { get: () => c.pos } }); c._rigP = prx; c._rig = new GunRig(prx); }
+    c._aimT = Math.max(0, Math.min(1, (c._aimT || 0) + (s.am ? dt / 0.2 : -dt / 0.3))); const model = G.model === 'pistol' || G.model === 'harpoon' ? 'pistol' : G.model === 'shotgun' ? 'shotgun' : G.model === 'sniper' ? 'sniper' : 'rifle';
+    c._rig.set({ active: true, model, aimT: c._aimT, pitch: (s.ap || 0) * 0.8, recoil: 0, sprint: s.b === 'sprint', reload: null }); c._rigOn = c._rig.apply(dt); }
   // o que os outros jogadores seguram na mão (arma, ferramenta, maçarico…) aparece na mão do avatar deles
   renderHands(items, eye) { const g = this.g; if (!this.mode) return; const T = this._toolOff || (this._toolOff = mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1])); const I = g.playerAssets && g.playerAssets.skel && g.playerAssets.skel.index; if (!I || I.handR === undefined) return; const ks = g.playerAssets.toolScale;
     for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.h || c.dead || c.invis || c.hidden || !c.anim || !c.anim.world) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; const mesh = g.tools && (g._gunMeshFor ? g._gunMeshFor(s.h) : g.tools[s.h]); if (!mesh) continue;
+      if (c._rigOn && c._rigP) { items.push({ smooth: true, mesh, model: c._rigP.toolModel, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); continue; }
       const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]), T); if (ks) mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [ks, ks, ks])); items.push({ smooth: true, mesh, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); }
     // baú carregado nas mãos dos outros
     for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.cb || c.dead || c.invis || !g.build.meshes[s.cb]) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; items.push({ mesh: g.build.meshes[s.cb], model: mat4.mul(mat4.create(), c.model, g.BOX_HOLD), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2] }); }
@@ -178,7 +186,7 @@ export class Net {
       g.creatures.spawnT = p.spawnT ?? 1; g.npcs.timer = p.npcT ?? 1; g.player = pr; try { g.creatures.populate(dt); g.npcs.populate(dt); } finally { p.spawnT = g.creatures.spawnT; p.npcT = g.npcs.timer; g.player = P0; g.creatures.spawnT = t0; g.npcs.timer = n0; } } }
   _sendCS() {
     const g = this.g, list = []; const near = (c) => { for (const p of this.peers.values()) if (p.st && Math.hypot(c.pos[0] - p.st.p[0], c.pos[2] - p.st.p[2]) < 230) return true; return false; };
-    const row = (c) => { const A = c.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : ''; return [c.uid, c.kind, c.variant || 0, +c.pos[0].toFixed(2), +c.pos[1].toFixed(2), +c.pos[2].toFixed(2), +c.yaw.toFixed(2), st ? st.clip.name : 'idle', act, c.dead ? 1 : 0, +(c.hp / c.def.hp).toFixed(2), c.weapon || '', c.deathClip ? c.deathClip.name : '', (c.looted ? 1 : 0) | (c.searched ? 4 : 0), c.target ? 1 : 0, c.state === 'firing' || c.state === 'attack' ? 1 : 0]; };
+    const row = (c) => { const A = c.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : ''; return [c.uid, c.kind, c.pilot ? 99 : c.variant || 0, +c.pos[0].toFixed(2), +c.pos[1].toFixed(2), +c.pos[2].toFixed(2), +c.yaw.toFixed(2), st ? st.clip.name : 'idle', act, c.dead ? 1 : 0, +(c.hp / c.def.hp).toFixed(2), c.weapon || '', c.deathClip ? c.deathClip.name : '', (c.looted ? 1 : 0) | (c.searched ? 4 : 0), c.target ? 1 : 0, c.state === 'firing' || c.state === 'attack' ? 1 : 0]; };
     /* poucos jogadores: uma lista só para todos; muitos (mundos oficiais com até 40): cada um recebe só as criaturas perto dele */
     if (this.peers.size <= 6) { for (const c of g.creatures.list) { if (c.net || !near(c)) continue; list.push(row(c)); } this.send({ to: 'all', t: 'cs', l: list }); return; }
     this._csRound = ((this._csRound || 0) + 1) % 2; const cache = new Map(); for (const p of this.peers.values()) { if (!p.st || !p.st.p) continue; const P = p.st.p, mine = [];
@@ -188,7 +196,7 @@ export class Net {
   _applyCS(o) {
     const g = this.g, CM = g.creatures, seen = new Set();
     for (const r of o.l) { const [nid, kind, variant, x, y, z, yaw, clip, act, dead, hpf, weapon, dclip, flags, tgt] = r; seen.add(nid); let c = this.proxies.get(nid);
-      if (!c) { c = CM.addNet(kind, x, y, z); if (!c) continue; c.net = true; c.netProxy = true; c.nid = nid; const mv = CM.assets.meshes[kind + 'V']; if (mv) { c.variant = variant; c.mesh = mv[variant] || c.mesh; } c.yaw = yaw; if (c.def.ai === 'npc' || c.def.human) { c.npc = !!(weapon || c.def.ai === 'npc'); } this.proxies.set(nid, c); }
+      if (!c) { c = CM.addNet(kind, x, y, z); if (!c) continue; c.net = true; c.netProxy = true; c.nid = nid; const mv = CM.assets.meshes[kind + 'V']; if (variant === 99 && CM.assets.meshes.milsoldierPilot) { c.variant = 0; c.pilot = true; c.mesh = CM.assets.meshes.milsoldierPilot; } else if (mv) { c.variant = variant; c.mesh = mv[variant] || c.mesh; } c.yaw = yaw; if (c.def.ai === 'npc' || c.def.human) { c.npc = !!(weapon || c.def.ai === 'npc'); } this.proxies.set(nid, c); }
       c.net_t = [x, y, z, yaw]; c.weapon = weapon || null; c.W = weapon ? { gun: ['rifle', 'pistol', 'shotgun'].includes(weapon) } : null; c.target = tgt ? 'player' : null; c.looted = !!(flags & 1); if (flags & 4) c.searched = true; if (c.npc && c.weapon && !c.loadout && g.npcs._loadout) { try { c.loadout = g.npcs._loadout(c, kind); } catch (e) { c.loadout = { weapon: [], clothes: [], misc: [] }; } } c.hp = hpf * c.def.hp;
       const C = c.clips; if (dead && !c.dead) { c.dead = true; c.collider.ghost = true; c.deadTime = 0; const dc = C[dclip] || C.die; if (dc) { c.deathClip = dc; c.anim.play(dc, 0.1); } }
       else if (!dead) { c.dead = false; c.collider.ghost = false; if (c._b !== clip && C[clip]) { c._b = clip; c.anim.play(C[clip], 0.18); } if (act && act !== c._a && C[act]) c.anim.playAction(C[act], { mask: (C.masks && /shoot|aim|throw|punch|block/i.test(act)) ? C.masks.upper : null, fadeIn: 0.06, fadeOut: 0.12 }); c._a = act; } }

@@ -36,7 +36,7 @@ function femBody(mb, I, L) { const parts = femParts(); if (!parts) return false;
   const hairC = hex(L.hair), top = hex(L.shirt), strap = hex(L.jacket), shorts = hex(L.pants); const st = L.hairStyle; const shoes = !L.barefoot;
   for (const q of parts) { const nm = q.name;
     if (/^(ponytail|hair_strand)/.test(nm) && st !== 'rabo') continue; if (st === 'moicano' && /^(hair_cap|bang|lock)/.test(nm)) continue; if (shoes && /^(foot|toe)/.test(nm)) continue;
-    if (L.hatKind && /^(ponytail_upper|ponytail_mid|hair_strand)/.test(nm) && L.hatKind === 'helmet') continue;
+    if (L.hatKind && /^(ponytail_upper|ponytail_mid|hair_strand)/.test(nm) && (L.hatKind === 'helmet' || L.hatKind === 'pilot')) continue;
     let flex = 0.76, rec = null; if (HAIR_RX.test(nm)) { rec = hairC; flex = 0.83; } else if (/^tank_top/.test(nm)) { rec = top; flex = 0.83; } else if (/strap/.test(nm)) { rec = strap; flex = 0.83; } else if (/^shorts/.test(nm)) { rec = shorts; flex = 0.83; }
     const nv = q.P.length / 3, idx = q.I || Array.from({ length: nv }, (_, k) => k); let P = q.P;
     const inf = /^tank_top|strap/.test(nm) ? 1.07 : /^shorts/.test(nm) ? 1.06 : 1; // roupa um pouco mais larga que o corpo (senão a pele aparece por baixo)
@@ -83,6 +83,10 @@ export function buildChibiMesh(skel, look = {}) {
     S(bkL, MET); mb.roundBox(M(0, hy2 + 0.03, 0.15), 0.17, 0.08, 0.07, bkL, 0.015, 1); mb.box(M(0, hy2 + 0.085, 0.14), 0.05, 0.035, 0.05, bk);
     for (const sd of [-1, 1]) { S(bk, MET); mb.cylinder(M(sd * 0.048, hy2 + 0.02, 0.2, 0, 1, Math.PI / 2), 0.033, 0.03, 0.06, 8, bk); S(gr, L.nvgLit ? GLOW : FAB); mb.cylinder(M(sd * 0.048, hy2 + 0.02, 0.232, 0, 1, Math.PI / 2), 0.024, 0.024, 0.006, 8, L.nvgLit ? gr : hex(0x1c3a20)); }
     S(gr, L.nvgCell ? GLOW : FAB); mb.box(M(0, hy2 + 0.068, 0.186), 0.04, 0.01, 0.005, L.nvgCell ? gr : hex(0x1c2a1e)); }
+  else if (L.hatKind === 'pilot') { mb.setBone(I.head); const hy2 = 1.69; const hc = hex(0x2c3238), dk = hex(0x16181a), cu = hex(0x3a3e42), vz = hex(0x1c2a36); // capacete de piloto: casco fechado, viseira levantada, fone nas orelhas e microfone na frente da boca
+    S(hc, MET); mb.roundBox(M(0, hy2 + 0.09, -0.01), 0.27, 0.17, 0.29, hc, 0.08, 2); mb.box(M(0, hy2 + 0.02, -0.02), 0.285, 0.05, 0.28, shade(hc, 0.85)); S(vz, 0.25); mb.roundBox(M(0, hy2 + 0.17, 0.12, 0, 1, -0.35), 0.22, 0.05, 0.08, vz, 0.02, 1);
+    S(cu, FAB); for (const sx of [-1, 1]) { mb.cylinder(M(sx * 0.15, hy2 - 0.01, 0.0, 0, 1, 0, Math.PI / 2), 0.055, 0.055, 0.05, 12, cu); }
+    S(dk, FAB); mb.box(M(-0.15, hy2 - 0.055, 0.07, -0.45, 1, 0.35), 0.016, 0.016, 0.15, dk); S(hex(0x0a0a0a), FAB); mb.sphere(M(-0.11, hy2 - 0.1, 0.14), 0.022, 8, 6, hex(0x0a0a0a)); }
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
   if (L.sex === 'f') { femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }

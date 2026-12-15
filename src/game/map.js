@@ -122,6 +122,8 @@ export class WorldMap {
       c.fillStyle = '#000'; c.font = '700 10px sans-serif'; c.fillText(String(i + 1), a, b - 14.5);
       c.font = '600 12px Barlow, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.8)'; const t = fmtD(Math.hypot(m.x - P[0], m.z - P[2])); c.strokeText(t, a, b + 14); c.fillStyle = '#fff'; c.fillText(t, a, b + 14); });
     if (g.admin) g.admin.drawMap(c, this);
+    // amigos online (📍 com o nome)
+    if (g.players) { c.textAlign = 'center'; for (const f of g.players.mapMarks()) { const [a, b] = this.toScreen(f.x, f.z); c.font = '16px sans-serif'; c.fillText('📍', a, b); c.font = '700 12px Barlow, sans-serif'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(f.name, a, b - 14); c.fillStyle = '#9ff09a'; c.fillText(f.name, a, b - 14); c.fillStyle = '#fff'; } }
     // jogador (seta na direção da câmera)
     { const [a, b] = this.toScreen(P[0], P[2]); const yaw = g.cam.yaw; const fx = Math.sin(yaw), fz = Math.cos(yaw); c.save(); c.translate(a, b); c.rotate(Math.atan2(fx, -fz)); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     // escala

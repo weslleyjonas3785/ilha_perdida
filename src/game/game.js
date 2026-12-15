@@ -367,7 +367,7 @@ export class Game {
     this.skills = new Set(s.skills || (s.v >= 2 ? [] : [])); if (!s.skills) this.skills.add('carpintaria'); this._initBooks(s.books);
     this.map.load(s.marks); this.mining.load(s.veinsSeen); this.markers.load(s.pings); this.home = s.home || null; this.homeBed = s.homeBed ?? null; this.stats = s.stats || { built: 0, kills: 0 }; this.guns.load(s.mags); this.env.load(s.env); this.playTime = s.playTime || 0;
     const P = this.player; P.revive(); this.stream.flush(s.player.pos); P.setPosition(...s.player.pos); P.yaw = s.player.yaw; this.freshBody(); Object.assign(P.stats, s.player.stats); P.crouch = !!s.player.crouch; P.stats.hp = Math.max(P.stats.hp, 1);
-    if (s.cam) { this.cam.yaw = s.cam[0]; this.cam.pitch = s.cam[1]; this.cam.targetDist = s.cam[2]; } this.cam.pivot = null;
+    if (s.cam) { this.cam.yaw = s.cam[0]; this.cam.pitch = s.cam[1]; this.cam.targetDist = 4.2; } this.cam.pivot = null;
     // segurança: se o salvamento colocou o jogador dentro de algo, reposiciona
     const g = this.world.height(P.pos[0], P.pos[2]); if (P.pos[1] < g - 0.5) P.pos[1] = g;
     this._loadExt(s.ext || {});
@@ -460,10 +460,11 @@ export class Game {
     if (act.build && this.guns.canToggle(this.guns.gunId) && !ui.anyOpen && !this.build.mode) { this.guns.toggleMode(); act = { ...act, build: false }; } // B com fuzil na mão: modo de disparo
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
     const driving = !!this.vehicles.driving; const blocked = ui.anyOpen || driving || this.player.fainted > 0;
-    if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) || this._choice ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
+    if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, 0, inp.sens, inp.invertY); /* câmera fixa em terceira pessoa: a rodinha não aproxima mais */
+    if (inp.mouse.wheel && !ui.anyOpen && !this.build.mode && !this.struct.mode && !this.struct.radial && !this._choice && !(this.guns.scope && this.guns.aimT > 0.3) && !this.carryBox && !this.equip.handPack && !this.vehicles.driving && !this._idleUpd) { this._wheelSlot(inp.mouse.wheel > 0 ? 1 : -1); inp.mouse.wheel = 0; }
     if (this.vehicles.riding && act.interact && !ui.anyOpen && !(this.player.fainted > 0)) { this.vehicles.unride(); act = { ...act, interact: false }; } // passageiro: E sai do carro
     if (this.carryBox) { this.equip.hand = null; if (this.player.dead) this._chestPut(true); else if (act.interact && !ui.anyOpen && !this.player.anim.busy) { const v = this._boxCar(); if (v) { if (this._chestToCar(v, this.carryBox)) { this._boxEnd(); this.player.anim.playAction(this.player.clips.boxDrop, { fadeIn: 0.08, fadeOut: 0.2 }); this.saveGame && this.saveGame(false); } } else this._chestPut(false); } if (act.interact) act = { ...act, interact: false }; }
-    if (this._push && (act.push || act.interact || act.jump || ui.anyOpen)) { this._pushEnd(); act = { ...act, interact: false, jump: false, push: false }; } else if (act.push && !blocked && !driving && !this.vehicles.riding) this._pushStart();
+    if (this._push && (act.push || act.interact || act.jump || ui.anyOpen)) { this._pushEnd(); act = { ...act, interact: false, jump: false, push: false }; } else if (act.push && !blocked && !driving && !this.vehicles.riding) { if (this.vehicles.near(this.player.pos, 3.4)) this._pushStart(); else if (this.players) this.players.toggle(); } // P: perto de veículo empurra; longe abre a lista de jogadores
     const riding = !!this.vehicles.riding; const pa = blocked || riding || this._push || this._drag ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
@@ -695,7 +696,7 @@ export class Game {
     if (h && Math.hypot(h.p[0] - piv[0], h.p[1] - piv[1], h.p[2] - piv[2]) <= 3.5) return { ok: true, p: h.p, c: h.c || null, piece: h.col && h.col.piece, yaw: Math.atan2(d[0], d[2]) };
     const p = h ? h.p : [o[0] + d[0] * 3, o[1] + d[1] * 3, o[2] + d[2] * 3]; return { ok: false, p, yaw: Math.atan2(d[0], d[2]) }; }
   placeC4() { if (this.player.anim.busy || this.inv.count('c4') < 1) return; const a = this.c4Aim(); if (!a.ok) { this.ui.toast('Longe demais para colocar o C4 (máx 3,5 m)', 'warn'); this.audio.play('error'); return; }
-    this.player.doAction('pickup', null); this.inv.remove('c4', 1); const b = { p: a.p.slice(), yaw: a.yaw, t: 1e9, beep: 0, remote: true, id: 'c4' + Date.now().toString(36) + Math.floor(Math.random() * 1e5) }; if (a.c) { b.c = a.c; b.off = [a.p[0] - a.c.pos[0], a.p[1] - a.c.pos[1], a.p[2] - a.c.pos[2]]; }
+    this.player.doAction('pickup', null); this.inv.remove('c4', 1); const b = { p: a.p.slice(), yaw: a.yaw, t: 1e9, beep: 0, remote: true, id: 'c4' + Date.now().toString(36) + Math.floor(Math.random() * 1e5) }; if (a.c) { b.c = a.c; b.off = [a.p[0] - a.c.pos[0], a.p[1] - a.c.pos[1], a.p[2] - a.c.pos[2]]; } if (a.piece) b.piece = a.piece; /* parede/porta/Territoritek onde o C4 grudou */
     this.c4s.push(b); this.audio.play('c4arm'); (this.c4Links = this.c4Links || []).push(b.id); this.give('c4_remote', 1, true); /* cada C4 implantado vem com o seu controle */ this.equip.hand = 'c4_remote'; this.equip.debugHand = false; this.syncQuick && this.syncQuick();
     this.ui.toast(a.c ? `🧨 C4 grudado em ${a.c.def.name}! Afaste-se e aperte F no controle` : '🧨 C4 colocado — afaste-se e aperte F com o controle na mão para explodir', 'warn'); }
   // cada controle detona o SEU C4 (o mais antigo que ainda tem controle); usar gasta o controle
@@ -704,12 +705,12 @@ export class Game {
     const b = this.c4s.find((q) => q.id === L[0]); if (Math.hypot(b.p[0] - P.pos[0], b.p[2] - P.pos[2]) > 400) return this.ui.toast('📟 O C4 deste controle está longe demais (máx 400 m)', 'warn');
     b.t = 0.25; b.remote = false; L.shift(); this.inv.remove('c4_remote', 1); if (this.countAll('c4_remote') < 1 && this.equip.hand === 'c4_remote') this.equip.hand = null; this.ui.toast(`📟 Detonando o C4!${L.length ? ` (restam ${L.length} controle(s))` : ''}`, 'warn'); }
   _updateC4(dt) { for (const b of this.c4s) { if (b.c) { if (b.c.dead && b.c.deadTime > 0.1) { b.c = null; } else if (b.c) { b.p = [b.c.pos[0] + b.off[0], b.c.pos[1] + b.off[1], b.c.pos[2] + b.off[2]]; } }
-      b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = b.remote ? 2.2 : Math.max(0.1, b.t / 8); this.audio.play('beep', { at: b.p, max: b.remote ? 12 : 40, vol: b.remote ? 0.35 : 1 }); } if (b.t <= 0) { b.done = true; this.bigExplosion(b.p); } } this.c4s = this.c4s.filter((b) => !b.done); }
+      b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = b.remote ? 2.2 : Math.max(0.1, b.t / 8); this.audio.play('beep', { at: b.p, max: b.remote ? 12 : 40, vol: b.remote ? 0.35 : 1 }); } if (b.t <= 0) { b.done = true; this.bigExplosion(b.p, b.piece && this.build.pieces.includes(b.piece) ? b.piece : null); } } this.c4s = this.c4s.filter((b) => !b.done); }
   // C4: a mais forte — 20 m: mata bichos e robôs (menos os muito resistentes), derruba árvores, quebra rochas, cava cratera e destrói construções de madeira
   // C4: perto (até ~9 m) mata, derruba árvores, quebra rochas e minérios e explode veículos; na área toda (~24 m) o impacto joga a pessoa
   // no chão como um vento forte; mais longe ainda as árvores e as folhas sacodem com o deslocamento de ar
-  bigExplosion(p) { const P = this.player; const dP = Math.hypot(P.pos[0] - p[0], P.pos[1] - p[1], P.pos[2] - p[2]);
-    this.explode(p, null, { r: 26, dmg: 1500, playerDmg: 0, pr: 0.01, kind: 'c4', cause: 'explosão de C4', vis: 'c4', crater: [7.5, 2.4], wreck: 14 });
+  bigExplosion(p, target) { const P = this.player; const dP = Math.hypot(P.pos[0] - p[0], P.pos[1] - p[1], P.pos[2] - p[2]);
+    this.explode(p, null, { r: 26, dmg: 1500, playerDmg: 0, pr: 0.01, kind: 'c4', cause: 'explosão de C4', vis: 'c4', crater: [7.5, 2.4], wreck: 14, target: target || null });
     if (!P.dead && dP < 24) { const yaw = Math.atan2(P.pos[0] - p[0], P.pos[2] - p[2]); if (dP < 9) this.damage(9999, 'explosão de C4'); else { const k = 1 - (dP - 9) / 15; this.damage(20 + 70 * k, 'explosão de C4'); this.knockback(yaw, 10 + 14 * k); if (!P.dead && k > 0.25) this.faintPlayer(1.2 + 2.2 * k, '💥 O impacto da explosão te jogou no chão'); } }
     if (this.vehicles && this.vehicles.blast) this.vehicles.blast(p, 10, 1500);
     this.windGust = Math.max(this.windGust || 0, 3.5); this.gustAt = p.slice();
@@ -910,6 +911,11 @@ export class Game {
   takeToHand(i) { const e = this.inv.items[i]; if (!e) return; if (this.isPack(e.id)) return this.carryFromSlot(i); if (ITEMS[e.id].type === 'tool') { this.equipFromSlot(i); if (this.equip.hand !== e.id) { this.equip.hand = e.id; this.equip.debugHand = false; } return; }
     this.equip.hand = e.id; this.equip.debugHand = false; this.audio.play('pickup'); this.ui.toast(`${ITEMS[e.id].icon} ${ITEMS[e.id].name} na mão`, 'ok'); }
   _autoQuick(id) { if (id === 'harpoon') { if (this.quick[2] !== 'harpoon') this.bindQuick('harpoon', 2); return; } const t = ITEMS[id].type; if (!['tool', 'food', 'drink', 'medical'].includes(t) || this.quick.includes(id)) return; const c = quickClass(id); if (!this.quick.some((x, i) => !x && slotClass(i) === c)) return; if (c === 'misc' && t !== 'tool' && this.quick.slice(3).filter(Boolean).length >= 3) return; this.bindQuick(id); }
+  // rodinha do mouse: passa para a próxima ferramenta/arma da barra (pula comida e remédio para não consumir sem querer); passa também pela mão vazia
+  _wheelSlot(dir) { this.syncQuick(); const q = this.quick || [], n = q.length || 8; const ok = (k) => { const id = q[k]; return id && ITEMS[id] && ITEMS[id].type === 'tool' && this.countAll(id) > 0; };
+    let cur = this.equip.hand ? q.indexOf(this.equip.hand) : -1; for (let s = 0; s <= n; s++) { cur += dir; if (cur >= n) cur = -1; else if (cur < -1) cur = n - 1; if (cur === -1 || ok(cur)) break; }
+    if (cur === -1) { if (this.equip.hand) { this.equip.hand = null; this.audio.play('pickup'); } } else if (this.equip.hand !== q[cur]) { this.equip.hand = q[cur]; this.equip.debugHand = false; this.audio.play('pickup'); }
+    this._wheelSel = cur; }
   hotbar(k) {
     this.syncQuick(); const id = this.quick[k];
     if (!id || this.countAll(id) <= 0) { if (this.equip.hand) { this.equip.hand = null; this.audio.play('pickup'); } return; }
@@ -1516,7 +1522,7 @@ export class Game {
   _renderBlood(items) { const L = this.bloodPools; if (!L || !L.length) return; const r = this.renderer;
     if (!this._bloodMesh) { const mb = new MeshBuilder(); const c = HX(0x420505); mb.setColor(c, 0.2); const n = [0, 1, 0]; const ctr = mb.vert([0, 0, 0], n, c); const K = 24, ring = []; for (let k = 0; k < K; k++) { const a = k / K * 6.2832, rr = 0.85 + 0.12 * Math.sin(a * 3 + 0.7) + 0.07 * Math.cos(a * 5 + 1.9); ring.push(mb.vert([Math.cos(a) * rr, 0, Math.sin(a) * rr * 1.3], n, c)); } for (let k = 0; k < K; k++) mb.tri(ctr, ring[(k + 1) % K], ring[k]); this._bloodMesh = r.createMesh(mb.build()); }
     for (const b of L) { const g = Math.min(1, Math.max(0, b.t - 0.8) / 16); const sc = 0.06 + 1.24 * Math.sqrt(g); items.push({ mesh: this._bloodMesh, model: mat4.compose([b.x, b.y + 0.035, b.z], b.yaw, [sc, 1, sc]), shadow: false, sphere: [b.x, b.y, b.z, 2] }); } }
-  onWake() { document.getElementById('fade').classList.remove('on'); this.rest.wakeEyes(); this.ui.toast('😵 Você acordou — ainda zonzo, agachado', 'info'); }
+  onWake() { document.getElementById('fade').classList.remove('on'); this.rest.wakeEyes(); this.ui.toast('😵 Você acordou e virou de bruços — Z (ou Espaço) para levantar', 'info'); }
   // vomita: perde metade da fome e da sede
   // risada de quem tem kuru: todos por perto ouvem (no multiplayer também)
   kuruLaughAt(pos, mine) { this.audio.play('risada', { at: mine ? null : pos, max: 70 }); if (mine) { this.noise(pos, 30, 'risada'); this.ui.toast('😆 Você solta a risada do kuru… quem estiver perto ouviu.', 'info'); this.cam.shake = Math.max(this.cam.shake || 0, 0.25); if (this.net && this.net.active) this.net.send({ to: 'all', t: 'sfx', n: 'risada', p: pos.map((v) => +v.toFixed(1)) }); } }
@@ -1641,9 +1647,9 @@ export class Game {
     if (o.fxOnly) return;
     const pr = o.pr || 4, R = o.r || 3.5; const cover = (q) => { const e = [p[0], p[1] + 0.3, p[2]]; const L = Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]); return this.physics.rayFree(q, e, 0.02, null) * L < L - 0.8; }; if (!P.dead && d < pr && !cover([P.pos[0], P.pos[1] + 1.0, P.pos[2]])) { if (src) this.playerHit((o.playerDmg || 34) * (1 - d / pr) + 6, src, { ranged: true, sure: true }); else this.damage((o.playerDmg || 34) * (1 - d / pr) + 6, o.cause || 'explosão de C4'); this.knockback(Math.atan2(P.pos[0] - p[0], P.pos[2] - p[2]), 12 * (1 - d / pr)); if (!P.dead && !(P.fainted > 0) && d < pr * 0.75) this.faintPlayer(10 + (1 - d / pr) * 8, '💥 O choque da explosão te apagou!'); } else if (!P.dead && !(P.fainted > 0) && d < pr * 0.45) this.faintPlayer(10, '💥 A onda de choque te apagou!'); // choque: desmaia 10 s ou mais
     for (const c of this.creatures.list) { if (c === src || c.dead) continue; if (src && src !== 'player' && NPCMOD.milAlly(src, c)) continue; const dc = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (dc < R && (o.vis === 'c4' || !cover([c.pos[0], c.pos[1] + 0.6, c.pos[2]]))) this.creatures.damage(c, (o.dmg || 40) * (1 - dc / R * 0.7), Math.atan2(c.pos[0] - p[0], c.pos[2] - p[2]), o.kind); }
-    if (this.struct) this.struct.blast(p, R, o.dmg || 40, o.kind);
+    if (this.struct) this.struct.blast(p, R, o.dmg || 40, o.kind, o.target);
     if (this.vehicles && o.kind !== 'c4' && !o.vehBoom) this.vehicles.blast(p, R * 0.35, (o.dmg || 40) * 1.5);
-    if (this.territory) this.territory.blast(p, R, o.kind);
+    if (this.territory) this.territory.blast(p, R, o.kind, o.target);
     if (this.helis) this.helis.blast(p, R);
     if (o.wreck) this.wreck(p, o.wreck);
   }

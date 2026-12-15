@@ -59,7 +59,7 @@ export class Firearms {
       if (hold) { this.breath -= dt / 5; if (this.breath <= 0) { this.breath = 0; this.breathLock = true; g.audio.play('breathOut', { vol: 0.6 }); } } else { this.breath = Math.min(1, this.breath + dt / (this.breathLock ? 4 : 3)); if (this.breathLock && this.breath >= 0.65) this.breathLock = false; }
       if (hold && !this._wasHold) g.audio.play('breathIn', { vol: 0.5 }); this._wasHold = hold;
       this._swT = (this._swT || 0) + dt; const t = this._swT; const kuru = g.kuruShake ? g.kuruShake() : 0;
-      const amp = this.aiming ? (0.0055 * (P.crouch ? 0.55 : 1) * (hold ? 0.06 : this.breathLock ? 2.2 : 1) * (1 + (moving0(P) ? 0.8 : 0)) + kuru * 0.012) : kuru * 0.006;
+      const amp = this.aiming ? (0.0055 * (P.prone ? 0.28 : P.crouch ? 0.55 : 1) * (hold ? 0.06 : this.breathLock ? 2.2 : 1) * (1 + (moving0(P) ? 0.8 : 0)) + kuru * 0.012) : kuru * 0.006;
       const sy = amp * (Math.sin(t * 1.1) + 0.45 * Math.sin(t * 2.7 + 1.3)), sp = amp * 0.8 * (Math.sin(t * 1.27 + 0.7) * 0.8 + 0.35 * Math.sin(t * 3.3)) + kuru * 0.01 * Math.sin(t * 6.1);
       const py = this._swY || 0, pp = this._swP || 0; g.cam.yaw += sy - py; g.cam.pitch += sp - pp; this._swY = sy; this._swP = sp;
       const bb = document.getElementById('breathBar'); if (bb) { const show = this.aiming && (hold || this.breath < 1); bb.style.display = show ? 'block' : 'none'; if (show) { bb.firstChild.style.width = (this.breath * 100).toFixed(0) + '%'; bb.classList.toggle('lock', !!this.breathLock); } } }
@@ -150,7 +150,7 @@ export class Firearms {
     const g = this.g, P = g.player, id = this.gunId, gun = this.gun, cam = g.cam;
     if (g.admin && g.admin.on.ammo) { /* munição infinita (modo deus) */ } else if (gun.direct) g.inv.remove(gun.ammo, 1); else this.mags[id] = this.mag(id) - 1; this.cool = gun.rate; this.shots++;
     const moving = Math.hypot(P.vel[0], P.vel[2]);
-    const spread = (this.aiming ? gun.spread : gun.hipSpread) * (1 + this.bloom * 2.2 + moving * 0.12 + (P.crouch ? -0.35 : 0) + (P.onGround ? 0 : 1.5));
+    const spread = (this.aiming ? gun.spread : gun.hipSpread) * (1 + this.bloom * 2.2 + moving * 0.12 + (P.prone ? -0.6 : P.crouch ? -0.35 : 0) + (P.onGround ? 0 : 1.5));
     const dir0 = this._rayDir();
     // origem: ponto do raio da câmera mais próximo do ombro (evita acertar obstáculos atrás do jogador)
     const piv = [P.pos[0], P.pos[1] + 1.5, P.pos[2]]; const e = cam.eye;
@@ -180,7 +180,7 @@ export class Firearms {
     if (this.g.player.rig) this.g.player.rig.onShot(gun, gun.model);
     if (gun.perShell) setTimeout(() => this.g.audio.play('pump'), 380);
     if (gun.bolt) setTimeout(() => this.g.audio.play('bolt'), 450);
-    const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06);
+    const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.prone ? 0.5 : P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06);
     cam.pitch = clamp(cam.pitch - kick, -1.15, 1.2); cam.yaw += (Math.random() - 0.5) * kick * 0.6;
     cam.shake = Math.max(cam.shake, gun.pellets > 1 ? 0.35 : 0.12); this.recoilV = Math.min(1.5, this.recoilV + gun.recoil * 12);
     this.bloom = Math.min(1.5, this.bloom + (this.isAuto(this.gunId) ? 0.18 : 0.35));

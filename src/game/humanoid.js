@@ -279,12 +279,22 @@ export function buildHumanClips(skel, variant = 'player') {
   mk('die', 1.5, (ph) => { const d = kf(ph, [[0, 0], [0.25, 0.25], [0.75, 1], [0.85, 0.97], [1, 1]]);
     return { root: [0, -0.84 * d, -0.35 * d], bones: { hips: [-1.52 * d, 0, 0], spine: [-0.1 * d, 0, 0], head: [-0.2 * d, 0.4 * d, 0],
       thighL: [-0.25 * d, 0, 0.15 * d], shinL: [0.3 * d, 0, 0], thighR: [0.05 * d, 0, -0.1 * d], shinR: [0.1 * d, 0, 0],
-      upperArmL: [-0.4 * d, 0, 1.2 * d], foreArmL: [-0.3 * d, 0, 0], upperArmR: [-0.6 * d, 0, -1.0 * d], foreArmR: [-0.5 * d, 0, 0] } }; }, { loop: false });
+      upperArmL: [0.15 * d, 0, 0.28 * d], foreArmL: [-0.25 * d, 0, 0], upperArmR: [0.1 * d, 0, -0.22 * d], foreArmR: [-0.35 * d, 0, 0] } }; }, { loop: false }); // braços caídos ao lado do corpo
   // desmaio: cai de peito no chão (rosto virado de lado, braços à frente); finalizado: no chão de bruços, mexe os braços e para
   const prone = (d, armL = 0, armR = 0) => ({ root: [0, -0.86 * d, 0.42 * d], bones: { hips: [1.5 * d, 0, 0], spine: [0.02 * d, 0, 0], chest: [-0.04 * d, 0, 0], head: [-0.35 * d, 0.95 * d, 0.1 * d],
     upperArmL: [-2.3 * d + armL, 0, 0.55 * d + armL * 0.5], foreArmL: [-0.9 * d, 0, 0], upperArmR: [-1.0 * d - armR * 0.6, 0, -0.75 * d - armR * 0.4], foreArmR: [-0.5 * d, 0, 0],
     thighL: [0.12 * d, 0, 0.12 * d], shinL: [0.55 * d, 0, 0], footL: [0.6 * d, 0, 0], thighR: [-0.05 * d, 0, -0.08 * d], shinR: [0.2 * d, 0, 0], footR: [0.7 * d, 0, 0] } });
-  mk('faint', 1.3, (ph) => prone(kf(ph, [[0, 0], [0.2, 0.15], [0.6, 1], [0.7, 0.96], [1, 1]])), { loop: false });
+  // de costas no chão (desmaio): rosto para cima, braços caídos ao lado do corpo
+  const supine = (d) => ({ root: [0, -0.86 * d, -0.42 * d], bones: { hips: [-1.5 * d, 0, 0], spine: [-0.04 * d, 0, 0], head: [0.12 * d, 0.35 * d, 0], thighL: [-0.08 * d, 0, 0.1 * d], shinL: [0.18 * d, 0, 0], thighR: [-0.12 * d, 0, -0.08 * d], shinR: [0.25 * d, 0, 0],
+    upperArmL: [0.1 * d, 0, 0.32 * d], foreArmL: [-0.2 * d, 0, 0], upperArmR: [0.08 * d, 0, -0.28 * d], foreArmR: [-0.3 * d, 0, 0] } });
+  mk('faint', 1.3, (ph) => supine(kf(ph, [[0, 0], [0.2, 0.15], [0.6, 1], [0.7, 0.96], [1, 1]])), { loop: false });
+  mk('supine', 3, (ph) => { const o = supine(1); o.bones.chest = [0.015 * Math.sin(ph * TAU), 0, 0]; return o; });
+  // deitado de bruços (Z): apoiado nos cotovelos, cabeça erguida olhando para frente; rastejar: braços e pernas alternando
+  const proneP = (a = 0) => ({ root: [0, -0.86, 0.42], bones: { hips: [1.5, 0, 0], spine: [-0.1, 0, 0], chest: [-0.12, 0, 0], head: [-0.7, 0, 0],
+    upperArmL: [-2.2 - a * 0.35, 0, 0.35], foreArmL: [-1.1 + a * 0.4, 0, 0], upperArmR: [-2.2 + a * 0.35, 0, -0.35], foreArmR: [-1.1 - a * 0.4, 0, 0],
+    thighL: [0.05 - Math.max(0, a) * 0.5, 0, 0.18 + Math.max(0, a) * 0.3], shinL: [0.15 + Math.max(0, a) * 0.9, 0, 0], footL: [0.7, 0, 0], thighR: [0.05 - Math.max(0, -a) * 0.5, 0, -0.18 - Math.max(0, -a) * 0.3], shinR: [0.15 + Math.max(0, -a) * 0.9, 0, 0], footR: [0.7, 0, 0] } });
+  mk('proneIdle', 3, (ph) => proneP(Math.sin(ph * TAU) * 0.03));
+  mk('crawl', 1.5, (ph) => { const o = proneP(Math.sin(ph * TAU)); o.root[1] += Math.abs(Math.sin(ph * TAU)) * 0.02; return o; });
   mk('finish', 3.2, (ph) => { const live = Math.max(0, 1 - ph / 0.75); const a = Math.sin(ph * 38) * 0.55 * live, b = Math.sin(ph * 31 + 1.3) * 0.5 * live; return prone(1, a, b); }, { loop: false });
   // carregador: curvado sob o peso, mãos segurando as alças no peito, passos curtos e joelhos dobrados
   // segurando forte as alças do mochilão na frente do peito (cotovelos colados no corpo, mãos fechadas nas alças, tremendo com o peso)

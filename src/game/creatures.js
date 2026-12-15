@@ -140,7 +140,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
-  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ }
+  { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
   return { rigs, meshes };
 }
 
@@ -251,6 +251,7 @@ export class CreatureManager {
       if (c.playerBody) continue; // corpo de jogador: quem cuida é o sistema de corpos
       if (c.net) { if (N) N.stepProxy(c, dt); continue; } if (g.netClient) continue;
       if (c.def.robot && !c.dead && (c.hp < (c.def.hp || 50) * 0.3 || c.grounded) && Math.random() < dt * 5 && Math.abs(c.pos[0] - P0.pos[0]) < 60 && Math.abs(c.pos[2] - P0.pos[2]) < 60) { g.fx.burst([c.pos[0] + (Math.random() - 0.5) * 0.6 * c.def.scale, c.pos[1] + (0.4 + Math.random() * 0.8) * c.def.scale, c.pos[2] + (Math.random() - 0.5) * 0.6 * c.def.scale], 5, [3, 2.4, 1.2], 3, 0.25, 0.02, 6); if (Math.random() < 0.3) g.audio.play('spark', { at: c.pos, vol: 0.4, max: 25 }); } // robô quase morrendo: soltando faísca
+      if (c.scrapAI && !c.dead && g.events) { g.events.scrapStep(c, dt); c.anim.update(dt); this._matrices(c); if (g.npcs.robotRig) g.npcs.robotRig(c, dt); continue; } // robô sucateiro: só desmonta o satélite
       if (c.mount) { g.helis.crewStep(c, dt); c.anim.update(dt); this._matrices(c); g.helis.crewModel(c); if (c.npc) g.npcs.rigStep(c, dt); continue; } // tripulação do helicóptero
       const d = multi ? N.minDist(c.pos) : Math.hypot(c.pos[0] - g.player.pos[0], c.pos[2] - g.player.pos[2]);
       if (d > (c.convoy ? 260 : 130) && !c.dead) { this._matrices(c); continue; }

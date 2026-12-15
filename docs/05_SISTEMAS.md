@@ -4,13 +4,24 @@
 - Radiação: itens têm `rad` (0–100); zona tóxica contamina; contaminação passa entre itens do inventário (`radwash.js`). Lavar: item no chão + sabonete na mão → segurar E → rolar → Lavar.
 - **Sangue e dor**: ferimento (golpe, tiro, explosão, queda) → `bleed` (proporcional ao dano) + `pain`. Sangramento não para sozinho (só arranhão < 5); bandagem/kit médico estancam e curam a vida do item. Com dor, geme a cada 3,5–9,5 s (`game._moan`, ouvido pelos outros) até tomar **analgésico** (`painkiller`, único que cura `pain`). HUD: 🩸 Sangrando, 😣 Com dor.
 - Gripe → pneumonia conta só tempo jogado (`_personalClock`).
+- **Desmaio**: cai **de costas** (anim `faint`/`supine`); ao acordar rola de bruços (`player._roll`, o modelo gira no eixo do corpo), fica deitado (`prone`) e a câmera gira junto.
+- **Deitar (Z)**: `player.prone` (altura 0,55, rasteja a 0,8 m/s, anims `proneIdle/crawl`; Z/Espaço levanta, C agacha). Mira: balanço ×0,28 deitado / ×0,55 agachado; dispersão e coice menores (`firearms.js`).
+- Morte: anim `die` cai de costas com os braços ao lado do corpo (nunca levantados).
 - Morte: `playerDie` ignora morte fora de `playing/paused/dead`; morto com jogo em `playing` por 2,5 s abre "Escolha onde renascer".
 
 ## Combate
 - Inimigos acertam 60% (desvio em `spawnProjectile`).
 - Sentinela (`mecha`): vê o jogador (em pé ou agachado) só se o holofote pegar 80% do corpo; atrás de obstáculo não vê (`_lampSees`).
 - Fuzis de assalto (`model: 'rifle'`, `auto`): **B** com o fuzil na mão alterna Rajada ↔ Disparo Único (`guns.toggleMode`, salvo em `fireModes`); HUD de munição mostra `RAJADA`/`ÚNICO` (`#ammoMode`). Sem fuzil na mão, B continua abrindo a construção.
+- **C4** (`placeC4` guarda `b.piece`; `bigExplosion(p, target)`): a peça onde grudou leva o golpe inteiro; as vizinhas ×0,22 (até 4 m) caindo para ×0,04 — 3 paredes, C4 na do meio: só ela cai. Sem alvo (no chão): perto ×1, até 6 m ×0,35. Bancadas/baús só somem se estiverem a até 4 m.
+- **Territoritek** destrutível: `TC_HP` 10.000 (`territory.js`), C4 grudado tira 1/5 (5 C4), perto bem menos; foguete/granada arranham. Destruído (`destroyTC`): peças da área ficam `data.orphan` → perdem vida sozinhas (~4× a falta de manutenção), levam ×1,6 de dano, trancas travam para todos (só arrombando). Um Territoritek novo cobrindo a área tira o `orphan`.
+- **Trem** derruba qualquer construção nos trilhos (`trains._smash`, só o dono/sozinho): peças caem, baús soltam o loot, Territoritek é destruído.
+- Armas nas mãos dos outros jogadores e NPCs: IK de duas mãos (`GunRig`) — fuzil/escopeta com a esquerda no guarda-mão (`net._avatarRig`, `npcs.rigStep`).
 - Granada de luz: tela branca por `grenades.flashT`; zumbido em laço (`_ring`) que some 2 s depois de voltar a ver.
+
+## Controles e interface
+- **Rodinha do mouse**: troca a ferramenta/arma da barra (`_wheelSlot`, pula comida/remédio, passa pela mão vazia). Câmera fixa em terceira pessoa (sem zoom; o save não muda a distância).
+- **P**: lista de jogadores online (`players.js`, `g.players`): nome, código, amizade (pedido → o outro aceita/recusa), amigos com distância/direção e **📍 no mapa**; amizades salvas no navegador (`ilha_friends`). Encostado num veículo, P empurra.
 
 ## Ferramentas
 - Gancho: sendo puxado, **Espaço** solta e lança com o embalo (`player._grappleStep`; `_flingT` reduz o controle no ar para o embalo durar; não passa pelo freio do `endGrapple`).
@@ -33,11 +44,11 @@
 
 ## Criaturas
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.
-- Helicóptero (`heli.js`, `g.helis`): persegue, tripulação atira, cai com destroços.
+- Helicóptero (`heli.js`, `g.helis`): persegue, tripulação atira, cai com destroços. Piloto com capacete + fone e microfone (`hatKind: 'pilot'` em `chibi.js`, malha `milsoldierPilot`), visível pelas janelas da cabine e atingível; no multiplayer vai como `variant 99`.
 
 ## Eventos (`events.js`, `g.events`)
 - Drop: avião → container de paraquedas → trava cortada com maçarico → loot; autodestruição.
-- Satélite: cai, 26 peças **com física** (voam, quicam, ficam sólidas; explosão joga longe: `blastSat`), caminhão com robôs; desmontar peças com maçarico.
+- Satélite: cai, 26 peças **com física** (voam, quicam, ficam sólidas; explosão joga longe: `blastSat`). Cada pedaço é uma peça (`PARTS` = `SAT_LAYOUT.length`): desmontada (jogador 5 s de maçarico mirando a peça, ou robô sucateiro) **some** (`_pieceGone`, `S.gone`) e vira material reciclado (titânio, circuito…) para quem desmontou. Caminhão traz 4 robôs armados + 2 **sucateiros** (`scrapAI`, `events.scrapStep`): só maçarico, não atacam, vão de peça em peça (20 s cada) e no fim voltam ao caminhão, que só sai depois deles. Robôs armados vivos impedem o jogador de desmontar.
 
 ## Usina nuclear (`plant.js`, `g.plant`)
 Porta (30% de gás), armário (20%), baú (50% → maçarico cheio = 2 baús). Baú: 1–5 discos. Armário: maleta (70%) e extras. Tudo volta trancado/cheio após 3 dias com o jogador longe. Venda de maletas hoje é com o Arthur (pedido pendente muda para mercadores).

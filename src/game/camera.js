@@ -17,7 +17,7 @@ export class ThirdPersonCamera {
     if (wheel) this.targetDist = clamp(this.targetDist + wheel * 0.6, 1.6, 10);
   }
   update(dt, player, physics) {
-    const p = player.pos; const h = player.swimming ? 1.55 : player.crouch ? 1.15 : player.dead ? 0.6 : 1.62;
+    const p = player.pos; const h = player.swimming ? 1.55 : player.prone || player._roll ? 0.55 : player.crouch ? 1.15 : player.dead ? 0.6 : 1.62;
     const want = [p[0], p[1] + h, p[2]];
     if (!this.pivot) this.pivot = want.slice();
     // suavização do pivô (vertical mais suave que horizontal para degraus)

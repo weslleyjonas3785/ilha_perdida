@@ -88,8 +88,14 @@ export class Trains {
       if (tr.v > 1.5 && d < 200) { for (const u of tr.units) { const q = u.pose, c = Math.cos(q.yaw), s = Math.sin(q.yaw); const hit = (p, extra = 0) => { const dx = p[0] - q.x, dz = p[2] - q.z; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < (u.kind[0] === 'w' || gap === GGAP ? 1.6 : 1.9) + extra && Math.abs(lz) < u.len / 2 + 0.4 + extra && p[1] < q.y + 4 && p[1] > q.y - 1.5; };
           const VD = g.vehicles && g.vehicles.driving; if (VD && !VD.wrecked && hit([VD.x, VD.y, VD.z], VD.type === 'moto' ? 1.2 : 2.4) && !((this._hitT || 0) > g.env.elapsed)) { this._hitT = g.env.elapsed + 1; g.vehicles.damage(VD, tr.v * 60); g.damage(tr.v * 3.5, 'atingido pelo trem'); VD.speed = 0; const sd = ((VD.x - q.x) * c - (VD.z - q.z) * s) >= 0 ? 1 : -1; VD.x += c * sd * 3; VD.z -= s * sd * 3; g.cam.shake = 1; g.audio.play('metalHit', { at: [VD.x, VD.y, VD.z] }); g.audio.play('hit', { vol: 1 }); }
           if (!g.player.dead && !VD && hit(P, 0.45) && !((this._hitT || 0) > g.env.elapsed) && !(g.admin && g.admin.on.immortal)) { this._hitT = g.env.elapsed + 0.8; const dmg = tr.v * 7; const side = ((P[0] - q.x) * c - (P[2] - q.z) * s) >= 0 ? 1 : -1; P[0] += c * side * 2.4; P[2] -= s * side * 2.4; g.damage(dmg, 'atropelado pelo trem', false, { shot: false }); if (g.cam) g.cam.shake = 1; g.audio.play('hit', { vol: 1 }); }
-          for (const cr of g.creatures.list) if (!cr.dead && !cr.avatar && hit(cr.pos, 0.45)) g.creatures.damage(cr, 400, 0, 'npc'); } } }
+          for (const cr of g.creatures.list) if (!cr.dead && !cr.avatar && hit(cr.pos, 0.45)) g.creatures.damage(cr, 400, 0, 'npc');
+          // construção fechando a linha: o trem passa por cima e derruba (parede, porta, baú, Territoritek… tudo)
+          if (!g.netClient && g.build && (u._bT = (u._bT || 0) - dt) <= 0) { u._bT = 0.15; for (const pc of [...g.build.pieces]) { if (Math.abs(pc.x - q.x) > u.len / 2 + 4 || Math.abs(pc.z - q.z) > u.len / 2 + 4 || !hit([pc.x, pc.y + 0.5, pc.z], 0.9)) continue; this._smash(pc); } } } } }
   }
+  _smash(pc) { const g = this.g; if (!g.build.pieces.includes(pc)) return; g.audio.play('metalHit', { at: [pc.x, pc.y + 1, pc.z], vol: 1, max: 120 }); g.fx.burst([pc.x, pc.y + 1, pc.z], 26, [0.45, 0.4, 0.32], 6, 1.1, 0.12);
+    if (pc.type === 'flag' && g.territory && g.territory.destroyTC) return g.territory.destroyTC(pc);
+    if (g.struct && g.struct.structs().includes(pc)) { g.struct._break(pc); g.struct.collapse && g.struct.collapse(); return; }
+    g.build.remove(pc, false); g.net && g.net.onBuild && g.net.onBuild('del', pc); }
   // ---------- malhas ----------
   _meshes() { if (this.meshes) return this.meshes; const r = this.g.renderer; const out = {};
     const wheels = (mb, len) => { const blk = hex(0x1e1f22), st = hex(0x55585e); for (const z of [-len / 2 + 2.4, len / 2 - 2.4]) { mb.setColor(blk, 0.6); mb.box(M(0, 0.45, z), 2.4, 0.5, 3.0, blk); for (const sz of [-0.8, 0.8]) for (const sx of [-0.74, 0.74]) { mb.setColor(st, 0.4); mb.cylinder(M(sx, 0.42, z + sz, 0, 1, 0, Math.PI / 2), 0.42, 0.42, 0.14, 10, st); } } };

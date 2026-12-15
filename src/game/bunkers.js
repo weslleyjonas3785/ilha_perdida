@@ -12,7 +12,7 @@ import { rng } from '../engine/math.js';
 
 export const BK_COLORS = [0xc83030, 0x2a6ad8, 0x2fa850, 0xe0b420]; export const BK_COR = ['vermelho', 'azul', 'verde', 'amarelo']; // cor do cartão = cor da porta de entrada
 export const BC = 3, BH = 3.8, DEEP = 10; // célula, altura do teto, profundidade da sala de entrada
-const ROOMS = [['lab', 7, 6, 'Laboratório'], ['dorm', 8, 5, 'Alojamento'], ['mil', 6, 6, 'Sala militar'], ['exit', 5, 5, 'Saída']]; /* salas maiores */
+const ROOMS = [['lab', 9, 7, 'Laboratório'], ['dorm', 9, 6, 'Alojamento'], ['mil', 8, 7, 'Sala militar'], ['mil', 7, 7, 'Arsenal'], ['lab', 7, 6, 'Enfermaria'], ['exit', 6, 5, 'Saída']]; /* várias salas grandes ligadas por poucos corredores (sem labirinto) */
 
 // ---------- geração (no World) ----------
 export function genBunker(world, r, ex, ez, yE, rot) {
@@ -23,7 +23,7 @@ export function genBunker(world, r, ex, ez, yE, rot) {
   // poço da entrada (0,1) e sala de entrada 4×4 logo atrás
   put(0, 1, 'shaft'); const E = { kind: 'entry', i0: -2, j0: 2, i1: 1, j1: 5, name: 'Entrada' }; rooms.push(E);
   const free = (o) => rooms.every((q) => o.i0 > q.i1 + 2 || o.i1 < q.i0 - 2 || o.j0 > q.j1 + 2 || o.j1 < q.j0 - 2);
-  for (const [kind, w, d, name] of ROOMS) { let ok = null; for (let t = 0; t < 80 && !ok; t++) { const rw = r() < 0.5 ? w : d, rd = rw === w ? d : w; const i0 = -16 + Math.floor(r() * (33 - rw)), j0 = (kind === 'exit' ? 20 : 8) + Math.floor(r() * (kind === 'exit' ? 18 : 26)); const o = { kind, i0, j0, i1: i0 + rw - 1, j1: j0 + rd - 1, name }; if (free(o)) ok = o; } if (!ok) return null; rooms.push(ok); }
+  for (const [kind, w, d, name] of ROOMS) { let ok = null; for (let t = 0; t < 80 && !ok; t++) { const rw = r() < 0.5 ? w : d, rd = rw === w ? d : w; const i0 = -18 + Math.floor(r() * (37 - rw)), j0 = (kind === 'exit' ? 22 : 8) + Math.floor(r() * (kind === 'exit' ? 12 : 22)); const o = { kind, i0, j0, i1: i0 + rw - 1, j1: j0 + rd - 1, name }; if (free(o)) ok = o; } if (!ok) return null; rooms.push(ok); }
   for (const q of rooms) for (let i = q.i0; i <= q.i1; i++) for (let j = q.j0; j <= q.j1; j++) put(i, j, q.kind);
   // corredores em L (como no desenho: entrada → alojamento e laboratório; alojamento → sala militar → saída; às vezes um atalho)
   const ctr = (q) => [Math.round((q.i0 + q.i1) / 2), Math.round((q.j0 + q.j1) / 2)]; const by = (k) => rooms.find((q) => q.kind === k);
@@ -32,16 +32,16 @@ export function genBunker(world, r, ex, ez, yE, rot) {
   // corredores em LABIRINTO: grade de nós a cada 2 células, árvore sorteada (com becos sem saída) ligando todas as salas;
   // cada sala tem uma só porta para o labirinto. Se não couber enterrado, volta para os corredores em L.
   const buried = (i, j) => { for (const [u, v] of [[0, 0], [-1.4, -1.4], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4]]) { const [x, z] = W(i * BC + u, j * BC + v); if (world.baseHeight(x, z) < y0 + BH + 1.4 && !(j <= 5 && Math.abs(i) <= 2)) return false; } return true; };
-  const mz = mazeCells(r, rooms, (i, j) => cells.has(key(i, j)), buried); /* o labirinto se adapta à montanha: só passa onde fica enterrado */
-  if (mz) { for (const [i, j] of mz) put(i, j, 'cor'); }
-  else { corridor(E, by('dorm')); corridor(E, by('lab')); corridor(by('dorm'), by('mil')); corridor(by('mil'), by('exit')); }
+  void mazeCells; void buried; /* sem labirinto: corredores retos em L ligando as salas */
+  corridor(E, by('dorm')); corridor(E, by('lab')); corridor(by('dorm'), by('mil')); corridor(by('mil'), by('exit'));
+  { const main = [E, by('dorm'), by('lab'), by('mil'), by('exit')]; for (const q of rooms) { if (main.includes(q)) continue; let best = null, bd = 1e9; for (const o of main) { const [a, b] = ctr(q), [c2, d2] = ctr(o), d = Math.abs(a - c2) + Math.abs(b - d2); if (d < bd) { bd = d; best = o; } } if (best) corridor(q, best); } } /* salas extras: um corredor até a sala mais perto */
   // tudo enterrado: o terreno precisa ficar pelo menos 5 m acima do piso (menos no poço da entrada)
   const ij = (k) => { const j = ((k % 1000) + 1000) % 1000; const jj = j > 500 ? j - 1000 : j; return [Math.round((k - jj) / 1000), jj]; };
   for (const [k, kind] of cells) { if (kind === 'shaft') continue; const [i, j] = ij(k); for (const [u, v] of [[0, 0], [-1.4, -1.4], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4]]) { const [x, z] = W(i * BC + u, j * BC + v); if (world.baseHeight(x, z) < y0 + BH + 1.4 && !(j <= 5 && Math.abs(i) <= 2)) return null; } }
   // saída: célula vizinha da sala de saída com terreno entre 6 m e 18 m acima do piso
   const S = by('exit'); let best = null;
   for (let i = S.i0 - 1; i <= S.i1 + 1; i++) for (let j = S.j0 - 1; j <= S.j1 + 1; j++) { const edge = (i === S.i0 - 1 || i === S.i1 + 1) !== (j === S.j0 - 1 || j === S.j1 + 1); if (!edge || cells.has(key(i, j))) continue;
-    const [x, z] = W(i * BC, j * BC); const h = world.baseHeight(x, z); if (h < y0 + 6.5 || h > y0 + 18) continue; let ok = true; for (const [u, v] of [[-4.5, -4.5], [4.5, 4.5], [-4.5, 4.5], [4.5, -4.5]]) { const [x2, z2] = W(i * BC + u, j * BC + v); if (Math.abs(world.baseHeight(x2, z2) - h) > 4) ok = false; } if (!ok) continue;
+    const [x, z] = W(i * BC, j * BC); const h = world.baseHeight(x, z); if (h < y0 + 6.5 || h > y0 + 18) continue; let ok = true; for (const [u, v] of [[-4.5, -4.5], [4.5, 4.5], [-4.5, 4.5], [4.5, -4.5]]) { const [x2, z2] = W(i * BC + u, j * BC + v); if (Math.abs(world.baseHeight(x2, z2) - h) > 1.6) ok = false; } if (!ok) continue;
     // porta virada para o lado mais baixo
     let dir = null, lo = 1e9; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [x3, z3] = W((i + di * 3) * BC, (j + dj * 3) * BC); const h3 = world.baseHeight(x3, z3); if (h3 < lo) { lo = h3; dir = [di, dj]; } }
     const sc = Math.abs(h - (y0 + 10)); if (!best || sc < best.sc) best = { i, j, h, dir, sc }; }

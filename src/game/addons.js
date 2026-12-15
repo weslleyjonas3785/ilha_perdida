@@ -15,4 +15,5 @@ import { TeamTek } from './teamtek.js';
 import { Chat } from './chat.js';
 import { NukePlant } from './plant.js';
 import { Merchants } from './merchants.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants];
+import { PlayerList } from './players.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList];

@@ -756,3 +756,9 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 /* símbolo da radiação piscando */
 .cond.blink { animation: radBlink 1s steps(2, start) infinite; }
 @keyframes radBlink { 0% { opacity: 1; } 50% { opacity: 0.25; } 100% { opacity: 1; } }
+/* lista de jogadores (P) */
+.plList{position:fixed;right:18px;top:70px;width:360px;max-height:70vh;overflow:auto;background:rgba(14,18,24,.94);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 12px;z-index:70;color:#eee;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.plList .pl-head{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;margin-bottom:8px}.plList .pl-head .plClose{margin-left:auto}
+.plList .pl-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.08)}.plList .pl-name{flex:1;min-width:0}
+.plList .pl-tag{font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.1);margin-left:4px}.plList .pl-tag.ok{background:rgba(90,190,90,.25);color:#aef0a4}
+.plList .pl-solo,.plList .pl-foot{margin:6px 0;font-size:12px}

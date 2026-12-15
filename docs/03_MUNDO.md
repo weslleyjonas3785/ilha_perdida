@@ -16,6 +16,10 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 - Dentro: 2 torres de resfriamento (vapor), reator em chamas, salão de turbinas, chaminé, 3 galpões, 9 armários, 12 baús.
 - Ao escolher o lugar do vulcão/tempestade, ignorar `kind === 'nuclear'` (senão o vulcão muda de lugar).
 
+## Bunkers (`bunkers.js` → `genBunker`, chamado em `world._genBunkers`)
+- Sempre em **chão plano** (variação ≤ 1,6 m num quadrado de 36 m em volta da entrada) e com altura ≥ 13 m (o piso fica 10 m abaixo, acima do mar). Saída também em chão plano.
+- **Sem labirinto**: 6 salas grandes (Laboratório, Alojamento, Sala militar, Arsenal, Enfermaria, Saída) + entrada, ligadas por corredores retos em L (`mazeCells` ficou sem uso). Até 4 bunkers.
+
 ## Galpões (`galpao`)
 30×22×10 m, entra pela porta grande, escada até o mezanino (4,8 m) e até o telhado. Em várias cidades (1–2 no lugar de uma quadra de casas) e 3 dentro da usina.
 

@@ -368,18 +368,18 @@ export class StructSystem {
   // explosões danificam construções. Por nível [galhos, madeira, pedra, metal]:
   //  C4: galhos/madeira caem na hora em todo o raio (20 m); pedra perde 360 (2 C4); metal perde 370 (aguenta 2, cai na 3ª).
   //  Foguete, granada de fragmentação e do lança-granadas: dano bom na madeira, pouco na pedra e quase nada no metal.
-  blast(p0, R, dmg, kind) { const g = this.g; let hit = false; const T = BLAST[kind] || null;
+  blast(p0, R, dmg, kind, target) { const g = this.g; let hit = false; const T = BLAST[kind] || null;
     for (const p of [...this.structs()]) { const d = Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]); if (d > R + 1.5) continue; const D = p.data; const tier = STYPES[p.type].metal ? 3 : STYPES[p.type].fixed ? 1 : (D.tier || 0); let dd;
-      if (T) { const f = kind === 'c4' ? (d < 6 ? 1 : Math.max(0.4, 1 - (d - 6) / Math.max(1, R - 6) * 0.6)) : 1 - Math.min(1, d / (R + 1.5)) * 0.6; dd = kind === 'c4' ? (maxHp(p.type, tier) / C4N[tier] + 2) * f : T[tier] * f; }
+      if (T) { /* C4: a peça em que ele grudou leva o golpe inteiro; as do lado só uma parte (não caem juntas) */ const f = kind === 'c4' ? (target ? (p === target ? 1 : d < 4 ? 0.22 : Math.max(0.04, 0.22 * (1 - (d - 4) / Math.max(1, R - 4)))) : (d < 3 ? 1 : d < 6 ? 0.35 : Math.max(0.05, 0.35 * (1 - (d - 6) / Math.max(1, R - 6))))) : 1 - Math.min(1, d / (R + 1.5)) * 0.6; dd = kind === 'c4' ? (maxHp(p.type, tier) / C4N[tier] + 2) * f : T[tier] * f; }
       else { const k = [1, 0.8, 0.45, 0.28, 0.08][tier]; dd = dmg * 4 * k * (1 - Math.min(1, d / (R + 1.5)) * 0.6); }
-      D.hp -= dd; hit = true; this.showHp(p);
+      if (D.orphan) dd *= 1.6; /* sem Territoritek: mais frágil */ D.hp -= dd; hit = true; this.showHp(p);
       if (D.hp <= 0) this._break(p); else g.net && g.net.onBuild && g.net.onBuild('data', p); }
     // C4 arranca a folha da porta das paredes com porta próximas: ela cai no chão (para o lado contrário da explosão),
     // a tranca vai junto e o vão fica aberto para sempre (mesmo que a parede aguente)
-    if (kind === 'c4') for (const p of [...this.structs()]) { if (p.type !== 's_doorway' || !p.data || p.data.blown || !g.build.pieces.includes(p)) continue; if (Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]) > 5) continue;
+    if (kind === 'c4') for (const p of [...this.structs()]) { if (p.type !== 's_doorway' || !p.data || p.data.blown || !g.build.pieces.includes(p)) continue; if (Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]) > (target ? (target === p ? 5 : 0) : 3.5)) continue;
       const side = Math.sign((p0[0] - p.x) * Math.sin(p.rot) + (p0[2] - p.z) * Math.cos(p.rot)) || 1; this.blowDoor(p, side); hit = true; g.net && g.net.onBuild && g.net.onBuild('data', p); }
     // C4 leva junto tudo o que foi construído no raio (bancadas, baús, fogueiras, máquinas…)
-    if (kind === 'c4') for (const q of [...g.build.pieces]) { if (STYPES[q.type] || ['flag', 'chest', 'chest_wi', 'chest_iron', 'cabinet'].includes(q.type) || Math.hypot(q.x - p0[0], q.z - p0[2]) > R || Math.abs(q.y - p0[1]) > 8) continue;
+    if (kind === 'c4') for (const q of [...g.build.pieces]) { if (STYPES[q.type] || ['flag', 'chest', 'chest_wi', 'chest_iron', 'cabinet'].includes(q.type) || Math.hypot(q.x - p0[0], q.z - p0[2]) > (q === target ? 99 : 4) || Math.abs(q.y - p0[1]) > 8) continue; /* só o que está colado na explosão */
       if (['wall', 'wallgate', 'door'].includes(q.type)) { q.data = q.data || {}; q.data.c4 = (q.data.c4 || 0) + 1; if (q.data.c4 < 2) { g.fx.burst([q.x, q.y + 1.5, q.z], 14, [0.45, 0.35, 0.25], 3, 0.8, 0.08); hit = true; g.net && g.net.onBuild && g.net.onBuild('data', q); continue; } } /* muro de madeira aguenta 2 C4 */ g.build.remove(q, false); g.fx.burst([q.x, q.y + 0.6, q.z], 20, [0.45, 0.4, 0.32], 4, 1, 0.1); g.net && g.net.onBuild && g.net.onBuild('del', q); hit = true; }
     if (hit) this.collapse(); }
   blowDoor(p, side) { const g = this.g, D = p.data; D.blown = side; delete D.lock; p.open = false; p._blowT = performance.now(); for (const c of p.colliders || []) if (c.leaf) c.ghost = true;

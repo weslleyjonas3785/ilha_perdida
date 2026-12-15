@@ -5,7 +5,7 @@ import { mat4, quat, clamp, dampAngle, angleDiff } from '../engine/math.js';
 import { WATER } from './world.js';
 import { GunRig } from './gunrig.js';
 
-const RAD = 0.34, H_STAND = 1.8, H_CROUCH = 1.2, STEP = 0.5, GRAV = 22;
+const RAD = 0.34, H_STAND = 1.8, H_CROUCH = 1.2, H_PRONE = 0.55, STEP = 0.5, GRAV = 22;
 export class Player {
   constructor(game, assets) {
     this.game = game; this.assets = assets; this.rig = null;
@@ -17,7 +17,8 @@ export class Player {
     this.model = mat4.create(); this.toolModel = mat4.create(); this.dust = []; this.alpha = 1; this.inCave = null; this.lastGroundY = 0; this.footPhase = 0;
   }
   setAssets(a) { this.assets = a; this.clips = a.clips; this.anim = new Animator(a.skel); this.anim.play(a.clips.idle, 0); }
-  get height() { return this.crouch ? H_CROUCH : H_STAND; }
+  get height() { return this.prone ? H_PRONE : this.crouch ? H_CROUCH : H_STAND; }
+  _canRise(h) { const p = this.pos; for (const c of this.game.physics.query(p[0], p[2], 1)) { if (c.ghost || c.camOnly) continue; if (c.y0 > p[1] + H_PRONE && c.y0 < p[1] + h && this.game.physics.insideXZ(c, p[0], p[2], RAD)) return false; } return true; }
   setPosition(x, y, z) { this.pos = [x, y, z]; this.vel = [0, 0, 0]; this.ladder = null; this.lastGroundY = y; }
 
   update(dt, act, camYaw) { this._dt = dt; this._act = act; this._slideSnd();
@@ -28,7 +29,8 @@ export class Player {
     if (this._flySafe > 0) { this._flySafe -= dt; this.airTime = Math.min(this.airTime || 0, 0.04); }
     if (this.fly) return this._flyStep(dt, act, camYaw);
     if (this.fainted > 0) { this.fainted -= dt; this.crouch = false; this.slide = null; this.ladder = null; this.sprinting = false; if (!this.seat) this._physicsStep(dt, 0, 0, 0); // desmaiado no banco do carro: fica sentado, tombado para a frente
-      if (this.fainted <= 0) { this.fainted = 0; if (this.seat) this.slump = 0; else this.anim.play(this.clips.idle, 0.6); this.game.onWake && this.game.onWake(); } this.anim.update(dt); this._matrices(); return; }
+      if (this.fainted <= 0) { this.fainted = 0; if (this.seat) this.slump = 0; else { this._roll = { t: 0 }; this.anim.play(this.clips.supine || this.clips.idle, 0.2); } this.game.onWake && this.game.onWake(); } this.anim.update(dt); this._matrices(); return; }
+    if (this._roll) { const R = this._roll; R.t += dt; this.vel[0] = this.vel[2] = 0; this._physicsStep(dt, 0, 0, 0); if (R.t >= 1.1) { this._roll = null; this.prone = true; this.crouch = false; this.yaw += Math.PI; if (this.game.cam) this.game.cam.yaw += Math.PI; this.anim.play(this.clips.proneIdle || this.clips.idle, 0.05); } this.anim.update(dt); this._matrices(); return; } // acordou: vira de bruços (a câmera gira junto)
     if (this.sleeping) { this.anim.update(dt); this._matrices(); return; }
 
     // ----- escalada em andamento -----
@@ -67,13 +69,17 @@ export class Player {
     if (act.slide && !(hsNow > 4.2) && !this.slide) { if (!this._slideTip || this._slideTip < Date.now()) { this._slideTip = Date.now() + 4000; g.ui.toast('Corra para deslizar (CORRER ou trava de corrida no joystick)', 'info'); } }
     if ((act.crouch || act.slide) && !this.slide && this.onGround && !this.swimming && !this.climb && (act.sprint || act.slide) && hsNow > (act.slide ? 4.2 : 5.2) && !this.anim.busy) {
       const d = [this.vel[0] / hsNow, this.vel[2] / hsNow]; this.slide = { dir: d, s: Math.max(hsNow, 7.2) + 1.8, t: 0, air: 0, lastSprint: !!act.sprint }; this.crouch = true; st.stamina = Math.max(0, st.stamina - 6); if (!(g.audio.samples && g.audio.samples.deslize)) g.audio.play('land', { vol: 0.5 });
-    } else if (act.crouch && !this.swimming && !this.slide) { if (this.crouch) { if (this._canStand()) this.crouch = false; } else this.crouch = true; }
+    } else if (act.crouch && !this.swimming && !this.slide) { if (this.prone) { if (this._canRise(H_CROUCH)) { this.prone = false; this.crouch = true; } } else if (this.crouch) { if (this._canStand()) this.crouch = false; } else this.crouch = true; }
+    if (act.prone && !this.swimming && !this.slide && this.onGround && !this.carryBox && !this.anim.busy) { if (this.prone) { if (this._canRise(H_STAND)) this.prone = false; else if (this._canRise(H_CROUCH)) { this.prone = false; this.crouch = true; } } else { this.prone = true; this.crouch = false; this.game.audio.play('land', { vol: 0.4 }); } }
+    if (this.prone && (this.swimming || !this.onGround && this.airTime > 0.4)) this.prone = false;
+    if (this.prone && act.jump && this._canRise(H_STAND)) { this.prone = false; act = { ...act, jump: false }; } // espaço deitado: levanta
     if (this.slide) return this._slideStep(dt, act);
 
-    const wantSprint = act.sprint && moving && !this.carryBox && !this.staminaLock && !this.crouch && !this.blocking && !this.aiming && (this.anim.action ? false : true);
+    const wantSprint = act.sprint && moving && !this.carryBox && !this.prone && !this.staminaLock && !this.crouch && !this.blocking && !this.aiming && (this.anim.action ? false : true);
     let speed = (this.swimming ? (wantSprint ? 3.4 : 2.1) : this.crouch ? 1.7 : this.blocking ? 1.6 : (act.walk || act.analog < 0.55) ? 1.9 : wantSprint ? 6.9 : 4.3) * (this.weightMul || 1) * (this.webbed > 0 ? 0.35 : 1);
     const lowEnergy = st.energy < 15 ? 0.75 : 1; speed *= lowEnergy * this.moveSlow;
     if (this.carryBox && !this.swimming) speed = Math.min(speed, 1.55); // carregando baú: só anda, não corre
+    if (this.prone && !this.swimming) speed = Math.min(speed, this.aiming ? 0.35 : 0.8); // rastejando
     if (this.anim.busy && !this.swimming) speed *= this.fullBodyAction ? 0 : 0.5;
     if (this.aiming && !this.swimming) speed = Math.min(speed, this.crouch ? 1.4 : 2.2);
     if (this.cover) speed = Math.min(speed, this.crouch ? 1.2 : 1.6);
@@ -339,7 +345,7 @@ export class Player {
     const sp = (act.sprint ? 80 : 24); const up = (K.has('Space') ? 1 : 0) - (K.has('KeyC') ? 1 : 0);
     const cp = Math.cos(pit), spn = Math.sin(pit); let vx = (fx * cp * act.mz + rx * act.mx), vz = (fz * cp * act.mz + rz * act.mx), vy = -spn * act.mz + up;
     this.pos[0] += vx * sp * dt; this.pos[1] += vy * sp * dt; this.pos[2] += vz * sp * dt; const h = g.world.height(this.pos[0], this.pos[2]); if (this.pos[1] < h + 0.05) this.pos[1] = h + 0.05; this.pos[1] = Math.min(this.pos[1], 900);
-    this.vel = [0, 0, 0]; this.onGround = false; this.airTime = 0; this.swimming = false; this.crouch = false; this.slide = null; this.ladder = null; this._flySafe = 1.5;
+    this.vel = [0, 0, 0]; this.onGround = false; this.airTime = 0; this.swimming = false; this.crouch = false; this.prone = false; this._roll = null; this.slide = null; this.ladder = null; this._flySafe = 1.5;
     if (Math.hypot(act.mx, act.mz) > 0.1) this.yaw = Math.atan2(vx, vz); const C = this.clips; const want = C.swim || C.fall || C.idle; if (this.anim.current !== want) this.anim.play(want, 0.25);
     this.anim.update(dt); this._matrices();
   }
@@ -358,6 +364,7 @@ export class Player {
     if (this.swimming) { clip = hs > 0.4 ? C.swim : C.swimIdle; sp = hs > 2.6 ? 1.4 : 1; }
     else if (!this.onGround && (this.airTime > 0.22 || this.jumpTime > 0)) { this.jumpTime -= dt; clip = this.jumpTime > 0 && this.vel[1] > 0 ? C.jump : C.fall; }
     else if (this.slide && C.slide) { clip = C.slide; sp = 1; }
+    else if (this.prone && C.crawl && !this.swimming) { clip = hs > 0.12 ? C.crawl : C.proneIdle; sp = Math.max(0.5, hs / 0.7); }
     else if (this.carryBox && C.boxWalk && !this.swimming) { clip = hs > 0.2 ? C.boxWalk : C.boxIdle; sp = Math.max(0.6, hs / 1.4); }
     else if (this.pushing && C.pushWalk) { const ps = this.pushSpd || 0; clip = ps > 0.12 ? C.pushWalk : C.pushIdle; sp = Math.max(0.5, ps / 1.1); } // empurrando veículo
     else if (this.crouch) { clip = hs > 0.25 ? C.crouchWalk : C.crouchIdle; sp = Math.max(0.6, hs / 1.5); }
@@ -399,7 +406,7 @@ export class Player {
   hitReact() { if (!this.anim.busy) this.anim.playAction(this.clips.hit, { mask: this.clips.masks.upper, fadeIn: 0.04, fadeOut: 0.15 }); this.hurtFlash = 0.35; }
   die(finished) { this.dead = true; this.blocking = false; this.anim.action = null; this.anim.play(finished && this.clips.finish ? this.clips.finish : this.clips.die, finished ? 0.05 : 0.15); this.vel[0] = this.vel[2] = 0; this.fainted = 0; }
   // desmaio: cai de peito no chão e fica desacordado t segundos
-  faint(t) { this.fainted = t; this.blocking = false; this.anim.action = null; this.prop = null; if (this.seat) this.slump = 1; else this.anim.play(this.clips.faint, 0.1); this.vel[0] = this.vel[2] = 0; this.grapple = null; this.hang = null; this.climb = null; }
+  faint(t) { this.fainted = t; this.prone = false; this._roll = null; this.blocking = false; this.anim.action = null; this.prop = null; if (this.seat) this.slump = 1; else this.anim.play(this.clips.faint, 0.1); this.vel[0] = this.vel[2] = 0; this.grapple = null; this.hang = null; this.climb = null; }
   revive() { this.dead = false; this.fainted = 0; this.anim.play(this.clips.idle, 0); this.anim.action = null; }
   _lean(dt, target) { this.leanX = (this.leanX || 0) + (target - (this.leanX || 0)) * Math.min(1, dt * 9); if (Math.abs(this.leanX) < 1e-3 && !target) this.leanX = 0; }
   _matrices() {
@@ -408,11 +415,12 @@ export class Player {
       mat4.fromTRS(this.model, [this.pos[0] - C.n[0] * 0.06, this.pos[1] + c, this.pos[2] - C.n[1] * 0.06], quat.fromEuler(this.crouch ? 0.12 : 0.05, this.yaw, -ws * (this.crouch ? 0.1 : 0.14)), [1, 1, 1]); }
     else if (this.leanX) { const c = 0.95; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(this.leanX, 0, 0), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
     else if (this.seat && (this.seatPitch || this.seatRoll || this.slump)) { const sl = this.slump ? 0.55 : 0; mat4.fromTRS(this.model, [this.pos[0] + Math.sin(this.yaw) * sl * 0.25, this.pos[1] - sl * 0.08, this.pos[2] + Math.cos(this.yaw) * sl * 0.25], quat.fromEuler((this.seatPitch || 0) + sl, this.yaw, this.seatRoll || 0), [1, 1, 1]); } // desmaiado/morto no banco: tombado para a frente (cabeça no volante) // sentado: inclina junto com o carro/moto
+    else if (this._roll) { const k = Math.min(1, this._roll.t / 1.1), a = Math.PI * (k * k * (3 - 2 * k)), c = 0.16; mat4.fromTRS(this.model, [this.pos[0], this.pos[1] + c, this.pos[2]], quat.fromEuler(0, this.yaw, 0), [1, 1, 1]); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(0, 0, a), [1, 1, 1])); mat4.mul(this.model, this.model, mat4.fromTRS(mat4.create(), [0, -c, 0], [0, 0, 0, 1], [1, 1, 1])); }
     else mat4.fromTRS(this.model, this.pos, quat.fromEuler(0, this.yaw, 0), [1, 1, 1]);
     if (this.assets.offset) mat4.mul(this.model, this.model, this.assets.offset);
     if (!this.rig && this.assets.skel.index.upperArmL !== undefined) this.rig = new GunRig(this);
     if (this.rig && this.seat && this.rideGrips) this.rig.handsTo(this.rideGrips[0], this.rideGrips[1]); // moto: mãos firmes nas manoplas do guidão
-    if (this.rig && !this.grapple && !this.hang && this.rig.apply(this._dt || 1 / 60)) return; // empunhadura de arma por IK (puxado pelo gancho/pendurado: pose da animação)
+    if (this.rig && !this.grapple && !this.hang && !this.prone && !this._roll && this.rig.apply(this._dt || 1 / 60)) return; // empunhadura de arma por IK (puxado pelo gancho/pendurado: pose da animação)
     const hand = this.anim.world[this.assets.skel.index.handR ?? 0];
     const tmp = mat4.mul(mat4.create(), this.model, hand);
     mat4.mul(this.toolModel, tmp, TOOL_OFFSET);

@@ -17,7 +17,7 @@ import { ITEMS } from './items.js';
 import { WATER, ISL } from './world.js';
 import { carBodyMesh, VTYPES } from './vehicles.js';
 
-const DROP_T = 900, SAT_EVERY = 10, SAT_DAYS = 3, SAT_FREE = 1200, CRATER_DAYS = 5, PARTS = 10;
+const DROP_T = 900, SAT_EVERY = 10, SAT_DAYS = 3, SAT_FREE = 1200, CRATER_DAYS = 5; let PARTS = 26; /* = SAT_LAYOUT.length (cada pedaço espalhado é uma peça); conferido abaixo */
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 const has = (id) => !!ITEMS[id];
@@ -94,6 +94,7 @@ const satBB = () => SAT_BB || (SAT_BB = satPieceMeshes().map((m) => { const p = 
 const SAT_LAYOUT = [[0, 0, 0, 0.4, 1], [1, 3.6, 0.3, 1.9, 1], [2, 4.2, 3.4, -0.6, 1], [3, 6.5, 1.5, 2.4, 1], [4, 7.6, 4.4, 0.9, 1], [5, 5.0, 5.4, 2.8, 1], [6, 8.2, 2.4, 1.2, 1],
   [7, 3.0, 2.2, 0.7, 1], [8, 6.0, 0.9, 2.0, 1], [8, 7.2, 3.9, -1.1, 0.8], [9, 2.4, 4.9, 1.5, 1], [6, 6.8, 5.9, 0.2, 0.8], [7, 8.0, 0.0, -0.4, 0.7], [9, 5.4, 2.9, 2.6, 0.9], [8, 4.0, 6.0, 0.5, 0.7],
   /* mais pedaços espalhados pela cratera inteira */ [8, 9.5, 0.6, 1.1, 0.9], [2, 11.0, 1.2, 0.3, 0.7], [9, 10.5, 1.9, 2.2, 1], [4, 12.0, 2.6, -0.8, 0.8], [6, 9.8, 3.1, 1.7, 0.9], [8, 11.6, 3.7, 0.4, 1], [3, 12.5, 4.3, 2.9, 0.7], [1, 10.2, 4.9, -1.2, 0.7], [7, 12.6, 5.5, 0.8, 0.8], [9, 9.2, 6.1, 1.9, 1], [5, 11.8, 0.1, 2.5, 0.7]];
+PARTS = SAT_LAYOUT.length;
 // caminhão dos sucateiros (cabine, carroceria com lona e rodas)
 function truckMesh() { const mb = new MeshBuilder(); const B = hex(0x5a5e48), Bd = hex(0x3a3d30), L = hex(0x6e6a50), K = hex(0x1a1a1c), Gl = hex(0x7a9ab0), Y = hex(0xd8a628);
   mb.setColor(B, 0.5); mb.roundBox(M(0, 1.55, 2.6), 2.4, 1.7, 1.8, B, 0.12, 1); mb.setColor(Gl, 0.1); mb.box(M(0, 1.95, 3.5), 2.0, 0.7, 0.04, Gl); for (const s of [-1, 1]) mb.box(M(s * 1.21, 1.95, 2.7), 0.04, 0.55, 1.0, Gl);
@@ -203,13 +204,11 @@ export class WorldEvents {
     if (S.phase === 'down') { S.guards = (S.guards || []).filter((c) => c && !c.dead && g.creatures.list.includes(c)); S.scav = (S.scav || []).filter((c) => c && !c.dead && g.creatures.list.includes(c));
       if (this.clock() - (S.hitDay || 0) < 3 && (S.treeT = (S.treeT || 0) - dt) <= 0) { S.treeT = 2; for (const t of g.world.trees || []) { if (t.felled || Math.abs(t.x - S.at[0]) > 85 || Math.abs(t.z - S.at[2]) > 85 || Math.hypot(t.x - S.at[0], t.z - S.at[2]) > 85) continue; t.felled = true; t.regrowAt = g.env.day + 3; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); g.groups.stump.dirty(t); } catch (e) { /* grupo */ } } } /* árvores que carregaram depois (longe na hora da queda) também ficam derrubadas */
       if (S.fireT > 0) { S.fireT -= dt; if (Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]) < 220 && Math.random() < dt * 6) g.fx.fire([S.at[0] + rnd(-6, 6), S.at[1] - 1, S.at[2] + rnd(-6, 6)], 1); }
-      for (const c of S.scav) { const d = Math.hypot(c.pos[0] - S.at[0], c.pos[2] - S.at[2]); if (d > 7) { c.home = [S.at[0], S.at[2]]; c.state = c.state === 'chase' ? c.state : 'return'; } else if (S.parts > 0) { c.workT = (c.workT || 0) + dt; if (Math.random() < dt * 10) g.fx.burst([S.at[0] + rnd(-1, 1), S.at[1] + 1.2, S.at[2] + rnd(-1, 1)], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); if (c.workT > 90) { c.workT = 0; S.parts--; g.audio.play('torchHiss', { at: S.at, vol: 0.8, max: 80 }); } }
-        const pd = Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]); if (pd < 2.2 && !P.dead && !((c.pushT || 0) > g.env.elapsed)) { c.pushT = g.env.elapsed + 2; g.knockback(Math.atan2(P.pos[0] - c.pos[0], P.pos[2] - c.pos[2]), 14); g.damage(6, c.def.name); g.audio.play('punch', { at: c.pos }); g.ui.toast('🤖 O robô sucateiro te empurrou para longe!', 'warn'); } }
-      if (S.parts <= 0 && !S.taken) { S.taken = true; const Y = this.nearestYard(S.at[0], S.at[2]); for (const c of [...S.scav, ...S.guards]) g.creatures.remove(c); S.scav = []; S.guards = []; S.goneT = 30; g.ui.toast(`🚚 Os robôs desmontaram o satélite e levaram as peças para o ${Y ? Y.name : 'ferro-velho mais próximo'}.`, 'warn'); }
+      /* sucateiros: andam por conta própria (scrapStep) */
+      if (S.parts <= 0 && !S.taken) { S.taken = true; const Y = this.nearestYard(S.at[0], S.at[2]); for (const c of S.guards) g.creatures.remove(c); S.guards = []; for (const c of S.scav) c.leave = true; S.goneT = 40; if ((S.byBots || 0) > 0) g.ui.toast(`🚚 O satélite foi todo desmontado: os sucateiros levaram ${S.byBots} peça${S.byBots === 1 ? '' : 's'} para o ${Y ? Y.name : 'ferro-velho mais próximo'} e estão indo embora.`, 'warn'); else g.ui.toast('🛰️ Satélite todo desmontado!', 'ok'); }
       if (!S.taken && !S.freeT && !S.guards.length && !S.scav.length && S.spawned) { S.freeT = SAT_FREE; g.ui.toast(`🛰️ Todos os robôs do satélite foram destruídos! Você tem 20 minutos para desmontar as ${S.parts} peças com o maçarico.`, 'ok'); }
       if (S.freeT > 0) { S.freeT -= dt; if (S.freeT <= 0) { S.taken = true; S.goneT = 1; g.ui.toast('🚚 Outros robôs vieram e levaram o que sobrou do satélite.', 'info'); } }
-      if (S.dis) { const pd = Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]); if (pd > 6 || g.equip.hand !== 'blowtorch' || P.dead || S.parts <= 0) { S.dis = null; g.ui.readProgress(null); } else { S.dis.t += dt; if (Math.random() < dt * 14) g.fx.burst([S.at[0], S.at[1] + 1.2, S.at[2]], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); g.ui.readProgress(Math.min(1, S.dis.t / 5), 'Desmontando peça');
-          if (S.dis.t >= 5) { S.dis = null; g.ui.readProgress(null); S.parts--; for (const [id, n] of [...lootOf(SAT_LOOT, 5), ['titanium', 2 + Math.floor(Math.random() * 3)], ['circuit', 2]]) g.give(id, n); g.audio.play('metalHit', { at: S.at }); g.ui.toast(`🛰️ Peça desmontada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); } } }
+      this._disTick(dt, false);
       if (S.goneT > 0) { S.goneT -= dt; if (S.goneT <= 0) S.wreckGone = true; }
       if (S.crater && this.clock() >= S.crater.until) { g.world.setDigs(S.crater.orig); S.crater = null; }
       if (S.wreckGone && !S.crater) { if (this._sc) { g.physics.remove(this._sc); this._sc = null; } this.s.sat = null; } } }
@@ -222,32 +221,56 @@ export class WorldEvents {
     const dx = S.at[0] - T.p[0], dz = S.at[2] - T.p[2], d = Math.hypot(dx, dz);
     if (T.phase === 'come') { const sp = d > 40 ? 13 : Math.max(2, d * 0.35); const want = Math.atan2(dx, dz); T.yaw = want; if (d > 15) { T.p[0] += Math.sin(T.yaw) * sp * dt; T.p[2] += Math.cos(T.yaw) * sp * dt; T.p[1] = w.height(T.p[0], T.p[2]); } else { T.phase = 'park'; this._unload(S); } }
     if (T.phase === 'park' && !this._tcol) this._tcol = g.physics.add({ type: 'box', x: T.p[0] - Math.sin(T.yaw) * 0.6, z: T.p[2] - Math.cos(T.yaw) * 0.6, y0: T.p[1], y1: T.p[1] + 3.1, hx: 1.3, hz: 3.8, rot: T.yaw });
-    if (T.phase === 'park' && (S.taken || S.wreckGone)) { T.phase = 'leave'; if (this._tcol) { g.physics.remove(this._tcol); this._tcol = null; } }
+    if (T.phase === 'park' && (S.taken || S.wreckGone) && !(S.scav || []).some((c) => g.creatures.list.includes(c) && !c.dead)) { T.phase = 'leave'; if (this._tcol) { g.physics.remove(this._tcol); this._tcol = null; } }
     if (T.phase === 'leave') { T.yaw += (Math.atan2(-dx, -dz) - T.yaw) * Math.min(1, dt * 0.8); T.p[0] += Math.sin(T.yaw) * 11 * dt; T.p[2] += Math.cos(T.yaw) * 11 * dt; T.p[1] = w.height(T.p[0], T.p[2]); if (d > 260) S.truck = null; }
     if (T.phase !== 'park' && T.p) { const P = g.player; if (Math.hypot(P.pos[0] - T.p[0], P.pos[2] - T.p[2]) < 2.2 && !P.dead) { g.damage(35, 'atropelado pelo caminhão'); g.knockback(T.yaw, 12); } }
     if (T.p && g.audio && g.audio.loopAt && g.audio.samples) { if (g.audio.samples.carro && T.phase !== 'park') g.audio.loopAt('satTruck', 'carro', [T.p[0], T.p[1] + 1, T.p[2]], { max: 160, vol: 0.9, rate: 0.7 }); /* ronco grave de caminhão */ } }
   _unload(S) { const g = this.g, T = S.truck, back = [T.p[0] - Math.sin(T.yaw) * 4.5, T.p[2] - Math.cos(T.yaw) * 4.5];
     S.guards = []; for (let k = 0; k < 4; k++) { const a = Math.random() * 6.28, x = back[0] + Math.sin(a) * 2.5, z = back[1] + Math.cos(a) * 2.5; const c = g.creatures.spawnAt('soldier', x, g.world.height(x, z), z); if (c) { c.home = [S.at[0], S.at[2]]; c.eventGuard = true; S.guards.push(c); } }
-    S.scav = []; for (let k = 0; k < 2; k++) { const x = back[0] + (k ? 1 : -1), z = back[1]; const c = g.creatures.spawnAt('hunter', x, g.world.height(x, z), z); if (c) { c.scav = true; c.home = [S.at[0], S.at[2]]; c.holdTool = 'blowtorch'; S.scav.push(c); } }
-    S.spawned = true; if (Math.hypot(g.player.pos[0] - S.at[0], g.player.pos[2] - S.at[2]) < 400) g.ui.toast('🚚 O caminhão chegou: robôs armados descendo e os sucateiros vão desmontar o satélite!', 'danger'); }
+    S.scav = []; for (let k = 0; k < 2; k++) { const x = back[0] + (k ? 1 : -1), z = back[1]; const c = g.creatures.spawnAt('hunter', x, g.world.height(x, z), z); if (c) { c.scav = true; c.scrapAI = true; c.weapon = null; c.W = null; c.home = [S.at[0], S.at[2]]; c.holdTool = 'blowtorch'; S.scav.push(c); } }
+    S.spawned = true; if (Math.hypot(g.player.pos[0] - S.at[0], g.player.pos[2] - S.at[2]) < 400) g.ui.toast('🚚 O caminhão chegou: robôs armados descendo e os sucateiros (só com maçarico, não atacam) vão desmontar o satélite!', 'danger'); }
   // ---------- peças do satélite com física ----------
   // na queda elas saem voando do ponto do impacto até onde param (girando, quicando e tombando); paradas viram obstáculo
   // sólido; explosão perto (granada, C4, foguete) joga elas longe de novo
   _satLay(S) { const g = this.g, base = (S.at[0] * 0.37 + S.at[2] * 0.13) % 6.283, fresh = this._satFresh && performance.now() - this._satFresh < 4000; const BB = satBB();
     S._lay = SAT_LAYOUT.map(([pi, d, a, rr, sc], i) => { const x = S.at[0] + Math.sin(a + base) * d, z = S.at[2] + Math.cos(a + base) * d, y = g.world.height(x, z) - 0.05; const q = { pi, x, z, y, rot: rr + base, sc, rx: 0, rz: 0, bb: BB[pi], rest: true, col: null };
       if (fresh) { const T = 0.9 + (d / 17) * 1.1 + Math.random() * 0.3; q.x = S.at[0]; q.z = S.at[2]; q.y = S.at[1] + 1.5; q.v = [(x - q.x) / T, (y - q.y + 0.5 * 9.8 * T * T) / T, (z - q.z) / T]; q.w = [rnd(-5, 5), rnd(-6, 6), rnd(-5, 5)]; q.rest = false; }
-      else { const h = (i * 7.31) % 1; q.rx = (h - 0.5) * 0.25; q.rz = (((i * 3.7) % 1) - 0.5) * 0.25; } return q; }); }
+      else { const h = (i * 7.31) % 1; q.rx = (h - 0.5) * 0.25; q.rz = (((i * 3.7) % 1) - 0.5) * 0.25; } if ((S.gone || []).includes(i)) { q.gone = true; q.rest = true; } return q; }); }
   _satCol(q, on) { const g = this.g; if (q.col) { g.physics.remove(q.col); q.col = null; } if (!on) return; const b = q.bb, s = q.sc, c = Math.cos(q.rot), sn = Math.sin(q.rot);
     q.col = g.physics.add({ type: 'box', x: q.x + (b.cx * c + b.cz * sn) * s, z: q.z + (-b.cx * sn + b.cz * c) * s, hx: b.hx * s * 0.9, hz: b.hz * s * 0.9, rot: q.rot, y0: q.y - 0.2, y1: q.y + (b.y0 + b.h) * s * 0.9, platform: true }); }
   _satPieces(dt) { const g = this.g, S = this.s.sat; const L = this._layRef;
     if (!S || S.phase !== 'down' || S.wreckGone) { if (L) { for (const q of L) this._satCol(q, false); this._layRef = null; } return; }
-    if (!S._lay) this._satLay(S); if (L !== S._lay) { if (L) for (const q of L) this._satCol(q, false); this._layRef = S._lay; for (const q of S._lay) if (q.rest) this._satCol(q, true); }
+    if (!S._lay) this._satLay(S); if (L !== S._lay) { if (L) for (const q of L) this._satCol(q, false); this._layRef = S._lay; for (const q of S._lay) if (q.rest && !q.gone) this._satCol(q, true); }
+    if (S.gone && S.gone.length) S.gone.forEach((i) => { const q = S._lay[i]; if (q && !q.gone) { q.gone = true; q.rest = true; this._satCol(q, false); } }); /* peças que o outro jogador / os sucateiros desmontaram */
     const P = g.player.pos; if (Math.hypot(S.at[0] - P[0], S.at[2] - P[2]) > 600) return;
-    for (const q of S._lay) { if (q.rest) continue; const v = q.v; v[1] -= 9.8 * dt; q.x += v[0] * dt; q.y += v[1] * dt; q.z += v[2] * dt; q.rot += q.w[1] * dt; q.rx += q.w[0] * dt; q.rz += q.w[2] * dt;
+    for (const q of S._lay) { if (q.rest || q.gone) continue; const v = q.v; v[1] -= 9.8 * dt; q.x += v[0] * dt; q.y += v[1] * dt; q.z += v[2] * dt; q.rot += q.w[1] * dt; q.rx += q.w[0] * dt; q.rz += q.w[2] * dt;
       const gy = g.world.height(q.x, q.z) - 0.05; if (q.y <= gy) { q.y = gy; if (v[1] < -2.5) { v[1] = -v[1] * 0.3; v[0] *= 0.55; v[2] *= 0.55; for (let k = 0; k < 3; k++) q.w[k] *= 0.5; if (Math.hypot(q.x - P[0], q.z - P[2]) < 120) g.audio.play('metalHit', { at: [q.x, q.y, q.z], vol: Math.min(1, -v[1] / 6), max: 120 }); if (g.fx && g.fx.dust) g.fx.dust([q.x, q.y + 0.3, q.z], 6); }
         else { v[1] = 0; v[0] *= Math.max(0, 1 - dt * 6); v[2] *= Math.max(0, 1 - dt * 6); for (let k = 0; k < 3; k++) q.w[k] *= Math.max(0, 1 - dt * 6); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); q.rx = wrap(q.rx) * Math.max(0, 1 - dt * 5); q.rz = wrap(q.rz) * Math.max(0, 1 - dt * 5);
-          if (Math.hypot(v[0], v[2]) < 0.25) { q.rest = true; q.v = null; q.w = null; this._satCol(q, true); } } } } }
-  blastSat(p, R) { const S = this.s.sat; if (!S || !S._lay || S.phase !== 'down') return; for (const q of S._lay) { const dx = q.x - p[0], dz = q.z - p[2], d = Math.hypot(dx, dz); if (d > R + 3) continue; const k = Math.max(0, 1 - d / (R + 3)), m = Math.max(0.4, q.sc * q.bb.hx * q.bb.hz); const f = 14 * k / Math.sqrt(m);
+          if (Math.hypot(v[0], v[2]) < 0.25) { q.rest = true; q.v = null; q.w = null; if (!q.gone) this._satCol(q, true); } } } } }
+  // peça mais perto (que ainda existe)
+  _satNear(p, r) { const S = this.s.sat; if (!S || !S._lay) return -1; let b = -1, bd = r; S._lay.forEach((q, i) => { if (q.gone) return; const d = Math.hypot(q.x - p[0], q.z - p[2]); if (d < bd) { bd = d; b = i; } }); return b; }
+  // peça desmontada (jogador ou sucateiro): some do cenário (sem colisor) e não volta; quem desmontou fica com o material
+  _pieceGone(S, i, bot) { S.gone = S.gone || []; if (!S.gone.includes(i)) S.gone.push(i); S.parts = Math.max(0, PARTS - S.gone.length); if (bot) S.byBots = (S.byBots || 0) + 1; const q = S._lay && S._lay[i]; if (q) { q.gone = true; this._satCol(q, false); this.g.fx.burst([q.x, q.y + 0.5, q.z], 10, [0.5, 0.5, 0.52], 2, 0.6, 0.06, -0.4); this.g.audio.play('metalHit', { at: [q.x, q.y, q.z], vol: 0.8, max: 90 }); } }
+  // jogador desmontando a peça mirada: 5 s de maçarico; vira material reciclado (titânio, circuitos…) no inventário
+  _disTick(dt, client) { const g = this.g, S = this.s.sat, P = g.player, T = g.torch; if (!S || !S.dis) return; const q = S._lay && S._lay[S.dis.i];
+    const stop = () => { S.dis = null; g.ui.readProgress(null); if (T) T.extJob = false; P.torchPose = false; P.torchAim = null; };
+    if (!q || q.gone || Math.hypot(q.x - P.pos[0], q.z - P.pos[2]) > 4.2 || g.equip.hand !== 'blowtorch' || P.dead || (T && T.fuel <= 0)) return stop();
+    const aim = [q.x, q.y + 0.5 * q.sc, q.z]; if (T) { T.extJob = true; T.fuel = Math.max(0, T.fuel - 0.4 * dt); T._flame && T._flame(dt, aim, true); } P.torchPose = true; P.torchAim = aim; P.vel[0] = P.vel[2] = 0; P.yaw = Math.atan2(aim[0] - P.pos[0], aim[2] - P.pos[2]);
+    S.dis.t += dt; if (Math.random() < dt * 14) g.fx.burst(aim, 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); g.ui.readProgress(Math.min(1, S.dis.t / 5), 'Desmontando peça');
+    if (S.dis.t < 5) return; const i = S.dis.i; stop(); this._pieceGone(S, i, false); if (client) g.net && g.net.mirror.act({ a: 'satPart', i });
+    for (const [id, n] of [...lootOf(SAT_LOOT, 2), ['titanium', 1 + Math.floor(Math.random() * 2)], ['circuit', 1]]) g.give(id, n); g.ui.toast(`🛰️ Peça desmontada e reciclada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); }
+  // robô sucateiro: só maçarico, não ataca ninguém; vai de peça em peça desmontando e, no fim, volta para o caminhão e vai embora
+  scrapStep(c, dt) { const g = this.g, w = g.world, S = this.s.sat; const C = c.clips;
+    const walk = (x, z) => { const dx = x - c.pos[0], dz = z - c.pos[2], d = Math.hypot(dx, dz) || 1; c.yaw = Math.atan2(dx, dz); const sp = Math.min(d, 1.6 * dt); c.pos[0] += dx / d * sp; c.pos[2] += dz / d * sp; c.pos[1] = w.height(c.pos[0], c.pos[2]); c.anim.play(C.walk, 0.2, 0.9); c.torchOn = false; return d; };
+    if (!S || S.phase !== 'down' || S.parts <= 0 || c.leave) { c.leave = true; c.job = null; const Tk = S && S.truck && S.truck.p ? S.truck : null; const to = Tk ? [Tk.p[0] - Math.sin(Tk.yaw) * 4.5, Tk.p[2] - Math.cos(Tk.yaw) * 4.5] : [c.pos[0] + Math.sin(c.yaw) * 30, c.pos[2] + Math.cos(c.yaw) * 30];
+      if (walk(to[0], to[1]) < 1.5 || !Tk) { c.goneT = (c.goneT || 0) + dt; if (Tk || c.goneT > 15) g.creatures.remove(c); } return; }
+    if (!S._lay) this._satLay(S); let q = c.job != null ? S._lay[c.job] : null;
+    if (!q || q.gone) { const taken = new Set((S.scav || []).filter((o) => o !== c && o.job != null).map((o) => o.job)); let b = -1, bd = 1e9; S._lay.forEach((p, i) => { if (p.gone || taken.has(i) || (S.dis && S.dis.i === i)) return; const d = Math.hypot(p.x - c.pos[0], p.z - c.pos[2]); if (d < bd) { bd = d; b = i; } }); c.job = b >= 0 ? b : null; c.workT = 0; q = b >= 0 ? S._lay[b] : null; if (!q) { c.anim.play(C.idle, 0.3); return; } }
+    if (Math.hypot(q.x - c.pos[0], q.z - c.pos[2]) > 1.5) { walk(q.x, q.z); return; }
+    c.yaw = Math.atan2(q.x - c.pos[0], q.z - c.pos[2]); c.anim.play(C.crouchIdle || C.idle, 0.3); c.torchOn = true; c.workT = (c.workT || 0) + dt; const P = g.player.pos;
+    if (Math.abs(q.x - P[0]) < 120 && Math.abs(q.z - P[2]) < 120) { if (Math.random() < dt * 12) g.fx.burst([q.x + rnd(-0.3, 0.3), q.y + 0.5 * q.sc, q.z + rnd(-0.3, 0.3)], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); if ((c.hissT = (c.hissT || 0) - dt) <= 0) { c.hissT = 2.2; g.audio.play('torchHiss', { at: [q.x, q.y, q.z], vol: 0.7, max: 70 }); } }
+    if (c.workT >= 20) { this._pieceGone(S, c.job, true); c.job = null; c.workT = 0; } }
+  blastSat(p, R) { const S = this.s.sat; if (!S || !S._lay || S.phase !== 'down') return; for (const q of S._lay) { if (q.gone) continue; const dx = q.x - p[0], dz = q.z - p[2], d = Math.hypot(dx, dz); if (d > R + 3) continue; const k = Math.max(0, 1 - d / (R + 3)), m = Math.max(0.4, q.sc * q.bb.hx * q.bb.hz); const f = 14 * k / Math.sqrt(m);
       if (f < 1) continue; this._satCol(q, false); q.rest = false; q.v = [dx / (d || 1) * f, 3 + f * 0.8, dz / (d || 1) * f]; q.w = [rnd(-4, 4) * k, rnd(-6, 6) * k, rnd(-4, 4) * k]; q.y += 0.1; } }
   _satImpact() { const g = this.g, S = this.s.sat, p = S.at; this._satFresh = performance.now(); S._lay = null; S.phase = 'down'; S.fireT = 600; S.hitDay = this.clock(); S.smokeUntil = this.clock() + 1; S.p = p.slice();
     g.explode([p[0], p[1] + 1, p[2]], null, { r: 40, dmg: 3000, playerDmg: 0, kind: 'c4', cause: 'queda do satélite', vis: 'c4', wreck: 30 }); g.audio.play('meteoro_caindo', { at: p, vol: 1, max: 7000 }) || g.audio.play('carBoom', { at: p, vol: 1, max: 5000 }); g.audio.play('thunder', { at: p, vol: 1, max: 6000 }); setTimeout(() => g.audio.play('rumble', { at: p, vol: 1, max: 6000 }), 900); /* estrondo longo */
@@ -265,7 +288,9 @@ export class WorldEvents {
   // ---------- E: container, satélite e carros do ferro-velho ----------
   _targets(p) { const g = this.g, out = [], D = this.s.drop, S = this.s.sat;
     if (D && D.phase === 'landed' && Math.abs(D.at[0] - p[0]) < 5 && Math.abs(D.at[2] - p[2]) < 5) out.push({ x: D.at[0], y: D.at[1] + 1.3, z: D.at[2], r: 4, prio: 1.4, label: () => D.cutting ? 'Cancelar o corte' : g.equip.hand === 'blowtorch' ? 'Cortar a trava do container com o maçarico (6 s)' : 'Container trancado — segure o maçarico na mão para cortar a trava', use: () => { if (D.cutting) { D.cutting = false; g.ui.readProgress(null); if (g.torch) g.torch.extJob = false; g.player.torchPose = false; g.player.torchAim = null; g.ui.toast('✋ Corte cancelado', 'info'); return; } if (g.equip.hand !== 'blowtorch') return g.ui.toast('🔥 Precisa do maçarico na mão para abrir o container', 'warn'); if (g.torch && g.torch.fuel <= 0) return g.ui.toast('Sem gás no maçarico', 'warn'); D.cutting = true; D.cut = D.cut && D.cut < 6 ? D.cut : 0; g.ui.toast('🔥 Cortando a trava — aperte E de novo para cancelar', 'info'); } });
-    if (S && S.phase === 'down' && !S.taken && S.parts > 0 && Math.abs(S.at[0] - p[0]) < 6 && Math.abs(S.at[2] - p[2]) < 6) out.push({ x: S.at[0], y: S.at[1] + 1, z: S.at[2], r: 5, prio: 1.3, label: () => (S.guards && S.guards.length) || (S.scav && S.scav.length) ? `Satélite (${S.parts} peças) — os robôs estão desmontando` : g.equip.hand === 'blowtorch' ? `Desmontar peça do satélite com o maçarico (${S.parts} restantes)` : `Satélite: ${S.parts} peças — segure o maçarico para desmontar`, use: () => { if ((S.guards && S.guards.length) || (S.scav && S.scav.length)) return g.ui.toast('🤖 Destrua os robôs primeiro', 'warn'); if (g.equip.hand !== 'blowtorch') return g.ui.toast('🔥 Precisa do maçarico na mão', 'warn'); S.dis = { t: 0 }; } });
+    if (S && S.phase === 'down' && !S.taken && S.parts > 0 && S._lay && Math.abs(S.at[0] - p[0]) < 25 && Math.abs(S.at[2] - p[2]) < 25) { const k = this._satNear(p, 3.2); if (k >= 0) { const q = S._lay[k];
+      out.push({ x: q.x, y: q.y + 0.6, z: q.z, r: 3, prio: 1.3, label: () => S.dis && S.dis.i === k ? 'Desmontando…' : (S.guards && S.guards.length) ? `Peça do satélite (${S.parts} restantes) — destrua os robôs armados primeiro` : g.equip.hand === 'blowtorch' ? `Desmontar esta peça com o maçarico (${S.parts} restantes)` : `Peça do satélite — segure o maçarico para desmontar`,
+        use: () => { if (S.guards && S.guards.length) return g.ui.toast('🤖 Destrua os robôs armados primeiro', 'warn'); if (g.equip.hand !== 'blowtorch') return g.ui.toast('🔥 Precisa do maçarico na mão', 'warn'); if (g.torch && g.torch.fuel <= 0) return g.ui.toast('Sem gás no maçarico', 'warn'); S.dis = { t: 0, i: k }; } }); } }
     for (const Y of this.yards || []) { if (Math.abs(Y.x - p[0]) > 70 || Math.abs(Y.z - p[2]) > 70) continue; for (const c of Y.cars) { if (Math.abs(c.x - p[0]) > 4 || Math.abs(c.z - p[2]) > 4 || Math.abs(c.y + c.h * 0.5 - p[1] - 1) > 2.2) continue;
         out.push({ x: c.x, y: c.y + c.h * 0.6, z: c.z, r: 3, prio: 0.9, label: () => this.clock() - (c.looted || 0) < 2 && c.looted ? 'Carro velho (já revistado — volte em uns dias)' : 'Revistar carro velho', use: () => this._lootCar(c) }); } }
     return out; }
@@ -289,8 +314,7 @@ export class WorldEvents {
           const aim = [D.at[0] + 0.05 * cc + 3.06 * ss, D.at[1] + 1.2 + (lit ? Math.sin((D.cut || 0) * 2.4) * 0.3 : 0), D.at[2] - 0.05 * ss + 3.06 * cc]; Pl.torchPose = true; Pl.torchAim = aim; Pl.yaw = Math.atan2(aim[0] - Pl.pos[0], aim[2] - Pl.pos[2]);
           if (lit) { D.cut = (D.cut || 0) + dt; if (T) { T.fuel = Math.max(0, T.fuel - 0.4 * dt); T._flame(dt, aim, true); } g.ui.readProgress(Math.min(1, D.cut / 6), 'Cortando a trava (E cancela)'); }
           if (D.cut >= 6) { stop(); act({ a: 'dropOpen' }); g.audio.play('door', { at: D.at, vol: 1 }); g.ui.toast('🔓 Trava cortada: o container abriu', 'ok'); } } } }
-    if (S && S.dis) { const pd = Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]); if (pd > 6 || g.equip.hand !== 'blowtorch' || P.dead || S.parts <= 0) { S.dis = null; g.ui.readProgress(null); } else { S.dis.t += dt; if (Math.random() < dt * 14) g.fx.burst([S.at[0], S.at[1] + 1.2, S.at[2]], 3, [3, 2.2, 1], 3, 0.25, 0.02, 6); g.ui.readProgress(Math.min(1, S.dis.t / 5), 'Desmontando peça');
-        if (S.dis.t >= 5) { S.dis = null; g.ui.readProgress(null); S.parts--; act({ a: 'satPart' }); for (const [id, n] of [...lootOf(SAT_LOOT, 5), ['titanium', 2 + Math.floor(Math.random() * 3)], ['circuit', 2]]) g.give(id, n); g.audio.play('metalHit', { at: S.at }); g.ui.toast(`🛰️ Peça desmontada (${S.parts} restante${S.parts === 1 ? '' : 's'})`, 'ok'); } } }
+    this._disTick(dt, true);
     if (S && S.phase === 'down' && S.fireT > 0 && Math.hypot(S.at[0] - P.pos[0], S.at[2] - P.pos[2]) < 220 && Math.random() < dt * 6) g.fx.fire([S.at[0] + rnd(-6, 6), S.at[1] - 1, S.at[2] + rnd(-6, 6)], 1);
     this._hudTick(); }
   _satHud() { const S = this.s.sat; let html = ''; if (S && (S.phase === 'sky' || S.phase === 'fall') && !this.g.ui.open) {
@@ -320,7 +344,7 @@ export class WorldEvents {
       if (S.truck && S.truck.p) { const T = S.truck; items.push({ mesh: this.M.truck, model: mat4.compose([T.p[0], T.p[1], T.p[2]], T.yaw), sphere: [T.p[0], T.p[1] + 1.5, T.p[2], 5] }); }
       if (S.phase === 'down' && !S.wreckGone) { const k = S.parts / PARTS, tn = [0.5 + 0.35 * k, 0.49 + 0.35 * k, 0.47 + 0.33 * k, 1]; const base = (S.at[0] * 0.37 + S.at[2] * 0.13) % 6.283; /* pedaços espalhados (~17 m) */
         if (!S._lay) this._satLay(S);
-        for (const q of S._lay) items.push({ mesh: this.M.satP[q.pi], model: mat4.compose([q.x, q.y, q.z], q.rot, q.sc, q.rx, q.rz), tint: tn, sphere: [q.x, q.y + 1, q.z, 4] }); } }
+        for (const q of S._lay) if (!q.gone) items.push({ mesh: this.M.satP[q.pi], model: mat4.compose([q.x, q.y, q.z], q.rot, q.sc, q.rx, q.rz), tint: tn, sphere: [q.x, q.y + 1, q.z, 4] }); } }
     for (const Y of this.yards || []) { if (Math.hypot(Y.x - eye[0], Y.z - eye[2]) > 700) continue; const F = Y.factory; items.push({ mesh: this.M.factory, model: mat4.compose([F.x, F.y, F.z], F.rot), sphere: [F.x, F.y + 6, F.z, 26] });
       for (const c of Y.cars) { const m = this.M.cars[c.t + (c.ci || 0)]; if (!m) continue; items.push({ mesh: m, model: mat4.compose([c.x, c.y, c.z], c.rot, 1, 0, c.tilt), tint: [0.72, 0.58, 0.48, 1], sphere: [c.x, c.y + 0.8, c.z, 3] }); } } }
 }

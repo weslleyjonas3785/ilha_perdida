@@ -18,6 +18,7 @@ const UPKEEP = 0.25; // fração do custo de cada peça gasta por dia
 const DECAY_H = 0.07; // vida perdida por hora do jogo sem manutenção
 // dano das explosões nos baús e trancas
 const BOOM = { c4: 1500, rocket: 420, grenade: 110 };
+export const TC_HP = 10000; // Territoritek: o que tem mais vida no jogo — uns 5 C4 grudados nele
 
 export class Territory {
   constructor(game) { this.g = game; this.t = 0; this.aim = null; this._warnT = 0; }
@@ -36,9 +37,10 @@ export class Territory {
 
   // ---------- trancas ----------
   lockOf(p) { return p && p.data && p.data.lock; }
-  canOpen(p) { const L = this.lockOf(p); if (!L) return true; const me = this.me(); return L.owner === me || (L.auth || []).includes(me) || this.g.build.pieces.some((f) => f.type === 'flag' && isMember(f, me) && isMember(f, L.owner) && Math.hypot(f.x - p.x, f.z - p.z) <= flagR(f)); } /* equipe do Territoritek abre as trancas do dono */
+  canOpen(p) { const L = this.lockOf(p); if (!L) return true; if (p.data && p.data.orphan) return false; /* base sem Territoritek: a tranca travou */ const me = this.me(); return L.owner === me || (L.auth || []).includes(me) || this.g.build.pieces.some((f) => f.type === 'flag' && isMember(f, me) && isMember(f, L.owner) && Math.hypot(f.x - p.x, f.z - p.z) <= flagR(f)); } /* equipe do Territoritek abre as trancas do dono */
   // abre se tiver acesso; trancado: pede a senha
   access(p, then) { const g = this.g, L = this.lockOf(p); if (this.canOpen(p)) return then();
+    if (p.data && p.data.orphan) { g.ui.toast('🔒 Sem Territoritek a tranca travou: ninguém abre mais (nem com senha) — só arrombando', 'warn'); g.audio.play('error'); return; }
     if (!L.code) { g.ui.toast(`🔒 Trancado (${LOCKS[L.id].name}) — só o dono abre. Dá para arrombar atirando na tranca ou com explosivo.`, 'warn'); g.audio.play('error'); return; }
     this.askCode(`🔒 ${LOCKS[L.id].name}. Digite a senha:`, (code) => { if (code === L.code) { (L.auth = L.auth || []).push(this.me()); g.audio.play('click'); g.ui.toast('🔓 Senha certa', 'ok'); then(); } else { g.ui.toast('Senha errada', 'warn'); g.audio.play('error'); } }); }
   askCode(text, done, opts = {}) { document.querySelector('.askbox')?.remove(); const d = document.createElement('div'); d.className = 'askbox'; d.innerHTML = `<div class="askin"><p>${text}</p><input class="codeIn" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"><div class="acts">${opts.skip ? `<button class="s">${opts.skip}</button>` : ''}<button class="y">${opts.ok || 'Abrir'}</button><button class="n">Cancelar</button></div></div>`;
@@ -76,10 +78,19 @@ export class Territory {
     if (L.hp <= 0) { delete p.data.lock; g.audio.play('glass', { at: this.lockPos(p) }); g.fx.burst(this.lockPos(p), 16, [0.4, 0.38, 0.36], 3, 0.6, 0.04); g.ui.toast(`💥 ${LOCKS[L.id].name} arrombada!`, 'ok'); }
     else this._lockHp = { p, t: 2.5 }; g.net && g.net.onBuild && g.net.onBuild('data', p); }
   // explosões: trancas e baús perdem vida; baú destruído espalha o que tinha dentro no chão
-  blast(p0, R, kind) { const g = this.g, D = BOOM[kind] || 120;
+  blast(p0, R, kind, target) { const g = this.g, D = BOOM[kind] || 120;
+    // Territoritek: C4 grudado nele tira 1/5 da vida; explosões perto tiram bem menos
+    for (const f of [...g.build.pieces]) { if (f.type !== 'flag') continue; const d = Math.hypot(f.x - p0[0], f.y + 1 - p0[1], f.z - p0[2]); if (d > Math.max(6, R * 0.4)) continue;
+      const dmg = kind === 'c4' ? (target === f ? TC_HP / 5 + 5 : (d < 3 ? 0.12 : 0.05) * TC_HP) : kind === 'rocket' ? 0.03 * TC_HP * (1 - d / Math.max(6, R * 0.4)) : kind === 'grenade' ? 0.012 * TC_HP * (1 - d / Math.max(6, R * 0.4)) : 0; if (dmg <= 0) continue;
+      f.data = f.data || {}; if (f.data.hp === undefined) f.data.hp = TC_HP; f.data.hp -= dmg; if (f.data.hp <= 0) this.destroyTC(f); else { g.ui.toast(`📡 Territoritek atingido: ${Math.max(1, Math.round(f.data.hp / TC_HP * 100))}% de vida`, 'warn'); g.net && g.net.onBuild && g.net.onBuild('data', f); } }
     for (const p of [...g.build.pieces]) { const d = Math.hypot(p.x - p0[0], p.y + 0.4 - p0[1], p.z - p0[2]); if (d > R + 1) continue; const f = kind === 'c4' ? (d < 3 ? 1 : Math.max(0.15, 1 - (d - 3) / Math.max(1, R - 3))) : 1 - Math.min(1, d / (R + 1));
       if (this.lockOf(p)) this.damageLock(p, D * f * 1.2, this.lockPos(p));
       if (isChest(p.type)) { p.data = p.data || {}; if (p.data.hp === undefined) p.data.hp = CHESTS[p.type].hp; p.data.hp -= D * f; if (p.data.hp <= 0) this.breakChest(p); } } }
+  // Territoritek destruído: a base fica "órfã" — as construções ficam frágeis e vão caindo com o tempo,
+  // o armário não segura mais nada e as trancas travam (ninguém mais abre pela senha; só quebrando)
+  destroyTC(f) { const g = this.g; const orf = [...this.structsOf(f), ...g.build.pieces.filter((p) => p !== f && !STYPES[p.type] && Math.hypot(p.x - f.x, p.z - f.z) <= flagR(f))]; for (const p of orf) { p.data = p.data || {}; p.data.orphan = 1; g.net && g.net.onBuild && g.net.onBuild('data', p); }
+    g.build.remove(f, false); g.fx.burst([f.x, f.y + 1.5, f.z], 50, [0.55, 0.5, 0.45], 7, 1.4, 0.12); g.audio.play('carBoom', { at: [f.x, f.y, f.z], vol: 1, max: 300 }); g.net && g.net.onBuild && g.net.onBuild('del', f);
+    g.ui.toast('📡💥 Territoritek destruído! As construções dessa base ficaram frágeis e vão caindo com o tempo, e as trancas travaram', 'danger'); if (g.struct && g.struct.collapse) g.struct.collapse(); }
   breakChest(p) { const g = this.g; const items = (p.items || []).filter((s) => s && s[1] > 0).map((s) => [s[0], s[1]]); p.items = []; g.build.remove(p, false);
     if (items.length) g.drops.push({ items, x: p.x, y: p.y, z: p.z, rot: p.rot, box: true });
     g.fx.burst([p.x, p.y + 0.4, p.z], 30, [0.5, 0.4, 0.3], 4, 1, 0.08); g.audio.play('ferro', { at: [p.x, p.y, p.z], vol: 0.8 }); g.ui.toast(`💥 ${PIECES[p.type].name} destruído — o loot caiu no chão`, 'ok'); g.net && g.net.onBuild && g.net.onBuild('del', p); }
@@ -101,6 +112,8 @@ export class Territory {
       for (const p of this.structsOf(f)) { if (!g.build.pieces.includes(p)) continue; const c = costOf(p.type, STYPES[p.type].fixed ? 1 : (p.data.tier || 0)); if (!Object.keys(c).some((k) => lacking.has(k))) continue; const mx = maxHp(p.type, p.data.tier || 0); if (p.data.hp === undefined) p.data.hp = mx;
         p.data.hp -= mx * DECAY_H * dt / (dayLen / 24); if (p.data.hp <= 0) { g.struct._break(p); g.struct.collapse(); } }
       if (d.owner === this.me()) warn = [...lacking]; }
+    for (const p of g.build.pieces) { const D = p.data; if (!D || !D.orphan) continue; if (g.build.pieces.some((f) => f.type === 'flag' && this.deployed(f) && Math.hypot(f.x - p.x, f.z - p.z) <= flagR(f))) { delete D.orphan; g.net && g.net.onBuild && g.net.onBuild('data', p); continue; }
+      if (!STYPES[p.type]) continue; const mx = maxHp(p.type, p.data.tier || 0); if (D.hp === undefined) D.hp = mx; D.hp -= mx * DECAY_H * 4 * dt / (dayLen / 24); if (D.hp <= 0) { g.struct._break(p); g.struct.collapse(); break; } } /* sem Territoritek: ~4x mais rápido que sem manutenção */
     if (warn && (this._warnT -= dt) <= 0) { this._warnT = 60; const N = { wood: 'madeira', stone: 'pedra', scrap: 'sucata/ferro', iron: 'ferro' }; g.ui.toast(`⚠ Sua base está sem manutenção: coloque ${warn.map((k) => N[k] || k).join(', ')} no Armário — as construções estão perdendo vida`, 'warn'); } }
 
   update(dt, act) { const g = this.g; this.t += dt;

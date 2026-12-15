@@ -62,7 +62,7 @@ export class NetMirror {
   _hostAct(o) { const g = this.g; const a = o.a;
     if (a === 'heliHit' && g.helis) { const h = g.helis.list.find((q) => q.id === o.id); if (h) g.helis.shot(h, o.part, o.dmg, o.p); }
     else if (a === 'dropOpen' && g.events && g.events.s.drop && g.events.s.drop.phase === 'landed') g.events._openDrop();
-    else if (a === 'satPart' && g.events && g.events.s.sat && g.events.s.sat.parts > 0) { g.events.s.sat.parts--; }
+    else if (a === 'satPart' && g.events && g.events.s.sat && g.events.s.sat.parts > 0) { if (typeof o.i === 'number') g.events._pieceGone(g.events.s.sat, o.i, false); else g.events.s.sat.parts--; }
     else if (a === 'plant' && g.plant) { const P = g.plant, d = P.day(); if (o.k === 'door') { P.st.door = 1; P._syncCols(); } else if (o.k === 'locker') P.st.L[o.i] = d; else if (o.k === 'chest') P.st.C[o.i] = d; }
     else if (a === 'mdeal' && g.merchants) g.merchants.netDeal(o); }
   // ---------- amigo manda a ação para o dono ----------

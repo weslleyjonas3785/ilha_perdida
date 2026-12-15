@@ -86,7 +86,7 @@ export class Helis {
   // tripulação: piloto + 2 atiradores (soldados NPC de verdade, sentados; dá para matar cada um)
   _crew(h) { const g = this.g, CM = g.creatures; if (!CM.spawnAt) return;
     for (const k of Object.keys(SEATS)) { const c = CM.spawnAt('milsoldier', h.pos[0], h.pos[1], h.pos[2]); if (!c) continue; g.npcs._setup(c, 'milsoldier'); c.weapon = 'rifle'; c.W = g.npcs.weapons.rifle; c.loadout = g.npcs._loadout(c, 'milsoldier');
-      if (k === 'pilot') { c.weapon = null; c.variant = 0; } c.mount = { h, seat: k }; c.collider.ghost = true; c.state = 'heli'; c.target = null; c.anim.play(c.clips.sit || c.clips.idle, 0); c.hp = c.def.hp * (k === 'pilot' ? 0.8 : 1); h.crew[k] = c; c.gun = { cd: 1 + Math.random(), n: 0 }; } }
+      if (k === 'pilot') { c.weapon = null; c.variant = 0; const pm = CM.assets && CM.assets.meshes.milsoldierPilot; if (pm) c.mesh = pm; c.pilot = true; } c.mount = { h, seat: k }; c.collider.ghost = true; c.state = 'heli'; c.target = null; c.anim.play(c.clips.sit || c.clips.idle, 0); c.hp = c.def.hp * (k === 'pilot' ? 0.8 : 1); h.crew[k] = c; c.gun = { cd: 1 + Math.random(), n: 0 }; } }
   model(h) { return mat4.compose(h.pos, h.yaw, 1, h.pitch, h.roll); }
   local(h, p) { return mat4.transformPoint(this.model(h), p); }
   seatYaw(c) { const h = c.mount.h, S = SEATS[c.mount.seat]; let y = S[1]; if (c.mount.seat !== 'pilot' && c.target === 'player') { const P = this.g.player, wp = this.local(h, S[0]); const want = Math.atan2(P.pos[0] - wp[0], P.pos[2] - wp[2]); y += clamp(angleDiff(h.yaw + S[1], want), -0.7, 0.7); } c._sy = (c._sy ?? y) + clamp(angleDiff(c._sy ?? y, y), -0.08, 0.08); return c._sy; }

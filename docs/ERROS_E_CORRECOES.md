@@ -25,4 +25,7 @@
 | `play103`/`play104`: “Buscar IP”, “nasce perto” e helicóptero falham às vezes também na versão anterior (lentidão do headless) | Não é regressão; comparar rodando o teste na versão publicada |
 | `Building.remove(p, false)` joga os itens do baú no chão | Para mover um baú: `p.items = null` antes do `remove` |
 | `endGrapple` freia a velocidade (×0,35) | Para manter embalo, guardar `vel` antes e repor depois |
+| Addon com método `render()` de painel: o jogo chama `a.render(items, eye)` todo quadro em todos os addons | Nome de método de UI diferente (`_draw`) |
+| Bunker em chão baixo: piso (10 m abaixo) ficou abaixo do mar e virou “água” | Altura mínima de 13 m no lugar da entrada |
+| Testes multiplayer longos derrubam o navegador por falta de memória (2 navegadores swiftshader ~4,5 GB) | Dividir em arquivos menores (`play104`, `play105`); `pkill -f chromium` antes |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |

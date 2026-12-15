@@ -107,7 +107,7 @@ export class Input {
       walk: k('AltLeft'), mic: h('CapsLock') || this.btnHit('mic'),
       jump: h('Space') || this.btnHit('jump'),
       diveHeld: k('KeyC') || (this.enabled && this.touch.buttons.has('crouch')), upHeld: k('Space') || (this.enabled && this.touch.buttons.has('jump')),
-      crouch: h('KeyC') || this.btnHit('crouch'), slide: this.btnHit('slide'), // agachar só no C (Ctrl ficou livre)
+      crouch: h('KeyC') || this.btnHit('crouch'), prone: h('KeyZ'), slide: this.btnHit('slide'), // agachar só no C (Ctrl ficou livre)
       interact: h('KeyE') || this.btnHit('interact'), cover: h('KeyT') || this.btnHit('cover'),
       use: (this.enabled && this.mouse.leftPressed && (this.locked || this.touchActive || this.clickUse)) || this.btnHit('attack'),
       useHeld: (this.enabled && this.mouse.left && (this.locked || this.clickUse)) || this.btn('attack'),
