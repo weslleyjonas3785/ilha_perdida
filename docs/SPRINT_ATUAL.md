@@ -50,6 +50,7 @@ Regra geral do pedido: **tudo também no multiplayer** (ver checklist em [06_MUL
 - [ ] Círculo amarelo claro no mapa. Ao entrar: mensagem grande "Você entrou em uma área Safe, aqui você está seguro" + ícone de pistola apagada com X no canto. Armas guardadas sozinhas e bloqueadas ("Você não pode puxar armas aqui, saia da área safe para fazer isso"). Árvores e construções indestrutíveis lá dentro.
 
 ## Feito (últimas entregas)
+- 15/12: **gancho** (Espaço solta e lança), **fuzil** (B: Rajada/Único no HUD), **baús** (em qualquer lugar fora de território alheio; carregar com peso; arrastar para o carro).
 - 15/12: **multiplayer**: roupa, mochila, traje e armas nas costas visíveis para todos; baús/armários do mundo com o mesmo conteúdo para todos.
 - 15/12: **empurrar veículos** (P encosta e põe as mãos, W empurra para longe de si com física e relevo; visível no multiplayer).
 - 15/12: **manutenção e destruição de veículos** (capô com E, macaco para pneus e desvirar, carro afunda e explode na água; veículos sincronizados no multiplayer).

@@ -70,9 +70,10 @@ export class Player {
     } else if (act.crouch && !this.swimming && !this.slide) { if (this.crouch) { if (this._canStand()) this.crouch = false; } else this.crouch = true; }
     if (this.slide) return this._slideStep(dt, act);
 
-    const wantSprint = act.sprint && moving && !this.staminaLock && !this.crouch && !this.blocking && !this.aiming && (this.anim.action ? false : true);
+    const wantSprint = act.sprint && moving && !this.carryBox && !this.staminaLock && !this.crouch && !this.blocking && !this.aiming && (this.anim.action ? false : true);
     let speed = (this.swimming ? (wantSprint ? 3.4 : 2.1) : this.crouch ? 1.7 : this.blocking ? 1.6 : (act.walk || act.analog < 0.55) ? 1.9 : wantSprint ? 6.9 : 4.3) * (this.weightMul || 1) * (this.webbed > 0 ? 0.35 : 1);
     const lowEnergy = st.energy < 15 ? 0.75 : 1; speed *= lowEnergy * this.moveSlow;
+    if (this.carryBox && !this.swimming) speed = Math.min(speed, 1.55); // carregando baú: só anda, não corre
     if (this.anim.busy && !this.swimming) speed *= this.fullBodyAction ? 0 : 0.5;
     if (this.aiming && !this.swimming) speed = Math.min(speed, this.crouch ? 1.4 : 2.2);
     if (this.cover) speed = Math.min(speed, this.crouch ? 1.2 : 1.6);
@@ -94,7 +95,7 @@ export class Player {
     else if (this.blocking) this.yaw = dampAngle(this.yaw, this.blockFace ?? camYaw, 10, dt);
 
     // pulo / escalada
-    if (act.jump && this.onGround && !this.swimming && !this.anim.busy && this.locked <= 0) {
+    if (act.jump && this.onGround && !this.swimming && !this.anim.busy && this.locked <= 0 && !this.carryBox) {
       if (this.crouch) { if (this._canStand()) this.crouch = false; }
       else if (!this._tryVault() && !this._tryClimb()) {
         if (st.stamina >= 8) { this.vel[1] = 7.4; this.onGround = false; this.jumpTime = 0.32; st.stamina -= 8; this.staminaDelay = 0.9; this.anim.play(this.clips.jump, 0.08, 1, true); g.audio.play('jump'); }
@@ -257,7 +258,9 @@ export class Player {
     // deitado: o corpo acompanha a corda (cabeça na frente), voando como se estivesse sendo arrastado
     { const hz = Math.hypot(d[0], d[2]); const el = Math.atan2(d[1], hz); this._lean(dt, clamp(Math.PI / 2 - el, 0.35, 1.45)); }
     if (Lg && L < 0.55) { this.grapple = null; g.grapple.hook = null; v[0] = v[1] = v[2] = 0; p[0] = tgt[0]; p[1] = tgt[1]; p[2] = tgt[2]; return Lg.auto ? this._ledgeClimb(Lg) : this.startHang(Lg); }
-    if ((!Lg && L < 1.3) || G.t > 5 || act.jump) { if (!Lg && L < 1.3) { v[1] = 4.5; } return done(); }
+    // ESPAÇO durante a puxada: solta o gancho e sai lançado com o embalo da tração (um pouco mais forte e para cima)
+    if (act.jump && G.t > 0.1) { const hv = Math.hypot(v[0], v[2]), f = 1.2; v[0] *= f; v[2] *= f; v[1] = Math.max(v[1], 0) + 3.5 + hv * 0.06; this.onGround = false; this.airTime = 0.3; this._flingT = 1.6; g.audio.play('jump', { vol: 0.8 }); g.cam.shake = Math.max(g.cam.shake || 0, 0.15); const keep = v.slice(); done(); v[0] = keep[0]; v[1] = keep[1]; v[2] = keep[2]; this.onGround = false; return; } // (endGrapple freia: aqui o embalo fica)
+    if ((!Lg && L < 1.3) || G.t > 5) { if (!Lg && L < 1.3) { v[1] = 4.5; } return done(); }
     const sp = Math.min(21, 8 + G.t * 30); const k = sp / L; v[0] = d[0] * k; v[1] = d[1] * k; v[2] = d[2] * k;
     this.yaw = Math.atan2(d[0], d[2]);
     const before = p.slice(); p[0] += v[0] * dt; p[2] += v[2] * dt; ph.resolve(p, 0.36, this.height, 0.3); p[1] += v[1] * dt;
@@ -272,7 +275,8 @@ export class Player {
   }
   _physicsStep(dt, vx, vz, speed) {
     const g = this.game, ph = g.physics, w = g.world, p = this.pos, v = this.vel;
-    const accel = this.onGround || this.swimming ? (speed > 0 ? 14 : 18) : 3.5;
+    if (this._flingT > 0) { this._flingT = this.onGround || this.swimming ? 0 : this._flingT - dt; } // lançado pelo gancho: o embalo dura no ar
+    const accel = this.onGround || this.swimming ? (speed > 0 ? 14 : 18) : this._flingT > 0 ? 0.35 : 3.5;
     v[0] += (vx - v[0]) * Math.min(1, accel * dt); v[2] += (vz - v[2]) * Math.min(1, accel * dt);
     const th = w.height(p[0], p[2]); const depth = WATER - th;
     // natação
@@ -354,6 +358,7 @@ export class Player {
     if (this.swimming) { clip = hs > 0.4 ? C.swim : C.swimIdle; sp = hs > 2.6 ? 1.4 : 1; }
     else if (!this.onGround && (this.airTime > 0.22 || this.jumpTime > 0)) { this.jumpTime -= dt; clip = this.jumpTime > 0 && this.vel[1] > 0 ? C.jump : C.fall; }
     else if (this.slide && C.slide) { clip = C.slide; sp = 1; }
+    else if (this.carryBox && C.boxWalk && !this.swimming) { clip = hs > 0.2 ? C.boxWalk : C.boxIdle; sp = Math.max(0.6, hs / 1.4); }
     else if (this.pushing && C.pushWalk) { const ps = this.pushSpd || 0; clip = ps > 0.12 ? C.pushWalk : C.pushIdle; sp = Math.max(0.5, ps / 1.1); } // empurrando veículo
     else if (this.crouch) { clip = hs > 0.25 ? C.crouchWalk : C.crouchIdle; sp = Math.max(0.6, hs / 1.5); }
     else if (hs < 0.2) {

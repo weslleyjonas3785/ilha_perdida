@@ -15,7 +15,13 @@ export class Firearms {
   constructor(game) {
     this.g = game; this.mags = {}; this.reloading = null; this.cool = 0; this.bloom = 0; this.aimT = 0; this.aiming = false;
     this.flash = 0; this.hitMark = 0; this.hitKill = false; this.lastHitRegion = null; this.recoilV = 0; this.shots = 0;
+    this.modes = {}; if (game.regSave) game.regSave('fireModes', { save: () => this.modes, load: (d) => { this.modes = d && typeof d === 'object' ? d : {}; } });
   }
+  // fuzil de assalto: B alterna Rajada (segura e atira sem parar) ↔ Disparo Único (um tiro por clique)
+  canToggle(id) { const G = GUNS[id]; return !!(G && G.auto && G.model === 'rifle'); }
+  isAuto(id) { const G = GUNS[id]; return !!(G && G.auto) && this.modes[id] !== 'single'; }
+  modeLabel(id) { return this.canToggle(id) ? (this.isAuto(id) ? 'RAJADA' : 'ÚNICO') : ''; }
+  toggleMode() { const id = this.gunId; if (!this.canToggle(id)) return false; this.modes[id] = this.isAuto(id) ? 'single' : 'auto'; this.g.audio.play('click'); this.g.ui.toast(`Modo de disparo mudado para ${this.isAuto(id) ? 'Rajada' : 'Único'}`, 'info'); return true; }
   get gunId() { const h = this.g.equip.hand; return h && GUNS[h] ? h : null; }
   get gun() { const id = this.gunId; return id ? GUNS[id] : null; }
   mag(id = this.gunId) { if (!id) return 0; if (GUNS[id].direct) return this.g.inv.count(GUNS[id].ammo); if (this.mags[id] === undefined) this.mags[id] = 0; return this.mags[id]; }
@@ -98,7 +104,7 @@ export class Firearms {
           if (shown) { el.style.display = 'none'; const nx = gun.ammoTypes[this._pickI]; if (nx && nx !== gun.ammo) this._setAmmo(nx); } else this.reload(); } } }
     else if (act.reload) this.reload();
     if (act.ammoNext && !g.player.cover && performance.now() - (g.player._tUsedT || 0) > 80) this.cycleAmmo(); /* T perto de parede = se encostar; longe = troca a munição */
-    const trig = gun.auto ? act.useHeld : act.use;
+    const trig = this.isAuto(this.gunId) ? act.useHeld : act.use;
     if (trig && gun.grapple && g.grapple.busy) { if (act.use) g.grapple.release(); }
     else if (trig && !this.aiming && !gun.grapple) { if (act.use) { const t = g.env.elapsed || 0; if (!(this._aimTip > t)) { this._aimTip = t + 6; g.ui.toast('🎯 Segure o botão DIREITO (mirar) para poder atirar', 'info'); } } } // só atira mirando
     else if (trig && !this.reloading && this.cool <= 0) {
@@ -177,7 +183,7 @@ export class Firearms {
     const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06);
     cam.pitch = clamp(cam.pitch - kick, -1.15, 1.2); cam.yaw += (Math.random() - 0.5) * kick * 0.6;
     cam.shake = Math.max(cam.shake, gun.pellets > 1 ? 0.35 : 0.12); this.recoilV = Math.min(1.5, this.recoilV + gun.recoil * 12);
-    this.bloom = Math.min(1.5, this.bloom + (gun.auto ? 0.18 : 0.35));
+    this.bloom = Math.min(1.5, this.bloom + (this.isAuto(this.gunId) ? 0.18 : 0.35));
     // o barulho do tiro atrai androides num raio grande
     const nR = (gun.pellets > 1 ? 70 : gun.bolt ? 140 : 85) * (sil ? SIL_NOISE[sil] || 0.25 : 1); // silenciador: o barulho alcança bem menos
     if (g.noise) g.noise(P.pos, nR, 'tiro'); else g.creatures.hearShot(P.pos, nR);

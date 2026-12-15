@@ -23,4 +23,6 @@
 | Aparência mandada pela rede diferente da usada no próprio boneco (faltava mochila/traje) | Uma função só: `g.fullLook()` para `applyLook` e para o `ps` |
 | Loot de baú/armário sorteado com `Math.random` em cada jogador (cada um via um loot) | Conteúdo compartilhado tem um dono só: o host sorteia e manda (`crq`/`crs`) |
 | `play103`/`play104`: “Buscar IP”, “nasce perto” e helicóptero falham às vezes também na versão anterior (lentidão do headless) | Não é regressão; comparar rodando o teste na versão publicada |
+| `Building.remove(p, false)` joga os itens do baú no chão | Para mover um baú: `p.items = null` antes do `remove` |
+| `endGrapple` freia a velocidade (×0,35) | Para manter embalo, guardar `vel` antes e repor depois |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |

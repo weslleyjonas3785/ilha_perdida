@@ -9,9 +9,11 @@
 ## Combate
 - Inimigos acertam 60% (desvio em `spawnProjectile`).
 - Sentinela (`mecha`): vê o jogador (em pé ou agachado) só se o holofote pegar 80% do corpo; atrás de obstáculo não vê (`_lampSees`).
+- Fuzis de assalto (`model: 'rifle'`, `auto`): **B** com o fuzil na mão alterna Rajada ↔ Disparo Único (`guns.toggleMode`, salvo em `fireModes`); HUD de munição mostra `RAJADA`/`ÚNICO` (`#ammoMode`). Sem fuzil na mão, B continua abrindo a construção.
 - Granada de luz: tela branca por `grenades.flashT`; zumbido em laço (`_ring`) que some 2 s depois de voltar a ver.
 
 ## Ferramentas
+- Gancho: sendo puxado, **Espaço** solta e lança com o embalo (`player._grappleStep`; `_flingT` reduz o controle no ar para o embalo durar; não passa pelo freio do `endGrapple`).
 - Maçarico (`torch.js`): gás por cilindro; cortes externos via `extJob`.
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
@@ -22,6 +24,12 @@
 - **Água funda** (`startSink`): sai do carro, afunda devagar com bolhas e fumaça e explode em 9 s; fica `sunk` (some, não recupera, salvo assim).
 - **Empurrar** (tecla **P**, `g._pushStart/_pushTick/_pushEnd` + `VS.pushContact/_pushMove`): encosta, põe as duas mãos (anim `pushWalk/pushIdle`) e W empurra para longe de si (frente → trás, trás → frente, lado → de lado, mais pesado). Física: força × atrito (pneu faltando/furado, de lado, SUV/picape) × inclinação; solto, ainda rola e para; trava em obstáculo; gasta energia; água funda → afunda. Sem pneus suficientes, no macaco, capotado ou usado por outro jogador: não empurra. **P não pausa mais** (só Esc).
 - Registro único por veículo `rec(v)`/`applyRec(v,r)` (salvar e multiplayer); campos novos vão no **fim** do array.
+
+## Baús (`CHESTS`: chest, chest_wi, chest_iron)
+- Colocar: em qualquer lugar, **menos no território de outro jogador** (`building.js`; outros armazenamentos continuam só no próprio território).
+- Segurar E no baú → **Pegar e carregar**: peso = vazio (`CHEST_KG` 10/22/38) + itens (`itemKg`); até `CHEST_LIFT_KG` 40 kg levanta (anim `boxLift`, depois `boxIdle/boxWalk`, joelhos dobrados, mãos embaixo; só anda, sem correr/pular). Mais pesado: anim `boxLiftFail` + “este baú está muito pesado, impossivel carregar!”.
+- Carregando (`g.carryBox` = tipo, itens, dados; vai no save): E põe no chão na frente (não em território alheio, água ou em cima de algo); perto do carro, E guarda no porta-malas. Morreu: o baú cai ali.
+- Com carro a até 9 m, o menu tem **Arrastar para o porta-malas** (3 s, vale mesmo cheio/pesado). No carro fica em `v.bags` com `chest: 1` (até 2 por carro, moto não); no porta-malas: “Pegar na mão” (checa peso) ou “Tirar e pôr no chão” (sem limite).
 
 ## Criaturas
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.

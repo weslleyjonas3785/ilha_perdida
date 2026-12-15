@@ -176,6 +176,7 @@ body.touch #status { bottom: auto; top: 120px; }
 
 .craftHead { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; margin: 10px 2px 4px; }
 .craftHead:first-child { margin-top: 0; }
+#ammo i#ammoMode { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #d9a441; margin-left: 6px; align-self: center; border: 1px solid rgba(217,164,65,.5); border-radius: 4px; padding: 1px 4px; }
 #ammo.direct > span { display: none; } #ammo.direct em { margin-left: 4px; }
 
 /* luneta do fuzil de precisão: escuro fora da lente, cruz fina e marcas de queda abaixo do centro */

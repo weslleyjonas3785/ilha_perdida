@@ -73,6 +73,8 @@ import { TouchControls } from './touch.js';
 import { Voice } from './voice.js';
 import { Blasts } from './blasts.js';
 import * as STR from './struct.js';
+export const BOX_HOLD = mat4.compose([0, 0.72, 0.5], 0, 0.9); // onde o baú fica nas mãos (local do boneco)
+const CHEST_KG = { chest: 10, chest_wi: 22, chest_iron: 38 }, CHEST_LIFT_KG = 40; // peso do baú vazio; acima disso (com o que tem dentro) não levanta
 import { Mining } from './mining.js';
 import { Net } from './net.js';
 import { UI } from './ui.js';
@@ -317,6 +319,7 @@ export class Game {
     const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
       veh: this.vehicles.serialize(), miss: this.missions ? this.missions.serialize() : null, surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, ptools: this.ptools ? this.ptools.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
+      carryBox: this.carryBox || null,
       inv: (() => { const S = this.inv.serialize(); const hc = this.inv.conts.findIndex((c) => c.key === 'hand'); if (hc >= 0) S.items = S.items.filter((q) => q[2] !== hc); return S; })(), quick: this.quick, equip: { ...this.equip, debugHand: undefined, handPack: this.equip.handPack ? { id: this.equip.handPack.id, bag: this.handPackItems().map((e) => (e.rad ? [e.id, e.qty, RADV(e.rad)] : [e.id, e.qty])) } : undefined }, attach: this.attach, look: this.look, home: this.home, homeBed: this.homeBed ?? null, marks: this.map.save(), veinsSeen: this.mining ? this.mining.serialize() : [], pings: this.markers.save(), env: this.env.serialize(), stats: this.stats, mags: this.guns.save(), cam: [this.cam.yaw, this.cam.pitch, this.cam.targetDist],
       world: this._worldState(), ext: this._saveExt(),
       cards: this.cards, pieces: this.build.serialize(), drops: (this.thrower && this.thrower.flush(), this.drops).map((d) => ({ items: d.items, x: d.x, y: d.y, z: d.z, bag: d.bag })), logs: this.logs.map((l) => [l.x, l.y, l.z, l.rot]), playTime: this.playTime };
@@ -354,6 +357,7 @@ export class Game {
     this.logs = (s.logs || []).map(([x, y, z, rot]) => ({ x, y, z, rot }));
     const AL = { backpack: 'pack_small', milpack: 'pack_large' }; const back0 = AL[s.equip?.back] || s.equip?.back;
     { const E = this.freshEquip(), se = s.equip || {}; E.back = ITEMS[back0] ? back0 : null; E.suit = se.suit === 'ratsuit' ? 'ratsuit' : null; for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (se[k] !== undefined) E[k] = ITEMS[se[k]] ? se[k] : null; if (se.body && ITEMS[se.body] && ITEMS[se.body].slot) E[ITEMS[se.body].slot] = se.body; E.dur = se.dur || {}; if (!E.shoes && !se._shoesGiven) E.shoes = 'tenis'; if (E.shoes === 'rags_shoes' && !se._tenis) { E.shoes = 'tenis'; delete E.dur.shoes; } E._shoesGiven = true; E._tenis = true; this.equip = E; } this._noBack = true; this._applyBack(); this.inv.load(s.inv); this._noBack = false;
+    this.carryBox = null; this.player.carryBox = null; if (s.carryBox && CHESTS[s.carryBox.type]) { this.carryBox = s.carryBox; this.player.carryBox = s.carryBox.type; }
     if (s.equip?.handPack && this.isPack(s.equip.handPack.id)) { this.carryPack(s.equip.handPack.id, s.equip.handPack.bag || []); }
     else if (s.equip?.hand && ITEMS[s.equip.hand]) { if (this.countAll(s.equip.hand) <= 0) this.inv.add(s.equip.hand, 1); this.equip.hand = s.equip.hand; }
     this.quick = Array(8).fill(null); if (Array.isArray(s.quick)) { if (s.quick.length === 8) s.quick.forEach((q, k) => { if (ITEMS[q] && quickClass(q) === slotClass(k)) this.quick[k] = q; }); else for (const q of s.quick) if (ITEMS[q]) this.bindQuick(q); } else for (const e of this.inv.slots) this._autoQuick(e.id);
@@ -453,12 +457,14 @@ export class Game {
     if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } }
     this._invAnimTick();
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
+    if (act.build && this.guns.canToggle(this.guns.gunId) && !ui.anyOpen && !this.build.mode) { this.guns.toggleMode(); act = { ...act, build: false }; } // B com fuzil na mão: modo de disparo
     if (act.build) { if (this.build.mode) this.build.cancel(); else if (ui.open === 'build') ui.closePanels(); else ui.openPanel('build'); }
     const driving = !!this.vehicles.driving; const blocked = ui.anyOpen || driving || this.player.fainted > 0;
     if (!ui.anyOpen && !this.struct.radial && !this._idleUpd) this.cam.input(inp.mouse.dx, inp.mouse.dy, (this.build.mode && inp.locked) || (this.guns.scope && this.guns.aimT > 0.3) || this._choice ? 0 : inp.mouse.wheel, inp.sens, inp.invertY);
     if (this.vehicles.riding && act.interact && !ui.anyOpen && !(this.player.fainted > 0)) { this.vehicles.unride(); act = { ...act, interact: false }; } // passageiro: E sai do carro
+    if (this.carryBox) { this.equip.hand = null; if (this.player.dead) this._chestPut(true); else if (act.interact && !ui.anyOpen && !this.player.anim.busy) { const v = this._boxCar(); if (v) { if (this._chestToCar(v, this.carryBox)) { this._boxEnd(); this.player.anim.playAction(this.player.clips.boxDrop, { fadeIn: 0.08, fadeOut: 0.2 }); this.saveGame && this.saveGame(false); } } else this._chestPut(false); } if (act.interact) act = { ...act, interact: false }; }
     if (this._push && (act.push || act.interact || act.jump || ui.anyOpen)) { this._pushEnd(); act = { ...act, interact: false, jump: false, push: false }; } else if (act.push && !blocked && !driving && !this.vehicles.riding) this._pushStart();
-    const riding = !!this.vehicles.riding; const pa = blocked || riding || this._push ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
+    const riding = !!this.vehicles.riding; const pa = blocked || riding || this._push || this._drag ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
     if (this.equip.handPack && this.equip.hand !== this.equip.handPack.id) this.dropHandPack(true); // pegou outra coisa na mão: a mochila fica no chão
@@ -506,7 +512,7 @@ export class Game {
     this.env.update(dt); this.furnace.update(dt);
     { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._mineTick(dt); this._decoTick(dt); this._mineTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.mining.update(dt); this.pipes.update(dt); for (const a of this.addons) if (a.update) a.update(dt); this.grapple.update(dt); this.geiger.update(dt);
     if (this._reading) { this._reading.t += dt; this.ui.readProgress(Math.min(1, this._reading.t / this._reading.T)); if (this.player.dead) this._reading = null; }
-    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._dropPhysics(dt); this._unflipTick(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
+    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._dropPhysics(dt); this._unflipTick(dt); this._dragTick(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 60; this.saveGame(false); }
     ui.update(dt); this.map.updateHUD(); this.markers.update(act); this._coverStep(act, dt); if (ui.open === 'map' && (this._mapT = (this._mapT || 0) - dt) < 0) { this._mapT = 0.25; this.map.draw(); }
   }
@@ -712,7 +718,7 @@ export class Game {
   playerDie(cause, finished) {
     if (!['playing', 'paused', 'dead'].includes(this.state)) { const S = this.player.stats; if (S) S.hp = Math.max(S.hp || 0, 25); return; } /* ainda carregando/entrando no mundo: não morre */
     const P = this.player; let carSeat = null; { const VS = this.vehicles; if (VS.driving) { carSeat = { v: VS.driving, key: 'doorR' }; VS.exit(); } else if (VS.riding) { carSeat = { ...VS.riding }; VS.unride(); } if (carSeat) P.setPosition(...VS.seatPosKey(carSeat.v, carSeat.key)); }
-    P.stats.hp = 0; P.die(finished); document.getElementById('fade').classList.remove('on'); if (finished) this.addBloodPool(P.pos[0], P.pos[2], P.yaw); this.state = 'dead'; this.build.cancel(); this.ui.closePanels(true); this.input.exitLock(); this.audio.play('death');
+    P.stats.hp = 0; if (this.carryBox) this._chestPut(true); /* morreu carregando: o baú cai ali */ if (this._drag) { this._drag = null; P.pushing = false; } P.die(finished); document.getElementById('fade').classList.remove('on'); if (finished) this.addBloodPool(P.pos[0], P.pos[2], P.yaw); this.state = 'dead'; this.build.cancel(); this.ui.closePanels(true); this.input.exitLock(); this.audio.play('death');
     // itens ficam numa mochila no local da morte
     const deadPack = this.equip.back; const items = this.inv.items.map((e) => (e.rad ? [e.id, e.qty, RADV(e.rad)] : [e.id, e.qty])); for (const k of ['back', 'suit', 'backA', 'backB', ...CLOTH_SLOTS]) if (this.equip[k] && !String(this.equip[k]).startsWith('rags_')) items.push([this.equip[k], 1]); if (this.equip.handPack) items.push([this.equip.handPack.id, 1]); this.equip = this.freshEquip(); this._applyBack(); this.applyLook(); this.quick = Array(8).fill(null);
     { const gy = this.world.height(P.pos[0], P.pos[2]); const rot = P.yaw; if (this.bodies) this.bodies.add({ pos: carSeat ? P.pos.slice() : [P.pos[0], gy, P.pos[2]], yaw: rot, look: { ...(this.look || {}) }, car: carSeat }); /* corpo fica 10 min no lugar (sem tumba); depois sobra a mochila */
@@ -818,7 +824,7 @@ export class Game {
   applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
   // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
   simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
-  freshEquip() { const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: fem ? 'top_f' : null, vest: null, gloves: null, pants: fem ? 'short_f' : 'sunga', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
+  freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: fem ? 'top_f' : null, vest: null, gloves: null, pants: fem ? 'short_f' : 'sunga', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
   // quantidade de um item contando as armas nas costas
   countAll(id) { return this.inv.count(id) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
   // armas grandes (arco, fuzis, escopeta, sniper, machado, picareta, lança) vão direto para os 2 espaços das costas
@@ -1155,6 +1161,8 @@ export class Game {
   }
   _interactPrompt() {
     if (this.build.mode || this.ui.anyOpen || this.player.dead || this.player.fainted > 0) { this.ui.prompt(null); return; }
+    if (this.carryBox) { const v = this._boxCar(); this._cur = null; this.ui.prompt(`<kbd>${this.input.touchActive ? '✋' : 'E'}</kbd>${v ? `Guardar o baú no ${VEH.vName(v)}` : 'Pôr o baú no chão'}<span class="sub">📦 ${Math.round(this.chestKg(this.carryBox))} kg · só dá para andar</span>`); return; }
+    if (this._drag) { this.ui.prompt(null); return; }
     const { best, tool } = this._targets(); this._cur = best; this._curTool = tool;
     // escolha com a rodinha do mouse (ex.: item contaminado no chão com sabonete na mão: Pegar ou Lavar)
     { const prev = this._choice; this._choice = null; const wo = best && best.kind === 'drop' && this.radwash ? this.radwash.optFor(best.o) : null;
@@ -1327,7 +1335,40 @@ export class Game {
   _updateBooks() { const day = this.env.day; for (const b of this.books || []) if (b.taken && day >= b.regrowAt) { const old = this.world.crateSpots[b.spot]; b.taken = false; this._placeBook(b, old && old.siteId); } }
   // baús e armazenamentos: E rápido abre; segurando E aparecem as opções (abrir, mudar o nome)
   _chestE(p) { if (this._eAlt) return; const open = () => this.territory.access(p, () => { this.ui.openPanel('chest', { piece: p }); this.audio.play('door'); });
-    this._eAlt = { o: p, t: 0, tap: open, hold: () => { const nm = (p.data && p.data.name) || PIECES[p.type].name; this.ui.choose(`📦 ${nm}`, [['📂 Abrir', open], ['✏️ Mudar o nome', () => this.territory.access(p, () => this.ui.askText('Nome do armazenamento', p.data && p.data.name, (v) => { p.data = p.data || {}; p.data.name = v || undefined; if (!v) delete p.data.name; this.audio.play('click'); this.ui.toast(v ? `✏️ Agora se chama “${v}”` : 'Nome removido', 'ok'); this.net && this.net.onBuild && this.net.onBuild('data', p); this.saveGame && this.saveGame(false); }))]]); } }; }
+    this._eAlt = { o: p, t: 0, tap: open, hold: () => { const nm = (p.data && p.data.name) || PIECES[p.type].name; const opts = [['📂 Abrir', open]]; if (CHESTS[p.type]) { opts.push(['🫴 Pegar e carregar', () => this._chestPick(p)]); const v = this._chestCar(p); if (v) opts.push([`🚗 Arrastar para o ${v.type === 'pickup' ? 'caçamba' : 'porta-malas'} do ${VEH.vName(v)}`, () => this._chestDrag(p, v)]); }
+      this.ui.choose(`📦 ${nm}`, [...opts, ['✏️ Mudar o nome', () => this.territory.access(p, () => this.ui.askText('Nome do armazenamento', p.data && p.data.name, (v) => { p.data = p.data || {}; p.data.name = v || undefined; if (!v) delete p.data.name; this.audio.play('click'); this.ui.toast(v ? `✏️ Agora se chama “${v}”` : 'Nome removido', 'ok'); this.net && this.net.onBuild && this.net.onBuild('data', p); this.saveGame && this.saveGame(false); }))]]); } }; }
+  // ===== carregar baú (com o que tem dentro) =====
+  chestKg(c) { let kg = CHEST_KG[c.type] || 12; for (const s of c.items || []) if (s) kg += itemKg(s[0] || s.id) * (s[1] || s.qty || 1); return kg; }
+  _chestCar(p) { const VS = this.vehicles; let best = null, bd = 9; for (const v of VS.list) { if (v.type === 'moto' || v.wrecked || v.sunk || v.sinkT !== undefined) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } } return best; }
+  _chestsIn(v) { return (v.bags || []).filter((b) => b.chest).length; }
+  _chestPick(p) { const P = this.player; if (this.carryBox) return this.ui.toast('Você já está carregando um baú', 'warn'); if (this.equip.handPack) return this.ui.toast('Suas mãos estão com uma mochila', 'warn'); if (P.anim.busy || P.swimming) return;
+    this.territory.access(p, () => { if (!this.build.pieces.includes(p)) return; P.yaw = Math.atan2(p.x - P.pos[0], p.z - P.pos[2]); const kg = this.chestKg(p);
+      if (kg > CHEST_LIFT_KG) { P.anim.playAction(P.clips.boxLiftFail, { fadeIn: 0.12, fadeOut: 0.25 }); P.fullBodyAction = true; P.locked = 2.0; this.audio.play('groan', { vol: 0.7 }); setTimeout(() => this.ui.toast('este baú está muito pesado, impossivel carregar!', 'warn'), 1500); return; }
+      P.anim.playAction(P.clips.boxLift, { fadeIn: 0.1, fadeOut: 0.2 }); P.fullBodyAction = true; P.locked = 1.1; const items = p.items, data = p.data; p.items = null; this.build.remove(p, false);
+      this.carryBox = { type: p.type, items: items || [], data: data || null }; this._boxHand = this.equip.hand; this.equip.hand = null; P.carryBox = p.type; this.audio.play('cloth');
+      this.ui.toast(`📦 Carregando o baú (${Math.round(kg)} kg) — só dá para andar · E põe no chão${this._chestCar({ x: P.pos[0], z: P.pos[2] }) ? ' · perto do carro: E no porta-malas guarda' : ''}`, 'info'); this.saveGame && this.saveGame(false); }); }
+  // pôr no chão na frente (não pode no território dos outros nem em cima de algo)
+  _chestPut(force) { const c = this.carryBox; if (!c) return false; const P = this.player, f = [Math.sin(P.yaw), Math.cos(P.yaw)]; let x = P.pos[0] + f[0] * 0.95, z = P.pos[2] + f[1] * 0.95; const y = this.physics.ground(x, z, 0.3, P.pos[1] + 0.8, 1.5)[0];
+    if (!force) { if (this.struct && this.struct.foreignFlagNear(x, z, STR.FLAG_R)) { this.ui.toast('Território de outro jogador — o baú não pode ficar aqui', 'warn'); return false; } if (this.world.height(x, z) < WATER - 0.3) { this.ui.toast('Não dá para pôr o baú na água', 'warn'); return false; }
+      if (this.build._shapes(c.type, x, y, z, P.yaw).some((s) => this.physics.overlaps(s, () => false))) { this.ui.toast('Sem espaço aqui para pôr o baú', 'warn'); return false; } }
+    else { x = P.pos[0]; z = P.pos[2]; }
+    this.build.add({ type: c.type, x, y: force ? this.physics.ground(x, z, 0.3, P.pos[1] + 0.8, 1.5)[0] : y, z, rot: P.yaw, items: c.items, data: c.data }); this._boxEnd(); if (!force) { P.anim.playAction(P.clips.boxDrop, { fadeIn: 0.08, fadeOut: 0.2 }); P.fullBodyAction = true; P.locked = 0.8; } this.audio.play('land', { vol: 0.6 }); this.saveGame && this.saveGame(false); return true; }
+  get BOX_HOLD() { return BOX_HOLD; }
+  _boxCar() { const VS = this.vehicles, P = this.player; const v = VS.nearTrunk(P.pos, P.yaw) || VS.near(P.pos, 3.2); return v && v.type !== 'moto' && !v.wrecked && !v.sunk ? v : null; }
+  _boxEnd() { this.carryBox = null; this.player.carryBox = null; if (this._boxHand && !this.equip.hand && this.countAll(this._boxHand) > 0) this.equip.hand = this._boxHand; this._boxHand = null; }
+  // guardar no porta-malas do carro (cabe mesmo cheio de loot; até 2 baús por carro)
+  _chestToCar(v, c) { if (this._chestsIn(v) >= 2) { this.ui.toast('Já tem 2 baús neste carro', 'warn'); return false; } (v.bags || (v.bags = [])).push({ id: c.type, chest: 1, bag: c.items || [], data: c.data || null }); this.audio.play('metalHit', { at: [v.x, v.y + 0.6, v.z], vol: 0.35 }); this.ui.toast(`📦 Baú guardado no ${VEH.vName(v)}`, 'ok'); return true; }
+  // baú pesado demais mas com carro perto: arrasta até o carro (vale mesmo cheio de loot)
+  _chestDrag(p, v) { if (this.carryBox || this._drag) return; if (this._chestsIn(v) >= 2) return this.ui.toast('Já tem 2 baús neste carro', 'warn'); this.territory.access(p, () => { this._drag = { p, v, t: 0 }; this.player.pushing = true; this.player.pushSpd = 0.5; this.audio.play('land', { at: [p.x, p.y, p.z], vol: 0.6 }); }); }
+  _dragTick(dt) { const J = this._drag; if (!J) return; const P = this.player, { p, v } = J; J.t += dt; this.ui.readProgress(Math.min(1, J.t / 3), 'Arrastando o baú até o carro');
+    if (P.dead || !this.build.pieces.includes(p) || Math.hypot(p.x - P.pos[0], p.z - P.pos[2]) > 3.5 || !this.vehicles.list.includes(v)) { this._drag = null; P.pushing = false; this.ui.readProgress(null); return; }
+    if (J.t < 3) return; this._drag = null; P.pushing = false; this.ui.readProgress(null); if (this._chestToCar(v, { type: p.type, items: p.items, data: p.data })) { p.items = null; this.build.remove(p, false); this.saveGame && this.saveGame(false); } }
+  // tirar do porta-malas: na mão (se aguentar o peso) ou no chão ao lado do carro
+  chestFromCar(v, k, hand) { const b = v && v.bags && v.bags[k]; if (!b || !b.chest) return; const P = this.player, c = { type: b.id, items: b.bag, data: b.data };
+    if (hand) { if (this.carryBox || this.equip.handPack) return this.ui.toast('Suas mãos já estão ocupadas', 'warn'); const kg = this.chestKg(c); if (kg > CHEST_LIFT_KG) { P.anim.playAction(P.clips.boxLiftFail, { fadeIn: 0.12, fadeOut: 0.25 }); P.fullBodyAction = true; P.locked = 2.0; this.ui.closePanels(); setTimeout(() => this.ui.toast('este baú está muito pesado, impossivel carregar!', 'warn'), 1500); return; }
+      v.bags.splice(k, 1); this.carryBox = c; this._boxHand = this.equip.hand; this.equip.hand = null; P.carryBox = c.type; P.anim.playAction(P.clips.boxLift, { fadeIn: 0.1, fadeOut: 0.2 }); P.fullBodyAction = true; P.locked = 1.1; this.ui.closePanels(); this.ui.toast(`📦 Carregando o baú (${Math.round(kg)} kg) — E põe no chão`, 'info'); return; }
+    const T = VEH.VTYPES[v.type]; for (const sx of [-1, 1, 0]) { const q = this.vehicles.toW(v, sx * (T.W / 2 + 0.9), 0, sx ? -T.L * 0.3 : -(T.L / 2 + 1.0)); const y = this.physics.ground(q[0], q[2], 0.3, v.y + 1.5, 3)[0]; if (sx && this.build._shapes(c.type, q[0], y, q[2], v.yaw).some((s) => this.physics.overlaps(s, () => false))) continue;
+      v.bags.splice(k, 1); this.build.add({ type: c.type, x: q[0], y, z: q[2], rot: v.yaw, items: c.items, data: c.data }); this.audio.play('land', { at: q, vol: 0.6 }); this.ui.closePanels(); this.ui.toast('📦 Baú tirado do carro e posto no chão', 'ok'); this.saveGame && this.saveGame(false); return; } }
   readBook(i) { const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; if (it.type !== 'book') return; const P = this.player;
     if (this.skills.has(it.skill)) return this.ui.toast(`Você já sabe ${this.skillName(it.skill)}.`, 'info');
     { const lv = skillLvl(it.skill), base = skillBase(it.skill); if (lv > 1 && !this.skills.has(lv === 2 ? base : base + '2')) return this.ui.toast(`📕 Leia primeiro o livro de ${this.skillName(lv === 2 ? base : base + '2')} — não dá para pular de nível`, 'warn'); }
@@ -2025,6 +2066,7 @@ export class Game {
       const a = this.admin && this.admin.on.invis ? Math.min(P.alpha, 0.28) : P.alpha; /* invisível: para você fica um vulto transparente */
       P.drawDust(r, dt); this.furnace.particles(r, this.env.elapsed);
       if (!(P.seat && P.seat.hidden)) items.push({ mesh: this.playerAssets.mesh, model: P.model, bones: P.anim.boneMats, alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2], tex: this.playerAssets.tex, rim: 0.35 });
+      if (this.carryBox && this.build.meshes[this.carryBox.type]) items.push({ mesh: this.build.meshes[this.carryBox.type], model: mat4.mul(mat4.create(), P.model, BOX_HOLD), alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2] }); // baú nas mãos
       // armas nas costas (2 espaços, uma de cada lado, na diagonal)
       if (!P.sleeping && P.anim.world && this.playerAssets.skel.index.chest !== undefined) { const I = this.playerAssets.skel.index; const CW = mat4.mul(mat4.create(), P.model, P.anim.world[I.chest]); let skip = this.equip.hand;
         for (const [k, sx] of [['backA', -1], ['backB', 1]]) { const id = this.equip[k]; if (!id || !this.tools[id]) continue; if (skip === id && this.inv.count(id) <= 0) { skip = null; continue; }

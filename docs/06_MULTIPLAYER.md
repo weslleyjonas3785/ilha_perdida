@@ -9,6 +9,7 @@
 | Coisa | Como |
 |---|---|
 | Jogadores (posição, anim, mão `st.h`, costas `st.bk`, aparência) | `ps` a cada quadro; aparência = `g.fullLook()` (corpo + roupa + traje + mochila — a mesma do próprio boneco) vai quando muda e a cada 5 s; mão e armas nas costas desenhadas por `net.renderHands` |
+| Baú carregado / modo de disparo / lançamento do gancho | Baú: peça some pelo diff `pc`, `ps.cb` mostra o baú nas mãos (`renderHands`) e anim `box*` pelo clipe; no carro vai no `rec` (`v.bags`). Tiro e movimento já vão por `shot`/`ps` |
 | Conteúdo de baús/armários/caixas do mundo (`world.crates`) | Só o dono sorteia (`_crateItems`); amigo pede `crq` e recebe `crs`; toda mudança (`_crateBox` setter) manda `crs` para todos e atualiza painel aberto |
 | Criaturas/robôs/NPCs | host simula, manda `cs` |
 | Construções, drops, árvores, rochas, caixas saqueadas, portas, carros | diffs `dr`/`wm` (loot único) |
