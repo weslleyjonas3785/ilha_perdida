@@ -36,13 +36,13 @@ export class Net {
     this.mode = 'host'; this.worldName = name; this._resetSync(); this.status(`🌐 Mundo "${name}" aberto para amigos — eles usam o seu IP da VPN`, 'ok'); this._badge();
   }
   async join(hostport, pass, room) {
-    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: { ...g.look, ...(g.clothLook ? g.clothLook() : {}) } }); g.official = !!o.official;
+    const g = this.g; const o = await this._open(hostport, { t: 'hello', role: 'join', room: room || 'lan', name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.fullLook ? g.fullLook() : g.look }); g.official = !!o.official;
     this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || ''; this.hostport = hostport; this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge();
   }
   // ---------- direto pelo navegador (WebRTC): o dono hospeda sem instalar nada; o amigo entra pelo código ----------
   async startHostRtc(name, pass, code, opt = {}) { const g = this.g; const H = new RtcHost(g, this, { name, pass, code, ...opt }); await H.start(); this.rtc = H; this.ws = H.local; this.id = 1;
     this.mode = 'host'; this.worldName = name; this.code = code; this._resetSync(); this.status(opt.official ? `🌐 Você está no ${name} (mundo oficial, até ${opt.max || 40} jogadores)` : `🌐 Mundo "${name}" aberto para amigos — código ${showCode(code)} (aparece na aba LAN deles)`, 'ok'); this._badge(); }
-  async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: { ...g.look, ...(g.clothLook ? g.clothLook() : {}) } }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
+  async joinCode(code, pass) { const g = this.g; const hello = { name: g.look?.name || 'Jogador', pass, pid: this.pid(), look: g.fullLook ? g.fullLook() : g.look }; const { pc, dc, lob } = await rtcJoin(g, code, hello, (m) => this.status(m));
     const o = await new Promise((res, rej) => { let done = false; const ch = wrapChannel(dc, (str) => { let m; try { m = JSON.parse(str); } catch (e) { return; } if (!done) { if (m.t === 'welcome') { done = true; res(m); } return; } this.inbox.push(m); });
       this.ws = ch; this._pc = pc; dc.onclose = () => { if (!done) { done = true; rej(new Error('A conexão caiu')); return; } this._closed(); }; setTimeout(() => { if (!done) { done = true; rej(new Error('O mundo não respondeu')); } }, 12000); });
     this.id = o.id; g.official = !!o.official; this.mode = 'client'; this._joinedAt = performance.now(); this.worldName = o.world || lob.name || ''; g.sharedCode = normCode(code); g.sharedName = this.worldName; g.rememberShared && g.rememberShared(code, this.worldName); /* fica salvo: dá para abrir esse mundo depois, mesmo com o dono offline */ this.hostport = 'código ' + showCode(code); this.status(`🌐 Conectado a "${this.worldName}" — carregando o mundo…`, 'ok'); this._badge(); }
@@ -89,6 +89,8 @@ export class Net {
       case 'sfx': if (o.n === 'risada' && Array.isArray(o.p)) g.kuruLaughAt(o.p, false); break;
       case 'sleep': case 'sleepN': case 'dawn': if (g.rest) g.rest.onNet(o); break;
       case 'boom': g.explode(o.p, null, { ...o.o, fxOnly: true }); break;
+      case 'crq': if (this.host) { const c = g.world.crates[o.id]; if (c) { if (!c.looted) g._crateItems(c); this.send({ to: o.from, t: 'crs', id: o.id, items: c.looted ? [] : c.lootItems || [], lt: c.looted ? 1 : 0, ask: o.open ? 1 : 0 }); } } break;
+      case 'crs': this._applyCrate(o); break;
       case 'pc': this._applyPieces(o); break;
       case 'dr': this._applyDrops(o); break;
       case 'wm': this._applyMods(o); break;
@@ -102,7 +104,7 @@ export class Net {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
     const o = { to: 'all', t: 'ps', name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0, bl: (P.stats.bleed || 0) > 0 ? 1 : 0 };
-    const LF = { ...(g.look || {}), ...(g.clothLook ? g.clothLook() : {}) }; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
+    const LF = g.fullLook ? g.fullLook() : { ...(g.look || {}) }; o.bk = [g.equip.backA || null, g.equip.backB || null]; const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
   _makeAvatar(p) {
@@ -125,7 +127,11 @@ export class Net {
   // o que os outros jogadores seguram na mão (arma, ferramenta, maçarico…) aparece na mão do avatar deles
   renderHands(items, eye) { const g = this.g; if (!this.mode) return; const T = this._toolOff || (this._toolOff = mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1])); const I = g.playerAssets && g.playerAssets.skel && g.playerAssets.skel.index; if (!I || I.handR === undefined) return; const ks = g.playerAssets.toolScale;
     for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.h || c.dead || c.invis || c.hidden || !c.anim || !c.anim.world) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; const mesh = g.tools && (g._gunMeshFor ? g._gunMeshFor(s.h) : g.tools[s.h]); if (!mesh) continue;
-      const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]), T); if (ks) mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [ks, ks, ks])); items.push({ smooth: true, mesh, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); } }
+      const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]), T); if (ks) mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [ks, ks, ks])); items.push({ smooth: true, mesh, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); }
+    // armas/ferramentas penduradas nas costas (os 2 espaços), igual ao próprio boneco
+    if (I.chest === undefined) return; for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !Array.isArray(s.bk) || c.dead || c.invis || c.hidden || !c.anim || !c.anim.world) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 90) continue; const CW = mat4.mul(mat4.create(), c.model, c.anim.world[I.chest]);
+      s.bk.forEach((id, k) => { if (!id || id === s.h || !g.tools || !g.tools[id]) return; const sx = k ? 1 : -1, gun = !!(g.isGun ? g.isGun(id) : /rifle|pistol|shotgun|sniper|bow|crossbow/.test(id)); const off = gun ? mat4.compose([sx * 0.07, 0.02, -0.19], Math.PI, 1, -Math.PI / 2 + 0.25, sx * 0.55) : mat4.compose([sx * 0.06, -0.1, -0.2], 0, 1, 0.15, sx * 0.6);
+        items.push({ smooth: true, mesh: g.tools[id], model: mat4.mul(mat4.create(), CW, off), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); }); } }
   // nomes em cima dos jogadores
   _tags() {
     let box = document.getElementById('nameTags'); if (!box) { box = document.createElement('div'); box.id = 'nameTags'; document.body.appendChild(box); } if (!this.mode) { box.innerHTML = ''; return; }
@@ -148,6 +154,13 @@ export class Net {
     const g = this.g; if (c.avatar) { this.sendHitTo(c.peer, dmg, { ranged: kind !== 'melee', shot: kind === 'bullet' || kind === undefined }); g.fx.burst([c.pos[0], c.pos[1] + 1.2, c.pos[2]], 8, [0.6, 0.05, 0.05], 2, 0.4, 0.05); return; }
     if (c.netProxy) { this.send({ t: 'chit', nid: c.nid, dmg: +dmg.toFixed(1), yaw: +(yaw || 0).toFixed(2), kind }); g.fx.burst([c.pos[0], c.pos[1] + 0.9 * c.def.scale, c.pos[2]], 6, c.def.robot ? [1, 0.8, 0.3] : [0.6, 0.05, 0.05], 2, 0.3, 0.04); }
   }
+  // baús/armários/caixas do mundo: o dono sorteia uma vez; o amigo pede (crq) e todos recebem cada mudança (crs) → o mesmo conteúdo para todos
+  crateAsk(o, open) { const now = performance.now(); if (!open && (o._askT || 0) > now) return; o._askT = now + 5000; if (open) this._crOpen = o.id; this.send({ to: 1, t: 'crq', id: o.id, open: open ? 1 : 0 }); }
+  crateSet(o) { this.send({ to: 'all', t: 'crs', id: o.id, items: o.lootItems || [], lt: o.looted ? 1 : 0 }); }
+  _applyCrate(o) { const g = this.g, c = g.world.crates[o.id]; if (!c) return; const items = (o.items || []).map((q) => (q && ITEMS[q.id || q[0]] ? q : null));
+    if (o.lt) { c.looted = true; c.lootItems = null; } else { c.looted = false; c.lootItems = items; }
+    if (o.ask && this._crOpen === o.id) { this._crOpen = null; if (c.looted) g.ui.toast(c.furn ? 'Vazio' : 'Caixa vazia', 'info'); else g._openCrate(c); }
+    else if (g.ui.chest && g.ui.chest.crate === c && !document.getElementById('chestPanel').classList.contains('hidden')) { if (c.looted) g.ui.closePanels(); else g.ui.renderChest(); } }
   onLoot(c, butch, searched) { if (this.client && c.netProxy) this.send({ t: 'cloot', nid: c.nid, butch: !!butch, searched: !!searched }); }
 
   // ---------- criaturas (dono → outros) ----------
@@ -215,7 +228,7 @@ export class Net {
   _applyPieces(o) { const g = this.g, B = g.build; const byU = new Map(B.pieces.map((p) => [this._uid(p), p]));
     for (const r of o.set || []) { const p = byU.get(r.uid); this.lastPieces.set(r.uid, null);
       if (p && p.type === r.type && Math.abs(p.x - r.x) < 1e-3 && Math.abs(p.z - r.z) < 1e-3 && Math.abs(p.y - r.y) < 1e-3 && Math.abs(p.rot - r.rot) < 1e-4) { // só o estado mudou
-        p.lit = r.lit; if (!!p.open !== !!r.open) B.toggleDoor(p); p.items = r.items || p.items; if (r.data) { if (p.data && typeof p.data === 'object') { for (const k of Object.keys(p.data)) if (!(k in r.data)) delete p.data[k]; Object.assign(p.data, r.data); } else p.data = r.data; } }
+        p.lit = r.lit; if (!!p.open !== !!r.open) B.toggleDoor(p); { const ch = JSON.stringify(p.items) !== JSON.stringify(r.items || p.items); p.items = r.items || p.items; if (ch && g.ui.chest === p && !document.getElementById('chestPanel').classList.contains('hidden')) g.ui.renderChest(); } /* baú aberto pelos dois: atualiza na hora */ if (r.data) { if (p.data && typeof p.data === 'object') { for (const k of Object.keys(p.data)) if (!(k in r.data)) delete p.data[k]; Object.assign(p.data, r.data); } else p.data = r.data; } }
       else { if (p) B.remove(p, false); const np = B.add(r); np.uid = r.uid; if (g.struct && g.struct.grow && np.type.startsWith('s_') && !p) g.struct.grow.set(np, 0); }
       const q = B.pieces.find((x) => x.uid === r.uid); if (q) this.lastPieces.set(r.uid, this._pieceHash(q)); }
     for (const u of o.del || []) { const p = byU.get(u); if (p) B.remove(p, false); this.lastPieces.delete(u); }

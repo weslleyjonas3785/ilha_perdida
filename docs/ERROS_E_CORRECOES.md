@@ -20,4 +20,7 @@
 | Veículos dirigíveis não eram sincronizados no multiplayer (só o loot dos carros de enfeite) | Mensagem `veh` com `rec(v)` (`netmirror.vehTick`) |
 | Estado local que se desfaz sozinho (capô fecha ao se afastar) rodando em todos os jogadores | Só quem fez a ação desfaz (`v._hoodMine`); os outros só recebem |
 | Teste multiplayer em tempo real conta com o tempo de jogo andando igual ao relógio (2 páginas headless rodam a poucos fps e o `dt` é limitado) | Esperar o efeito com laço de checagem (até ~30 s), não `sleep` fixo |
+| Aparência mandada pela rede diferente da usada no próprio boneco (faltava mochila/traje) | Uma função só: `g.fullLook()` para `applyLook` e para o `ps` |
+| Loot de baú/armário sorteado com `Math.random` em cada jogador (cada um via um loot) | Conteúdo compartilhado tem um dono só: o host sorteia e manda (`crq`/`crs`) |
+| `play103`/`play104`: “Buscar IP”, “nasce perto” e helicóptero falham às vezes também na versão anterior (lentidão do headless) | Não é regressão; comparar rodando o teste na versão publicada |
 | `takeNear` já veste? | Não: `_autoWear` retorna false; vestir é `equipFromSlot` (menu Pegar/Equipar) |
