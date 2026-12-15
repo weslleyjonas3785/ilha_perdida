@@ -81,7 +81,7 @@ function stackMesh() {
 }
 // ---------- muro de concreto com arame; os marcados levam a placa de radiação dos dois lados ----------
 function wallMesh(L, sym) {
-  const mb = new MeshBuilder(); const con = hex(0x9a968c); mb.setColor(con, 0.95); mb.box(M(0, 2.5, 0), L, 5, 0.6, con); mb.box(M(0, 5.05, 0), L + 0.05, 0.12, 0.7, shade(con, 0.8));
+  const mb = new MeshBuilder(); const con = hex(0x9a968c); mb.setColor(con, 0.95); mb.box(M(0, 1.75, 0), L, 6.5, 0.6, con); /* concreto enterrado 1,5 m: rente ao chão */ mb.box(M(0, 5.05, 0), L + 0.05, 0.12, 0.7, shade(con, 0.8));
   mb.setColor(hex(0x6a6e70), 0.5); for (const s of [-0.5, 0.5]) mb.box(M(s * (L - 0.4), 5.6, 0), 0.08, 1.1, 0.08, hex(0x6a6e70)); for (let k = 0; k < 3; k++) mb.cylinder(M(-L / 2, 5.3 + k * 0.28, 0, 0, 1, 0, -Math.PI / 2), 0.08, 0.08, L, 6, hex(0x8a8e90));
   mb.setColor(YEL, 0.95); mb.box(M(0, 0.5, 0.31), L, 0.35, 0.02, YEL); mb.box(M(0, 0.5, -0.31), L, 0.35, 0.02, YEL);
   if (sym) { trefoil(mb, flatMap(M(0, 2.7, 0.32)), 1.9); trefoil(mb, flatMap(M(0, 2.7, -0.32, Math.PI)), 1.9); }
@@ -250,9 +250,9 @@ export function genNuclear(w, r, TOXIC) {
   const GAL = [[-5, -5, 0], [5, 62, 0], [-72, 5, Math.PI / 2]]; for (const [gx, gz, gt] of GAL) put('galpao', gx, gz, gt);
   // muro externo fechado: só um trecho arrebentado (perto da rampa)
   { const n = 74, RW = NP.RW, ab = Math.asin(30 / RW); let bi = 0, bd = 9; for (let k = 0; k < n; k++) { const am = (k + 0.5) / n * Math.PI * 2, dd = Math.abs(Math.atan2(Math.sin(am - ab), Math.cos(am - ab))); if (dd < bd) { bd = dd; bi = k; } }
-    for (let k = 0; k < n; k++) { const am = (k + 0.5) / n * Math.PI * 2, L = 2 * RW * Math.sin(Math.PI / n) + 0.25; put(k === bi ? 'nbreach' : 'nwall', Math.sin(am) * RW, Math.cos(am) * RW, am + Math.PI / 2, { len: L, sym: k % 2 === 0 }); } }
+    for (let k = 0; k < n; k++) { const am = (k + 0.5) / n * Math.PI * 2, L = 2 * RW * Math.sin(Math.PI / n) + 0.25; put(k === bi ? 'nbreach' : 'nwall', Math.sin(am) * RW, Math.cos(am) * RW, am, { len: L, sym: k % 2 === 0 }); } } /* tangente ao círculo (antes ficava atravessado) */
   // grade interna (7 m, sem passagem); o prédio de entrada fica no lugar de um pedaço
-  { const n = 62, RF = NP.RF; for (let k = 0; k < n; k++) { const am = (k + 0.5) / n * Math.PI * 2, lx = Math.sin(am) * RF, lz = Math.cos(am) * RF, L = 2 * RF * Math.sin(Math.PI / n) + 0.2; if (Math.abs(lx) < 4.5 + L / 2 && lz > 0) continue; put('nfence', lx, lz, am + Math.PI / 2, { len: L }); }
+  { const n = 62, RF = NP.RF; for (let k = 0; k < n; k++) { const am = (k + 0.5) / n * Math.PI * 2, lx = Math.sin(am) * RF, lz = Math.cos(am) * RF, L = 2 * RF * Math.sin(Math.PI / n) + 0.2; if (Math.abs(lx) < 4.5 + L / 2 && lz > 0) continue; put('nfence', lx, lz, am, { len: L }); }
     // os dois pedaços vizinhos ao prédio são encurtados até encostar nele
     for (const sd of [-1, 1]) { const x0 = sd * NP.ENT, x1 = sd * (Math.sin(Math.PI / n * 2) * RF); const xm = (x0 + x1) / 2, zm = Math.sqrt(RF * RF - xm * xm); put('nfence', xm, zm, 0, { len: Math.abs(x1 - x0) + 0.3 }); } }
   put('nentry', 0, NP.RF, 0); put('nramp', 0, NP.RF, 0);

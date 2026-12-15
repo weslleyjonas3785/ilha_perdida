@@ -35,3 +35,4 @@
 | Muro da Safe em pedaços retos de 4 m, cada um na altura do chão do meio (flutua/frestas no relevo) | Cada tora no próprio chão (`_wallMesh`, 16 pedaços) |
 | Abelhas dentro da Safe voltavam sempre (colmeia renasce as vespas) | `updateHives` ignora colmeia dentro da Safe; `spawnNear` não cria nada lá dentro |
 | Estamina parada em 100 no modo Vitalidade infinita (admin forçava 100) | Admin só impede zerar (`max(stamina,1)`) |
+| Muro e grade da usina atravessados (radiais) | Giro do pedaço em anel = ângulo `am` (local x tangente); `am + π/2` deixa radial |

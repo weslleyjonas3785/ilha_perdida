@@ -50,6 +50,7 @@ Regra geral do pedido: **tudo também no multiplayer** (ver checklist em [06_MUL
 - [ ] Círculo amarelo claro no mapa. Ao entrar: mensagem grande "Você entrou em uma área Safe, aqui você está seguro" + ícone de pistola apagada com X no canto. Armas guardadas sozinhas e bloqueadas ("Você não pode puxar armas aqui, saia da área safe para fazer isso"). Árvores e construções indestrutíveis lá dentro.
 
 ## Feito (últimas entregas)
+- 15/12: muro e grade da usina nuclear de concreto rente ao chão e fechando em círculo (estavam atravessados).
 - 15/12: Safes com muro colado no chão e sem frestas, 4 portões enormes abertos, sem criaturas dentro; Arthur na Safe Sul e Helena (missões) na Safe Norte, área do Arthur saiu do mapa; estamina gasta com Shift e recarrega ao soltar.
 - 15/12: zona tóxica (círculo do gás, cidade nova, usina oposta à base, prateleiras dos galpões), **item 7** (atropelar, desmaio na batida, cercas quebráveis) e **item 8** (suicídio, menu do item no próprio item, arrastar equipamento, criação só pele/cabelo).
 - 15/12: **item 6** (áudio motosserra/robôs/carro, radiação/higiene/banho, fábrica radioativa acessível, 2 Áreas Safe completas, dinheiro vivo + caixa eletrônico) + HUD novo e poça de sangue na morte.

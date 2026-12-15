@@ -12,7 +12,7 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 
 ## Usina nuclear (`nuclear.js` → `genNuclear`)
 - Dentro da névoa, a 400–540 m do centro tóxico, raio 124, pad plano, marcada no mapa ☢️. `w.nuclear` (fogo/vapor) e `w.nukePlant` (porta, armários, baús).
-- Muro externo (raio 118) **fechado**, com um trecho arrebentado. Grade interna de 7 m (raio 98).
+- Muro externo de concreto (raio 118) **fechado**, pedaços tangentes ao círculo (giro `am`) e enterrados 1,5 m (rente ao chão), com um trecho arrebentado. Grade interna de 7 m (raio 98), também tangente.
 - Entrada: brecha → rampa de ferro retorcido → passarela presa na grade → porta de aço (maçarico) no prédio de entrada → escada → pátio.
 - Dentro: 2 torres de resfriamento (vapor), reator em chamas, salão de turbinas, chaminé, 3 galpões, 9 armários, 12 baús.
 - Ao escolher o lugar do vulcão/tempestade, ignorar `kind === 'nuclear'` (senão o vulcão muda de lugar).
