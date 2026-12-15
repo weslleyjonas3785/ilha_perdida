@@ -37,7 +37,7 @@ export class Grenades {
   // F puxa o pino; segurar o botão esquerdo enche a barra de força (o marcador vai e volta); soltar arremessa
   pull(id) {
     const g = this.g, P = g.player; if (P.dead || P.anim.busy || g.inv.count(id) <= 0) return;
-    this.held = { id, t: GREN[id].handFuse || HAND_FUSE }; this.charge = null; this.waitRelease = true; if (id === 'molotov') g.audio.play(g.audio.samples && g.audio.samples.molotov_acende ? 'molotov_acende' : 'fireLight', { vol: 0.9 }); else g.audio.play('pin', { vol: 0.9 }); g.noise && g.noise(P.pos, 4, 'pino');
+    this.held = { id, t: GREN[id].handFuse || HAND_FUSE }; this.charge = null; this.waitRelease = true; if (id === 'molotov') { if (this._molV) this._molV.stop(0.1); this._molV = g.audio.voice ? g.audio.voice('molotov_acende', { vol: 0.9, loop: true, loopStart: 2.2 }) : null; if (!this._molV) g.audio.play('fireLight', { vol: 0.9 }); } /* acende e fica crepitando na mão */ else g.audio.play('pin', { vol: 0.9 }); g.noise && g.noise(P.pos, 4, 'pino');
     P.doAction('use', null, { speed: 1.6 }); g.ui.toast(id === 'molotov' ? '🔥 Molotov aceso — segure o botão esquerdo para a força e solte para jogar (não segure demais!)' : `📌 Pino puxado — ${GREN[id].name}: segure o botão esquerdo para a força e solte para jogar (5 s!)`, 'warn');
   }
   // força: 0 = perto (verde) … 0,5 = meio (amarelo) … 1 = longe (vermelho); enche e seca a cada 1,6 s
@@ -66,7 +66,7 @@ export class Grenades {
     if (g.ui.throwBar && !(g.thrower && g.thrower.charge)) g.ui.throwBar(this.charge ? this.power() : null, this.held ? this.held.t : 0);
     if (this.held) { this.held.t -= dt; if (g.equip.hand !== this.held.id || P.dead) { if (P.dead || g.inv.count(this.held.id) <= 0) this.held = null; }
       if (this.held && this.held.t <= 0) { const id = this.held.id; this.held = null; g.inv.remove(id, 1); if (g.inv.count(id) <= 0 && g.equip.hand === id) g.equip.hand = null; const hp = P.handWorldPos(); this._activate({ id, p: hp, thrower: 'player', inHand: true }); } }
-    this._litFx();
+    this._litFx(); if (this._molV) { if (!(this.held && this.held.id === 'molotov')) { this._molV.stop(0.25); this._molV = null; } else this._molV.update(); }
     for (const n of this.list) {
       if (!n.rest) { n.v[1] -= 9.8 * dt; const np = [n.p[0] + n.v[0] * dt, n.p[1] + n.v[1] * dt, n.p[2] + n.v[2] * dt];
         const free = g.physics.rayFree(n.p, np, 0.05); if (free < 0.99 && GREN[n.id].impact && !n.done) { n.done = true; this._activate(n); continue; } if (free < 0.99) { n.v[0] *= -0.35; n.v[2] *= -0.35; np[0] = n.p[0]; np[2] = n.p[2]; g.audio.play('metalHit', { at: n.p, vol: 0.25 }); }

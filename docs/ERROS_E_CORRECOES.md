@@ -39,3 +39,4 @@
 | `audio.play` não retorna nada: `play(a) || play(b)` tocava os dois sons | Escolher pelo `audio.samples[nome]` antes de tocar |
 | `rollLoot` com multiplicador de loot saía antes do filtro (sucata voltava) | Filtrar antes do bloco `LOOT_MUL` |
 | Dois navegadores no mesmo teste MP + testes longos estouram memória | Teste MP novo em arquivo separado (`play106.py`) |
+| Sons do Molotov não tocavam (mp3 na pasta mas fora da lista de amostras do `audio.js`) | Nome adicionado na lista de `this.samples` |

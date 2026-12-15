@@ -1,10 +1,10 @@
 // Fogo no chão (Molotov) e fogo no corpo.
 // zone(p): a garrafa quebra e o fogo se espalha uns 3 m por 7 s — só até onde não tem parede no caminho (cada ponto
-// de fogo é testado com um raio a partir do centro). Quem pisa pega fogo: 5 s (4 s na chuva), apaga na hora na água.
+// de fogo é testado com um raio a partir do centro). Quem pisa pega fogo: 4 s tomando dano, apaga na hora na água.
 // Multiplayer: 'fz' (área de fogo) e 'brn' (um jogador pegando fogo) — todos veem; cada um queima o próprio personagem.
 import { WATER } from './world.js';
 
-const ZONE_T = 7, BURN_T = 5, BURN_RAIN = 4;
+const ZONE_T = 7, BURN_T = 4, BURN_RAIN = 4; // fogo no corpo: 4 s tomando dano
 
 export class Flames {
   constructor(g) { this.g = g; this.key = 'flames'; this.zones = []; this.burn = []; this._tick = 0; }
@@ -15,10 +15,9 @@ export class Flames {
     if (c[1] < WATER - 0.05) { g.audio.play('splash', { at: c, vol: 0.6 }); return; } // caiu na água: apaga
     if (!o.net && g.net && g.net.active) g.net.send({ to: 'all', t: 'fz', p: c.map((v) => +v.toFixed(2)) });
     const from = [c[0], c[1] + 0.35, c[2]], pts = [c];
-    for (let k = 0; k < 18; k++) { const a = k * 2.399, r = 0.7 + (k % 6) * 0.5; const x = c[0] + Math.sin(a) * r, z = c[2] + Math.cos(a) * r, h = w.height(x, z); if (h < WATER - 0.05 || Math.abs(h - c[1]) > 1.6) continue;
+    for (let k = 0; k < 30; k++) { const a = k * 2.399, r = 0.6 + (k % 8) * 0.48; /* área de ~4 m */ const x = c[0] + Math.sin(a) * r, z = c[2] + Math.cos(a) * r, h = w.height(x, z); if (h < WATER - 0.05 || Math.abs(h - c[1]) > 1.6) continue;
       if (g.physics.rayFree(from, [x, h + 0.35, z], 0.02, null) < 0.97) continue; /* não atravessa parede */ pts.push([x, h + 0.05, z]); }
-    this.zones.push({ c, pts, t: ZONE_T, own: !o.net });
-    this.snd('fogo_no_chao', 'fireLight', { at: c, vol: 0.9, max: 70 });
+        const v = g.audio.voice ? g.audio.voice('fogo_no_chao', { at: c, vol: 0.9, max: 70, loop: true }) : null; if (!v) g.audio.play('fireLight', { at: c, vol: 0.9 }); this.zones.push({ c, pts, t: ZONE_T, own: !o.net, v });
     if (g.noise) g.noise(c, 40, 'fogo'); }
   // fogo no corpo do jogador local
   ignite(why) { const g = this.g, P = g.player; if (P.dead) return; if (P.swimming || this._inWater()) return; const was = P.burnT > 0; P.burnT = Math.max(P.burnT || 0, this.raining() ? BURN_RAIN : BURN_T);
@@ -28,7 +27,7 @@ export class Flames {
   handBreak() { const g = this.g, P = g.player; if (g.equip.hand !== 'molotov' || g.inv.count('molotov') <= 0) return false; g.inv.remove('molotov', 1); if (g.inv.count('molotov') <= 0) g.equip.hand = null; if (g.grenades && g.grenades.held && g.grenades.held.id === 'molotov') g.grenades.held = null;
     this.zone([P.pos[0], P.pos[1], P.pos[2]]); this.ignite('O tiro quebrou o Molotov na sua mão!'); return true; }
   update(dt) { const g = this.g, P = g.player, fx = g.fx; this._tick -= dt; const tick = this._tick <= 0; if (tick) this._tick = 0.5;
-    for (const z of this.zones) { z.t -= dt; const k = Math.min(1, z.t / 1.5); for (const q of z.pts) if (Math.random() < 0.7) fx.fire(q, 0.9 * k + 0.1);
+    for (const z of this.zones) { z.t -= dt; if (z.v) { z.v.mul = Math.min(1, z.t / 1.5); z.v.update(); if (z.t <= 0) { z.v.stop(0.4); z.v = null; } } const k = Math.min(1, z.t / 1.5); for (const q of z.pts) if (Math.random() < 0.7) fx.fire(q, 0.9 * k + 0.1);
       if (!P.dead && z.t > 0.3) for (const q of z.pts) if (Math.hypot(P.pos[0] - q[0], P.pos[2] - q[2]) < 0.85 && Math.abs(P.pos[1] - q[1]) < 1.5) { this.ignite('Você pisou no fogo!'); break; }
       if (tick && z.own) for (const c of g.creatures.list) { if (c.dead || c.avatar || c.flyer) continue; if (z.pts.some((q) => Math.hypot(c.pos[0] - q[0], c.pos[2] - q[2]) < 1 + (c.def.radius || 0.4))) { g.creatures.damage(c, c.def.robot ? 10 : 16, 0, 'fire'); if (!c.net && !c.def.robot) c.burnT = 3; } } }
     this.zones = this.zones.filter((z) => z.t > 0);

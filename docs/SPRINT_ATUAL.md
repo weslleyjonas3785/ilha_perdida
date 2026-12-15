@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 15/12: sons do Molotov (acender/na mão, garrafa quebrando, fogo no chão), área do fogo ~4 m, fogo no corpo 4 s.
 - 15/12 (itens 10–14): abelhas/libélulas só revidam; flecha/granada/mina de choque (Núcleo de energia) e flecha explosiva; titânio só nas bancadas; barraca improvisada removida; armário de território na bancada comum nv1 com tempo e % de manutenção; sucata só de carros/estruturas/carcaça de robô com maçarico; maçarico com luz forte e som para os outros; pá alterna valeta/areia; garrafa de vidro, combustível e Molotov; fogo no corpo; explosões não atravessam parede e a C4 derruba com a onda de choque.
 - 15/12: muro e grade da usina nuclear de concreto rente ao chão e fechando em círculo (estavam atravessados).
 - 15/12: Safes com muro colado no chão e sem frestas, 4 portões enormes abertos, sem criaturas dentro; Arthur na Safe Sul e Helena (missões) na Safe Norte, área do Arthur saiu do mapa; estamina gasta com Shift e recarrega ao soltar.

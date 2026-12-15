@@ -14,3 +14,5 @@
 ## Amostras novas ainda sem uso
 `molotov_acende.mp3`, `garrafa_quebrando.mp3`, `fogo_no_chao.mp3` (para o molotov — ver sprint).
 - Motosserra (jogador, amigos e escorpião): ouvida até 100 m (`max: 100, ref: 14`). Passos metálicos só nos robôs de duas pernas (`def.rig === 'human'`). Motor do carro: parado = marcha lenta; sobe só quando a velocidade sobe de verdade (`v._ld`). Câmera do passageiro a 8,5 m e não bate no próprio carro (`cam.skipVeh`).
+
+- Molotov: `molotov_acende` (acende e crepita na mão, laço depois de 2,2 s), `garrafa_quebrando` (impacto), `fogo_no_chao` (44 s, tocado em laço só enquanto o fogo dura). Precisam estar na lista de amostras de `audio.js` (linha do `for (const k of [...])`) — senão não tocam.
