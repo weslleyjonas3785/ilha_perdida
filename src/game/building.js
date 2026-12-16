@@ -191,7 +191,7 @@ export class BuildSystem {
   }
   toggleDoor(p) { if (p.data && (p.data.blown || p.data.empty)) { p.open = false; return; } p.open = !p.open; for (const c of p.colliders) if (c.leaf) c.ghost = p.open; this.game.audio.play('door');
     if (!p.open) { const P = this.game.player; for (const c of p.colliders) if (c.leaf && this.game.physics.insideXZ(c, P.pos[0], P.pos[2], 0.36)) { p.open = true; c.ghost = true; this.game.ui.toast('Saia da porta para fechá-la', 'warn'); } } }
-  update2(dt) { for (const p of this.pieces) if (p.type === 'door' || p.type === 'wallgate' || p.type === 's_doorway' || p.type === 's_hatch' || p.type === 's_window') { const t = p.open ? 1.6 : 0; p.openAng += (t - p.openAng) * Math.min(1, dt * 6); } }
+  update2(dt) { for (const p of this.pieces) if (p.type === 'door' || p.type === 'wallgate' || p.type === 's_doorway' || p.type === 's_hatch' || p.type === 's_fhatch' || p.type === 's_window') { const t = p.open ? 1.6 : 0; p.openAng += (t - p.openAng) * Math.min(1, dt * 6); } }
   renderItems(items) {
     const g = this.game, r = g.renderer;
     for (const p of this.pieces) {

@@ -26,6 +26,7 @@ export const TIERS = [
 export const STYPES = {
   s_found: { name: 'Fundação', icon: '⬛', kind: 'floor', shape: 'sq', mul: 1 },
   s_tfound: { name: 'Fundação triangular', icon: '🔺', kind: 'floor', shape: 'tri', mul: 0.5 },
+  s_fhatch: { name: 'Fundação com alçapão', icon: '🔳', kind: 'floor', shape: 'sq', mul: 1, hatch: true, extra: { fiber: 1 } },
   s_wall: { name: 'Parede', icon: '🧱', kind: 'wall', h: 3, mul: 1 },
   s_halfwall: { name: 'Meia parede', icon: '▬', kind: 'wall', h: 1.5, mul: 0.5 },
   s_doorway: { name: 'Parede com porta', icon: '🚪', kind: 'wall', h: 3, mul: 1, door: true, extra: { fiber: 2 } },
@@ -33,13 +34,21 @@ export const STYPES = {
   s_stairs: { name: 'Escada', icon: '🪜', kind: 'cell', mul: 1.5 },
   s_ladder: { name: 'Escada vertical', icon: '🪜', kind: 'ladder', fixed: { wood: 3, fiber: 1 } },
   s_roof: { name: 'Telhado', icon: '⬜', kind: 'ceil', shape: 'sq', mul: 1 },
-  s_ramp: { name: 'Rampa', icon: '◢', kind: 'cell', mul: 1 },
+  s_ramp: { name: 'Telhado inclinado (rampa)', icon: '◢', kind: 'cell', mul: 1 },
   s_hatch: { name: 'Telhado com alçapão', icon: '🔳', kind: 'ceil', shape: 'sq', mul: 1, hatch: true, extra: { fiber: 1 } },
   s_troof: { name: 'Telhado triangular', icon: '🔻', kind: 'ceil', shape: 'tri', mul: 0.5 },
   s_bars: { name: 'Grade de ferro', icon: '▦', kind: 'wall', h: 3, mul: 1, fixed: { iron: 6 }, metal: true },
   s_gate: { name: 'Portão de ferro', icon: '🚧', kind: 'wall', h: 3, mul: 1, fixed: { iron: 10 }, metal: true },
 };
 export const isStruct = (t) => !!STYPES[t];
+// menu do projeto (botão direito): primeiro a categoria, depois as peças dela
+export const BP_CATS = [
+  ['fund', 'Fundações', '⬛', ['s_found', 's_tfound', 's_fhatch']],
+  ['wall', 'Paredes', '🧱', ['s_wall', 's_halfwall', 's_doorway', 's_window', 's_bars', 's_gate', 'm:kit_s_door', 'm:kit_s_window', 'm:lock_wood']],
+  ['roof', 'Telhados', '⬜', ['s_roof', 's_ramp', 's_troof', 's_hatch']],
+  ['muro', 'Muros', '🪵', ['p:wall', 'p:wallgate']],
+  ['misc', 'Escadas', '🪜', ['s_stairs', 's_ladder']],
+];
 // também no projeto: muro de madeira e armadilhas (colocados direto com os materiais, sem kit)
 /* também no projeto (construção de mão): porta e janela de madeira (já saem encaixando no vão) e tranca simples */
 export const BP_MAKE = { kit_s_door: { name: 'Porta de madeira', icon: '🚪', cost: { wood: 8, fiber: 4 }, install: 'door' }, kit_s_window: { name: 'Janela de madeira', icon: '🪟', cost: { wood: 6, fiber: 3 }, install: 'window' }, lock_wood: { name: 'Tranca simples', icon: '🔒', cost: { wood: 3, stick: 2, fiber: 2 } } };
@@ -53,7 +62,7 @@ const BLAST = { c4: [Infinity, Infinity, 360, 370], rocket: [240, 200, 130, 80],
 const compat = (a, b) => { const A = STYPES[a].kind, B = STYPES[b].kind; if (A === 'ladder' || B === 'ladder') return true; const pa = A === 'floor' || A === 'ceil', pb = B === 'floor' || B === 'ceil'; if (pa && pb) return true; if (A === 'wall' || B === 'wall') return true; if ((A === 'cell' && pb) || (B === 'cell' && pa)) return true; return false; };
 const plat = (t) => STYPES[t] && (STYPES[t].kind === 'floor' || STYPES[t].kind === 'ceil');
 /* fundação já sai de madeira (fechada), paga com madeira; as outras peças começam no projeto de galhos */
-export const placeTier = (type) => (type === 's_found' || type === 's_tfound' ? 1 : 0);
+export const placeTier = (type) => (type === 's_found' || type === 's_tfound' || type === 's_fhatch' ? 1 : 0);
 export function costOf(type, tier) {
   const d = STYPES[type]; if (d.fixed) return { ...d.fixed }; const out = {};
   for (const [k, n] of Object.entries(TIERS[tier].cost)) out[k] = Math.max(1, Math.ceil(n * d.mul));
@@ -92,6 +101,7 @@ export function structShapes(type, x, y, z, rot, data) {
     case 's_bars': case 's_gate': return panelRects(data && data.holes).map(([u0, v0, u1, v1]) => box((u0 + u1) / 2, 0, (u1 - u0) / 2, 0.08, v0, v1, { noClimb: true, metalPanel: true }));
     case 's_doorway': return [box(-1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(1.05, 0, 0.45, 0.15, 0, 3, { noClimb: true }), box(0, 0, 0.6, 0.15, 2.2, 3), box(0, 0, 0.6, 0.06, 0, 2.2, { leaf: true, noClimb: true })];
     case 's_roof': return [box(0, 0, 1.5, 1.5, -0.25, 0, { platform: true })];
+    case 's_fhatch': return [box(0, 1.05, 1.5, 0.45, -0.45, 0, { platform: true }), box(0, -1.05, 1.5, 0.45, -0.45, 0, { platform: true }), box(1.05, 0, 0.45, 0.6, -0.45, 0, { platform: true }), box(-1.05, 0, 0.45, 0.6, -0.45, 0, { platform: true }), box(0, 0, 0.6, 0.6, -0.2, 0, { leaf: true, platform: true }), ...legShapes(type, data, box)]; // fundação com alçapão: vão 1,2 m no meio
     case 's_hatch': return [box(0, 1.05, 1.5, 0.45, -0.25, 0, { platform: true }), box(0, -1.05, 1.5, 0.45, -0.25, 0, { platform: true }), box(1.05, 0, 0.45, 0.6, -0.25, 0, { platform: true }), box(-1.05, 0, 0.45, 0.6, -0.25, 0, { platform: true }), box(0, 0, 0.6, 0.6, -0.2, 0, { leaf: true, platform: true })];
     case 's_troof': return triSlices(-0.25, 0);
     case 's_stairs': { const out = []; for (let k = 0; k < 12; k++) out.push(box(0, -1.5 + 0.125 + k * 0.25, 0.7, 0.125, 0, (k + 1) * 0.25)); return out; }
@@ -158,6 +168,7 @@ export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal)
     case 's_doorway': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.2, 3, 0.3, c); break;
     case 's_roof': S(c); prism(mb, SQ_PTS, -0.25, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); S(dk); for (const z of [-0.75, 0.75]) mb.box(M(0, -0.29, z), 2.9, 0.08, 0.12, dk); break;
     case 's_troof': S(c); prism(mb, TRI_PTS, -0.25, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
+    case 's_fhatch': S(c); for (const [x, z, w, d] of [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]]) prism(mb, [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], -0.52, 0, c); floorTop(mb, tier, SQ_PTS, 0, c, true); break;
     case 's_hatch': S(c); for (const [x, z, w, d] of [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]]) prism(mb, [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], -0.25, 0, c); floorTop(mb, tier, SQ_PTS, 0, c, true);
       S(dk); for (const [x, z, w, d] of [[0, 0.62, 1.28, 0.05], [0, -0.62, 1.28, 0.05], [0.62, 0, 0.05, 1.28], [-0.62, 0, 0.05, 1.28]]) mb.box(M(x, 0.02, z), w, 0.05, d, dk); break;
     case 's_stairs': { S(c); for (let k = 0; k < 12; k++) { mb.box(M(0, (k + 1) * 0.25 - 0.06, -1.5 + 0.125 + k * 0.25), 1.4, 0.12, 0.25, c); } S(dk); for (const sx of [-0.72, 0.72]) { const len = Math.hypot(3, 3); mb.box(mat4.mul(mat4.create(), M(sx, 1.4, 0), M(0, 0, 0, 0, 1, -Math.PI / 4, 0)), 0.08, 0.3, len, dk); } S(shade(c, 0.85)); for (let k = 0; k < 12; k += 3) mb.box(M(0, (k + 1) * 0.125, -1.5 + 0.125 + k * 0.25), 1.36, (k + 1) * 0.25 - 0.12, 0.08, shade(c, 0.85)); break; }
@@ -196,31 +207,36 @@ export class StructSystem {
   input(act, dt) {
     const g = this.g, P = g.player, hand = g.equip.hand, I = g.input;
     const rightHeld = (g.input.enabled && I.mouse.right) || I.btn('block');
-    if (rightHeld && !this.radial && !P.anim.busy) this.openRadial(hand === 'blueprint' ? 'build' : 'hammer');
+    if (!rightHeld) this._needRelease = false;
+    if (rightHeld && !this.radial && !P.anim.busy && !this._needRelease) this.openRadial(hand === 'blueprint' ? 'build' : 'hammer');
     if (this.radial) { this.radial.vx += I.mouse.dx; this.radial.vy += I.mouse.dy; const R = this.radial; const m = Math.hypot(R.vx, R.vy); if (m > 160) { R.vx *= 160 / m; R.vy *= 160 / m; }
       R.sel = m > 28 ? Math.floor(((Math.atan2(R.vx, -R.vy) + Math.PI * 2 + Math.PI / R.opts.length) % (Math.PI * 2)) / (Math.PI * 2 / R.opts.length)) : -1; g.ui.radial && g.ui.radial(R);
+      if (R.sticky) { if (!rightHeld) R.armed = true; if (act.use && R.sel >= 0) { act.use = false; this.closeRadial(true); } else if (R.armed && rightHeld) { this.closeRadial(false); this._needRelease = true; } return; }
       if (!rightHeld) this.closeRadial(true); return; }
     if (hand === 'blueprint') this._buildInput(act, dt); else this._hammerInput(act, dt);
   }
   openRadial(kind) {
     const g = this.g; let opts;
-    if (kind === 'build') { opts = Object.entries(STYPES).map(([id, d]) => ({ id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, placeTier(id))).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }));
-      for (const [pid, x] of Object.entries(BP_EXTRA)) if (PIECES[pid]) opts.push({ id: 'p:' + pid, label: x.name, icon: PIECES[pid].icon, sub: this._costTxt(x.cost) });
-      for (const [mid, x] of Object.entries(BP_MAKE)) opts.push({ id: 'm:' + mid, label: x.name, icon: x.icon, sub: this._costTxt(x.cost) }); }
+    if (kind === 'build') { opts = BP_CATS.map(([id, name, icon, L]) => ({ id: 'cat:' + id, label: name, icon, sub: L.map((q) => this._optFor(q)).filter(Boolean).map((o) => o.label.replace(/^(Fundação|Parede|Telhado|Muro) ?/, '') || o.label).slice(0, 4).join(' · ') })); }
+    else if (kind === 'cat') { const C = BP_CATS.find((c) => c[0] === this._cat); opts = (C ? C[3] : []).map((q) => this._optFor(q)).filter(Boolean); }
     else { const t = this.aimPiece(); if (!t) { const now = performance.now(); if (!(this._noAimT > now)) { this._noAimT = now + 2500; g.ui.toast('Olhe para uma construção para ver as opções do martelo', 'info'); } this.radial = null; this._needRelease = true; return; } this.target = t; const d = t.data || {}; const nt = d.tier + 1;
       if (!STYPES[t.type] && t.type !== 'flag') { const kit = PIECES[t.type] && PIECES[t.type].kit; opts = [{ id: 'rot', label: 'Girar', icon: '↻', sub: '' }, { id: 'pick', label: 'Remover', icon: '✖', sub: kit ? 'devolve o kit' : 'devolve metade' }]; } /* bancadas, baús, armário, cama, enfeites… */
       else if (t.type === 'flag') opts = [{ id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; else opts = [{ id: 'up', label: nt <= 4 && !STYPES[t.type].fixed ? `Upar → ${TIERS[nt].short}` : 'Nível máximo', icon: '⬆', sub: nt <= 4 && !STYPES[t.type].fixed ? this._costTxt(costOf(t.type, nt)) : '' }, { id: 'rot', label: 'Mudar posição', icon: '↻', sub: '' }, { id: 'demo', label: 'Demolir', icon: '✖', sub: 'devolve metade' }]; }
     if (this._needRelease) return;
     this.radial = { kind, opts, sel: -1, vx: 0, vy: 0 }; g.ui.radial && g.ui.radial(this.radial);
   }
+  _optFor(id) { if (id.startsWith('p:')) { const pid = id.slice(2), x = BP_EXTRA[pid]; return x && PIECES[pid] ? { id, label: x.name, icon: PIECES[pid].icon, sub: this._costTxt(x.cost) } : null; }
+    if (id.startsWith('m:')) { const x = BP_MAKE[id.slice(2)]; return x ? { id, label: x.name, icon: x.icon, sub: this._costTxt(x.cost) } : null; }
+    const d = STYPES[id]; if (!d) return null; return { id, label: d.name, icon: d.icon, sub: Object.entries(costOf(id, placeTier(id))).map(([k, n]) => `${n} ${k === 'wood' ? 'madeira' : k === 'fiber' ? 'fibra' : k}`).join(' + ') + (this.kitFor(id) ? ` · 🧰 kit ×${this.g.inv.count(this.kitFor(id))}` : '') }; }
   // faz na mão (com o projeto) a porta/janela de madeira ou a tranca simples; porta e janela já entram no modo de encaixar no vão
   makeHand(id) { const g = this.g, x = BP_MAKE[id]; if (!x) return; if (!g.inv.has(x.cost)) return g.ui.toast(`Faltam materiais: ${this._costTxt(x.cost)}`, 'warn'); g.inv.pay(x.cost); g.give(id, 1); g.audio.play('craft'); this.mode = null; this.ghost = null;
     if (x.install && g.startInstall) { g.startInstall(x.install, id); return; } g.ui.toast(`${x.icon} ${x.name} pronta (na mochila) — use numa porta, portão ou baú`, 'ok'); }
   closeRadial(apply) {
     const g = this.g, R = this.radial; this.radial = null; g.ui.radial && g.ui.radial(null); if (!apply || !R || R.sel < 0) return; const o = R.opts[R.sel];
-    if (R.kind === 'build' && o.id.startsWith('m:')) { this.makeHand(o.id.slice(2)); return; }
-    if (R.kind === 'build' && o.id.startsWith('p:')) { const pid = o.id.slice(2), x = BP_EXTRA[pid]; this.mode = null; this.ghost = null; g.build.start(pid, 0, x.cost); if (g.build.mode) g.ui.toast(`${PIECES[pid].icon} ${x.name}: mire e clique para colocar (gasta ${this._costTxt(x.cost)})`, 'info'); return; }
-    if (R.kind === 'build') { this.mode = o.id; this.rot = 0; g.ui.toast(`${STYPES[o.id].icon} ${STYPES[o.id].name}: mire e clique para construir (Espaço ou R gira)`, 'info'); }
+    if (o.id.startsWith('cat:')) { this._cat = o.id.slice(4); this.openRadial('cat'); if (this.radial) { this.radial.sticky = true; this.radial.title = BP_CATS.find((c) => c[0] === this._cat)[1]; } return; } /* 2º nível: as peças da categoria (mexa o mouse e clique) */
+    if ((R.kind === 'build' || R.kind === 'cat') && o.id.startsWith('m:')) { this.makeHand(o.id.slice(2)); return; }
+    if ((R.kind === 'build' || R.kind === 'cat') && o.id.startsWith('p:')) { const pid = o.id.slice(2), x = BP_EXTRA[pid]; this.mode = null; this.ghost = null; g.build.start(pid, 0, x.cost); if (g.build.mode) g.ui.toast(`${PIECES[pid].icon} ${x.name}: mire e clique para colocar (gasta ${this._costTxt(x.cost)})`, 'info'); return; }
+    if (R.kind === 'build' || R.kind === 'cat') { this.mode = o.id; this.rot = 0; g.ui.toast(`${STYPES[o.id].icon} ${STYPES[o.id].name}: mire e clique para construir (Espaço ou R gira)`, 'info'); }
     else { const t = this.target; if (!t || !g.build.pieces.includes(t)) return; if (o.id === 'pick') this.pickUp(t); else if (o.id === 'up') this.upgrade(t); else if (o.id === 'rot') this.rotate(t); else this.demolish(t); }
   }
   _costTxt(c) { const N = { wood: 'madeira', stone: 'pedra', scrap: 'sucata', fiber: 'fibra' }; return Object.entries(c).map(([k, n]) => `${n} ${N[k] || k}`).join(' + '); }
@@ -233,7 +249,7 @@ export class StructSystem {
     if (this.radial && (g.ui.anyOpen || !['blueprint', 'hammer'].includes(g.equip.hand))) this.closeRadial(false);
     if (this.mode && g.equip.hand !== 'blueprint') this.cancel();
     if (this._hintOn && g.equip.hand !== 'hammer' && !this.mode) this._hint(null);
-    if (!this.mode && g.equip.hand === 'blueprint' && !this.radial) this._hint('<div>📜 <b>Projeto</b></div><div class="muted">Segure o botão direito para escolher a peça a construir</div>');
+    if (!this.mode && g.equip.hand === 'blueprint' && !this.radial) this._hint('<div>📜 <b>Projeto</b></div><div class="muted">Segure o botão direito e escolha a categoria (Fundações, Paredes, Telhados, Muros, Escadas), depois clique na peça</div>');
   }
 
   // ---------- prévia e encaixe ----------
@@ -297,7 +313,7 @@ export class StructSystem {
   place() {
     const g = this.g, gh = this.ghost, P = g.player; if (!gh) return; if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; } if (P.anim.busy) return;
     const kit = this.kitFor(gh.type); let tier = placeTier(gh.type), cost = costOf(gh.type, tier); if (kit) { g.inv.remove(kit, 1); tier = Math.max(tier, Math.min(3, ITEMS[kit].kit.tier || 0)); cost = costOf(gh.type, tier); } else if (!g.inv.pay(cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; }
-    if ((gh.type === 's_found' || gh.type === 's_tfound') && g._dropGrass) g._dropGrass(gh.x, gh.z, 3);
+    if ((gh.type === 's_found' || gh.type === 's_tfound' || gh.type === 's_fhatch') && g._dropGrass) g._dropGrass(gh.x, gh.z, 3);
     const p = g.build.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: { empty: gh.type === 's_doorway' || gh.type === 's_window' ? true : undefined /* vão aberto: a porta/janela é feita na bancada de carpinteiro e colocada depois */, tier, hp: maxHp(gh.type, tier), owner: this.myId(), h: gh.h, hatchLadder: !!gh.hatch, spent: cost, legs: gh.legs, stack: gh.stack || undefined, down: gh.down || undefined } });
     if (kit) g.ui.toast(`🧰 ${ITEMS[kit].name} usado: ${STYPES[gh.type].name} já em ${TIERS[STYPES[gh.type].fixed ? 1 : tier].name.toLowerCase()}`, 'ok');
     this.grow.set(p, 0); this.onAdded(p);
@@ -448,7 +464,7 @@ export class StructSystem {
       if ((p.type === 's_doorway' || p.type === 's_window') && d.empty) { for (const c of p.colliders || []) if (c.leaf && !c.ghost) c.ghost = true; continue; } /* vão vazio */
       if (p.type === 's_window') { const a = (p.openAng || 0) * 0.95; for (const sd of [-1, 1]) { const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [sd * 0.6, 0, 0], quat.fromEuler(0, sd * a, 0), [1, 1, 1])); mat4.mul(lm, lm, mat4.fromTRS(mat4.create(), [-sd * 0.3, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: d.win === 2 ? this.winM2 : this.winM, model: lm, sphere: [p.x, p.y + 1.5, p.z, 2] }); } continue; }
       if (p.type === 's_doorway') { const a = p.openAng || 0; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [-0.6, 0, 0], quat.fromEuler(0, -a, 0), [1, 1, 1])); mat4.mul(lm, lm, mat4.fromTRS(mat4.create(), [0.6, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: this.leafM, model: lm, sphere: [p.x, p.y + 1, p.z, 2] }); }
-      if (p.type === 's_hatch') { const a = (p.openAng || 0) * 1.05; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-a, 0, 0), [1, 1, 1])); items.push({ mesh: this.lidM, model: lm, sphere: [p.x, p.y, p.z, 2] }); }
+      if (p.type === 's_hatch' || p.type === 's_fhatch') { const a = (p.openAng || 0) * 1.05; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-a, 0, 0), [1, 1, 1])); items.push({ mesh: this.lidM, model: lm, sphere: [p.x, p.y, p.z, 2] }); }
     }
     // prévia
     const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); if (gh.legs && this.legM) { const c = Math.cos(gh.rot), sn = Math.sin(gh.rot); legPts(gh.type).forEach(([lx, lz], i) => { const len = gh.legs[i] || 0; if (len < 0.05) return; const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, gh.y - 0.32 - len / 2, pz], gh.rot, [0.24, len, 0.24]), sphere: [px, gh.y, pz, len + 1], alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.6, 0.4, 0.35, 1] }); }); } items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }

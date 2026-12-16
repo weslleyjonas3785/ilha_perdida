@@ -12,7 +12,7 @@ import { DECO } from './benches.js';
 for (const [k, d] of Object.entries(DECO)) if (d.store) CHESTS[k] = { kind: d.store.kind, hp: d.store.hp, cap: d.store.cap, deco: true }; // barril, caixas, prateleira, armário metálico
 export const isChest = (t) => !!CHESTS[t];
 export const isContainer = (t) => !!CHESTS[t] || t === 'cabinet';
-const LOCKABLE = (t) => isContainer(t) || t === 'door' || t === 's_doorway' || t === 's_hatch';
+const LOCKABLE = (t) => isContainer(t) || t === 'door' || t === 's_doorway' || t === 's_hatch' || t === 's_fhatch';
 export const CABINET_OK = ['wood', 'stone', 'scrap', 'iron'];
 const UPKEEP = 0.25; // fração do custo de cada peça gasta por dia
 const DECAY_H = 0.07; // vida perdida por hora do jogo sem manutenção
@@ -54,7 +54,7 @@ export class Territory {
     const a = p.openAng || 0;
     if (p.type === 's_doorway') { const m = mat4.mul(mat4.create(), base, T(-0.6, 0, 0, -a)); mat4.mul(m, m, T(0.6, 0, 0)); return mat4.mul(m, m, T(0.36, 1.0, 0.075)); }
     if (p.type === 'door') { const m = mat4.mul(mat4.create(), base, T(-0.52, 0, 0, -a)); mat4.mul(m, m, T(0.52, 0, 0)); return mat4.mul(m, m, T(0.3, 1.0, 0.09)); }
-    if (p.type === 's_hatch') { const m = mat4.mul(mat4.create(), base, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-(a * 1.05), 0, 0), [1, 1, 1])); return mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0.05, 1.05], quat.fromEuler(-Math.PI / 2, 0, 0), [1, 1, 1])); }
+    if (p.type === 's_hatch' || p.type === 's_fhatch') { const m = mat4.mul(mat4.create(), base, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-(a * 1.05), 0, 0), [1, 1, 1])); return mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0.05, 1.05], quat.fromEuler(-Math.PI / 2, 0, 0), [1, 1, 1])); }
     return base; }
   lockPos(p) { const m = this.lockModel(p); return [m[12], m[13], m[14]]; }
   // com a tranca na mão: mira numa porta/baú/armário a até 3 m
@@ -67,7 +67,7 @@ export class Territory {
     if (!act.use) return; if (!p) { g.ui.toast('Mire numa porta, baú ou armário (até 3 m) para colocar a tranca', 'warn'); return; }
     if (L) { if (L.owner !== this.me()) return g.ui.toast('Essa tranca não é sua', 'warn'); this.removeLock(p); return; }
     if (g.inv.count(id) < 1) return; const place = (code) => { if (!g.inv.remove(id, 1)) return; p.data = p.data || {}; p.data.lock = { id, kind: LOCKS[id].kind, hp: LOCKS[id].hp, owner: this.me(), code: code || null, auth: [] };
-      if (p.open && (p.type === 'door' || p.type === 's_doorway' || p.type === 's_hatch')) g.build.toggleDoor(p); g.audio.play('magIn'); g.audio.play('click'); g.player.doAction('pickup', null);
+      if (p.open && (p.type === 'door' || p.type === 's_doorway' || p.type === 's_hatch' || p.type === 's_fhatch')) g.build.toggleDoor(p); g.audio.play('magIn'); g.audio.play('click'); g.player.doAction('pickup', null);
       g.ui.toast(`🔒 ${LOCKS[id].name} colocada${code ? ' com senha' : ' (só você abre)'}`, 'ok'); if (g.inv.count(id) <= 0 && g.equip.hand === id) g.equip.hand = null; if (!this.isVeh(p)) g.net && g.net.onBuild && g.net.onBuild('data', p); };
     this.askCode(`🔒 ${LOCKS[id].name}: crie uma senha (números) para amigos abrirem, ou tranque só para você.`, place, { ok: 'Trancar com senha', skip: 'Só eu abro' }); }
   _hint(t) { let el = document.getElementById('tkHint'); if (!t) { if (el) el.style.display = 'none'; return; } if (!el) { el = document.createElement('div'); el.id = 'tkHint'; document.body.appendChild(el); } el.style.display = 'block'; if (el.textContent !== t) el.textContent = t; }

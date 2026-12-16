@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 15/12: menu do projeto por categorias (fundações/paredes/telhados/muros/escadas) com fundação e telhado com alçapão e telhado inclinado; não bebe mais água sem querer (envenenamento "do nada").
 - 15/12: painel do dono atualiza com o amigo (Ir até/Trazer) e contagem certa para todos; rinoceronte mais fraco; tigre sem ré e com salto lateral; ninguém nasce na área tóxica; entrar no carro depois do macaco e fechar o capô; moto com garupa.
 - 15/12: inventário novo (Equipar/Mão/Ombros, abas Criar/Habilidades/Skills), nível e pontos de skill (peso, sede, fome, vitalidade, estamina, sono), desmaio de sono, Descansar/Dormir na cama, animação de vestir.
 - 15/12: defesa com a arma na frente do rosto; lanterna (bateria arrastada/clique, L liga, braço apontando, feixe que ilumina a direção, visível para os outros); clicar item do chão: inventário ou mão, nunca some; robô/NPC atingido: perto vem, longe procura.
