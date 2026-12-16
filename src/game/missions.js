@@ -26,7 +26,7 @@ const REWARD = {
 // bring = entregar itens; fetch = item especial que nasce num lugar (ou com um NPC) e precisa ser entregue
 const T = {
   leve: [
-    { id: 'javali', name: 'Caçada de javali', txt: 'Mate 2 javalis e traga 3 carnes de javali e 2 couros.', kill: { kind: 'boar', n: 2, spawn: 'near' }, bring: [['meat_boar', 3], ['leather', 2]] },
+    { id: 'javali', name: 'Caçada de ovelhas', txt: 'Mate 2 ovelhas e traga 3 carnes de ovelha e 2 couros.', kill: { kind: 'sheep', n: 2, spawn: 'near' }, bring: [['meat_boar', 3], ['leather', 2]] },
     { id: 'vacas', name: 'Carne pro acampamento', txt: 'Mate 2 vacas e traga 4 carnes de vaca.', kill: { kind: 'cow', n: 2, spawn: 'near' }, bring: [['meat_cow', 4]] },
     { id: 'galinhas', name: 'Galinhada', txt: 'Mate 3 galinhas e traga 3 carnes de galinha.', kill: { kind: 'chicken', n: 3, spawn: 'near' }, bring: [['meat_chicken', 3]] },
     { id: 'lenha', name: 'Lenha para a van', txt: 'Junte e traga 30 madeiras.', bring: [['wood', 30]] },

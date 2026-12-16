@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 16/12: mecha novo com farol de luz de verdade; objeto jogado (G) faz barulho e robôs/mechas/NPCs vão ver; patos só saem do junco com tiro/explosão ou alguém na água; vaca e ovelha novas (javali removido) com mugido e balido.
 - 16/12: mata alta seca na beira de rios e lagos com patos (asas pretas) que levantam voo com batida de asa e grasnado; som de acertar animais; cervo novo low poly com berro.
 - 16/12: deserto quase sem chuva e com tempestades de areia (não entram em construção); margens de praia em rios, lagos e mar; pontes de verdade (água por baixo, pilares, treliça nas grandes). Atenção: o terreno perto da água mudou — bases antigas na beira podem ficar um pouco acima/abaixo do chão.
 - 16/12: som próprio do tiro da Barrett com eco; arbustos densos para se esconder (fora do deserto).

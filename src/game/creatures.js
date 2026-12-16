@@ -8,8 +8,9 @@ import { ROBOT_STYLES, withPal, palSt, buildTigerMesh, buildMechaMesh, buildRobo
 import { WATER } from './world.js';
 import { makeChibiSkeleton, buildChibiMesh } from './chibi.js';
 import { ANIMALS_GLB } from './animals_glb.js';
+import { MECHA_GLB } from './mecha_glb.js';
 import { NPC_LOOKS, hasSuit as NPCSUIT } from './npcs.js';
-import { makeDeerSkeleton, makeBoarSkeleton, buildDeerMesh, buildBoarMesh, facetize, makeCowSkeleton, buildCowMesh, COW_COATS, makeChickenSkeleton, buildChickenMesh, buildChickenClips } from './fauna.js';
+import { makeDeerSkeleton, makeBoarSkeleton, buildDeerMesh, buildBoarMesh, facetize, makeCowSkeleton, buildCowMesh, COW_COATS, makeSheepSkeleton, buildSheepMesh, SHEEP_COATS, makeChickenSkeleton, buildChickenMesh, buildChickenClips } from './fauna.js';
 
 const QB = (name, parent, pos) => ({ name, parent, pos });
 export function makeQuadSkeleton() {
@@ -88,6 +89,7 @@ export const DEFS = {
   deer: { name: 'Cervo', hp: 30, dmg: 0, walk: 1.3, run: 7.6, detect: 15, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.5, loot: [['meat_deer', 2, 3], ['leather', 1, 2]] },
   cow: { name: 'Vaca', hp: 70, dmg: 0, walk: 0.9, run: 4.6, detect: 9, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.7, noDesert: true, loot: [['meat_cow', 4, 6], ['leather', 2, 3]] },
   duck: { name: 'Pato', hp: 6, dmg: 0, walk: 3, run: 11, detect: 0, range: 0, flee: true, ai: 'duck', rig: 'bird', scale: 1.0, radius: 0.25, small: true, alt: 12, loot: [['meat_chicken', 1, 2], ['fiber', 1, 2]] }, // pato do junco: só levanta voo quando alguém entra na mata seca
+  sheep: { name: 'Ovelha', hp: 28, dmg: 0, walk: 0.8, run: 4.4, detect: 8, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.45, noDesert: true, loot: [['meat_boar', 2, 3], ['leather', 1, 1]] }, // ovelha (no lugar do javali): carne de ovelha
   chicken: { name: 'Galinha', hp: 8, dmg: 0, walk: 0.8, run: 4.2, detect: 7, range: 0, flee: true, rig: 'bird', scale: 1.0, radius: 0.22, noDesert: true, small: true, loot: [['meat_chicken', 1, 1], ['fiber', 1, 2]] },
   boar: { name: 'Javali', hp: 55, dmg: 12, walk: 1.1, run: 5.3, detect: 10, range: 1.6, retaliate: true, rig: 'quad', scale: 1.0, radius: 0.55, loot: [['meat_boar', 2, 4], ['leather', 1, 1]] },
   // androides humanoides
@@ -124,11 +126,15 @@ export const DEFS = {
   raven: { name: 'Corvo mecânico', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 35, dmg: 9, walk: 3.5, run: 8.5, detect: 28, range: 1.3, rig: 'bird', scale: 1.0, radius: 0.45, alt: 5.0, loot: [['scrap', 1, 2]] },
   eagle: { name: 'Águia de aço', robot: true, hostile: false, retaliate: true, ai: 'flyer', hp: 70, dmg: 15, walk: 4.0, run: 10, detect: 34, range: 1.6, rig: 'bird', scale: 1.6, radius: 0.6, alt: 7.0, loot: [['scrap', 2, 3], ['circuit', 1, 1]] },
 };
-export const LAMP_R = 42, LAMP_A = 0.3, LAMP_PITCH = -0.2;
+export const LAMP_R = 42, LAMP_A = 0.3, LAMP_PITCH = -0.22;
 // sucata e circuitos dos robôs só saem cortando a carcaça com o maçarico (não caem mais no revistar)
 for (const d of Object.values(DEFS)) if (d.robot && d.loot) { d.salvage = d.loot.filter((l) => l[0] === 'scrap' || l[0] === 'circuit'); d.loot = d.loot.filter((l) => l[0] !== 'scrap' && l[0] !== 'circuit'); if (d.lootChance) d.lootChance = d.lootChance.filter((l) => l[0] !== 'scrap'); }
 const FLYERS = new Set(['duck', 'drone', 'fly', 'wasp', 'butterfly', 'raven', 'eagle']);
 
+// mecha low poly (mecha_glb.js): cada triângulo preso a um osso do esqueleto humano (mesma animação do mecha antigo)
+function buildMechaGlbMesh(sk) { const D = MECHA_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), BN = b(D.bone); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0);
+  const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setBone(BI[BN[t]]); mb.setColor(c, 0.5); mb.flatTri(v[0], v[1], v[2], c); }
+  return mb.build(); }
 // pato (do ganso low poly) no esqueleto de pássaro: corpo branco com as asas pretas (abertas no voo)
 function buildDuckMesh(sk) { const D = ANIMALS_GLB.duck, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), R = b(D.reg); const I = sk.index, BN = [I.body, I.neck, I.head, I.legL, I.legR, I.tail];
   const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setBone(BN[R[t]] ?? I.body); mb.setColor(c, 0.85); mb.flatTri(v[0], v[1], v[2], c); }
@@ -143,7 +149,7 @@ export function buildCreatureAssets(renderer) {
   const rigs = {}, meshes = {};
   { const ds = makeDeerSkeleton(), bs = makeBoarSkeleton(); rigs.deer = { skel: ds, clips: buildQuadClips(ds) }; rigs.boar = { skel: bs, clips: buildQuadClips(bs) }; }
   meshes.deer = renderer.createMesh(buildDeerMesh(rigs.deer.skel)); meshes.boar = renderer.createMesh(buildBoarMesh(rigs.boar.skel));
-  { const cs = makeCowSkeleton(); rigs.cow = { skel: cs, clips: buildQuadClips(cs) }; meshes.cowV = COW_COATS.map((ct) => renderer.createMesh(buildCowMesh(cs, ct))); meshes.cow = meshes.cowV[0];
+  { const cs = makeCowSkeleton(); rigs.cow = { skel: cs, clips: buildQuadClips(cs) }; { const ss = makeSheepSkeleton(); rigs.sheep = { skel: ss, clips: buildQuadClips(ss) }; meshes.sheepV = SHEEP_COATS.map((ct) => renderer.createMesh(buildSheepMesh(ss, ct))); meshes.sheep = meshes.sheepV[0]; } meshes.cowV = COW_COATS.map((ct) => renderer.createMesh(buildCowMesh(cs, ct))); meshes.cow = meshes.cowV[0];
     const ks = makeChickenSkeleton(); rigs.chicken = { skel: ks, clips: buildChickenClips(ks) }; meshes.chickenV = [renderer.createMesh(buildChickenMesh(ks, false)), renderer.createMesh(buildChickenMesh(ks, false)), renderer.createMesh(buildChickenMesh(ks, true))]; meshes.chicken = meshes.chickenV[0]; }
   for (const [k, R] of Object.entries(ROBOT_STYLES)) {
     if (R.rig === 'human') { rigs[k] = { skel: hs, clips: hc }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildRobotHumanMesh(hs, palSt(R)))); }
@@ -152,7 +158,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.duck = { skel: bs, clips: bc }; meshes.duck = renderer.createMesh(buildDuckMesh(bs));
-  rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaMesh(hs));
+  rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaGlbMesh(hs));
   { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'helena', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
   return { rigs, meshes };
 }
@@ -184,7 +190,7 @@ export class CreatureManager {
     for (let k = 0; k < 20; k++) {
       const a = this.r() * 6.283, d = rmin + this.r() * (rmax - rmin); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const h = w.height(x, z);
       if (h < 1.5 || Math.abs(x) > 5050 || Math.abs(z) > 5050 || (w.bunkerCell && w.bunkerCell(x, z))) continue;
-      if (['deer', 'boar', 'cow', 'chicken'].includes(kind) && w.biome(x, z) === 'desert') continue;
+      if (['deer', 'boar', 'cow', 'sheep', 'chicken'].includes(kind) && w.biome(x, z) === 'desert') continue;
       if (!DEFS[kind].robot && !this.force && w.toxicAt(x, z) > 0) continue; // zona tóxica: só robôs e sentinelas (nada de animais ou NPCs)
       if (!FLYERS.has(kind)) { if (w.normal(x, z)[1] < 0.75) continue; if (g.physics.query(x, z, 1.5).some((c) => g.physics.insideXZ(c, x, z, DEFS[kind].radius + 0.5))) continue; }
       if (g.nearBase(x, z, 25) && DEFS[kind].hostile) continue;
@@ -213,7 +219,7 @@ export class CreatureManager {
     const mul = g.settings.enemyMul * ((g.wcfg && g.wcfg.robots) || 1); const target = Math.round((night ? 8 : 5) * mul + (ruinsNear ? 2 : 0) + (g.world.toxicAt(p[0], p[2]) > 0 ? 3 : 0));
     // fauna
     if ((counts.deer || 0) < (night ? 1 : 4)) this.spawnNear('deer', p[0], p[2], 50, 130);
-    if ((counts.boar || 0) < 2) this.spawnNear('boar', p[0], p[2], 50, 130);
+    if ((counts.sheep || 0) < (night ? 2 : 4)) { const sh = this.spawnNear('sheep', p[0], p[2], 50, 130); if (sh) for (let k = 0; k < 2; k++) { const s2 = this.spawnNear('sheep', sh.pos[0], sh.pos[2], 2, 7); if (s2) s2.home = sh.home.slice(); } } // ovelhas em grupinho (o javali saiu do jogo)
     if ((counts.cow || 0) < (night ? 1 : 2)) this.spawnNear('cow', p[0], p[2], 50, 130);
     if ((counts.chicken || 0) < 3) { const ch = this.spawnNear('chicken', p[0], p[2], 45, 120); if (ch) for (let k = 0; k < 2; k++) { const c2 = this.spawnNear('chicken', ch.pos[0], ch.pos[2], 1.5, 5); if (c2) c2.home = ch.home.slice(); } }
     // borboletas solares: raras, grupos de ~3 em qualquer região (menos água), depois demoram a reaparecer
@@ -283,6 +289,9 @@ export class CreatureManager {
     c._nt = best; return best; }
   _npcProxy(n) { const px = n._prox || (n._prox = { npcProxy: true, npc: n, vel: [0, 0, 0], crouch: false, sleeping: false, sprinting: false, inCave: null, seat: null, fainted: 0, onGround: true, speed: 0, stats: { hp: 100 }, push() {} }); px.pos = n.pos; px.yaw = n.yaw; px.dead = n.dead; px.stats.hp = n.hp; return px; }
   // tiros fazem barulho: androides hostis no raio vão investigar/atacar; fauna foge
+  // barulho de objeto jogado: robôs, mechas (e NPCs, via npcs.hear) que não estão caçando ninguém vão até lá ver o que foi
+  investigate(pos, radius) { for (const c of this.list) { if (c.dead || c.net || !(c.def.robot || c.npc) || c.def.flee || c.hive || c.def.ai === 'sentinel' || c.mount) continue; if (Math.hypot(c.pos[0] - pos[0], c.pos[2] - pos[2]) > radius) continue;
+      if (c.npc) continue; if (!['wander', 'guard', 'return', 'search', 'patrol'].includes(c.state)) continue; c.state = 'search'; c.lastSeen = [pos[0], pos[2]]; c.goal = [pos[0], pos[2]]; c.timer = 14 + Math.random() * 6; c.alerted = Math.max(c.alerted || 0, 6); } }
   hearShot(pos, radius) { { const P = this.game.player; if (P && P.invis && Math.hypot(pos[0] - P.pos[0], pos[2] - P.pos[2]) < 1.5) return; } /* invisível: o tiro não entrega onde você está */
     for (const c of this.list) { if (c.dead) continue; const d = Math.hypot(c.pos[0] - pos[0], c.pos[2] - pos[2]); if (d > radius) continue;
       if (c.def.flee) { c.state = 'flee'; c.timer = 8; continue; }
@@ -296,12 +305,16 @@ export class CreatureManager {
     if (this.alarmToastT <= 0 && !g.player.remote && !g.player.npcProxy) { this.alarmToastT = 20; g.ui.toast(`⚠ ${src.def.name} detectou você e alertou ${n} androide${n === 1 ? '' : 's'}!`, 'warn'); }
   }
   // pato espantado: sai do junco batendo as asas, sobe e foge para longe de quem chegou; cada um com o seu grasnado; some depois de ~25 s
-  // mata seca da beira d'água: quem entra numa mancha (você ou um amigo) pode espantar de 1 a 3 patos (às vezes nenhum); a mancha descansa 2 min
-  _reedTick(dt) { const g = this.game, w = g.world; if (!w.inReed) return; this._rT = (this._rT || 0) - dt; if (this._rT > 0) return; this._rT = 0.25; this._rIn = this._rIn || new Map();
-    const who = [['me', g.player.dead ? null : g.player.pos]]; if (g.net && g.net.peers) for (const [id, pr] of g.net.peers) who.push([id, pr.av ? pr.av.pos : pr.st && pr.st.p]);
-    const now = g.env.elapsed; for (const [id, p] of who) { if (!p) continue; const pt = p[1] < 4 ? w.inReed(p[0], p[2]) : null, prev = this._rIn.get(id); this._rIn.set(id, pt); if (!pt || pt === prev) continue;
-      if ((pt.coolT || 0) > now) continue; pt.coolT = now + 120; if (Math.random() < 0.4) continue; const n = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = Math.random() * pt.r * 0.8, x = pt.x + Math.cos(a) * d, z = pt.z + Math.sin(a) * d; const c = this.spawnAt('duck', x, Math.max(0.1, w.height(x, z)) + 0.4, z); if (c) { c.from = [p[0], p[2]]; c.t = -i * 0.25; } } } }
+  // patos só no junco seco da beira d'água: cada mancha guarda 0–3 patos escondidos (volta a encher em 4–6 min). Eles só levantam voo
+  // com tiro/explosão por perto (ou atirando na direção da mancha) ou com alguém passando dentro d'água perto deles
+  _ducksOf(pt) { const now = this.game.env.elapsed; if (pt.ducks === undefined || (pt.ducks === 0 && now > (pt.refill || 0))) pt.ducks = Math.random() < 0.3 ? 0 : 1 + Math.floor(Math.random() * 3); return pt.ducks; }
+  _flush(pt, from) { const g = this.game, w = g.world; const n = this._ducksOf(pt); if (!n) return; pt.ducks = 0; pt.refill = g.env.elapsed + 240 + Math.random() * 120;
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = Math.random() * pt.r * 0.8, x = pt.x + Math.cos(a) * d, z = pt.z + Math.sin(a) * d; const c = this.spawnAt('duck', x, Math.max(0.1, w.height(x, z)) + 0.4, z); if (c) { c.from = [from[0], from[2]]; c.t = -i * 0.25; } } }
+  reedScare(pos, kind, dir) { const w = this.game.world; if (!w.reedPatches || this.game.netClient) return; const R = kind === 'boom' ? 70 : 45;
+    for (const pt of w.reedPatches) { const vx = pt.x - pos[0], vz = pt.z - pos[2], d = Math.hypot(vx, vz); let hit = d < R; if (!hit && dir) { const t = vx * dir[0] + vz * dir[2]; hit = t > 0 && t < 160 && Math.hypot(vx - dir[0] * t, vz - dir[2] * t) < pt.r + 4; } if (hit) this._flush(pt, pos); } }
+  _reedTick(dt) { const g = this.game, w = g.world; if (!w.reedPatches) return; this._rT = (this._rT || 0) - dt; if (this._rT > 0) return; this._rT = 0.3;
+    const who = [g.player.dead ? null : g.player.pos]; if (g.net && g.net.peers) for (const pr of g.net.peers.values()) who.push(pr.av ? pr.av.pos : pr.st && pr.st.p);
+    for (const p of who) { if (!p || w.height(p[0], p[2]) > -0.05) continue; for (const pt of w.reedPatches) if (Math.hypot(pt.x - p[0], pt.z - p[2]) < pt.r + 8) this._flush(pt, p); } } // andando na água perto do junco
   _duck(c, dt, gh) { const g = this.game; c.t = (c.t || 0) + dt;
     if (!c.vel) { const fx = c.from || [c.pos[0] - 1, c.pos[2]]; let dx = c.pos[0] - fx[0], dz = c.pos[2] - fx[1]; const l = Math.hypot(dx, dz) || 1; const a = Math.atan2(dx / l, dz / l) + (Math.random() - 0.5) * 1.2, sp = 8 + Math.random() * 4; c.vel = [Math.sin(a) * sp, 0, Math.cos(a) * sp];
       c.qs = 'pato' + (1 + Math.floor(Math.random() * 3)); c.qr = 0.85 + Math.random() * 0.35; c.qT = Math.random() * 0.4; c.fT = 0; c.anim.play(c.clips.run, 0.05); g.audio.play(c.qs, { at: c.pos, max: 80, vol: 0.9, rate: c.qr }); }
@@ -354,12 +367,12 @@ export class CreatureManager {
     // abelhas detectam movimento perto da colmeia
     if (c.hive && c.state === 'guard' && !P.dead && Math.hypot(pp[0] - c.hive.x, pp[2] - c.hive.z) < 6.5 && P.onGround && (P.sprinting || (P.speed > 4 && !P.crouch)) && !c.hive.calm) { c.hive.angry = 20; }
     // transições
-    if (def.flee && canSee && c.state !== 'flee') { c.state = 'flee'; c.timer = 6; if (c.kind === 'deer') g.audio.play('cervo', { at: c.pos, max: 90, vol: 0.9 }); else g.audio.play('animal', { vol: 0.5 }); }
+    if (def.flee && canSee && c.state !== 'flee') { c.state = 'flee'; c.timer = 6; const CALL = { deer: 'cervo', cow: 'vaca', sheep: 'ovelha' }[c.kind]; if (CALL) g.audio.play(CALL, { at: c.pos, max: 90, vol: 0.9 }); else g.audio.play('animal', { vol: 0.5 }); }
     else if (def.ai === 'sentinel' && canSee && c.state === 'wander') { c.state = 'alarm'; c.alarmCd = 0; }
     else if (c.hive && c.state !== 'guard' && !(c.hive.angry > 0) && !c.dead) { c.state = 'guard'; }
     else if ((def.missile || def.gatling) && !def.noRoar && aware && c.state === 'wander') { this._roar(c); }
     else if (hostileNow && def.ai !== 'sentinel' && !c.hive && canSee && (c.state === 'wander' || c.state === 'search' || c.state === 'return')) { c.state = 'chase'; c.alertT = 0; if (def.robot) g.audio.play('servo', { at: c.pos, max: 120, vol: clamp(1 - dist / 40, 0.15, 1) }); }
-    if (c.soundT <= 0 && c.kind === 'deer' && dist < 60 && Math.random() < 0.35) g.audio.play('cervo', { at: c.pos, max: 90, vol: 0.6, rate: 0.95 + Math.random() * 0.1 }); // berro do cervo de vez em quando
+    if (c.soundT <= 0 && dist < 60) { const CALL = { deer: 'cervo', cow: 'vaca', sheep: 'ovelha' }[c.kind]; if (CALL && Math.random() < (c.kind === 'deer' ? 0.35 : 0.5)) g.audio.play(CALL, { at: c.pos, max: 90, vol: 0.6, rate: 0.92 + Math.random() * 0.16 }); } // berro/mugido/balido de vez em quando
     if (c.soundT <= 0) { c.soundT = 5 + Math.random() * 9; if (dist < 40 && def.robot) g.audio.play(c.kind === 'hauler' ? 'engine' : c.flyer && c.kind !== 'raven' && c.kind !== 'eagle' ? 'buzz' : 'servo', { vol: clamp(1 - dist / 40, 0.08, 0.6) }); }
     if (c.hive && c.hive.angry > 0) { c.angry = Math.max(c.angry, 1); if (c.state === 'guard' || c.state === 'wander') { c.state = 'chase'; c.alerted = 30; } }
     // os que só revidam (pássaros, javali, transportador) se acalmam quando a raiva passa
@@ -389,7 +402,7 @@ export class CreatureManager {
         targetAlt = hv.y + 0.3 + Math.sin(a * 1.7) * 0.6; break; }
       case 'wander':
         if (!c.goal || c.timer <= 0) {
-          if (Math.random() < 0.4 && !c.flyer) { c.goal = null; c.timer = 2 + Math.random() * 4; c.grazing = (c.kind === 'deer' || c.kind === 'cow' || c.kind === 'chicken') && Math.random() < 0.6; }
+          if (Math.random() < 0.4 && !c.flyer) { c.goal = null; c.timer = 2 + Math.random() * 4; c.grazing = (c.kind === 'deer' || c.kind === 'cow' || c.kind === 'sheep' || c.kind === 'chicken') && Math.random() < 0.6; }
           else { const a = Math.random() * 6.283, r = 4 + Math.random() * (c.flyer ? 25 : 14); c.goal = [c.home[0] + Math.cos(a) * r, c.home[1] + Math.sin(a) * r]; c.timer = 8; c.grazing = false; }
         }
         if (c.goal) { const dx = c.goal[0] - c.pos[0], dz = c.goal[1] - c.pos[2]; if (Math.hypot(dx, dz) < 1) c.goal = null; else { faceYaw = Math.atan2(dx, dz); moveSpeed = def.walk; } }
@@ -560,10 +573,10 @@ export class CreatureManager {
     for (const f of [0.06, 0.28, 0.5, 0.72, 0.94]) { const y = H * f; const pt = [P.pos[0], P.pos[1] + y, P.pos[2]]; const v = [pt[0] - lp[0], pt[1] - lp[1], pt[2] - lp[2]]; const L = Math.hypot(v[0], v[1], v[2]); if (L > LAMP_R || L < 0.1) continue;
       if ((v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / L < Math.cos(LAMP_A)) continue; if (g.physics.rayFree(lp, pt, 0.02, null, { seeGlass: true }) < 0.97) continue; hit++; }
     c.collider.ghost = gh0; c.lampHit = hit / 5; return hit >= 4; }
-  mechaLamp(c) { return mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]), mat4.fromTRS(mat4.create(), [0, 0.08, 0.33], [0, 0, 0, 1], [1.3, 1.3, 1.3])); }
+  mechaLamp(c) { return mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]), mat4.fromTRS(mat4.create(), [0, -0.2, 0.5], [0, 0, 0, 1], [0.8, 0.8, 0.8])); } // farol no peito do mecha novo
   // mecha: dois mísseis, um de cada casulo dos ombros
   _mechaMissiles(c) { const g = this.game, P = g.player; c.missileCd = 9 + Math.random() * 4; for (const s of [-1, 1]) setTimeout(() => { if (c.dead || P.dead) return; const from = this._boneP(c, 'chest', [s * 0.5, 0.44, 0.24]); g.spawnMissile(from, [P.pos[0], P.pos[1] + 1.0, P.pos[2]], c); g.fx.burst(from, 16, [1, 0.6, 0.2], 3, 0.4, 0.06); g.audio.play('missileLaunch', { at: from, max: 90 }); }, s < 0 ? 0 : 350); }
-  gunMatrix(c, side = 0) { const m = mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]); const off = c.kind === 'tiger' ? [side * 0.26, 0.4, 0.24] : c.kind === 'mecha' ? [side * 0.6, -0.1, 0.32] : [0, 0.32, 0.03]; return mat4.mul(m, m, mat4.fromTRS(mat4.create(), off, quat.fromEuler(0, 0, c.spinAng * (side < 0 ? -1 : 1)), [1, 1, 1])); }
+  gunMatrix(c, side = 0) { const m = mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index.chest]); const off = c.kind === 'tiger' ? [side * 0.26, 0.4, 0.24] : c.kind === 'mecha' ? [side * 0.64, -0.07, 0.42] : [0, 0.32, 0.03]; return mat4.mul(m, m, mat4.fromTRS(mat4.create(), off, quat.fromEuler(0, 0, c.spinAng * (side < 0 ? -1 : 1)), [1, 1, 1])); }
   _missile(c) {
     const g = this.game, P = g.player; const from = this.hornTip(c);
     g.spawnMissile(from, [P.pos[0], P.pos[1] + 1.0, P.pos[2]], c);

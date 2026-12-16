@@ -157,7 +157,20 @@ export function buildBoarMesh(sk) {
 }
 
 // ---------- Vaca (low-poly, estilo da referência): tronco retangular, manchas, focinho rosa, chifres bege, úbere ----------
-export const makeCowSkeleton = () => quadSkel({ pelvis: [0, 1.05, -0.5], spine: [0, 0.02, 0.48], chest: [0, 0, 0.46], neck: [0, 0.04, 0.22], head: [0, 0.02, 0.26], tail: [0, 0.14, -0.2],
+// vaca e ovelha low poly (pacote de animais): esqueleto tirado do próprio modelo e cada triângulo preso a um osso; cores pintadas por região
+function glbQuadSkel(key) { const D = ANIMALS_GLB[key], P = D.wp; const rel = (k) => (DPAR[k] ? P[k].map((v, i) => v - P[DPAR[k]][i]) : P[k]); return new Skeleton(D.bones.map((k) => QB(k, DPAR[k] ? D.bones.indexOf(DPAR[k]) : -1, rel(k)))); }
+function glbQuadMesh(key, sk, colFn) { const D = ANIMALS_GLB[key], b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), BN = b(D.bone), R = b(D.reg), I = sk.index, BI = D.bones.map((n) => I[n] ?? 0); const r = rng(key.length * 31 + 7);
+  const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cy = (v[0][1] + v[1][1] + v[2][1]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
+    const c = shade(colFn(R[t], cx, cy, cz), 0.93 + r() * 0.12); mb.setBone(BI[BN[t]]); mb.setColor(c, FUR); mb.flatTri(v[0], v[1], v[2], c); } return mb.build(); }
+export const makeCowSkeleton = () => glbQuadSkel('cow');
+export const makeSheepSkeleton = () => glbQuadSkel('sheep');
+export const SHEEP_COATS = [{ wool: 0xeeeae0, face: 0x2a2420 }, { wool: 0xe6dcc6, face: 0x8a6a4a }, { wool: 0x9a958c, face: 0x3a3430 }, { wool: 0x3a3532, face: 0x1e1a18 }, { wool: 0xf4f0e8, face: 0xd8c8b0 }];
+export function buildSheepMesh(sk, coat = SHEEP_COATS[0]) { const W = hex(coat.wool), F = hex(coat.face), HN = hex(0xb8a27a), HF = hex(0x1c1816);
+  return glbQuadMesh('sheep', sk, (reg) => (reg === 0 || reg === 6 ? W : reg === 2 ? HF : reg === 4 ? HN : reg === 5 ? shade(F, 0.8) : F)); }
+export function buildCowMesh(sk, coat = COW_COATS[0]) { const B = hex(coat.base), S = hex(coat.spot), HF = hex(0x2a2420), HN = hex(0xd8cfb4), SN = hex(0xd89a8a);
+  const spot = (x, y, z) => Math.sin(x * 7.1 + z * 3.3) * Math.sin(z * 5.7 - y * 4.1 + x * 2.3) > 0.3;
+  return glbQuadMesh('cow', sk, (reg, x, y, z) => (reg === 2 ? HF : reg === 4 ? HN : reg === 5 ? SN : reg === 6 && z < -1.2 ? S : spot(x, y, z) ? S : B)); }
+export const makeCowSkeletonOld = () => quadSkel({ pelvis: [0, 1.05, -0.5], spine: [0, 0.02, 0.48], chest: [0, 0, 0.46], neck: [0, 0.04, 0.22], head: [0, 0.02, 0.26], tail: [0, 0.14, -0.2],
   fx: 0.2, fy: -0.2, fl1: 0.4, fl2: 0.42, bx: 0.2, by: -0.14, bl1: 0.44, bl2: 0.44 });
 export const COW_COATS = [
   { base: 0xf2f0ea, spot: 0x1c1c1e }, // holandesa preta e branca
@@ -165,7 +178,7 @@ export const COW_COATS = [
   { base: 0x2a2624, spot: 0xe8e4dc }, // preta com manchas brancas
   { base: 0xc8935a, spot: 0xf0e8da }, // caramelo
 ];
-export function buildCowMesh(sk, coat = COW_COATS[0]) {
+export function buildCowMeshOld(sk, coat = COW_COATS[0]) {
   const mb = new MeshBuilder({ skinned: true }); const W = rest(sk), I = sk.index;
   const B = hex(coat.base), Sp = hex(coat.spot), PINK = hex(0xf0a0a8), PINKd = hex(0xd0707c), HORN = hex(0xe6d6b0), HOOF = hex(0x3a3330), EYE = hex(0x111111);
   const spots = (p) => { const n = Math.sin(p[0] * 7.1 + p[2] * 3.3) + Math.sin(p[2] * 5.7 - p[1] * 4.1 + 1.3) + Math.sin(p[0] * 3.9 + p[1] * 6.2 + p[2] * 2.1 + 2.7); return n > 0.9 ? Sp : B; };
