@@ -55,7 +55,7 @@ export class UI {
     $('btnLoadLast').onclick = () => { this.click(); game.continueGame(); };
     $('btnDeathMenu').onclick = () => { this.click(); game.toMenu(); };
     for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { this.click(); this.back(); };
-    this._bindSettings();
+    this._bindSettings(); this._bindEscTab();
   }
   _bindCreator() {
     const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22] }; /* sem roupa na criação: pele, cabelo e cor do cabelo */
@@ -197,19 +197,28 @@ export class UI {
   loading(p, text) { $('loading').classList.remove('hidden'); $('lfill').style.width = Math.round(p * 100) + '%'; if (text) $('ltext').textContent = text; }
   error(msg) { $('errorBox').classList.remove('hidden'); $('errorText').textContent = msg; $('loading').classList.add('hidden'); }
   showSettings() { this._loadSettings(); this.menuStack('settingsPanel'); }
+  // ESC: sai de tudo de uma vez (volta direto para o jogo); TAB: volta um nível por vez até sair
+  _bindEscTab() { window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' && e.code !== 'Tab') return; const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'range') return;
+    const g = this.game, vis = (id) => $(id) && !$(id).classList.contains('hidden'); const subs = ['settingsPanel', 'controlsPanel', 'multiPanel', 'worldPanel', 'serverPanel', 'createWorldPanel', 'worldsPanel'].filter(vis);
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (g.state === 'paused') { stop(); if (e.code === 'Escape' || !subs.length) { this.hideMenus(); g.resume(); g._escResumeT = performance.now(); const lock = () => { if (g.state === 'playing' && g.input.requestLock && !g.input.mobile && !g.input.touchActive) g.input.requestLock(true); }; if (e.code === 'Escape') { const up = (q) => { if (q.code !== 'Escape') return; window.removeEventListener('keyup', up, true); setTimeout(lock, 60); }; window.addEventListener('keyup', up, true); } else lock(); } else this.back(); return; } /* o navegador solta o mouse ao soltar o Esc: trava de novo depois */
+    if (g.state === 'menu' && subs.length) { stop(); this.back(); return; }
+    if (g.state === 'playing' && e.code === 'Tab' && (this._imenu || this._gc)) { stop(); if (this._imenu) this.closeItemMenu(); else this.closeGunCheck(); } /* inventário: TAB fecha primeiro o menu do item, depois o inventário */
+  }, true); }
   _bindSettings() {
     const g = this.game, s = () => g.settings;
     const bind = (id, key, conv = (v) => v, prop = 'value') => { $(id).addEventListener('input', () => { s()[key] = conv($(id)[prop]); g.applySettings(); }); };
     bind('setMaster', 'master', Number); bind('setSfx', 'sfx', Number); bind('setAmb', 'ambient', Number); bind('setMusic', 'music', Number); bind('setSens', 'sens', Number);
-    bind('setInvert', 'invertY', Boolean, 'checked'); bind('setShadows', 'shadows', Boolean, 'checked'); bind('setGrass', 'grass', Number); bind('setView', 'viewDist'); bind('setRes', 'res', Number); bind('setFps', 'fpsCap', Number); bind('setDiff', 'enemyMul', Number); bind('setAutoRes', 'autoRes', Boolean, 'checked');
+    bind('setInvert', 'invertY', Boolean, 'checked'); bind('setShadows', 'shadows', Boolean, 'checked'); bind('setGrass', 'grass', Number); bind('setView', 'viewDist'); bind('setRes', 'res', Number); bind('setFps', 'fpsCap', Number); bind('setDiff', 'enemyMul', Number); bind('setAutoRes', 'autoRes', Boolean, 'checked'); bind('setGore', 'goreCam', Boolean, 'checked');
     const custom = () => { s().quality = 'custom'; $('setQuality').value = 'custom'; };
     for (const [id, key, cv, pr] of [['setSsao', 'ssao', Boolean, 'checked'], ['setBloom', 'bloom', Boolean, 'checked'], ['setFxaa', 'fxaa', Boolean, 'checked'], ['setDetail', 'detail', Number, 'value']]) $(id).addEventListener('change', () => { s()[key] = cv($(id)[pr]); custom(); g.applySettings(); });
     for (const id of ['setShadows', 'setGrass', 'setRes']) $(id).addEventListener('change', custom);
     $('setQuality').addEventListener('change', () => { const q = $('setQuality').value; if (q !== 'custom') { g.applyQuality(q); this._loadSettings(); } });
-    for (const id of ['setInvert', 'setShadows', 'setGrass', 'setView', 'setRes', 'setDiff']) $(id).addEventListener('change', () => $(id).dispatchEvent(new Event('input')));
+    for (const id of ['setInvert', 'setGore', 'setShadows', 'setGrass', 'setView', 'setRes', 'setDiff']) $(id).addEventListener('change', () => $(id).dispatchEvent(new Event('input')));
   }
   _loadSettings() { const s = this.game.settings; $('setMaster').value = s.master; $('setSfx').value = s.sfx; $('setAmb').value = s.ambient; $('setMusic').value = s.music; $('setSens').value = s.sens;
-    $('setInvert').checked = s.invertY; $('setShadows').checked = s.shadows; $('setGrass').value = String(s.grass); $('setView').value = s.viewDist; $('setRes').value = String(s.res); if ($('setFps')) $('setFps').value = String(s.fpsCap || 0); if ($('setAutoRes')) $('setAutoRes').checked = !!s.autoRes; if (![...$('setRes').options].some((o) => o.value === String(s.res))) { const o = document.createElement('option'); o.value = String(s.res); o.textContent = Math.round(s.res * 100) + '%'; $('setRes').appendChild(o); $('setRes').value = String(s.res); } $('setDiff').value = String(s.enemyMul);
+    $('setInvert').checked = s.invertY; if ($('setGore')) $('setGore').checked = s.goreCam !== false; $('setShadows').checked = s.shadows; $('setGrass').value = String(s.grass); $('setView').value = s.viewDist; $('setRes').value = String(s.res); if ($('setFps')) $('setFps').value = String(s.fpsCap || 0); if ($('setAutoRes')) $('setAutoRes').checked = !!s.autoRes; if (![...$('setRes').options].some((o) => o.value === String(s.res))) { const o = document.createElement('option'); o.value = String(s.res); o.textContent = Math.round(s.res * 100) + '%'; $('setRes').appendChild(o); $('setRes').value = String(s.res); } $('setDiff').value = String(s.enemyMul);
     $('setQuality').value = s.quality || 'custom'; $('setSsao').checked = !!s.ssao; $('setBloom').checked = !!s.bloom; $('setFxaa').checked = !!s.fxaa; $('setDetail').value = String(s.detail ?? 1); }
 
   // ---------- HUD ----------

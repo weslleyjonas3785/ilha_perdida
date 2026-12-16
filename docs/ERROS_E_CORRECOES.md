@@ -50,3 +50,5 @@
 - Câmera lenta da bala: o traçante da própria bala cobria a tela → `a.tracer = false` quando a câmera liga; a câmera do impacto entrava em parede → testa lados com `_worldTrace` e escolhe um livre; tempo da câmera por relógio real (`performance.now`), não pelo `dt` limitado.
 - Acerto em criatura usa esferas nas juntas (`firearms.trace`): o meio da coxa pode não acertar nada; perna conta pelo joelho/pé.
 - Robô GLB em pose T (brutamontes): baixar os braços girando em volta do ombro antes de mapear para o esqueleto; braços ficavam dentro do tronco largo → deslocados 17 cm para fora.
+- Muro de madeira da Safe flutuando: `cylinder` cresce da base (0..h); a tora era posta em `h + (top-2,5)/2` → agora `h - 2,5` (2,5 m enterrada).
+- ESC para voltar ao jogo: o navegador solta a trava do mouse ao soltar o Esc e o `onUnlock` pausava de novo → trava só no keyup e ignora o unlock por 600 ms.
