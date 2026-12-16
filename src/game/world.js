@@ -560,6 +560,7 @@ export class World {
     for (let k = 0; k < 4000; k++) {
       const x = MAP.x0 + rand() * -2 * MAP.x0, z = MAP.z0 + rand() * -2 * MAP.z0;
       if (this.ch('land', x, z) < 60 || this.ch('peak', x, z) > 0.15) continue; const h = this.height0(x, z); if (h < 2.2 || h > 40) continue;
+      if (Math.hypot(x - TOXIC.x, z - TOXIC.z) < TOXIC.r + 30) continue; // nunca nasce dentro da área tóxica
       if (this.siteAt(x, z, 25) || this.riverDist(x, z)[0] < 30 || this.inLake(x, z, 25) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 40)) continue;
       const e = 1.5, sl = Math.hypot(this.height0(x + e, z) - this.height0(x - e, z), this.height0(x, z + e) - this.height0(x, z - e)) / (2 * e); if (sl > 0.25) continue;
       return { x, z, y: h, biome: this.biome(x, z) };

@@ -29,6 +29,9 @@
 
 Ações de amigo: `g.net.mirror.act({a:'…', …})` → host aplica em `_hostAct` e manda para todos.
 
+## Contagem e painel do dono
+- `_peer` atualiza o selo "N jogadores" para todos na hora em que alguém aparece. O painel do dono (Jogadores) se atualiza sozinho a cada 1 s enquanto aberto (`admin._plIv`), com Ir até / Trazer.
+
 ## Nomes dos outros jogadores
 - O nome de outro jogador só aparece se ele for **amigo** (lista P) ou da **mesma equipe/clã** (bandeira Teamtek): `players.known(pid)` / `players.nameOf(p)`.
 - Estranho: sem etiqueta em cima da cabeça, "Um sobrevivente entrou/saiu da partida", "Desconhecido" na lista P e no chat, pedido de amizade e transferência bancária mostram só o código.

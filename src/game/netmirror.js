@@ -36,7 +36,8 @@ export class NetMirror {
     if (o.t === 'wloop' && N.client) { const L = g.audio._wl || (g.audio._wl = new Map()); L.set(o.k, { n: o.n, p: o.p, v: o.v, m: o.m, until: performance.now() + 450 }); if (!this._wlT) this._wlT = setInterval(() => { const now = performance.now(); for (const [k, q] of L) { if (now > q.until) { L.delete(k); continue; } g.audio.loopAt(k, q.n, q.p, { vol: q.v, max: q.m }); } if (!L.size) { clearInterval(this._wlT); this._wlT = null; } }, 100); return true; }
     if (o.t === 'veh' && g.vehicles && Array.isArray(o.r)) { const VS = g.vehicles, H = this.vh || (this.vh = new Map()); const by = new Map(VS.list.map((v) => [v.id, v]));
       for (const v of VS.list) if (v._netDrv === o.from && v.id !== o.d) v._netDrv = null;
-      for (const r of o.r) { const v = by.get(r[0]); if (!v || v === VS.driving) continue; const wasW = v.wrecked; VS.applyRec(v, r); v._netDrv = o.d === v.id ? o.from : null; H.set(v.id, JSON.stringify(VS.rec(v))); if (!wasW && v.wrecked && !v.sunk) v.burnT = 45; } return true; }
+      if (o.d) { const v = by.get(o.d); if (v && v !== VS.driving) v._netDrv = o.from; } /* sabe quem está pilotando mesmo parado (garupa da moto) */
+      for (const r of o.r) { if (!by.has(r[0]) && Array.isArray(r[29]) && VS.spawnAt) { const nv = VS.spawnAt(r[29][0], r[1], r[3], r[4], r[29][1]); if (nv) { nv.id = r[0]; by.set(nv.id, nv); } } const v = by.get(r[0]); if (!v || v === VS.driving) continue; const wasW = v.wrecked; VS.applyRec(v, r); if (o.d === v.id) v._netDrv = o.from; else if (v._netDrv === o.from) v._netDrv = null; H.set(v.id, JSON.stringify(VS.rec(v))); if (!wasW && v.wrecked && !v.sunk) v.burnT = 45; } return true; }
     if (o.t === 'me' && N.client && g.events) { this._applyEvents(o.ev || {}); return true; }
     if (o.t === 'mw' && N.client) { this._applyWorld(o); return true; }
     // ações dos amigos (só o dono aplica)

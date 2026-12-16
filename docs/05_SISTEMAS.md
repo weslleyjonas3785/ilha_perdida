@@ -48,6 +48,9 @@
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
 ## Veículos (`vehicles.js`, `g.vehicles`)
+- **Capô**: E na frente do carro abre um menu — Abrir o capô / Mexer no motor / **Fechar o capô** / Entrar no veículo (se já dá para dirigir). Depois de tirar o macaco dá para entrar direto pela frente.
+- **Moto com garupa**: com alguém pilotando, E na moto = "Subir na garupa" (`seatPosKey 'garupa'`, clip `rideBack`, mãos na cintura de quem pilota). Quem pilota é conhecido pelo `veh.d` mesmo parado (`_netDrv`).
+- Veículo criado no jogo (painel do dono, `spawned`) vai no `rec` (`[tipo, cor]` no fim) e os outros jogadores criam igual.
 - **Capô**: mirar na frente do carro + E → abre (`v.hoodOpen`, anima e mostra o motor) e abre o painel; com capô aberto dá para mexer em motor, câmbio e bateria (`ui._vCan`). Fecha sozinho quando quem abriu se afasta 7 m.
 - **Macaco** obrigatório para pneus (`v.jack`) e para **desvirar** carro capotado (`g._startUnflip`: 4 s com o macaco na mão, ele continua na mão).
 - **Capotar** (`flip`): barranco lateral > ~41° ou curva fechada acima de 17 m/s; motorista sai machucado; não dirige até desvirar.
@@ -63,6 +66,7 @@
 - Com carro a até 9 m, o menu tem **Arrastar para o porta-malas** (3 s, vale mesmo cheio/pesado). No carro fica em `v.bags` com `chest: 1` (até 2 por carro, moto não); no porta-malas: “Pegar na mão” (checa peso) ou “Tirar e pôr no chão” (sem limite).
 
 ## Criaturas
+- Rinoceronte mais fraco (vida 190, dano 18, visão 18 m, míssil a cada 18–22 s). Tigre-canhão: não dá mais ré, fica parado de frente atirando quando perto; levou tiro → salto lateral (`dodgeT`, `hopY`).
 - **Levou dano do jogador** (`creatures.damage`): até 30 m vem direto (`chase` / NPC `target='player'`); mais longe fica em `search` em volta de um ponto perto de onde veio o tiro (erro até 18 m) por 14–20 s.
 - Abelha (`wasp`) e libélula (`fly`): `hostile: false, retaliate: true`. Abelha da colmeia ataca se chegar a 5,5 m da colmeia, correr perto dela, pegar o mel ou ferir uma abelha (`hive.angry`). Libélula só revida.
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.

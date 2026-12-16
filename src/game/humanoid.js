@@ -232,6 +232,9 @@ export function buildHumanClips(skel, variant = 'player') {
   // sentado no carro / pilotando a moto (quadril no banco, braços no volante/guidão)
   mk('sit', 2.0, (ph) => { const b = Math.sin(ph * TAU) * 0.02; return { root: [0, -0.42, 0], bones: { thighL: [-1.45, 0, 0.08], thighR: [-1.45, 0, -0.08], shinL: [1.5, 0, 0], shinR: [1.5, 0, 0], footL: [-0.1, 0, 0], footR: [-0.1, 0, 0],
     spine: [0.05 + b, 0, 0], upperArmL: [-0.95, -0.15, 0.1], upperArmR: [-0.95, 0.15, -0.1], foreArmL: [-0.55, 0, 0], foreArmR: [-0.55, 0, 0] } }; });
+  // garupa da moto: sentado atrás, pernas abertas nas pedaleiras e as mãos na cintura de quem pilota
+  mk('rideBack', 2.0, (ph) => { const b = Math.sin(ph * TAU) * 0.015; return { root: [0, -0.06, -0.05], bones: { thighL: [-1.15, 0, 0.32], thighR: [-1.15, 0, -0.32], shinL: [1.5, 0, 0], shinR: [1.5, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0],
+    spine: [0.32 + b, 0, 0], chest: [0.08, 0, 0], head: [-0.25, 0, 0], upperArmL: [-0.75, -0.55, 0.15], upperArmR: [-0.75, 0.55, -0.15], foreArmL: [-0.75, 0.35, 0], foreArmR: [-0.75, -0.35, 0] } }; });
   mk('ride', 2.0, (ph) => { const b = Math.sin(ph * TAU) * 0.02; return { root: [0, -0.06, -0.05], bones: { thighL: [-1.1, 0, 0.3], thighR: [-1.1, 0, -0.3], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], footL: [-0.3, 0, 0], footR: [-0.3, 0, 0],
     spine: [0.52 + b, 0, 0], chest: [0.12, 0, 0], head: [-0.5, 0, 0], upperArmL: [-1.15, -0.35, 0.25], upperArmR: [-1.15, 0.35, -0.25], foreArmL: [-0.35, 0, 0], foreArmR: [-0.35, 0, 0] } }; });
   // moto parada ou em curva fechada: um pé no chão equilibrando (L = esquerdo, R = direito); o corpo inclina para o lado do pé

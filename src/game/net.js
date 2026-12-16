@@ -101,7 +101,7 @@ export class Net {
       case 'admtp': if (this.client && o.from === 1 && Array.isArray(o.p)) { const P = g.player; g.stream.flush(o.p); P.setPosition(o.p[0], Math.max(g.world.height(o.p[0], o.p[2]), o.p[1]) + 0.1, o.p[2]); g.ui.toast('🌀 O dono do mundo te trouxe até ele', 'info'); } break;
     }
   }
-  _peer(id, name, pid, look) { let p = this.peers.get(id); if (!p) { p = { id, name, pid, look, st: null, av: null }; this.peers.set(id, p); } else { p.name = name || p.name; if (look) p.look = look; } return p; }
+  _peer(id, name, pid, look) { let p = this.peers.get(id); if (!p) { p = { id, name, pid, look, st: null, av: null }; this.peers.set(id, p); this._badge(); /* contagem certa para todos (dono e amigos) */ } else { p.name = name || p.name; if (look) p.look = look; } return p; }
 
   // ---------- jogadores (avatares) ----------
   _sendPS() {

@@ -94,8 +94,8 @@ export const DEFS = {
   mecha: { name: 'Mecha de combate', robot: true, hostile: true, ai: 'melee', gatling: true, heavyArmor: true, noRoar: true, blindBack: true, fov: 1.95, gunRange: 48, hp: 600, dmg: 40, walk: 1.5, run: 2.6, detect: 46, range: 2.2, rig: 'human', scale: 2.9, radius: 1.3, attack: 'punch', attackSpeed: 0.6, leash: 90, loot: [['scrap', 14, 22], ['core', 3, 5], ['circuit', 4, 7], ['gunparts', 4, 7], ['ammo555', 25, 50], ['ammo790', 6, 14], ['copperwire', 4, 8]], lootChance: [['rifle', 0.4], ['sniper', 0.18], ['scope4', 0.45], ['scope8', 0.3], ['sil_rifle', 0.25], ['mag_fa1', 0.4], ['nvg', 0.35], ['bat_l', 0.6], ['bat_m', 0.8], ['medkit', 0.6], ['ratsuit', 0.15], ['flashlight', 0.4]] }, // sentinela: loot melhor (sem foguete nem granada de lança-granadas)
   heavy: { name: 'Gorila de combate', robot: true, hostile: true, ai: 'melee', hp: 260, dmg: 30, walk: 1.2, run: 4.2, detect: 26, range: 2.5, rig: 'human', scale: 1.55, radius: 0.7, attack: 'punch', attackSpeed: 0.75, charge: 9, hearMul: 1.3, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
   // quadrúpedes
-  rhino: { name: 'Rinoceronte blindado', robot: true, hostile: true, ai: 'melee', missile: true, hp: 260, dmg: 26, walk: 1.2, run: 5.0, detect: 22, range: 2.3, rig: 'quad', scale: 1.95, radius: 0.9, charge: 11, loot: [['scrap', 4, 6], ['core', 1, 1]] },
-  tiger: { name: 'Tigre-canhão', robot: true, hostile: true, ai: 'melee', gatling: true, leap: true, leapSpeed: 11, hearMul: 1.6, hp: 140, dmg: 18, walk: 1.6, run: 6.8, detect: 28, range: 2.0, rig: 'quad', scale: 1.45, radius: 0.6, loot: [['scrap', 3, 5], ['circuit', 1, 2]] },
+  rhino: { name: 'Rinoceronte blindado', robot: true, hostile: true, ai: 'melee', missile: true, hp: 190, dmg: 18, walk: 1.2, run: 4.4, detect: 18, range: 2.3, rig: 'quad', scale: 1.95, radius: 0.9, charge: 9, /* menos apelão: menos vida, dano, alcance de visão e investida mais lenta */ loot: [['scrap', 4, 6], ['core', 1, 1]] },
+  tiger: { name: 'Tigre-canhão', robot: true, hostile: true, ai: 'melee', gatling: true, gunRange: 30, leap: true, leapSpeed: 11, hearMul: 1.6, hp: 140, dmg: 18, walk: 1.6, run: 6.8, detect: 28, range: 2.0, rig: 'quad', scale: 1.45, radius: 0.6, loot: [['scrap', 3, 5], ['circuit', 1, 2]] },
   // insetos e aracnídeos
   spider: { ambush: true, name: 'Aranha mecânica', robot: true, hostile: true, ai: 'melee', hp: 40, dmg: 9, walk: 1.8, run: 6.0, detect: 20, range: 1.5, rig: 'bug', scale: 1.0, radius: 0.5, loot: [['scrap', 1, 2]] },
   tick: { name: 'Aranha-radar', robot: true, hostile: true, ai: 'sentinel', hp: 35, dmg: 6, walk: 1.4, run: 4.6, detect: 30, range: 1.4, rig: 'bug', scale: 1.0, radius: 0.45, loot: [['circuit', 1, 2], ['scrap', 0, 1]] },
@@ -351,7 +351,6 @@ export class CreatureManager {
         faceYaw = toP; c.fireT -= dt; c.heat = Math.min(1, c.heat + dt / 2.8);
         if (!this._los(c)) c.losT += dt; else c.losT = 0;
         if (c.fireT <= 0 && Math.abs(angleDiff(c.yaw, toP)) < 0.5) { c.fireT = 0.085; this._gunShot(c); }
-        if (c.kind === 'tiger') { if ((c.dodgeCd || 0) <= 0 && Math.random() < dt * 0.6) { c.dodgeT = 0.5; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 2; } if (dist < 6) { c.state = 'chase'; c.gunCd = 1.2; } }
         if (c.heat >= 1) { c.state = 'chase'; c.overheated = true; c.gunCd = 6; g.audio.play('steam', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); g.fx.burst(this.gunMuzzle(c), 20, [0.75, 0.75, 0.78], 1.5, 1.2, 0.09, -1); }
         else if (c.losT > 1.2 || dist > (def.gunRange ? def.gunRange + 6 : 32) || P.dead) { c.state = 'chase'; c.gunCd = c.kind === 'mecha' ? 1.6 : 3; }
         break; }
@@ -411,12 +410,11 @@ export class CreatureManager {
         if (def.gatling && c.kind !== 'tiger' && !c.overheated && c.gunCd <= 0 && dist > (c.kind === 'mecha' ? 4 : 7) && dist < (def.gunRange || 26) && this._los(c)) { c.state = 'spinup'; c.timer = 1.0; g.audio.play('spinup', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); break; }
         if (c.kind === 'tiger') { /* tigre-canhão: mantém distância, ruge, gira as metralhadoras; se o jogador chega perto, recua */
           c.roarCd = (c.roarCd || 0) - dt;
-          if (dist < 4.5) { faceYaw = toP + Math.PI + 0.5 * c.strafe; moveSpeed = def.run; if ((c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = c.strafe; c.dodgeCd = 1.5; } }
-          else if (dist < 9) { faceYaw = toP; c.moveBack = true; moveSpeed = def.walk * 2.4; } /* recua de frente para o jogador */
+          if (dist < 9) { faceYaw = toP; moveSpeed = 0; } /* perto: fica parado de frente atirando (não dá mais ré) */
           else if (dist > 20) { faceYaw = toP; moveSpeed = def.run * 0.8; }
           else { faceYaw = toP + Math.PI / 2 * c.strafe; moveSpeed = def.walk * 1.8; if (Math.random() < dt * 0.35) c.strafe *= -1;
 }
-          if (dist >= 9 && dist < 26 && c.roarCd <= 0 && !c.overheated && c.gunCd <= 0 && this._los(c)) { c.roarCd = 4 + Math.random() * 3; this._roar(c); }
+          if (dist < 26 && c.roarCd <= 0 && !c.overheated && c.gunCd <= 0 && this._los(c)) { c.roarCd = 4 + Math.random() * 3; this._roar(c); }
           break; }
         const shoot = def.shoot;
         if (c.kind === 'spidertank') { if (canSee && shoot && dist > 4 && dist < shoot.max && c.shootCd <= 0 && !(c.webAim > 0)) c.webAim = 1.6; if (c.webAim > 0) { c.webAim -= dt; faceYaw = toP + Math.PI; moveSpeed = def.walk * 0.3; if (Math.abs(angleDiff(c.yaw, toP + Math.PI)) < 0.35) { this._web(c); c.webAim = 0; } else if (c.webAim <= 0) c.shootCd = 1; } } // vira a traseira e atira teia
@@ -483,6 +481,7 @@ export class CreatureManager {
         else if (blocked(yaw)) { let found = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; found = true; break; } if (!found) moveSpeed = 0; if (!c.moveBack) c.yaw = dampAngle(c.yaw, yaw, 10, dt); }
         c._mv = [Math.sin(yaw) * moveSpeed * dt, Math.cos(yaw) * moveSpeed * dt];
       }
+      if (c.dodgeT > 0 && c.kind === 'tiger' && c.dodgeT0) { const u = 1 - Math.max(0, c.dodgeT - dt) / c.dodgeT0; c.hopY = Math.sin(Math.min(1, u) * Math.PI) * 1.1; } else c.hopY = 0; /* salto lateral */
       if (c.dodgeT > 0) { c.dodgeT -= dt; const sy = c.yaw + Math.PI / 2 * (c.dodgeDir || 1), nx = c.pos[0] + Math.sin(sy) * 2, nz = c.pos[2] + Math.cos(sy) * 2; if (w.height(nx, nz) > WATER + 0.4) { const m = c._mv || [0, 0]; c._mv = [m[0] + Math.sin(sy) * 8 * dt, m[1] + Math.cos(sy) * 8 * dt]; } else c.dodgeT = 0; }
       c.dodgeCd = (c.dodgeCd || 0) - dt;
       c.moveBack = false;
@@ -522,7 +521,7 @@ export class CreatureManager {
     const g = this.game, P = g.player, C = c.clips, def = c.def; const d = Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]);
     c.state = 'roar'; c.timer = 1.35; c.alertT = 0; c.alerted = Math.max(c.alerted, 8);
     g.audio.play(c.kind === 'rhino' ? 'rhinoRoar' : 'tigerRoar', { vol: clamp(1.4 - d / 50, 0.35, 1) }); g.cam.shake = Math.max(g.cam.shake, clamp(0.5 - d / 60, 0, 0.4));
-    c.anim.playAction(C.roar, { fadeIn: 0.1, fadeOut: 0.2, onEvent: (n) => { if (n === 'fire' && def.missile && !c.dead) { this._missile(c); c.missileCd = 11 + Math.random() * 4; } } });
+    c.anim.playAction(C.roar, { fadeIn: 0.1, fadeOut: 0.2, onEvent: (n) => { if (n === 'fire' && def.missile && !c.dead) { this._missile(c); c.missileCd = (c.kind === 'rhino' ? 18 : 11) + Math.random() * 4; } } });
   }
   _boneP(c, bone, local) { return mat4.transformPoint(mat4.mul(mat4.create(), c.model, c.anim.world[c.skel.index[bone]]), local); }
   hornTip(c) { return this._boneP(c, 'head', [0, 0.08, 0.42]); }
@@ -633,7 +632,7 @@ export class CreatureManager {
     if (c.net) { if (this.game.net) this.game.net.onDamage(c, dmg, fromYaw, kind); return; }
     if (c.dead || c.def.invuln) return; const g = this.game;
     if (c.def.robot && !c.def.heavyArmor && !kind && dmg > 0) dmg *= c.def.bulletRes ?? (c.def.scale >= 1.6 || (c.def.hp || 0) >= 200 ? 0.4 : 0.6); /* robôs aguentam bala (os grandes mais) */
-    if (c.kind === 'tiger' && (c.dodgeCd || 0) <= 0) { c.dodgeT = 0.45; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 1.2; }
+    if (c.kind === 'tiger' && (c.dodgeCd || 0) <= 0) { c.dodgeT = c.dodgeT0 = 0.55; c.dodgeDir = Math.random() < 0.5 ? 1 : -1; c.dodgeCd = 1.4; } /* levou tiro: pula para o lado */
     if (c.def.heavyArmor) { // mecha: só C4 (3), foguete (2) ou granada de fragmentação (14) o derrubam
       const per = { c4: c.def.hp + 1, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || Math.min(dmg * 0.2, 10); /* sentinela: a mais resistente a bala; cai com 1 C4 */
       if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Bala quase não faz dano: 1 C4, 2 foguetes ou 14 granadas derrubam a sentinela.', 'warn'); }
@@ -663,5 +662,5 @@ export class CreatureManager {
     else if (c.def.ai === 'sentinel') c.state = 'alarm';
     else { c.state = c.def.flee ? 'flee' : 'chase'; c.timer = c.def.flee ? 8 : 6; }
   }
-  _matrices(c) { mat4.fromTRS(c.model, c.hidden ? [c.pos[0], c.pos[1] - 0.14 * c.def.scale, c.pos[2]] : c.pos, quat.fromEuler(0, c.yaw, 0), [c.def.scale, c.def.scale, c.def.scale]); }
+  _matrices(c) { mat4.fromTRS(c.model, c.hidden ? [c.pos[0], c.pos[1] - 0.14 * c.def.scale, c.pos[2]] : c.hopY ? [c.pos[0], c.pos[1] + c.hopY, c.pos[2]] : c.pos, quat.fromEuler(0, c.yaw, 0), [c.def.scale, c.def.scale, c.def.scale]); }
 }

@@ -41,7 +41,7 @@ export class Survivors {
       if (!cl.built) this._buildBase(cl); } }
   clanOf(a) { return (this.clans || []).find((c) => c.id === a.clan); }
   tagOf(a) { const c = this.clanOf(a); return c ? `[${c.tag}] ` : ''; }
-  _okSpot(x, z) { const w = this.g.world, h = w.height(x, z); if (h < WATER + 3 || h > 60) return false; if (w.normal(x, z)[1] < 0.95) return false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (Math.abs(w.height(x + a, z + b) - h) > 1.2) return false;
+  _okSpot(x, z) { const w = this.g.world, h = w.height(x, z); if (h < WATER + 3 || h > 60) return false; if (Math.hypot(x - TOXIC.x, z - TOXIC.z) < TOXIC.r + 30) return false; /* nunca dentro da área tóxica */ if (w.normal(x, z)[1] < 0.95) return false; for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (Math.abs(w.height(x + a, z + b) - h) > 1.2) return false;
     if ((w.cityAt && w.cityAt(x, z, 40)) || (w.onRoad && w.onRoad(x, z, 8)) || (w.bldAt && w.bldAt(x, z)) || (w.caveAt && w.caveAt(x, z)) || (w.toxicAt && w.toxicAt(x, z) > 0)) return false; return true; }
   _buildBase(a) { const g = this.g; if (a.built) return; const [x, z] = a.base; const own = 'ai:' + a.id; /* a = clã */ const put = (type, dx, dz, rot, data) => { const px = x + dx, pz = z + dz; const [y] = g.physics.ground(px, pz, 0.3, g.world.height(px, pz) + 1, 0.6); const p = g.build.add({ type, x: px, y, z: pz, rot: rot || 0, data }); if (type === 'flag' && g.territory) g.territory.onPlaced(p); return p; };
     put('flag', 0, 0, 0, { owner: own, ai: a.id }); put('chest', 2.2, 0, Math.PI / 2, { owner: own }); put('campfire', -2.4, 1.2, 0); put('tent', 0.5, -3.6, 0, { owner: own }); a.built = true; }

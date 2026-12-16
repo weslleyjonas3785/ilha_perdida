@@ -37,3 +37,5 @@ Ilha procedural de 10.368 m (`SIZE`, centro em 0, `HALF` = 5184), semente por mu
 
 ## Mercadores
 3 no mapa, em qualquer lugar da ilha, sempre ≥ 220 m fora da névoa e longe de lugares tóxicos, ≥ 1500 m um do outro. Mudam a cada 30–50 min reais. (Pedido pendente: mover para áreas safe — ver sprint.)
+
+- **Ninguém nasce na área tóxica**: `randomSpawn`, Andarilhos (`_okSpot`) e cama dentro dela (`game._inToxic`) ficam a pelo menos `TOXIC.r + 30` do centro.
