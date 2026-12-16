@@ -13,6 +13,7 @@ import { BK_COR } from './bunkers.js';
 import { Grapple } from './grapple.js';
 import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
+import { glbPlantMesh, glbCount, variantOf } from './treesglb.js';
 import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
 import { Trains } from './trains.js';
@@ -98,7 +99,7 @@ class InstGroup {
   key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
   add(o) { const k = this.key(o.x, o.z); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = { objs: [], dirty: true, batch: null, cx: (Math.floor(o.x / CELL) + 0.5) * CELL, cz: (Math.floor(o.z / CELL) + 0.5) * CELL })); c.objs.push(o); o._grp = this; (o._cells || (o._cells = new Map())).set(this, c); c.dirty = true; }
   remove(o) { const c = o._cells && o._cells.get(this); if (!c) return; const i = c.objs.indexOf(o); if (i >= 0) c.objs.splice(i, 1); o._cells.delete(this); c.dirty = true;
-    if (!c.objs.length) { const r = this.game.renderer; r.disposeBatch(c.batch); r.disposeBatch(c.lod); this.cells.delete(this.key(o.x, o.z)); } }
+    if (!c.objs.length) { const r = this.game.renderer; r.disposeBatch(c.batch); r.disposeBatch(c.lod); for (const b of [...(c.vb || []), ...(c.vl || [])]) if (b) r.disposeBatch(b); this.cells.delete(this.key(o.x, o.z)); } }
   // cada objeto guarda a célula de CADA grupo (árvore e toco compartilham o mesmo objeto)
   dirty(o) { const c = o._cells && o._cells.get(this); if (c) c.dirty = true; }
   render(items, cam, maxDist) {
@@ -107,10 +108,15 @@ class InstGroup {
       if (c.dirty) {
         const vis = c.objs.filter((o) => this.opts.show(o)); const m = new Float32Array(vis.length * 16), col = new Float32Array(vis.length * 4); const tmp = mat4.create();
         vis.forEach((o, i) => { mat4.fromTRS(tmp, [o.x, o.y + (this.opts.yOff || 0), o.z], quat.fromEuler(o.rx || 0, o.rot || 0, 0), [o.s || 1, (o.s || 1) * (o.sy || 1), o.s || 1]); m.set(tmp, i * 16); const t = this.opts.tint ? this.opts.tint(o) : null; col.set(t || [1, 1, 1, 1], i * 4); });
-        if (c.batch) c.batch.update(m, col); else c.batch = this.game.renderer.createInstanced(this.mesh, m, col);
+        if (this.opts.variants) { /* várias malhas no mesmo grupo (árvores/plantas novas): um lote por variante */ const V = this.opts.variants, n = V.length; const by = V.map(() => []); vis.forEach((o, i) => by[this.opts.vOf(o, n)].push(i)); c.vb = c.vb || []; c.vl = c.vl || [];
+          for (let v = 0; v < n; v++) { const ids = by[v]; const mm = new Float32Array(ids.length * 16), cc = new Float32Array(ids.length * 4); ids.forEach((i, j) => { mm.set(m.subarray(i * 16, i * 16 + 16), j * 16); cc.set(col.subarray(i * 4, i * 4 + 4), j * 4); });
+            if (c.vb[v]) c.vb[v].update(mm, cc); else c.vb[v] = this.game.renderer.createInstanced(V[v], mm, cc); if (this.opts.lodVariants) { if (c.vl[v]) c.vl[v].update(mm, cc); else c.vl[v] = this.game.renderer.createInstanced(this.opts.lodVariants[v], mm, cc); } c.vb[v]._n = ids.length; }
+          c.dirty = false; }
+        else { if (c.batch) c.batch.update(m, col); else c.batch = this.game.renderer.createInstanced(this.mesh, m, col);
         if (this.opts.lod) { if (c.lod) c.lod.update(m, col); else c.lod = this.game.renderer.createInstanced(this.opts.lod, m, col); }
-        c.dirty = false;
+        c.dirty = false; }
       }
+      if (this.opts.variants) { const far = this.opts.lodVariants && Math.hypot(c.cx - cam[0], c.cz - cam[2]) > (this.opts.lodDist || 80); for (let v = 0; v < c.vb.length; v++) { if (!c.vb[v] || !c.vb[v]._n) continue; items.push({ batch: far ? c.vl[v] : c.vb[v], wind: this.opts.wind, shadow: this.opts.shadow, emissive: this.opts.emissive, doubleSided: this.opts.doubleSided }); } continue; }
       const far = this.opts.lod && Math.hypot(c.cx - cam[0], c.cz - cam[2]) > (this.opts.lodDist || 80);
       items.push({ batch: far ? c.lod : c.batch, wind: this.opts.wind, shadow: this.opts.shadow, emissive: this.opts.emissive, doubleSided: this.opts.doubleSided, tex: this.opts.tex, alphaTest: !!this.opts.tex });
     }
@@ -193,6 +199,11 @@ export class Game {
     this.groups = {};
     this.foliageTex = r.createTexture(makeFoliageAtlas()); const ft = this.foliageTex;
     for (const t of ['oak', 'pine', 'birch', 'dead', 'palm']) this.groups[t] = new InstGroup(this, r.createMesh(P.treeMesh(t, t.length * 7)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.felled, lod: t === 'palm' ? null : r.createMesh(P.treeLodMesh(t, t.length * 7)), lodDist: 70 });
+    { // árvores novas (Trees.blend): carvalho = 7 modelos, bétula = 3; mesmas regras (cortar, cair, toco, rebrotar, colisão)
+      const mk = (k) => Array.from({ length: glbCount(k) }, (_, i) => r.createMesh(glbPlantMesh(k, i)));
+      for (const t of ['oak', 'birch']) { const V = mk(t), L = mk(t + 'L'); this.groups[t] = new InstGroup(this, V[0], { wind: true, doubleSided: true, show: (o) => !o.felled, variants: V, lodVariants: L, lodDist: 90, vOf: variantOf }); }
+      const B = mk('bush'); this.groups.shrub = new InstGroup(this, B[0], { wind: true, doubleSided: true, show: () => true, variants: B, vOf: variantOf }); // arbustos de esconder (FilesPlants.blend)
+      const PL = mk('plant'); this.groups.plant = new InstGroup(this, PL[0], { wind: true, doubleSided: true, shadow: false, show: () => true, variants: PL, vOf: variantOf }); } // samambaias, flores, trevos e taboas no chão da mata
     this.groups.cactus = new InstGroup(this, r.createMesh(P.cactusMesh(3)), { show: (o) => !o.felled });
     this.groups.stump = new InstGroup(this, r.createMesh(P.stumpMesh()), { show: (o) => o.felled && !o.safeClear }); /* dentro da Safe (cidade) não fica toco */
     const rockMeshes = [11, 23, 37].map((s) => r.createMesh(P.rockMesh(s))); const richMesh = r.createMesh(P.rockMesh(91, true));
@@ -201,7 +212,7 @@ export class Game {
     this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(BM.oreMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.12 : k === 'silver' ? 0.06 : k === 'sulfur' ? 0.08 : 0 }));
     this.groups.bushB = new InstGroup(this, r.createMesh(P.bushMesh(true, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => o.berries });
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
-    this.groups.shrub = new InstGroup(this, r.createMesh(P.shrubMesh(9)), { wind: true, tex: ft, doubleSided: true, show: () => true }); // arbustos densos de esconder
+    // (arbustos de esconder: agora são os do FilesPlants.blend, acima)
     this.groups.reed = new InstGroup(this, r.createMesh(P.reedMesh(13)), { wind: true, doubleSided: true, show: () => true }); // junco seco da beira d'água
     for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) this.groups[k] = new InstGroup(this, r.createMesh(P.pickupMesh(k)), { show: (o) => !o.taken, wind: k === 'fiber', shadow: k === 'fiber' ? false : undefined, emissive: k === 'crystal' ? 0.35 : 0, doubleSided: k === 'fiber' });
     this.groups.crate = new InstGroup(this, r.createMesh(P.crateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.55, 0.5, 0.45, 1] : null) });
@@ -218,6 +229,7 @@ export class Game {
     this.caveMeshes = w.caves.map((c) => { const d = P.caveMesh(c, 77 + c.id); for (const k of d.cols || []) this._caveCols.push(this.physics.add(k)); return { mesh: r.createMesh(d), c }; });
     this.logMesh = r.createMesh(P.logMesh()); this.hiveMesh = r.createMesh(P.hiveMesh()); this.missileMesh = r.createMesh(P.missileMesh()); this.gatlingMesh = r.createMesh(P.gatlingMesh()); this.bagMesh = r.createMesh(P.pickupMesh('bag')); this.meatMesh = r.createMesh(P.pickupMesh('meat'));
     this.treeMeshes = {}; for (const t of ['oak', 'pine', 'birch', 'dead', 'palm', 'cactus']) this.treeMeshes[t] = this.groups[t].mesh;
+    this.treeMeshFor = (t) => { const G = this.groups[t.type]; return G && G.opts.variants ? G.opts.variants[variantOf(t, G.opts.variants.length)] : this.treeMeshes[t.type]; };
     this.grassMesh = r.createMesh(P.grassMesh(3)); this.flowerMesh = r.createMesh(P.flowerMesh(4));
   }
 
@@ -2075,7 +2087,7 @@ export class Game {
     this.stream.update(this.menuMode ? cam.target : P.pos); r.waterOff = [Math.round(eye[0] / 12.5) * 12.5, Math.round(eye[2] / 12.5) * 12.5];
     this.stream.terrainItems(items, eye, maxD);
     const objD = VD === 'minima' ? 110 : VD === 'curta' ? 170 : 300;
-    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : k === 'shrub' ? 110 : k === 'reed' ? 100 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
+    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : k === 'shrub' ? 110 : k === 'reed' ? 100 : k === 'plant' ? 55 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
     this._grass(items, eye);
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
@@ -2084,7 +2096,7 @@ export class Game {
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];
-      const m = mat4.fromTRS(mat4.create(), [t.x, t.y + 0.5 - (f.sinkY || 0), t.z], q, [1, 1, 1]); mat4.mul(m, m, mat4.compose([0, -0.5, 0], t.rot, t.s)); items.push({ mesh: this.treeMeshes[t.type], model: m, sphere: [t.x, t.y + 4, t.z, 12], wind: true, tex: this.foliageTex, alphaTest: true, doubleSided: true }); }
+      const m = mat4.fromTRS(mat4.create(), [t.x, t.y + 0.5 - (f.sinkY || 0), t.z], q, [1, 1, 1]); mat4.mul(m, m, mat4.compose([0, -0.5, 0], t.rot, t.s)); items.push({ mesh: this.treeMeshFor(t), model: m, sphere: [t.x, t.y + 4, t.z, 12], wind: true, tex: this.foliageTex, alphaTest: true, doubleSided: true }); }
     // feixes de tiro (rastro dourado com brilho, como uma bala traçante) + a bala na ponta
     if (!this.streakMesh) { this.streakMesh = r.createMesh(MXS.streakMesh()); this.bulletMesh = r.createMesh(MXS.bulletMesh()); }
     const ex = (r.exposure || 1) < 1.25 ? 1.7 : 1 / (r.exposure || 1); const drawStreak = (head, d, L, k) => { const hd = Math.hypot(d[0], d[2]); const yaw = Math.atan2(d[0], d[2]), pit = -Math.atan2(d[1], hd); const tail = [head[0] - d[0] * L, head[1] - d[1] * L, head[2] - d[2] * L]; const sph = [head[0] - d[0] * L / 2, head[1] - d[1] * L / 2, head[2] - d[2] * L / 2, L / 2 + 0.5];

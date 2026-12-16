@@ -124,6 +124,9 @@ export class WorldStream {
     for (const o of d.bushes) { if (M.bushes.has(o.id)) { o.berries = false; o.regrowAt = M.bushes.get(o.id); M.bushes.delete(o.id); } G.bushB.add(o); G.bushE.add(o); w.bushes.push(o); }
     for (const o of d.pickups) { if (M.pickups.has(o.id)) { o.taken = true; o.regrowAt = M.pickups.get(o.id); M.pickups.delete(o.id); } G[o.kind].add(o); w.pickups.push(o); }
     for (const o of d.shrubs || []) { G.shrub.add(o); w.shrubs.push(o); w.shrubAdd(o, true); }
+    if (!d.plants) { d.plants = []; for (const o of d.trees) { if (o.type !== 'oak' && o.type !== 'birch') continue; const x0 = Math.imul((o.id | 0) + 77, 2654435761) >>> 0; if (x0 % 100 > 30) continue; const n = 1;
+        for (let q = 0; q < n; q++) { const a = ((x0 >> (10 + q * 5)) % 360) * Math.PI / 180, dd = 1.6 + ((x0 >> (14 + q * 3)) % 30) / 10, x = o.x + Math.sin(a) * dd, z = o.z + Math.cos(a) * dd; d.plants.push({ x, y: w.height(x, z), z, s: 0.8 + ((x0 >> (4 + q)) % 50) / 100, rot: a * 3.1, id: (o.id | 0) * 3 + q + 7 }); } } } /* plantinhas no chão da mata, perto das árvores */
+    for (const o of d.plants) G.plant.add(o);
     for (const o of d.reeds || []) G.reed.add(o); for (const p of d.reedPatches || []) w.reedPatches.push(p);
     for (const o of d.hives) { if (M.hives.has(o.id)) { o.honey = false; o.regrowAt = M.hives.get(o.id); M.hives.delete(o.id); } w.hives.push(o); }
     this.objs.set(k, { ti, tj, t, d }); this.stats.loads++;
@@ -136,6 +139,7 @@ export class WorldStream {
     for (const b of d.bushes) { if (!b.berries) M.bushes.set(b.id, b.regrowAt); G.bushB.remove(b); G.bushE.remove(b); }
     for (const p of d.pickups) { if (p.taken) M.pickups.set(p.id, p.regrowAt); G[p.kind].remove(p); }
     for (const h of d.hives) if (!h.honey) M.hives.set(h.id, h.regrowAt);
+    for (const o of d.plants || []) G.plant.remove(o);
     for (const o of d.shrubs || []) { G.shrub.remove(o); w.shrubAdd(o, false); } for (const o of d.reeds || []) G.reed.remove(o); if (d.reedPatches && d.reedPatches.length) { const S = new Set(d.reedPatches); w.reedPatches = w.reedPatches.filter((p) => !S.has(p)); }
     const gone = (arr, list) => { const s = new Set(list); return arr.filter((x) => !s.has(x)); };
     w.trees = gone(w.trees, d.trees); w.rocks = gone(w.rocks, d.rocks); w.bushes = gone(w.bushes, d.bushes); w.pickups = gone(w.pickups, d.pickups); w.hives = gone(w.hives, d.hives); w.shrubs = gone(w.shrubs, d.shrubs || []);
