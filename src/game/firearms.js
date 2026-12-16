@@ -15,14 +15,16 @@ export class Firearms {
   // fuzil de precisão na mão (e Barrett): tem ajuste de distância
   zeroable() { const id = this.g.equip.hand, G = id && GUNS[id]; return !!(G && (G.model === 'sniper' || id === 'barrett')); }
   // ângulo para cima que faz a bala cruzar a linha da mira na distância ajustada (gravidade do jogo + arrasto da bala)
-  zeroAngle(gun) { const d = this.zero, v = gun.speed, k = (gun.drag || 0) * 10, gEff = 9.8 * (gun.grav ?? 3.2); const t = k > 0 && k * d / v < 0.95 ? -Math.log(1 - k * d / v) / k : d / v; return Math.atan2(0.5 * gEff * t * t, d); }
+  // alcance máximo do ajuste: sem mira 200 m, mira 4x 300 m, mira 8x 450 m, Barrett 400 m (a luneta dela é fixa)
+  zeroMax() { const g = this.g, id = g.equip.hand; if (id === 'barrett') return 400; const sc = g.attOf ? g.attOf(id, 'scope') : null; return sc === 'scope8' ? 450 : sc === 'scope4' ? 300 : 200; }
+  zeroAngle(gun) { if (this.zero > this.zeroMax()) this.zero = this.zeroMax(); const d = this.zero, v = gun.speed, k = (gun.drag || 0) * 10, gEff = 9.8 * (gun.grav ?? 3.2); const t = k > 0 && k * d / v < 0.95 ? -Math.log(1 - k * d / v) / k : d / v; return Math.atan2(0.5 * gEff * t * t, d); }
   _zeroHud(flash) { let el = document.getElementById('zeroHud'); if (!el) { el = document.createElement('div'); el.id = 'zeroHud'; el.className = 'zero-hud'; document.body.appendChild(el); }
-    const on = this.g.state === 'playing' && this.zeroable() && this.aiming && !(this.g.gore && this.g.gore.kc); el.style.display = on ? 'block' : 'none'; if (!on) return; const t = `🎯 <b>${this.zero} m</b><small>F1 − · F2 +</small>`; if (el._t !== t) { el._t = t; el.innerHTML = t; } if (flash) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
+    const on = this.g.state === 'playing' && this.zeroable() && this.aiming && !(this.g.gore && this.g.gore.kc); el.style.display = on ? 'block' : 'none'; if (!on) return; if (this.zero > this.zeroMax()) this.zero = this.zeroMax(); const t = `🎯 <b>${this.zero} m</b><small>F1 − · F2 + · até ${this.zeroMax()} m</small>`; if (el._t !== t) { el._t = t; el.innerHTML = t; } if (flash) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
   constructor(game) {
     this.g = game; this.mags = {}; this.reloading = null; this.cool = 0; this.bloom = 0; this.aimT = 0; this.aiming = false;
     // ajuste de distância da luneta (fuzil de precisão / Barrett): 100 m padrão; mirando, F2 aumenta e F1 diminui (de 50 em 50 m)
     this.zero = 100; window.addEventListener('keydown', (e) => { if (e.code !== 'F1' && e.code !== 'F2') return; const g = this.g; if (g.state !== 'playing' || !this.zeroable() || !this.aiming) return; e.preventDefault(); e.stopPropagation();
-      this.zero = clamp(this.zero + (e.code === 'F2' ? 50 : -50), 50, 1200); g.audio.play('click', { vol: 0.6 }); this._zeroHud(true); }, true);
+      this.zero = clamp(this.zero + (e.code === 'F2' ? 50 : -50), 50, this.zeroMax()); if (this.zero >= this.zeroMax() && e.code === 'F2') g.ui.toast(`🎯 Máximo com ${this.g.equip.hand === 'barrett' ? 'a Barrett' : this.scope === 'scope8' ? 'a mira 8x' : this.scope === 'scope4' ? 'a mira 4x' : 'a arma sem mira'}: ${this.zeroMax()} m`, 'info'); g.audio.play('click', { vol: 0.6 }); this._zeroHud(true); }, true);
     this.flash = 0; this.hitMark = 0; this.hitKill = false; this.lastHitRegion = null; this.recoilV = 0; this.shots = 0;
     this.modes = {}; if (game.regSave) game.regSave('fireModes', { save: () => this.modes, load: (d) => { this.modes = d && typeof d === 'object' ? d : {}; } });
   }

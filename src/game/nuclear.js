@@ -2,6 +2,7 @@
 // de radiação) e os galpões das cidades (dá para entrar, subir a escada até o mezanino e depois até o telhado).
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4 } from '../engine/math.js';
+import { PO2_GLB } from './po2_glb.js';
 
 export const NK_KINDS = new Set(['ncool', 'nreact', 'nturb', 'nstack', 'nwall', 'galpao', 'nfence', 'nbreach', 'nentry', 'nramp']);
 const YEL = hex(0xf2c81a), BLK = hex(0x161616);
@@ -80,11 +81,23 @@ function stackMesh() {
   mb.setColor(hex(0x1a1a1a), 0.9); mb.cylinder(M(0, 69.9, 0), 1.4, 1.4, 0.2, 16, hex(0x1a1a1a)); return mb.build();
 }
 // ---------- muro de concreto com arame; os marcados levam a placa de radiação dos dois lados ----------
-function wallMesh(L, sym) {
-  const mb = new MeshBuilder(); const con = hex(0x9a968c); mb.setColor(con, 0.95); mb.box(M(0, 1.75, 0), L, 6.5, 0.6, con); /* concreto enterrado 1,5 m: rente ao chão */ mb.box(M(0, 5.05, 0), L + 0.05, 0.12, 0.7, shade(con, 0.8));
-  mb.setColor(hex(0x6a6e70), 0.5); for (const s of [-0.5, 0.5]) mb.box(M(s * (L - 0.4), 5.6, 0), 0.08, 1.1, 0.08, hex(0x6a6e70)); for (let k = 0; k < 3; k++) mb.cylinder(M(-L / 2, 5.3 + k * 0.28, 0, 0, 1, 0, -Math.PI / 2), 0.08, 0.08, L, 6, hex(0x8a8e90));
-  mb.setColor(YEL, 0.95); mb.box(M(0, 0.5, 0.31), L, 0.35, 0.02, YEL); mb.box(M(0, 0.5, -0.31), L, 0.35, 0.02, YEL);
-  if (sym) { trefoil(mb, flatMap(M(0, 2.7, 0.32)), 1.9); trefoil(mb, flatMap(M(0, 2.7, -0.32, Math.PI)), 1.9); }
+// muro novo: placas de concreto PO-2 (feance_po2.glb) lado a lado, cada uma na altura do chão dela (hAt), com concreto enterrado
+// por baixo (nada flutua nas encostas). PS = escala da placa (5,1 m de altura). crack: a placa do meio tem a rachadura para entrar.
+const PS = 1.7, PH = 3 * PS, PT = 0.3 * PS, CRACK = { w: 1.4, h: 2.7 };
+const po2Tris = (() => { let T = null; return () => { if (T) return T; const D = PO2_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col); T = []; for (let t = 0; t < D.n; t++) { const o = t * 9; T.push([[0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]), [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]]); } return T; }; })();
+export function wallPanels(L) { const n = Math.max(1, Math.ceil(L / (2.5 * PS))), w = L / n; return Array.from({ length: n }, (_, k) => ({ x: -L / 2 + w * (k + 0.5), w })); }
+function wallMesh(L, sym, hAt, crack) {
+  const mb = new MeshBuilder(); const con = hex(0x6c6b64), wire = hex(0x8a8e90), post = hex(0x5a5e60); const hy = hAt || (() => 0);
+  for (const [k, pn] of wallPanels(L).entries()) { const dy = hy(pn.x), sx = pn.w / 2.5, mid = k === Math.floor(wallPanels(L).length / 2);
+    mb.setColor(con, 0.95); mb.box(M(pn.x, dy - 0.75, 0), pn.w + 0.02, 1.6, PT * 0.95, shade(con, 0.85)); // concreto enterrado: rente ao chão
+    if (crack && mid) { // placa rachada: dois lados inteiros, viga em cima com a borda quebrada, entulho e ferros
+      const cw = CRACK.w, ch = CRACK.h, side = (pn.w - cw) / 2; for (const sd of [-1, 1]) { mb.box(M(pn.x + sd * (cw / 2 + side / 2), dy + PH / 2, 0), side, PH, PT, con); for (let q = 0; q < 6; q++) { const y = 0.3 + q * 0.42; mb.box(M(pn.x + sd * (cw / 2 - 0.06 + ((q * 37) % 5) * 0.04), dy + y, 0), 0.22, 0.4, PT * 0.9, shade(con, 0.9)); } }
+      mb.box(M(pn.x, dy + (ch + PH) / 2 + 0.15, 0), cw, PH - ch - 0.3, PT, con); for (let q = 0; q < 5; q++) mb.box(M(pn.x - cw / 2 + 0.15 + q * 0.28, dy + ch + 0.1 + (q % 2) * 0.12, 0), 0.26, 0.3, PT * 0.9, shade(con, 0.88));
+      mb.setColor(hex(0x5a3e2e), 0.5); for (let q = 0; q < 6; q++) { const ln = 0.5 + (q % 3) * 0.15; mb.cylinder(M(pn.x - cw / 2 + 0.2 + q * 0.2, dy + ch + 0.05 - ln, (q % 2 - 0.5) * 0.1, 0, 1, (q % 3 - 1) * 0.15, 0), 0.02, 0.02, ln, 4, hex(0x5a3e2e)); }
+      mb.setColor(shade(con, 0.8), 0.95); for (let q = 0; q < 7; q++) mb.box(M(pn.x + (q - 3) * 0.35, dy + 0.12, (q % 2 ? 1 : -1) * (0.4 + (q % 3) * 0.3), q * 0.7, 1, 0.2, 0.1), 0.4 + (q % 3) * 0.15, 0.25, 0.35, shade(con, 0.8)); continue; }
+    for (const [tri, c] of po2Tris()) { const v = tri.map(([x, y, z]) => [pn.x + x * sx, dy + y * PS, z * PS]); mb.setColor(c, 0.95); mb.flatTri(v[0], v[1], v[2], c); }
+    if (sym && mid) { trefoil(mb, flatMap(M(pn.x, dy + PH * 0.55, PT / 2 + 0.02)), 1.25); trefoil(mb, flatMap(M(pn.x, dy + PH * 0.55, -PT / 2 - 0.02, Math.PI)), 1.25); } // placa de radiação dos dois lados
+    mb.setColor(post, 0.5); mb.box(M(pn.x - pn.w / 2 + 0.06, dy + PH + 0.45, 0), 0.07, 0.9, 0.07, post); for (let q = 0; q < 3; q++) { mb.setColor(wire, 0.4); mb.box(M(pn.x, dy + PH + 0.22 + q * 0.28, 0), pn.w, 0.03, 0.03, wire); } } // arame farpado em cima
   return mb.build();
 }
 
@@ -127,11 +140,11 @@ function galpaoMesh() {
   return mb.build();
 }
 const BUILD = { ncool: coolMesh, nreact: reactMesh, nturb: turbMesh, nstack: stackMesh, galpao: galpaoMesh };
-export function nkMesh(p) { if (p.kind === 'nwall') return wallMesh(p.len || 10, !!p.sym); if (p.kind === 'nfence') return fenceMesh(p.len || 10); if (p.kind === 'nbreach') return breachMesh(p.len || 10); if (p.kind === 'nentry') return entryMesh(); if (p.kind === 'nramp') return rampMesh(); return BUILD[p.kind](); }
-export function nkKey(p) { return ['nwall', 'nfence', 'nbreach'].includes(p.kind) ? `${p.kind}${Math.round((p.len || 10) * 4)}${p.sym ? 1 : 0}` : p.kind; }
+export function nkMesh(p, hAt) { const hx = hAt ? ((lx) => { const c = Math.cos(p.rot), s = Math.sin(p.rot); return hAt(p.x + lx * c, p.z - lx * s) - p.y; }) : null; if (p.kind === 'nwall') return wallMesh(p.len || 10, !!p.sym, hx); if (p.kind === 'nfence') return fenceMesh(p.len || 10); if (p.kind === 'nbreach') return wallMesh(p.len || 10, false, hx, true); if (p.kind === 'nentry') return entryMesh(); if (p.kind === 'nramp') return rampMesh(); return BUILD[p.kind](); }
+export function nkKey(p) { if (p.kind === 'nwall' || p.kind === 'nbreach') return `${p.kind}@${Math.round(p.x)},${Math.round(p.z)}`; /* cada trecho segue o chão dele */ return ['nwall', 'nfence', 'nbreach'].includes(p.kind) ? `${p.kind}${Math.round((p.len || 10) * 4)}${p.sym ? 1 : 0}` : p.kind; }
 
 // colisores (locais → mundo como os outros objetos dos sítios)
-export function nkColliders(p, add) {
+export function nkColliders(p, add, hAt) {
   const c = Math.cos(p.rot), s = Math.sin(p.rot), W2 = (lx, lz) => [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
   const box = (lx, lz, hx, hz, y0, y1, extra = {}) => { const [x, z] = W2(lx, lz); add({ type: 'box', x, z, hx, hz, rot: p.rot, y0: p.y + y0, y1: p.y + y1, ...extra }); };
   const cyl = (lx, lz, r, y0, y1) => { const [x, z] = W2(lx, lz); add({ type: 'cyl', x, z, r, y0: p.y + y0, y1: p.y + y1, noClimb: true }); };
@@ -146,9 +159,9 @@ export function nkColliders(p, add) {
     box(0, 0, W / 2, D / 2, 16.6, 17.2, { platform: true }); for (const [x0, x1, r] of [[-19, -3, 2.2], [3, 17, 2.0]]) box((x0 + x1) / 2, -3, (x1 - x0) / 2, r + 0.3, -0.5, r * 2 + 0.4);
     for (const x0 of [-20, -8, 8]) box(x0 + 4, -7.9, 4, 0.55, -0.5, 0.15); }
   else if (p.kind === 'nstack') cyl(0, 0, 2.6, -0.5, 70);
-  else if (p.kind === 'nwall') box(0, 0, (p.len || 10) / 2, 0.32, -1, 6.2, { noClimb: true });
+  else if (p.kind === 'nwall' || p.kind === 'nbreach') { const L = p.len || 10, P2 = wallPanels(L), mid = Math.floor(P2.length / 2); const dyAt = (lx) => { if (!hAt) return 0; const [x, z] = W2(lx, 0); return hAt(x, z) - p.y; };
+    for (const [k, pn] of P2.entries()) { const dy = dyAt(pn.x); if (p.kind === 'nbreach' && k === mid) { const side = (pn.w - CRACK.w) / 2; for (const sd of [-1, 1]) box(pn.x + sd * (CRACK.w / 2 + side / 2), 0, side / 2, PT / 2 + 0.05, dy - 1.5, dy + PH + 0.9, { noClimb: true }); box(pn.x, 0, CRACK.w / 2, PT / 2 + 0.05, dy + CRACK.h, dy + PH + 0.9, { noClimb: true }); continue; } box(pn.x, 0, pn.w / 2 + 0.02, PT / 2 + 0.05, dy - 1.5, dy + PH + 0.9, { noClimb: true }); } } /* placa por placa, na altura do chão; na rachadura dá para passar */
   else if (p.kind === 'nfence') box(0, 0, (p.len || 10) / 2 + 0.05, 0.2, -1, 7.9, { noClimb: true });
-  else if (p.kind === 'nbreach') { const L = p.len || 10; for (const sd of [-1, 1]) box(sd * (L / 2 - 1.1), 0, 1.1, 0.32, -1, 4.0, { noClimb: true }); }
   else if (p.kind === 'nentry') entryColliders(add, W2, p.y, p.rot);
   else if (p.kind === 'galpao') { const { W, D, H } = GP, T = 0.15;
     const wx = (x0, x1, z, y0, y1) => { if (x1 - x0 > 0.05) box((x0 + x1) / 2, z, (x1 - x0) / 2, T, y0, y1); };
