@@ -649,6 +649,10 @@ export class CreatureManager {
     const hp = [c.pos[0], c.pos[1] + 0.8 * c.def.scale, c.pos[2]];
     if (c.def.robot) { g.fx.burst(hp, 12, [1, 0.75, 0.3], 4, 0.35, 0.04); g.fx.burst(hp, 6, [0.35, 0.35, 0.38], 2, 0.6, 0.06); } else g.fx.burst(hp, 14, [0.6, 0.05, 0.05], 3, 0.6);
     const kb = 0.35 / Math.max(1, c.def.scale); c.pos[0] += Math.sin(fromYaw) * kb; c.pos[2] += Math.cos(fromYaw) * kb;
+    // levou tiro/golpe do jogador: perto (≤ 30 m) vem direto em você; longe fica alerta procurando em volta de onde veio
+    if (c.hp > 0 && kind !== 'npc' && kind !== 'robot' && !c.mount && !(c.fainted > 0) && (c.def.hostile || c.def.robot || c.npc || c.def.retaliate) && !g.player.dead) { const P = g.player.pos, dP = Math.hypot(P[0] - c.pos[0], P[2] - c.pos[2]);
+      if (dP <= 30) { c.lastSeen = [P[0], P[2]]; c.seenT = 0; if (c.npc) { c.target = 'player'; c.lostT = 0; } else if (c.def.ai !== 'sentinel' && c.state !== 'attack') { c.state = 'chase'; c.alertT = 0; } }
+      else { const e = Math.min(18, dP * 0.25), a = Math.random() * 6.283; c.lastSeen = [P[0] + Math.cos(a) * e, P[2] + Math.sin(a) * e]; if (c.npc) { c.target = null; c.lostT = 0; } c.state = 'search'; c.timer = 14 + Math.random() * 6; c.goal = null; } }
     c.alerted = 10; if (c.hive && c.hp > 0) c.hive.angry = Math.max(c.hive.angry || 0, 20); // abelha ferida: a colmeia toda revida
     if (c.hp <= 0) { c.dead = true; c.anim.action = null; c.anim.play(c.clips.die, 0.1); c.deadTime = 0; c.vy = 0; g.audio.play(c.def.robot ? 'robotDie' : 'enemyDie', { vol: 0.9 }); if (c.hive) { c.hive.killed = (c.hive.killed || 0) + 1; c.hive.angry = Math.max(c.hive.angry || 0, 15); } g.onCreatureKilled(c); return; }
     if (c.def.retaliate) { c.angry = 25; if (c.def.ai === 'flyer') for (const o of this.list) if (o !== c && o.kind === c.kind && !o.dead && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) o.angry = 20; } // o bando revida junto

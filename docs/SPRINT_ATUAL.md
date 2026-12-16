@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 15/12: defesa com a arma na frente do rosto; lanterna (bateria arrastada/clique, L liga, braço apontando, feixe que ilumina a direção, visível para os outros); clicar item do chão: inventário ou mão, nunca some; robô/NPC atingido: perto vem, longe procura.
 - 15/12: nome dos outros jogadores escondido (etiqueta, avisos de entrar/sair, lista P, chat, banco) até virar amigo ou entrar na mesma equipe/clã.
 - 15/12: sons do Molotov (acender/na mão, garrafa quebrando, fogo no chão), área do fogo ~4 m, fogo no corpo 4 s.
 - 15/12 (itens 10–14): abelhas/libélulas só revidam; flecha/granada/mina de choque (Núcleo de energia) e flecha explosiva; titânio só nas bancadas; barraca improvisada removida; armário de território na bancada comum nv1 com tempo e % de manutenção; sucata só de carros/estruturas/carcaça de robô com maçarico; maçarico com luz forte e som para os outros; pá alterna valeta/areia; garrafa de vidro, combustível e Molotov; fogo no corpo; explosões não atravessam parede e a C4 derruba com a onda de choque.

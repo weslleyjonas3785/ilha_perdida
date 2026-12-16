@@ -271,7 +271,7 @@ export function buildHumanClips(skel, variant = 'player') {
       upperArmL: [-0.9 - 0.4 * Math.max(0, p), 0, 0.25], foreArmL: [-1.0 + 0.4 * Math.max(0, p), 0, 0],
       thighL: [-0.4 * Math.max(0, p), 0, 0.05], shinL: [0.3 * Math.max(0, p), 0, 0], thighR: [0.25 * Math.max(0, p), 0, -0.05] } }; }, { loop: false, events: [{ t: 0.48, name: 'hit' }] });
   mk('block', 0.8, (ph) => { const s = Math.sin(ph * TAU) * 0.02;
-    return { bones: { spine: [0.12 + s, 0, 0], head: [0.05, 0, 0], upperArmL: [-1.3, 0.4, 0.5], foreArmL: [-1.9, 0, 0], upperArmR: [-1.3, -0.4, -0.5], foreArmR: [-1.9, 0, 0] } }; });
+    return { bones: { spine: [0.12 + s, 0, 0], head: [0.05, 0, 0], upperArmL: [-1.25, 0.3, 0.32], foreArmL: [-0.95, 0, 0], upperArmR: [-1.25, -0.3, -0.32], foreArmR: [-0.95, 0, 0] } }; }); // defesa: mãos na frente do rosto; a arma é deitada em player.updateTool (BLOCK_ROT)
   mk('cough', 1.1, (ph) => { const d = kf(ph, [[0, 0], [0.12, 1], [0.85, 1], [1, 0]]); const k = Math.max(0, Math.sin(ph * Math.PI * 6)) * d;
     return { bones: { spine: [0.18 * k + 0.08 * d, 0, 0], chest: [0.15 * k, 0, 0], head: [0.25 * k + 0.1 * d, 0, 0], upperArmL: [-0.9 * d, 0, 0.3 * d], foreArmL: [-1.6 * d, 0, 0] } }; }, { loop: false });
   mk('hit', 0.4, (ph) => { const d = kf(ph, [[0, 0], [0.2, 1], [1, 0]]);

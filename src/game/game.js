@@ -455,6 +455,7 @@ export class Game {
     if (this.player.sleeping && this.player.bed && this.input.enabled && (act.jump || act.interact)) this.rest.getUp();
     if (act.map) { if (ui.open === 'map') ui.closePanels(); else ui.openPanel('map'); }
     if (act.nvg) this.toggleNvg();
+    if (act.lights && this.equip.hand === 'flashlight' && !(this.vehicles && (this.vehicles.driving || this.vehicles.riding))) { if (!(this.equip.lampCell > 0)) this.ui.toast('🔋 Lanterna sem bateria — arraste uma bateria até ela ou clique nela no inventário', 'warn'); else { this.equip.lampSw = !this.equip.lampSw; this.audio.play('click'); this.ui.toast(this.equip.lampSw ? '🔦 Lanterna ligada (L)' : 'Lanterna desligada (L)', 'info'); } } /* L liga/desliga a lanterna na mão */
     if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } }
     this._invAnimTick();
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
@@ -597,7 +598,8 @@ export class Game {
     if (this.nvgOn) { this.equip.nvgCell = Math.max(0, (this.equip.nvgCell || 0) - dt); if (this.equip.nvgCell <= 0) { this.toggleNvg(false); this.ui.toast('🪫 A bateria do óculos acabou — a luz verde apagou', 'warn'); } }
     if (this.equip.nvgCell != null && this.equip.hat !== 'nvg' && this.countAll('nvg') < 1) this.equip.nvgCell = null;
     // lanterna a pilha: acesa enquanto está na mão e tem bateria
-    this.lampOn = this.equip.hand === 'flashlight' && this.equip.lampCell > 0 && !P.swimming; if (this.lampOn) { this.equip.lampCell = Math.max(0, this.equip.lampCell - dt); if (this.equip.lampCell <= 0) { this.audio.play('click'); this.ui.toast('🪫 A bateria da lanterna acabou — clique numa bateria para trocar', 'warn'); } }
+    this.lampOn = this.equip.hand === 'flashlight' && this.equip.lampCell > 0 && !!this.equip.lampSw && !P.swimming && !P.dead;
+    if (this.lampOn && !P.anim.busy && !P.blocking) { const yaw = P.yaw, pt = this._lampPitch(); P.torchPose = true; P.torchAim = [P.pos[0] + Math.sin(yaw) * 4 * Math.cos(pt), P.pos[1] + 1.3 + Math.sin(pt) * 4, P.pos[2] + Math.cos(yaw) * 4 * Math.cos(pt)]; P._lampPose = true; } else if (P._lampPose) { P._lampPose = false; P.torchPose = false; P.torchAim = null; } /* braço esticado apontando a lanterna para frente */ if (this.lampOn) { this.equip.lampCell = Math.max(0, this.equip.lampCell - dt); if (this.equip.lampCell <= 0) { this.audio.play('click'); this.ui.toast('🪫 A bateria da lanterna acabou — clique numa bateria para trocar', 'warn'); } }
     if (this.equip.lampCell != null && this.countAll('flashlight') < 1) this.equip.lampCell = null;
     // molhado (chuva/natação) e temperatura corporal
     this._updateFarm(dt);
@@ -748,7 +750,7 @@ export class Game {
 
   // ---------- Itens ----------
   // A mão usa o item que está no espaço selecionado da barra rápida (1–6); o item continua no espaço.
-  syncHand() { const e = this.equip; if (e.hand && !e.debugHand && this.countAll(e.hand) <= 0) e.hand = null; }
+  syncHand() { this._handXTick(); const e = this.equip; if (e.hand && !e.debugHand && this.countAll(e.hand) <= 0) e.hand = null; }
   // ---------- mochila carregada na mão: aparece no TAB como mais um espaço; cheia, só vai para o chão, para as costas ou para um carro ----------
   wearPackFrom(id, bag = []) { this.equip.back = id; this._applyBack(); const left = []; for (const q of bag) { const k = this.inv.addIn('pack', q[0], q[1], { rad: q[2] || 0 }); if (k < q[1]) left.push(q[2] ? [q[0], q[1] - k, 1] : [q[0], q[1] - k]); } if (left.length) this.dropNear(left, 'Não coube tudo: o resto ficou no chão'); this.audio.play('cloth'); this.ui.toast(`🎒 ${ITEMS[id].name} nas costas`, 'ok'); }
   isPack(id) { return !!(ITEMS[id] && ITEMS[id].type === 'backpack' && PACKS[id]); }
@@ -832,7 +834,7 @@ export class Game {
   simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
   freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: fem ? 'top_f' : null, vest: null, gloves: null, pants: fem ? 'short_f' : 'sunga', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
   // quantidade de um item contando as armas nas costas
-  countAll(id) { return this.inv.count(id) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
+  countAll(id) { return this.inv.count(id) + (this.equip.handX && this.equip.handX.id === id ? this.equip.handX.n : 0) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
   // armas grandes (arco, fuzis, escopeta, sniper, machado, picareta, lança) vão direto para os 2 espaços das costas
   // armas grandes vão direto para as costas (se houver lado livre); devolve quantas foram
   _backFirst(id, n) { let k = 0; while (k < n && LARGE.has(id) && this.equip && !this._noBack && (!this.equip.backA || !this.equip.backB)) { const s = !this.equip.backA ? 'backA' : 'backB'; this.equip[s] = id; k++; this._autoQuick(id); this.ui.toast(`🎽 ${ITEMS[id].name} foi direto para as costas (${s === 'backA' ? 'lado direito' : 'lado esquerdo'})`, 'info'); } return k; }
@@ -1483,6 +1485,10 @@ export class Game {
     this.creatures.remove(c); this.audio.play('butcher', { at: c.pos }); this.fx.burst([c.pos[0], gy + 0.3, c.pos[2]], 20, [0.55, 0.04, 0.04], 2.5, 0.6, 0.05); this.ui.toast(`🥩 ${d.name} estripado: carne, ossos e couro ficaram no chão — pegue com E`, 'ok'); }
   sharpInHand() { const it = this.equip.hand && ITEMS[this.equip.hand]; return !!(it && (it.tool === 'knife' || it.tool === 'axe' || it.sharp)); }
   // carcaça de robô + maçarico: corta por uns segundos e solta sucata e circuitos (única fonte de sucata dos robôs)
+  _lampPitch() { const c = this.cam; return Math.max(-0.6, Math.min(0.5, -(c.pitch || 0) * 0.9 + 0.1)); }
+  // feixe da lanterna: sai da mão na direção do personagem (inclinação da câmera) e para no que bater (máx. 28 m)
+  _lampBeam() { const P = this.player, hp = P.handWorldPos(), pt = this._lampPitch(); const d = [Math.sin(P.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(P.yaw) * Math.cos(pt)]; const MAX = 28; const end = [hp[0] + d[0] * MAX, hp[1] + d[1] * MAX, hp[2] + d[2] * MAX];
+    let len = MAX * this.physics.rayFree(hp, end, 0.05, null); for (let t = 1; t < len; t += 1) { if (hp[1] + d[1] * t < this.world.height(hp[0] + d[0] * t, hp[2] + d[2] * t)) { len = t; break; } } return { o: hp, d, len: Math.max(0.6, len) }; }
   _startSalvage(c) { if (this._salv) { this._salv = null; if (this.torch) { this.torch.extJob = false; this.player.torchPose = false; this.player.torchAim = null; } this.ui.readProgress(null); return; } if (this.torch && this.torch.fuel <= 0) return this.ui.toast('Sem gás no maçarico — aperte R para trocar o cilindro', 'warn'); const big = (c.def.hp || 0) >= 150 || (c.def.scale || 1) >= 1.4; this._salv = { c, t: 0, T: big ? 9 : 5, big }; this.ui.toast('🔥 Cortando a carcaça do robô… (fique perto)', 'info'); }
   _updateSalvage(dt) { const S = this._salv; if (!S) return; const P = this.player, c = S.c, T = this.torch; const stop = (m) => { this._salv = null; if (T) T.extJob = false; P.torchPose = false; P.torchAim = null; this.ui.readProgress(null); if (m) this.ui.toast(m, 'warn'); };
     if (P.dead || !this.creatures.list.includes(c) || Math.hypot(c.pos[0] - P.pos[0], c.pos[2] - P.pos[2]) > 3.5 || this.equip.hand !== 'blowtorch') return stop('Corte interrompido');
@@ -1709,6 +1715,20 @@ export class Game {
   takeWear(e) { const it = ITEMS[e.id], d = e.d;
     if (e.src === 'drop' && (d.bag || this.isPack(e.id)) && d.items.length === 1) { if (!this.equip.back && !this.equip.suit) { const i = this.drops.indexOf(d); if (i < 0) return; this.drops.splice(i, 1); this.wearPackFrom(e.id, d.bag || []); return; } }
     const k = this.takeNear(e); if (!k) return; if ((it.slot || it.type === 'suit' || it.type === 'backpack') && this.equipFromSlot) { let j = -1; this.inv.slots.forEach((q, n) => { if (q && q.id === e.id) j = n; }); if (j >= 0) this.equipFromSlot(j); } }
+  // clique num item do chão: vai para o inventário; se não couber, fica na mão (equip.handX, fora do inventário) — nunca some
+  clickNear(e) { if (!e || e.src === 'jack') return; const it = ITEMS[e.id]; if (!it) return; if (e.src === 'drop' && (e.d.bag || this.isPack(e.id))) return this.takeWear(e);
+    const room = this.inv.room(e.id) > 0 || (it.slot && this._autoWear); if (room || e.src === 'pick' || e.src === 'arrow') { const k = this.takeNear(e); if (k) return; }
+    this.holdNear(e); }
+  holdNear(e) { const it = ITEMS[e.id]; if (this.equip.handPack) return this.ui.toast('Suas mãos estão com uma mochila', 'warn'); if (this.equip.handX) this._dropHandX(); this._stashHand();
+    let n = 1; if (e.src === 'drop') { const d = e.d, i = d.items.indexOf(e.ref); if (i < 0 || !this.drops.includes(d)) return; n = 1; if (e.n > 1) e.ref[1] = e.n - 1; else { d.items.splice(i, 1); if (!d.items.length) { this.drops.splice(this.drops.indexOf(d), 1); if (d.death) this.deathPos = null; } } }
+    else if (e.src === 'trunk') { const T = e.v.trunk, i = T.indexOf(e.ref); if (i < 0) return; if (e.n > 1) e.ref[1] = e.n - 1; else T[i] = null; } else return this.ui.toast('Inventário cheio', 'warn');
+    this.equip.handX = { id: e.id, n, rad: e.rad || 0 }; this.equip.hand = e.id; this.equip.debugHand = false; this.audio.play('pickup'); this.ui.toast(`✋ ${it.name} na mão (inventário cheio — abra espaço para guardar)`, 'info'); }
+  _stashHand() { } // a mão aponta para um item do inventário; trocar não tira nada de lugar
+  _dropHandX() { const X = this.equip.handX; if (!X) return; this.equip.handX = null; const P = this.player, f = [Math.sin(P.yaw), Math.cos(P.yaw)]; this.dropItem(X.id, X.n, [P.pos[0] + f[0] * 0.8, P.pos[1], P.pos[2] + f[1] * 0.8]); this.ui.toast(`${ITEMS[X.id].name} foi para o chão (não cabia no inventário)`, 'info'); }
+  // item segurado fora do inventário: guarda sozinho quando abrir espaço; se trocar a mão sem espaço, vai para o chão
+  _handXTick() { const X = this.equip.handX; if (!X) return; if ((this._hxT = (this._hxT || 0) - 1) > 0) return; this._hxT = 20;
+    if (this.inv.room(X.id) >= X.n) { const keep = this.equip.hand === X.id; this.equip.handX = null; this.inv.add(X.id, X.n, { rad: X.rad }); if (keep) this.equip.hand = X.id; return; }
+    if (this.equip.hand !== X.id) this._dropHandX(); }
   takeHold(e) { const d = e.d; if (e.src === 'drop' && (d.bag || this.isPack(e.id)) && d.items.length === 1) { if (this.equip.handPack) return this.ui.toast('Suas mãos já estão com uma mochila', 'warn'); const i = this.drops.indexOf(d); if (i < 0) return; this.drops.splice(i, 1); this.carryPack(e.id, d.bag || []); return; }
     const k = this.takeNear(e, true); if (!k) return this.ui.toast('Inventário cheio', 'warn'); if (this.equip.handPack) return this.ui.toast('Suas mãos estão com uma mochila — o item foi para o inventário', 'info'); this.equip.hand = e.id; this.equip.debugHand = false; this.audio.play('pickup'); this.ui.toast(`✋ ${ITEMS[e.id].name} na mão`, 'ok'); }
   takeNear(e, quiet) { const it = ITEMS[e.id]; if (!it) return 0; if (e.src === 'jack') return 0;
@@ -2114,7 +2134,12 @@ export class Game {
     // luzes pontuais: fogueiras, tocha, cristais
     const lights = []; const t = this.env.elapsed; if (!this.menuMode && this.vehicles && this.vehicles.lights) this.vehicles.lights(lights); if (!this.menuMode && this.storms) this.storms.lights(lights); if (!this.menuMode) { this.smoke.lights(lights, eye, t); this.helis.lights(lights, eye); this.territory.lights(lights, eye); this.furnace.lights(lights, eye); if (this.torch && this.torch.lights) this.torch.lights(lights); this.power.lights(lights); for (const a of this.addons || []) if (a.lights) a.lights(lights, eye); }
     for (const p of this.build.pieces) if (p.type === 'campfire' && p.lit) { const d = Math.hypot(p.x - eye[0], p.z - eye[2]); if (d < 120) { lights.push({ pos: [p.x, p.y + 0.8, p.z], range: 14, col: [3.2 * (0.85 + 0.15 * Math.sin(t * 13 + p.x)), 1.5, 0.45], d }); if (d < 70) this.fx.fire([p.x, p.y, p.z], 1); } }
-    if (!this.menuMode && this.lampOn && !P.sleeping) { const hp = P.handWorldPos(); const f = [Math.sin(P.yaw), Math.cos(P.yaw)]; lights.push({ pos: [hp[0] + f[0] * 2.5, hp[1] + 0.2, hp[2] + f[1] * 2.5], range: 22, col: [3.2, 3.1, 2.8], d: 0 }); lights.push({ pos: [hp[0] + f[0] * 9, hp[1], hp[2] + f[1] * 9], range: 14, col: [2.0, 2.0, 1.8], d: 0 }); }
+    if (!this.menuMode && this.lampOn && !P.sleeping) { const B = this._lampBeam(); for (let i = 1; i <= 4; i++) { const t = Math.min(B.len - 0.4, B.len * i / 4); const q = [B.o[0] + B.d[0] * t, B.o[1] + B.d[1] * t, B.o[2] + B.d[2] * t]; lights.push({ pos: q, range: 5 + t * 0.55, col: [2.6 - i * 0.25, 2.5 - i * 0.25, 2.2 - i * 0.22], d: 0 }); } } /* feixe: luzes ao longo da direção até bater em algo */
+    if (!this.menuMode && this.lampOn && !P.sleeping) { const B = this._lampBeam(); lights.push({ pos: [B.o[0] + B.d[0] * 0.25, B.o[1] + B.d[1] * 0.25, B.o[2] + B.d[2] * 0.25], range: 2.2, col: [2.5, 2.4, 2.1], d: 0 }); if (Math.random() < 0.35) { const t = 1 + Math.random() * Math.min(10, B.len - 1); this.fx.burst([B.o[0] + B.d[0] * t, B.o[1] + B.d[1] * t, B.o[2] + B.d[2] * t], 1, [1.6, 1.55, 1.4], 0.05, 1.2, 0.015, 0); } } /* brilho na ponta e poeira iluminada no feixe */
+    // lanterna acesa na mão de outros jogadores (ps.lp = inclinação): luz e cone também
+    if (!this.menuMode && this.net && this.net.active) for (const p of this.net.peers.values()) { const c = p.av, st = p.st; if (!c || c.dead || !st || st.lp === undefined || st.lp === null || st.h !== 'flashlight') continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 150) continue;
+      const yaw = c.yaw || 0, pt = st.lp, d = [Math.sin(yaw) * Math.cos(pt), Math.sin(pt), Math.cos(yaw) * Math.cos(pt)], o = [c.pos[0] + Math.sin(yaw) * 0.45 - Math.cos(yaw) * 0.18, c.pos[1] + 1.3, c.pos[2] + Math.cos(yaw) * 0.45 + Math.sin(yaw) * 0.18]; const end = [o[0] + d[0] * 28, o[1] + d[1] * 28, o[2] + d[2] * 28]; const L = Math.max(0.6, 28 * this.physics.rayFree(o, end, 0.05, null));
+      for (let i = 1; i <= 3; i++) { const t = Math.min(L - 0.4, L * i / 3); lights.push({ pos: [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t], range: 5 + t * 0.5, col: [2.3, 2.2, 2], d: 0 }); } }
     if (!this.menuMode && this.equip.hand === 'solarlamp' && !P.sleeping) { const hp = P.handWorldPos(); lights.push({ pos: hp, range: 14, col: [2.2, 2.5, 2.9], d: 0 }); }
     if (this.torch && this.torch.light()) lights.push(this.torch.light());
     { const cuts = []; for (const b of this.world.bunk2 || []) { if (Math.hypot(b.cx - eye[0], b.cz - eye[2]) > b.R + 200) continue; for (const [k, sh] of b.shafts.entries()) cuts.push({ x: sh[0], z: sh[1], cos: b.cos, sin: b.sin, hx: 6.6, hz: 6.6, y0: b.y0 - 3, y1: (k ? b.yX : b.yE) - 0.08 }); } this.renderer.terrainCuts = cuts; } // o terreno some dentro do poço da escada

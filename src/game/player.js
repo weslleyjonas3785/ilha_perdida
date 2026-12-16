@@ -424,8 +424,10 @@ export class Player {
     const hand = this.anim.world[this.assets.skel.index.handR ?? 0];
     const tmp = mat4.mul(mat4.create(), this.model, hand);
     mat4.mul(this.toolModel, tmp, TOOL_OFFSET);
+    if (this.blocking) mat4.mul(this.toolModel, this.toolModel, BLOCK_ROT); // defendendo: arma deitada atravessada na frente do rosto
     if (this.assets.toolScale) { const k = this.assets.toolScale; mat4.mul(this.toolModel, this.toolModel, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [k, k, k])); }
   }
   handWorldPos() { return mat4.transformPoint(this.toolModel, [0, 0.45, 0]); }
 }
+const BLOCK_ROT = mat4.fromTRS(mat4.create(), [0, 0.05, 0.12], quat.fromEuler(0, 0, -1.5), [1, 1, 1]);
 const TOOL_OFFSET = mat4.fromTRS(mat4.create(), [0, -0.08, 0.015], quat.fromEuler(Math.PI / 2, 0, 0), [1, 1, 1]);

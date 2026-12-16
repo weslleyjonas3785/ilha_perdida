@@ -40,3 +40,5 @@
 | `rollLoot` com multiplicador de loot saía antes do filtro (sucata voltava) | Filtrar antes do bloco `LOOT_MUL` |
 | Dois navegadores no mesmo teste MP + testes longos estouram memória | Teste MP novo em arquivo separado (`play106.py`) |
 | Sons do Molotov não tocavam (mp3 na pasta mas fora da lista de amostras do `audio.js`) | Nome adicionado na lista de `this.samples` |
+| Soltar item arrastado em cima de menu/janela fora do painel descartava (item "sumia") | Só descarta soltando no canvas (`overWorld`) |
+| Cone transparente da lanterna ficava estranho (cilindro do MeshBuilder começa em y=0, não no centro) | Feixe feito com luzes ao longo da direção + poeira; `cylinder(m, r0, r1, h)` vai de 0 a h |

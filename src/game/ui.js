@@ -240,7 +240,7 @@ export class UI {
     this.strip.style.transform = `translateX(${(this.strip.parentElement.clientWidth / 2) - (deg + 360) * this.pxPerDeg}px)`;
     const hm = $('homeMark'); if (g.home) { const a = Math.atan2(g.home[0] - P.pos[0], -(g.home[2] - P.pos[2])) * 180 / Math.PI; const hd = ((a % 360) + 360) % 360; hm.style.display = ''; hm.style.left = (hd + 360) * this.pxPerDeg + 'px'; } else hm.style.display = 'none';
     g.syncQuick && g.state === 'playing' && g.syncQuick(); for (let i = 0; i < 8; i++) { let id = g.quick[i]; if (id && g.countAll(id) <= 0 && g.state === 'playing') { g.quick[i] = null; id = null; } const n = id ? g.countAll(id) : 0, stk = id && ITEMS[id] ? (ITEMS[id].stack || 1) > 1 : false, s = id ? { id, qty: n } : null, el = this.hslots[i]; const ic = el.querySelector('.ic'); const key = id ? id + (n ? '' : '0') : ''; if (ic.dataset.k !== key) { ic.innerHTML = id ? this._icon(id) : ''; ic.dataset.k = key; } el.classList.toggle('empty', !!id && !n); el.querySelector('.q').textContent = id && (stk || n > 1) ? n : ''; el.classList.toggle('eq', !!id && g.equip.hand === id); el.title = s ? ITEMS[s.id].name : ''; }
-    const hand = g.equip.hand; if (this._handK !== hand) { this._handK = hand; $('handIcon').innerHTML = hand ? this._icon(hand) : '✊'; } $('handName').textContent = hand ? (hand === 'jerrycan' ? `${ITEMS[hand].name} (${g.jerryFuel.toFixed(1)}/${g.vehicles.jerryCap()} L)` : ITEMS[hand].name) : 'Mãos';
+    const hand = g.equip.hand; if (this._handK !== hand) { this._handK = hand; $('handIcon').innerHTML = hand ? this._icon(hand) : '✊'; } $('handName').textContent = hand ? (hand === 'jerrycan' ? `${ITEMS[hand].name} (${g.jerryFuel.toFixed(1)}/${g.vehicles.jerryCap()} L)` : hand === 'flashlight' ? `${ITEMS[hand].name} · ${g.equip.lampCell > 0 ? `[L] ${g.equip.lampSw ? 'desligar' : 'ligar'} · 🔋${Math.round(g.equip.lampCell / (BATT[g.equip.lampCellT] || 900) * 100)}%` : 'sem bateria'}` : ITEMS[hand].name) : 'Mãos';
     if (!g.vehicles.driving && !$('driveHud').classList.contains('hidden')) $('driveHud').classList.add('hidden');
     // munição, retícula (abre com a dispersão) e marcador de acerto
     const F = g.guns, gun = F && F.gun; const am = $('ammo'); am.classList.toggle('hidden', !gun);
@@ -348,13 +348,13 @@ export class UI {
   renderNear(force) {
     const g = this.game, box = $('invNear'); if (!box) return; const L = g.nearLoot(); const sig = L.map((e) => e.id + ':' + e.n + ':' + (e.rad ? RADV(e.rad) : 0)).join('|');
     if (!force && box._sig === sig) return; box._sig = sig;
-    box.innerHTML = `<h3 class="hbtitle">Próximo <span class="muted">— no chão perto de você${L.length ? ' · clique para pegar' : ''}</span>${L.length > 1 ? '<button class="nearAll">Pegar tudo</button>' : ''}</h3>`;
+    box.innerHTML = `<h3 class="hbtitle">Próximo <span class="muted">— no chão perto de você${L.length ? ' · clique pega (sem espaço vai para a mão) · botão direito: mais opções' : ''}</span>${L.length > 1 ? '<button class="nearAll">Pegar tudo</button>' : ''}</h3>`;
     const grid = document.createElement('div'); grid.className = 'nearGrid';
     if (!L.length) grid.innerHTML = '<div class="muted small nearEmpty">Nada no chão por perto.</div>';
     L.forEach((e, i) => { const it = ITEMS[e.id]; if (!it) return; const d = document.createElement('div'); d.className = 'nearItem' + (e.rad ? ' rad' : ''); d.title = `${it.name}${e.n > 1 ? ' ×' + e.n : ''}${e.rad ? ' — contaminado por radiação' : ''} · clique para pegar`;
       d.innerHTML = `<span class="ic">${this._icon(e.id)}</span>${e.n > 1 ? `<b class="q">${e.n}</b>` : ''}${e.rad ? '<i class="rb">☢</i>' : ''}`;
       if (e.src === 'jack') { d.classList.add('jackOn'); d.title = `Macaco embaixo do ${VEHMOD.vName(e.v)} — botão direito: Finalizar serviço`; d.innerHTML += '<i class="jk">🔧</i>'; const menu = (ev) => { ev && ev.preventDefault(); this.itemMenu(d, `Macaco — ${VEHMOD.vName(e.v)}`, [['🔧 Finalizar serviço', () => g.finishJack(e.v)]]); }; d.oncontextmenu = menu; d.onclick = menu; }
-      else { d.onclick = (ev) => { const e = L[i]; if (e.src === 'drop' || e.src === 'trunk') { this.click(); this.ctxMenu(ev, g.groundActions(e)); return; } g.takeNear(e); this.click(); this.refresh(); }; /* item no chão: Pegar/Equipar ou Segurar na mão */ d.oncontextmenu = (ev) => { ev.preventDefault(); this.itemMenu(d, it.name, [['✋ Pegar', () => g.takeNear(L[i])]]); }; }
+      else { d.onclick = () => { const e = L[i]; g.clickNear(e); this.click(); this.refresh(); }; /* clique: vai para o inventário; sem espaço, fica na mão (nunca some) */ d.oncontextmenu = (ev) => { ev.preventDefault(); const e = L[i]; if (e.src === 'drop' || e.src === 'trunk') return this.ctxMenu(ev, g.groundActions(e)); this.itemMenu(d, it.name, [['✋ Pegar', () => g.clickNear(L[i])]]); } }
       grid.appendChild(d); });
     box.appendChild(grid); const all = box.querySelector('.nearAll'); if (all) all.onclick = () => { for (const e of g.nearLoot()) g.takeNear(e, true); g.audio.play('pickup'); this.refresh(); };
   }
@@ -373,7 +373,7 @@ export class UI {
           const tgt = document.elementFromPoint(ev.clientX, ev.clientY); const eq = tgt && tgt.closest('.eqs'); const panel = tgt && tgt.closest('#invPanel, .panel');
           if (eq && eq.dataset.eq && eq.dataset.eq !== k && (k === 'backA' || k === 'backB') && (eq.dataset.eq === 'backA' || eq.dataset.eq === 'backB')) { const o = eq.dataset.eq; [g.equip[k], g.equip[o]] = [g.equip[o], g.equip[k]]; g.audio.play('pickup'); }
           else if (eq && eq.dataset.eq === 'hand' && (k === 'backA' || k === 'backB')) { g.equip.hand = id; g.audio.play('pickup'); }
-          else if (!panel || (tgt && tgt.closest('#invNear'))) { const before = g.inv.count(id); g.unequip(k); if (g.inv.count(id) > before) { const i = g.inv.slots.findIndex((q) => q && q.id === id); if (i >= 0) g.dropFromSlot(i, 1); } }
+          else if ((!panel && (!tgt || tgt.id === 'gl' || tgt === document.body)) || (tgt && tgt.closest('#invNear'))) { const before = g.inv.count(id); g.unequip(k); if (g.inv.count(id) > before) { const i = g.inv.slots.findIndex((q) => q && q.id === id); if (i >= 0) g.dropFromSlot(i, 1); } }
           else g.unequip(k); this.refresh(); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); };
       if ((CLOTH_SLOTS.includes(k) || k === 'back') && g.equip.suit) d.classList.add('off'); doll.appendChild(d); };
@@ -448,11 +448,12 @@ export class UI {
       const up = (ev) => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', key);
         if (!ghost) return; ghost.remove(); el.classList.remove('dragging'); this._justDragged = true; setTimeout(() => (this._justDragged = false), 0);
         const t = document.elementFromPoint(ev.clientX, ev.clientY); const q = t && t.closest && t.closest('[data-quick]'), gr = t && t.closest && t.closest('[data-cont]'), eq = t && t.closest && t.closest('[data-eq]');
-        const inPanel = t && t.closest && t.closest('#invPanel, #chestPanel');
+        const inPanel = t && t.closest && t.closest('#invPanel, #chestPanel, .imenu, .panel, #hotbar, #hud'); const overWorld = !t || t.id === 'gl' || t === document.body || t === document.documentElement; /* só descarta soltando em cima do mundo (nunca sumir sem querer) */
         if (q) { if (g.bindQuick(e0.id, +q.dataset.quick, i)) g.audio.play('ui'); }
+        else if (BATT[e0.id] && ((eq && eq.dataset.eq === 'hand' && g.equip.hand === 'flashlight') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'flashlight'))) { if (g.attachCell(i, 'flashlight')) g.audio.play('ui'); } /* bateria arrastada em cima da lanterna */
         else if (BATT[e0.id] && ((eq && eq.dataset.eq === 'hat' && g.equip.hat === 'nvg') || (t.closest('.gitem') && inv.items[+t.closest('.gitem').dataset.idx]?.id === 'nvg'))) this.askAttachCell(i);
         else if (eq) { const k = eq.dataset.eq, it0 = ITEMS[e0.id], ty = it0.type; if (k === 'backA' || k === 'backB') { g.invToBack(i, k); g.syncQuick(); } else if (k === 'hand') g.takeToHand(i); else if (k === 'suit' && e0.id === 'charcoal_pills' && g.equip.suit) g.chargeSuit(i); else if ( (it0.slot && it0.slot === k) || (k === 'back' && ty === 'backpack') || (k === 'suit' && ty === 'suit')) g.equipFromSlot(i); else this.toast('Esse item não vai nesse espaço', 'warn'); }
-        else if (!inPanel) { if (this.multi.has(i) && this.multi.size > 1) this.dropMany(); else { g.dropFromSlot(i, e0.qty); this.multi.clear(); } this.sel = null; }
+        else if (!inPanel && overWorld) { if (this.multi.has(i) && this.multi.size > 1) this.dropMany(); else { g.dropFromSlot(i, e0.qty); this.multi.clear(); } this.sel = null; }
         else if (gr) { const rc = gr.getBoundingClientRect(); const x = Math.floor((ev.clientX - Math.min(off[0], 20) - rc.left + C / 2) / C), y = Math.floor((ev.clientY - Math.min(off[1], 20) - rc.top + C / 2) / C);
           if (inv.moveTo(i, +gr.dataset.cont, x, y, rot)) { g.audio.play('ui'); this.sel = null; } else this.toast('Não cabe aí', 'warn'); }
         this.renderInv(); };

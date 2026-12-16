@@ -29,12 +29,15 @@
 - **Fogo** (`flames.js`, `g.flames`): Molotov (`molotov`, granada com `impact`: quebra ao bater; F acende com `molotov_acende`, que fica em laço a partir de 2,2 s enquanto está na mão — `voice` com `loopStart`). `zone(p)`: até ~4 m por 7 s (som `fogo_no_chao` em laço até apagar), cada ponto testado com raio a partir do centro (não passa parede); na água apaga. Fogo no corpo `P.burnT` 4 s, 5 de dano a cada 0,5 s, apaga entrando na água. Tiro com Molotov na mão: 30% de estourar (`handBreak`). Rede: `fz` (área) e `brn` (jogador pegando fogo).
 
 ## Controles e interface
+- **Defesa** (botão direito com arma branca): mãos na frente do rosto e a arma deitada atravessada (`BLOCK_ROT` em `player.updateTool`), não entra mais na cabeça.
+- **Itens do chão** (Próximo): clique → inventário; sem espaço → fica na mão (`equip.handX`, fora do inventário, conta em `countAll`); guarda sozinho quando abrir espaço; se trocar de mão sem espaço, vai para o chão (`_dropHandX`). Botão direito: Pegar/Equipar ou Segurar. Arrastar item do inventário só descarta se soltar em cima do mundo (canvas), nunca em cima de menu/painel.
 - **Esc → Suicídio** (confirmação) mata e abre a escolha de renascer. **Inventário**: sem o painel do lado; clicar no item abre o menu ali mesmo (nome, descrição, ações). Segurar e arrastar costas/roupa/mochila do boneco: para a grade guarda, para fora (ou “Próximo”) larga no chão, costas↔costas troca, para a Mão segura.
 - **Criação**: sem roupa; tom de pele (`SKIN_TONES`, 6), 10 cabelos (`HAIR_STYLES`, +raspado/careca/black power/coque/tranças), 22 cores de cabelo. `look.skin` pinta o corpo (também a modelo feminina).
 - **Rodinha do mouse**: troca a ferramenta/arma da barra (`_wheelSlot`, pula comida/remédio, passa pela mão vazia). Câmera fixa em terceira pessoa (sem zoom; o save não muda a distância).
 - **P**: lista de jogadores online (`players.js`, `g.players`): nome, código, amizade (pedido → o outro aceita/recusa), amigos com distância/direção e **📍 no mapa**; amizades salvas no navegador (`ilha_friends`). Encostado num veículo, P empurra.
 
 ## Ferramentas
+- **Lanterna**: bateria pequena arrastada em cima dela (inventário ou espaço da mão) ou clique nela/na bateria → `attachCell(i,'flashlight')`. Na mão, **L** liga/desliga (`equip.lampSw`; o HUD da mão mostra `[L]` e a %). Acesa: braço esticado apontando (`torchPose`/`torchAim`, `P._lampPose`), feixe = luzes ao longo da direção até bater em algo (`_lampBeam`, máx. 28 m; inclinação pela câmera `_lampPitch`) + brilho na ponta e poeira iluminada. Rede: `ps.lp` (inclinação) → os outros veem a luz do feixe.
 - Gancho: sendo puxado, **Espaço** solta e lança com o embalo (`player._grappleStep`; `_flingT` reduz o controle no ar para o embalo durar; não passa pelo freio do `endGrapple`).
 - Maçarico (`torch.js`): gás por cilindro; cortes externos via `extJob`. Chama acesa (`burning()`): luz azul forte (`lights`, alcance 26 m), som de metal retorcendo; em rede manda `tch` a cada 0,4 s e os outros veem a luz e ouvem (`remoteTip`). **Carcaça de robô + maçarico** (E): `_startSalvage`/`_updateSalvage` → sucata e circuitos (a única forma de tirar isso de robô).
 - Pá (`trench.js`): segurar E + scroll alterna `mode` **valeta**/**areia**; areia: clique no chão (praia/deserto 3, resto 1).
@@ -56,6 +59,7 @@
 - Com carro a até 9 m, o menu tem **Arrastar para o porta-malas** (3 s, vale mesmo cheio/pesado). No carro fica em `v.bags` com `chest: 1` (até 2 por carro, moto não); no porta-malas: “Pegar na mão” (checa peso) ou “Tirar e pôr no chão” (sem limite).
 
 ## Criaturas
+- **Levou dano do jogador** (`creatures.damage`): até 30 m vem direto (`chase` / NPC `target='player'`); mais longe fica em `search` em volta de um ponto perto de onde veio o tiro (erro até 18 m) por 14–20 s.
 - Abelha (`wasp`) e libélula (`fly`): `hostile: false, retaliate: true`. Abelha da colmeia ataca se chegar a 5,5 m da colmeia, correr perto dela, pegar o mel ou ferir uma abelha (`hive.angry`). Libélula só revida.
 - Escorpião-serra (`sawscorpion.js`): só na floresta; liga a motosserra perto da árvore (`serra_liga` → `serra_lenta` → `serra_acelera` → `serra_corte`), corta ~8 s, derruba (`_fellTree`), `serra_solta`.
 - Helicóptero (`heli.js`, `g.helis`): persegue, tripulação atira, cai com destroços. Piloto com capacete + fone e microfone (`hatKind: 'pilot'` em `chibi.js`, malha `milsoldierPilot`), visível pelas janelas da cabine e atingível; no multiplayer vai como `variant 99`.
