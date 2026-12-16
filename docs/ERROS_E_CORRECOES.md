@@ -57,3 +57,4 @@
 - Arma das costas "sumia" ao largar: ia num saco (`dropNear` com `bag`) — agora `dropBeside` deixa a própria arma no chão.
 - `play106` garupa da moto: às vezes a moto do dono demora mais de 3 s para chegar no amigo (máquina de teste lenta); com 8 s passa.
 - `play79`/`play83` (encanamento): falham no começo com "sem margem" (não acham margem de rio no mundo gerado atual) — o teste precisa de outro jeito de achar água.
+- 16/12 — **Artifact no limite de 512 arquivos** (publish_files HTTP 422 "manifest exceeds 512 entries"). Agora está com 512 exatos. Ícones novos NÃO podem ser arquivos soltos: embutir em JS como `farm_icons.js` (data URI webp 112 px) e usar `iconSrc(nome)` (ui.js, merchants.js, firearms.js, groundloot.js e game.js já usam). Tirados do artifact: README.md e `ratpack.png` (sem uso). Para liberar mais vagas: juntar ícones antigos no mesmo esquema.
