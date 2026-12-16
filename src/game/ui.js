@@ -1,3 +1,4 @@
+import { iconSrc } from './farm_icons.js';
 import { VEINS, RIG_SLOT, RIG_RATE } from './mining.js';
 import { DB, LOBBY_TTL, normCode, showCode } from './rtc.js';
 import { BATT, RADV, CARRY_KG } from './items.js';
@@ -353,7 +354,7 @@ export class UI {
   askAttachCell(i) { const g = this.game; this.ask('🔋 Anexar esta bateria ao óculos de visão noturna?', () => g.attachCell(i)); }
   askRemoveCell() { const g = this.game, c = g.equip.nvgCell; if (c == null) return this.toast('O óculos está sem bateria', 'info'); const pct = Math.round(c / (BATT[g.equip.nvgCellT] || 900) * 100);
     this.ask(c > 0 ? `Tirar a bateria do óculos? Ela ainda tem ${pct}% de carga${pct < 98 ? ' (uma bateria usada não volta a carregar)' : ''}.` : '🪫 A bateria acabou. Tirar a bateria do óculos?', () => g.removeCell()); }
-  _icon(id) { const it = ITEMS[id]; if (id === 'nvg' && !(this.game.equip.nvgCell > 0)) return `<img class="iimg" draggable="false" src="assets/icons/nvg_off.png" alt="">`; return it.img ? `<img class="iimg" draggable="false" src="assets/icons/${it.img}.png" alt="">` : `<span class="iemo">${it.icon}</span>`; }
+  _icon(id) { const it = ITEMS[id]; if (id === 'nvg' && !(this.game.equip.nvgCell > 0)) return `<img class="iimg" draggable="false" src="assets/icons/nvg_off.png" alt="">`; return it.img ? `<img class="iimg" draggable="false" src="${iconSrc(it.img)}" alt="">` : `<span class="iemo">${it.icon}</span>`; }
   _slotEl(s, i, onClick, sel) { const d = document.createElement('div'); d.className = 'slot' + (sel ? ' sel' : '') + (s && s.rad ? ' rad' : ''); d.innerHTML = s ? `${this._icon(s.id)}<span class="q">${s.qty > 1 ? s.qty : ''}</span>` : ''; if (s) d.title = ITEMS[s.id].name + (s.rad ? ' (contaminado)' : ''); d.onclick = onClick; return d; }
   // inventário em grade: bolsos + mochila; cada item ocupa células conforme o tamanho
   // "Próximo": o que está no chão perto do jogador (loot largado, mochilas, galhos, pedras…). Clique pega; "Pegar tudo" pega o que couber
@@ -499,7 +500,7 @@ export class UI {
         const b = document.createElement('button'); b.textContent = 'Fabricar'; b.disabled = !can; b.dataset.recipe = r.id; b.onclick = () => { g.craft(r); this.refresh(); }; d.appendChild(b); list.appendChild(d); }
       head('Estações (posicionar no chão)');
       for (const type of [...HAND_PIECES_UI].sort((a, b) => { const ok = (t) => { const pc = PIECES[t]; if (!pc) return 0; const hc = HAND_COST[t]; return (hc ? true : g.hasSkillFor(t)) && g.inv.has(hc || pc.cost) ? 1 : 0; }; return (ok(b) - ok(a)) || ((PIECES[a] || {}).name || '').localeCompare((PIECES[b] || {}).name || '', 'pt'); })) { const pc = PIECES[type]; if (!pc) continue; const hc = HAND_COST[type], cost = hc || pc.cost; const skOk = hc ? true : g.hasSkillFor(type); const can = skOk && g.inv.has(cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
-        el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="assets/icons/${pc.img}.png" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;
+        el.innerHTML = `<div class="ic">${pc.img ? `<img class="iimg" src="${iconSrc(pc.img)}" alt="">` : pc.icon}</div><div><div class="nm">${pc.name}</div><div class="muted">${pc.desc}${!skOk ? ` <span class="lk">🔒 ${g.skillName(SKILL_OF[type])}</span>` : ''}</div><div class="cost">${costText(cost, g.inv)}</div></div>`;
         const b = document.createElement('button'); b.textContent = 'Construir'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type, 0, hc || null); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el); }
       return; }
     const q0 = (this._craftQ || '').trim(), norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -686,7 +687,7 @@ export class UI {
     const g = this.game, list = $('buildList'); list.innerHTML = '';
     for (const [type, d] of Object.entries(PIECES)) { if (d.hidden || d.legacy) continue;
       const skOk = g.hasSkillFor(type); const can = skOk && g.inv.has(d.cost); const el = document.createElement('div'); el.className = 'recipe' + (skOk ? '' : ' locked noskill');
-      el.innerHTML = `<div class="ic">${d.img ? `<img class="iimg" draggable="false" src="assets/icons/${d.img}.png" alt="">` : d.icon}</div><div><div class="nm">${d.name}</div><div class="muted">${d.desc}</div>${skOk ? '' : `<div class="lk">🔒 Precisa da habilidade ${g.skillName(SKILL_OF[type])}</div>`}<div class="cost">${costText(d.cost, g.inv)}</div></div>`;
+      el.innerHTML = `<div class="ic">${d.img ? `<img class="iimg" draggable="false" src="${iconSrc(d.img)}" alt="">` : d.icon}</div><div><div class="nm">${d.name}</div><div class="muted">${d.desc}</div>${skOk ? '' : `<div class="lk">🔒 Precisa da habilidade ${g.skillName(SKILL_OF[type])}</div>`}<div class="cost">${costText(d.cost, g.inv)}</div></div>`;
       const b = document.createElement('button'); b.textContent = 'Posicionar'; b.disabled = !can; b.dataset.piece = type; b.onclick = () => { this.closePanels(true); g.build.start(type); g.onPanelClosed(); }; el.appendChild(b); list.appendChild(el);
     }
   }

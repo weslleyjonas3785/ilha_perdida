@@ -1,3 +1,4 @@
+import { iconSrc } from './farm_icons.js';
 // Itens no chão e nos móveis aparecem como eles mesmos (não como bolsinha): armas e ferramentas com o modelo 3D,
 // o resto como uma plaquinha recortada com a imagem do item (sempre de frente para a câmera). A cada 7 s (tempo real)
 // passa um brilho no item para chamar a atenção. A bolsinha fica só para montes com itens diferentes.
@@ -16,7 +17,7 @@ export class GroundLoot {
   _card() { if (this.cardMesh) return this.cardMesh; const mb = new MeshBuilder(); mb.hasUV = true; mb.setColor([1, 1, 1], 0.95); const n = [0, 0, 1], c = [1, 1, 1];
     const v = (p, u, w) => { mb._uv = [u, w]; return mb.vert(p, n, c); }; const a = v([-0.25, 0, 0], 0, 1), b = v([0.25, 0, 0], 1, 1), cc = v([0.25, 0.5, 0], 1, 0), d = v([-0.25, 0.5, 0], 0, 0); mb.tri(a, b, cc); mb.tri(a, cc, d);
     return (this.cardMesh = this.g.renderer.createMesh(mb.build())); }
-  _texFor(id) { const it = ITEMS[id]; const k = (it && it.img) || id; if (this.tex[k] !== undefined) return this.tex[k]; this.tex[k] = null; const im = new Image(); im.onload = () => { try { this.tex[k] = this.g.renderer.createTexture(im); } catch (e) {} }; im.src = 'assets/icons/' + k + '.png'; return null; }
+  _texFor(id) { const it = ITEMS[id]; const k = (it && it.img) || id; if (this.tex[k] !== undefined) return this.tex[k]; this.tex[k] = null; const im = new Image(); im.onload = () => { try { this.tex[k] = this.g.renderer.createTexture(im); } catch (e) {} }; im.src = iconSrc(k); return null; }
   // modelo 3D quando existe; senão a plaquinha com a imagem
   modelFor(id) { const g = this.g; if (g.tools && g.tools[id]) return { mesh: g.tools[id], kind: GUNS[id] ? 'gun' : 'tool' };
     if (this.meshes[id] !== undefined) return this.meshes[id]; let m = null; const R = g.renderer;

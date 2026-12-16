@@ -15,6 +15,7 @@ import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
 import { glbPlantMesh, glbCount, variantOf } from './treesglb.js';
 import * as FARM from './farm.js';
+import { iconSrc as FARM_ICON } from './farm_icons.js';
 import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
 import { Trains } from './trains.js';
@@ -1636,7 +1637,7 @@ export class Game {
     if (!c) { const have = FARM.CROP_IDS.filter((k) => this.inv.count('seed_' + k) > 0); if (!have.length) return this.ui.toast('🌱 Precisa de sementes: procure em volta das vilas (zona rural) ou nas casas delas', 'info');
       const plant = (k) => { if (!this.inv.count('seed_' + k)) return; this.inv.remove('seed_' + k, 1); Object.assign(d, { crop: k, prog: 0, lu: now, fert: 0 }); delete d.grow; this.audio.play('cloth'); this.fx.burst([p.x, p.y + 0.3, p.z], 10, [0.35, 0.25, 0.15], 1.2, 0.5, 0.05); this.ui.toast(`🌱 Plantou ${FARM.CROPS[k].name.toLowerCase()}. ${FARM.isWet(d, now) ? 'A terra já está molhada.' : 'Agora regue (garrafa de água) ou espere a chuva.'}`, 'ok'); };
       if (have.length === 1) return plant(have[0]);
-      return this.ui.choose('🌱 Plantar o quê?', have.map((k) => [`<img class="iimg" src="assets/icons/seed_${k}.png" style="width:28px;height:28px;vertical-align:middle"> ${FARM.CROPS[k].name} (${this.inv.count('seed_' + k)})`, () => plant(k)])); }
+      return this.ui.choose('🌱 Plantar o quê?', have.map((k) => [`<img class="iimg" src="${FARM_ICON('seed_' + k)}" style="width:28px;height:28px;vertical-align:middle"> ${FARM.CROPS[k].name} (${this.inv.count('seed_' + k)})`, () => plant(k)])); }
     if (FARM.growFrac(d, now) >= 1) { const [a, b] = c.yield; let n = a + Math.floor(Math.random() * (b - a + 1)); if (d.fert) n = Math.ceil(n * 1.5);
       this.give('crop_' + d.crop, n); const sd = Math.random() < 0.75 ? 1 + Math.floor(Math.random() * 2) : 0; if (sd) this.give('seed_' + d.crop, sd);
       this.audio.play('pickup'); this.fx.burst([p.x, p.y + 0.4, p.z], 12, [0.3, 0.55, 0.2], 1.2, 0.6, 0.05); this.ui.toast(`${c.icon} Colheu ${n} ${c.name.toLowerCase()}${sd ? ` e ${sd} semente${sd > 1 ? 's' : ''}` : ''}`, 'ok');

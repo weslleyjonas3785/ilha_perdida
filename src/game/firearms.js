@@ -1,3 +1,4 @@
+import { iconSrc } from './farm_icons.js';
 // Sistema de armas de fogo: mirar sobre o ombro (botão direito), disparo hitscan a partir da mira
 // com dispersão, recuo de câmera, dano por região do corpo (cabeça/tronco/membros), queda de dano
 // com a distância, recarga com animação e eventos sonoros, impactos por superfície, ruído que atrai inimigos.
@@ -46,7 +47,7 @@ export class Firearms {
     this._pickX += g.input.mouse.dx; if (Math.abs(this._pickX) > 70) { this._pickI = (this._pickI + Math.sign(this._pickX) + L.length) % L.length; this._pickX = 0; }
     for (let k = 0; k < L.length; k++) if (g.input.hit && g.input.hit('Digit' + (k + 1))) this._pickI = k;
     const sig = this._pickI + ':' + L.map((a) => g.inv.count(a)).join(','); if (el._sig === sig) return; el._sig = sig;
-    el.innerHTML = '<div class="apT">Munição do lança-granadas — solte o R para escolher</div><div class="apL">' + L.map((a, k) => `<div class="apO${k === this._pickI ? ' on' : ''}${g.inv.count(a) ? '' : ' none'}" data-k="${k}"><img src="assets/icons/${ITEMS[a].img || a}.png" alt=""><b>${k + 1}</b><span>${ITEMS[a].name}</span><i>${g.inv.count(a)}</i></div>`).join('') + '</div>';
+    el.innerHTML = '<div class="apT">Munição do lança-granadas — solte o R para escolher</div><div class="apL">' + L.map((a, k) => `<div class="apO${k === this._pickI ? ' on' : ''}${g.inv.count(a) ? '' : ' none'}" data-k="${k}"><img src="${iconSrc(ITEMS[a].img || a)}" alt=""><b>${k + 1}</b><span>${ITEMS[a].name}</span><i>${g.inv.count(a)}</i></div>`).join('') + '</div>';
     for (const o of el.querySelectorAll('.apO')) o.onpointerdown = (e) => { e.preventDefault(); this._pickI = +o.dataset.k; el._sig = ''; }; }
   cycleAmmo() { const g = this.g, gun = this.gun, id = this.gunId; if (!gun || !gun.ammoTypes) return; const L = gun.ammoTypes; let k = L.indexOf(gun.ammo);
     for (let n = 1; n <= L.length; n++) { const nx = L[(k + n) % L.length]; if (g.inv.count(nx) > 0 || n === L.length) { k = (k + n) % L.length; break; } }
