@@ -13,12 +13,13 @@ import { segMesh } from './machines.js';
 import { ITEMS } from './items.js';
 import { WATER } from './world.js';
 import { PUMP_GLB } from './pump_glb.js';
+import * as FARM from './farm.js';
 
 export const PIPE_ITEMS = { pipe_s: 's', pipe_l: 'l', pipe_t: 't' };
 export const TANK_CAP = 500, PUMP_W = 80, FLOW = 2.5; // litros, watts, litros por segundo
 const R = 0.07, REACH = 5, MAXP = 160, LENS = [2, 1, 0.5], LEN_NM = ["grande 2 m", "médio 1 m", "pequeno 0,5 m"];
 const PORTS = { in: { p: [-0.62, 0.32, 0], d: [-1, 0, 0] }, out: { p: [0.62, 0.62, 0], d: [1, 0, 0] } };
-const TANK_IN = [0, 2.02, 0];
+const TANK_IN = [0, 2.02, 0], SPR_IN = [0.3, 0.36, 0], SPR_R = 6; // boca do reservatório (em cima) e do chuveiro de irrigação (do lado); raio que o chuveiro molha
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const near = (a, b, e = 0.06) => Math.abs(a[0] - b[0]) < e && Math.abs(a[1] - b[1]) < e && Math.abs(a[2] - b[2]) < e;
 const rnd = (v) => v.map((x) => Math.round(x * 1000) / 1000);
@@ -37,6 +38,7 @@ function glbPart(name) { const D = PUMP_GLB[name], b = (t) => Uint8Array.from(at
   for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); let c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; if (name !== 'motor') c = c.map((v, k) => [0.5, 0.52, 0.55][k] * 0.8 + v * 0.2); /* cano: ferro liso (a textura pontilhava) */ mb.setColor(c, 0.45); mb.flatTri(v[0], v[1], v[2], c); } return mb.build(); }
 function motorMesh() { return glbPart('motor'); }
 function filterMesh() { const mb = new MeshBuilder(); const w = hex(0xd8dde2), b = hex(0x2a6ab0); mb.setColor(w, 0.7); mb.cylinder(M(-0.57, 0.12, 0.05), 0.08, 0.08, 0.24, 10, w); mb.setColor(b, 0.6); mb.cylinder(M(-0.57, 0.36, 0.05), 0.085, 0.085, 0.04, 10, b); return mb.build(); } // filtro na linha de entrada
+function sprHeadMesh() { const mb = new MeshBuilder(); const m = hex(0x8a8e94), b = hex(0x2a8a4a); mb.setColor(b, 0.5); mb.cylinder(M(0, 0, 0), 0.05, 0.05, 0.08, 8, b); mb.setColor(m, 0.5); for (const s of [1, -1]) { mb.box(M(0, 0.06, s * 0.14), 0.03, 0.03, 0.28, m); mb.box(M(0, 0.08, s * 0.28, 0, 1, s * 0.5), 0.03, 0.06, 0.04, m); } return mb.build(); } // cabeça do chuveiro (2 braços que giram)
 function leverMesh() { const mb = new MeshBuilder(); const k = hex(0x1a1a1a), r = hex(0xc83020); mb.setColor(k, 0.5); mb.box(M(0, 0.05, 0), 0.025, 0.1, 0.025, k); mb.setColor(r, 0.6); mb.box(M(0, 0.11, 0), 0.05, 0.03, 0.04, r); return mb.build(); }
 // matriz a partir dos eixos X, Y (colunas), escala e posição
 function axesMat(X, Y, s, c) { const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]; const m = mat4.create(); m[0] = X[0] * s; m[1] = X[1] * s; m[2] = X[2] * s; m[4] = Y[0] * s; m[5] = Y[1] * s; m[6] = Y[2] * s; m[8] = Z[0] * s; m[9] = Z[1] * s; m[10] = Z[2] * s; m[12] = c[0]; m[13] = c[1]; m[14] = c[2]; return m; }
@@ -44,15 +46,19 @@ function cubeMesh(col) { const mb = new MeshBuilder(); const c = hex(col); mb.se
 
 export class PipeSystem {
   constructor(g) { this.g = g; this.rot = 0; this.target = null; this.ghost = null; this._t = 0; const r = g.renderer;
-    this._faucet(); this.mesh = { seg: r.createMesh(glbPart('straight')), elbow: r.createMesh(glbPart('elbow')), tee: r.createMesh(glbPart('tee')), lever: r.createMesh(leverMesh()), fit: r.createMesh(segMesh(hex(0x55585c))), motor: r.createMesh(motorMesh()), filter: r.createMesh(filterMesh()), cube: r.createMesh(cubeMesh(0x3a8ad8)), led: r.createMesh(cubeMesh(0xffffff)) }; }
+    this._faucet(); this._sprUse(); this.mesh = { seg: r.createMesh(glbPart('straight')), elbow: r.createMesh(glbPart('elbow')), tee: r.createMesh(glbPart('tee')), lever: r.createMesh(leverMesh()), fit: r.createMesh(segMesh(hex(0x55585c))), motor: r.createMesh(motorMesh()), filter: r.createMesh(filterMesh()), cube: r.createMesh(cubeMesh(0x3a8ad8)), head: r.createMesh(sprHeadMesh()), led: r.createMesh(cubeMesh(0xffffff)) }; }
   _faucet() { this.g.regInteract((p) => { const out = []; for (const pp of this.pumps()) { if (Math.abs(pp.x - p[0]) > 3 || Math.abs(pp.z - p[2]) > 3) continue; const d = this.data(pp), q = mat4.transformPoint(pp.model, [0.2, 0.26, 0.33]); out.push({ x: q[0], y: q[1], z: q[2], r: 1.1, prio: 1.2, label: () => (d.on ? '🔴 Desligar a bomba' : '🟢 Ligar a bomba') + (d.on && !d.run ? ' (sem energia, motor, filtro ou água)' : ''), use: () => { d.on = !d.on; this.g.audio.play('click'); this.g.ui.toast(d.on ? '🟢 Bomba ligada' : '🔴 Bomba desligada', 'info'); } }); } /* chave da bomba */ for (const tk of this.tanks()) { if (Math.abs(tk.x - p[0]) > 3 || Math.abs(tk.z - p[2]) > 3) continue; const f = mat4.transformPoint(tk.model, [0.32, 0.3, 1.05]); const lv = Math.floor((tk.data && tk.data.level) || 0);
       out.push({ x: f[0], y: f[1] - 0.3, z: f[2], r: 1.6, prio: 0.8, label: `🚰 Torneira do reservatório (${lv} L)`, use: () => this.g.ui.choose(`🚰 Torneira — ${lv} L de água filtrada`, [['💧 Encher garrafas (10 L cada)', () => this.fillBottles(tk), lv >= 10 ? null : 'pouca água'], ['🥤 Beber', () => this.drink(tk), lv >= 2 ? null : 'vazio']]) }); } return out; }); }
+  _sprUse() { this.g.regInteract((p) => { const out = []; for (const q of this.sprinklers()) { if (Math.abs(q.x - p[0]) > 3 || Math.abs(q.z - p[2]) > 3) continue; const d = q.data = q.data || {};
+      out.push({ x: q.x, y: q.y + 1.2, z: q.z, r: 1.4, prio: 1.2, label: () => (d.open ? '🚿 Fechar o chuveiro' : '🚿 Abrir o chuveiro') + (d.open && !d.run ? ' (sem água: leve o cano da SAÍDA da bomba ligada até a boca dele)' : ''), use: () => { d.open = !d.open; this.g.audio.play('click'); this.g.ui.toast(d.open ? '🚿 Chuveiro aberto: com a bomba bombeando ele rega os canteiros em volta (6 m)' : '🚿 Chuveiro fechado', 'info'); } }); } return out; }); }
   pumps() { return this.g.build.pieces.filter((p) => p.type === 'pump'); }
   tanks() { return this.g.build.pieces.filter((p) => p.type === 'wtank'); }
+  sprinklers() { return this.g.build.pieces.filter((p) => p.type === 'sprinkler'); }
+  sinks() { return this.g.build.pieces.filter((p) => p.type === 'wtank' || p.type === 'sprinkler'); } // onde o cano da saída pode chegar
   holding() { const h = this.g.equip.hand; return !!(h && PIPE_ITEMS[h] && this.g.inv.count(h) > 0); }
   data(p) { const d = p.data = p.data || {}; d.pipes = d.pipes || []; if (d.on === undefined) d.on = true; return d; }
   port(p, side) { const P = PORTS[side]; const a = mat4.transformPoint(p.model, P.p), b = mat4.transformPoint(p.model, add(P.p, P.d)); const d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); return { p: rnd(a), d, ref: d }; }
-  tankIn(t) { return mat4.transformPoint(t.model, TANK_IN); }
+  tankIn(t) { return mat4.transformPoint(t.model, t.type === 'sprinkler' ? SPR_IN : TANK_IN); }
   // pontas livres (porta da bomba sem cano + ponta de cano sem nada encaixado)
   ends(p, side) { const d = this.data(p); const out = []; const used = (q) => d.pipes.some((x) => near(x.o, q.p));
     const pt = this.port(p, side); if (!used(pt)) out.push({ ...pt, pump: p, side, port: true });
@@ -74,11 +80,11 @@ export class PipeSystem {
     for (const p of this.pumps()) { if (Math.hypot(p.x - P[0], p.z - P[2]) > 60) continue; for (const side of ['in', 'out']) for (const en of this.ends(p, side)) {
       const w = [en.p[0] - e[0], en.p[1] - e[1], en.p[2] - e[2]]; const k = w[0] * v[0] + w[1] * v[1] + w[2] * v[2]; if (k < 0.2 || Math.hypot(en.p[0] - P[0], en.p[1] - P[1] - 1, en.p[2] - P[2]) > REACH) continue;
       const perp = Math.hypot(w[0] - v[0] * k, w[1] - v[1] * k, w[2] - v[2] * k); const lim = 0.35 + k * 0.05; if (perp < lim && perp / lim + k * 0.02 < bd) { bd = perp / lim + k * 0.02; best = en; } } }
-    if (this.g.equip.hand && PIPE_ITEMS[this.g.equip.hand]) for (const tk of this.tanks()) { const q = this.tankIn(tk); if (Math.hypot(q[0] - P[0], q[2] - P[2]) > REACH + 2) continue; // mirando na boca do reservatório: liga a ponta de saída mais perto até ela
+    if (this.g.equip.hand && PIPE_ITEMS[this.g.equip.hand]) for (const tk of this.sinks()) { const q = this.tankIn(tk); if (Math.hypot(q[0] - P[0], q[2] - P[2]) > REACH + 2) continue; // mirando na boca do reservatório: liga a ponta de saída mais perto até ela
       const w = [q[0] - e[0], q[1] - e[1], q[2] - e[2]]; const k = w[0] * v[0] + w[1] * v[1] + w[2] * v[2]; if (k < 0.2) continue; const perp = Math.hypot(w[0] - v[0] * k, w[1] - v[1] * k, w[2] - v[2] * k); if (perp > 0.7) continue;
       let fe = null, fd = 3.2; for (const p of this.pumps()) for (const en of this.ends(p, 'out')) { if (en.port) continue; const dd = Math.hypot(en.p[0] - q[0], en.p[1] - q[1], en.p[2] - q[2]); if (dd < fd) { fd = dd; fe = en; } }
-      if (fe && !this._tankOf([fe])) { const top = [q[0], Math.max(q[1] + 0.3, fe.p[1]), q[2]]; const mid = [fe.p[0], top[1], fe.p[2]]; const pts = [fe.p, mid, top, [q[0], q[1] - 0.05, q[2]]].map(rnd); return { ...fe, conn: true, tank: tk, pts, label: 'na BOCA do reservatório' }; }
-      if (!fe && !best) return { none: true, tank: tk, msg: 'Traga um cano da SAÍDA da bomba até perto (3 m) da boca do reservatório' }; }
+      if (fe && !this._tankOf([fe])) { const top = [q[0], Math.max(q[1] + 0.3, fe.p[1]), q[2]]; const mid = [fe.p[0], top[1], fe.p[2]]; const pts = [fe.p, mid, top, [q[0], q[1] - 0.05, q[2]]].map(rnd); return { ...fe, conn: true, tank: tk, pts, label: tk.type === 'sprinkler' ? 'na BOCA do chuveiro' : 'na BOCA do reservatório' }; }
+      if (!fe && !best) return { none: true, tank: tk, msg: tk.type === 'sprinkler' ? 'Traga um cano da SAÍDA da bomba até perto (3 m) da boca do chuveiro' : 'Traga um cano da SAÍDA da bomba até perto (3 m) da boca do reservatório' }; }
     return best; }
   _leafAim() { const g = this.g, e = g.cam.eye, t = g.cam.target; let v = [t[0] - e[0], t[1] - e[1], t[2] - e[2]]; const l = Math.hypot(...v) || 1; v = v.map((x) => x / l); let best = null, bd = 0.5;
     for (const p of this.pumps()) { const d = this.data(p); for (const x of d.pipes) { if (x.ends.some((en) => d.pipes.some((y) => near(y.o, en.p)))) continue; const c = x.ends.reduce((a, en) => add(a, en.p, 1 / x.ends.length), [0, 0, 0]); const m = add(c, x.o); const q = m.map((z) => z / 2);
@@ -98,34 +104,40 @@ export class PipeSystem {
       g.inv.remove(h, 1); if (tg.conn) d.pipes.push({ t: 'c', item: t, o: rnd(tg.p), d: tg.d, ref: tg.ref, side: 'out', rot: 0, pts: tg.pts, ends: this.ghost.ends }); else d.pipes.push({ t, o: rnd(tg.p), d: tg.d, ref: tg.ref, side: tg.side, rot: this.rot, ends: this.ghost.ends }); this.armed = false; this._dwell = 0; if (g.inv.count(h) < 1) g.equip.hand = null;
       g.audio.play('build', { vol: 0.6 }); this._t = 0; this._geo(tg.pump, true);
       const wet = this.ghost.ends.map((en) => this.inWater(en.p)); if (tg.side === 'in' && wet.includes(1)) g.ui.toast('💧 A ponta do cano está dentro da água', 'ok'); if (tg.side === 'in' && wet.includes(-1)) g.ui.toast('🌊 Água do mar é salgada — puxe de rio ou lago', 'warn');
-      if (tg.side === 'out' && this._tankOf(this.ghost.ends)) g.ui.toast('🛢️ Cano encaixado no reservatório', 'ok'); }
+      { const sk = tg.side === 'out' && this._tankOf(this.ghost.ends); if (sk) g.ui.toast(sk.type === 'sprinkler' ? '🚿 Cano encaixado no chuveiro — E no chuveiro abre' : '🛢️ Cano encaixado no reservatório', 'ok'); } }
   }
   promptHtml() { const g = this.g, t = this.target; const key = (k, s) => `<kbd>${k}</kbd>${s}`; const nm = ITEMS[g.equip.hand].name; const parts = [];
     if (t) parts.push(key('🖱', `Encaixar ${nm} (${this.ghost.label}) ${t.conn ? 'na BOCA do reservatório' : t.port ? (t.side === 'in' ? 'no MOTOR da bomba (entrada, seta verde)' : 'na SAÍDA da bomba (seta vermelha)') : 'na ponta do cano'} <span class="sub">— segure a mira que encaixa sozinho</span>`)); else if (this.hint) parts.push(`<span class="sub">${this.hint}</span>`); else parts.push(`<span class="sub">Olhe para o motor/saída da bomba ou a ponta de um cano (até ${REACH} m)</span>`);
     parts.push(key('🖱 dir. / R', g.equip.hand === 'pipe_s' ? 'tamanho (grande/médio/pequeno)' : 'direção')); parts.push(key('X', 'recolher último cano')); return parts.join('&nbsp;&nbsp;&nbsp;'); }
 
   // ---------- funcionamento ----------
-  _tankOf(ends) { for (const tk of this.tanks()) { const q = this.tankIn(tk); for (const en of ends) if (Math.hypot(en.p[0] - q[0], en.p[2] - q[2]) < 0.75 && en.p[1] > q[1] - 0.4 && en.p[1] < q[1] + 0.9) return tk; } return null; }
+  _sinksOf(ends) { const out = []; for (const tk of this.sinks()) { const q = this.tankIn(tk); if (ends.some((en) => Math.hypot(en.p[0] - q[0], en.p[2] - q[2]) < 0.75 && en.p[1] > q[1] - 0.4 && en.p[1] < q[1] + 0.9)) out.push(tk); } return out; }
+  _tankOf(ends) { for (const tk of this.sinks()) { const q = this.tankIn(tk); for (const en of ends) if (Math.hypot(en.p[0] - q[0], en.p[2] - q[2]) < 0.75 && en.p[1] > q[1] - 0.4 && en.p[1] < q[1] + 0.9) return tk; } return null; }
   // parte "pesada" (canos, água, reservatório) a cada 0,5 s; energia/liga-desliga/cheio a cada quadro
   _geo(p, force) { const d = this.data(p); if (!force && p._geo && this.g.env.elapsed - p._geoT < 0.5) return p._geo; p._geoT = this.g.env.elapsed;
     const ins = d.pipes.some((x) => x.side === 'in') ? this.ends(p, 'in') : [], outs = d.pipes.some((x) => x.side === 'out') ? this.ends(p, 'out') : [];
     const w = ins.map((en) => this.inWater(en.p)); let msg = '';
     if (!ins.length) msg = 'Sem cano na ENTRADA (motor) — leve os canos até a água'; else if (w.includes(-1)) msg = 'A ponta do cano está no MAR: água salgada não serve';
     else if (!w.includes(1)) msg = 'A ponta do cano da entrada não está DENTRO da água (rio ou lago)'; else if (w.includes(0)) msg = 'Tem ponta de cano solta FORA da água na entrada (a bomba puxa ar)';
-    const tank = this._tankOf(outs.concat(d.pipes.filter((x) => x.side === 'out' && x.t === 'c').flatMap((x) => x.ends))); if (!msg && !tank) msg = 'O cano da SAÍDA não chega na boca do reservatório (em cima dele)';
-    return (p._geo = { msg, tank }); }
-  status(p, force) { const d = this.data(p), G = this._geo(p, force); const st = { ok: false, msg: '', tank: G.tank }; p._st = st;
+    const SK = this._sinksOf(outs.concat(d.pipes.filter((x) => x.side === 'out' && x.t === 'c').flatMap((x) => x.ends))); const tank = SK.find((q) => q.type === 'wtank') || null, sprs = SK.filter((q) => q.type === 'sprinkler');
+    if (!msg && !tank && !sprs.length) msg = 'O cano da SAÍDA não chega na boca do reservatório (em cima dele) nem de um chuveiro de irrigação';
+    return (p._geo = { msg, tank, sprs }); }
+  status(p, force) { const d = this.data(p), G = this._geo(p, force); const st = { ok: false, msg: '', tank: G.tank, sprs: G.sprs || [] }; p._st = st; const sprOpen = st.sprs.some((q) => q.data && q.data.open), tankFull = !G.tank || (G.tank.data && G.tank.data.full);
     const sw = (d.links || []).map((u) => this.g.power.byUid(u)).find((o) => o && o.type === 'eswitch');
     if (!d.motor) st.msg = 'Falta instalar o MOTOR DA BOMBA'; else if (!d.filter) st.msg = 'Falta instalar o FILTRO da bomba'; else if (G.msg) st.msg = G.msg;
     else if (d.on === false) st.msg = 'Bomba desligada'; else if (sw && sw.data.on === false) st.msg = 'Interruptor desligado';
     else if (!p.powered) st.msg = 'Sem energia — puxe fio de cobre da SAÍDA de uma bateria (ou de um interruptor) até a bomba';
-    else if (G.tank.data && G.tank.data.full) st.msg = 'Reservatório cheio — bomba desligada'; else { st.ok = true; st.msg = 'Bombeando água'; }
+    else if (tankFull && !sprOpen) st.msg = G.tank ? 'Reservatório cheio — bomba desligada' : 'Chuveiro fechado — E no chuveiro para abrir'; else { st.ok = true; st.msg = sprOpen ? 'Bombeando água (chuveiro aberto)' : 'Bombeando água'; }
     return st; }
   update(dt) { const g = this.g; for (const tk of this.tanks()) { const d = tk.data = tk.data || {}; d.level = d.level || 0; if (d.full && d.level < TANK_CAP * 0.9) d.full = false; }
     for (const p of this.pumps()) { const d = this.data(p); const st = this.status(p); const was = d.run; d.run = st.ok;
-      if (st.ok) { const td = st.tank.data; td.level = Math.min(TANK_CAP, (td.level || 0) + FLOW * dt); if (td.level >= TANK_CAP) { td.full = true; d.run = false; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 40) g.ui.toast('🛢️ Reservatório cheio — a bomba desligou sozinha', 'ok'); }
+      for (const q of st.sprs) q._flowT = st.ok && q.data && q.data.open ? g.env.elapsed : q._flowT; // chuveiro recebendo água agora
+      if (st.ok && st.tank && !(st.tank.data && st.tank.data.full)) { const td = st.tank.data = st.tank.data || {}; td.level = Math.min(TANK_CAP, (td.level || 0) + FLOW * dt); if (td.level >= TANK_CAP) { td.full = true; d.run = false; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 40) g.ui.toast('🛢️ Reservatório cheio — a bomba desligou sozinha', 'ok'); }
         if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 25) g.audio.loopAt && g.audio.loopAt('pump' + (p.data.uid || ''), 'carro', [p.x, p.y + 0.4, p.z], { max: 22, vol: 0.18, rate: 2.4 }); }
       if (was !== d.run) g.power.dirty = true; }
+    { const auth = !(g.net && g.net.active && !g.net.host), now = g._clock(); this._sprT = (this._sprT || 0) - dt; const tick = this._sprT <= 0; if (tick) this._sprT = 1;
+      for (const q of this.sprinklers()) { const d = q.data = q.data || {}; if (!auth) continue; const run = !!d.open && g.env.elapsed - (q._flowT || -9) < 0.6; if (d.run !== run) d.run = run;
+        if (run && tick) for (const pl of g.build.pieces) { if (pl.type !== 'planter' || Math.hypot(pl.x - q.x, pl.z - q.z) > SPR_R) continue; const pd = pl.data = pl.data || {}; if ((pd.wet || 0) < now + 0.05) { FARM.rebase(pd, now); pd.wet = now + 0.12; } } } } // chuveiro aberto molha os canteiros (~3 h a cada rega)
     if (!this.holding()) { this.target = null; this.ghost = null; } }
   // reservatório: pegar água / beber
   fillBottles(tk) { const g = this.g, d = tk.data; const n = Math.min(Math.floor((d.level || 0) / 10), g.inv.room('water')); if (n < 1) return g.ui.toast((d.level || 0) < 10 ? 'O reservatório está quase vazio' : 'Inventário cheio', 'info'); d.level -= n * 10; g.give('water', n); g.audio.play('drink', { vol: 0.5 }); g.ui.toast(`💧 Encheu ${n} garrafa${n > 1 ? 's' : ''} de água potável (10 L cada)`, 'ok'); }
@@ -153,6 +165,10 @@ export class PipeSystem {
       if (Math.hypot(p.x - eye[0], p.z - eye[2]) < 25) for (const [side, col] of [['in', [0.3, 2.4, 0.4, 1]], ['out', [2.6, 0.3, 0.25, 1]]]) { const pt = this.port(p, side); const bob = Math.sin((g.env.elapsed || 0) * 3) * 0.04; const a = add(pt.p, [0, 0.45 + bob, 0]); const tipDir = side === 'in' ? neg(pt.d) : pt.d; const b = add(a, tipDir, 0.3);
         this._seg(items, add(a, tipDir, -0.12), b, 0.025, this.mesh.led, { tint: col, emissive: 1.2, shadow: false }); for (const sg of [1, -1]) { const side2 = [tipDir[2] * sg, 0, -tipDir[0] * sg]; this._seg(items, b, add(add(b, tipDir, -0.13), side2, 0.1), 0.022, this.mesh.led, { tint: col, emissive: 1.2, shadow: false }); } } }
     for (const tk of this.tanks()) { if (Math.hypot(tk.x - eye[0], tk.z - eye[2]) > 160) continue; const f = Math.min(1, ((tk.data && tk.data.level) || 0) / TANK_CAP); if (f > 0.005) items.push({ mesh: this.mesh.cube, model: mat4.mul(mat4.create(), tk.model, mat4.compose([0, 0.12 + 0.9 * f, 0.905], 0, [0.12, 1.8 * f, 0.02])), sphere: [tk.x, tk.y + 1, tk.z, 2], emissive: 0.7 }); }
+    for (const q of this.sprinklers()) { const dd = Math.hypot(q.x - eye[0], q.z - eye[2]); if (dd > 120) continue; const d = q.data || {}, t = g.env.elapsed || 0; const run = d.run && d.open; q._ang = (q._ang || 0) + (run ? 0.12 : 0);
+      items.push({ mesh: this.mesh.head, model: mat4.compose([q.x, q.y + 1.38, q.z], q._ang, 1), sphere: [q.x, q.y + 1.4, q.z, 0.5] });
+      if (run && dd < 70) for (let i = 0; i < 110; i++) { const arm = i % 2, u = (t * 0.9 + i * 0.0617) % 1, a = q._ang + arm * Math.PI + (i % 7) * 0.05 - u * 0.5, R = 0.2 + u * SPR_R * (0.75 + ((i * 37) % 10) / 40);
+        const x = q.x + Math.sin(a) * R, z = q.z + Math.cos(a) * R, y = q.y + 1.4 + Math.sin(Math.PI * u) * 1.1 - u * 1.25; g.renderer.particle(x, y, z, 0.07 + u * 0.08, 0.8, 0.9, 1.0, 0.75 * (1 - u * 0.5), 0.8); } }
     if (this.holding() && this.target && this.ghost) { const ex = { tint: [0.4, 2.4, 0.5, 1], emissive: 0.6, shadow: false }; this._drawShape(items, this.ghost, this.target.p, this.target.d, ex); this._fit(items, this.target.p, this.target.d, this.mesh.led, ex); }
   }
 }

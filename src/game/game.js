@@ -211,7 +211,7 @@ export class Game {
     const rockMeshes = Array.from({ length: FARM.ROCK_VARIANTS }, (_, i) => r.createMesh(FARM.farmGlbMesh('rocks', i, 0.93))); /* rochas grandes novas (rocks.glb) */ const richMesh = r.createMesh(P.rockMesh(91, true));
     this.groups.rock = rockMeshes.map((m) => new InstGroup(this, m, { show: (o) => !o.mined }));
     this.groups.rich = new InstGroup(this, richMesh, { show: (o) => !o.mined });
-    this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(BM.oreMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.12 : k === 'silver' ? 0.06 : k === 'sulfur' ? 0.08 : 0 }));
+    this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(FARM.oreRockMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.05 : 0 })); /* rocha grande nova com veios do minério */
     this.groups.bushB = new InstGroup(this, r.createMesh(P.bushMesh(true, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => o.berries });
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
     // (arbustos de esconder: agora são os do FilesPlants.blend, acima)
@@ -1262,7 +1262,7 @@ export class Game {
       const h = this.equip.hand ? ITEMS[this.equip.hand] : null;
       if (tool.kind === 'log') parts.push(h && h.tool === 'axe' ? k('🖱', 'Cortar tronco', '(galhos e fibra)') : k('🖱', 'Cortar tronco', '(precisa de machado)'));
       if (tool.kind === 'tree') parts.push(h && h.tool === 'axe' ? k('🖱', 'Cortar árvore') : k('🖱', 'Cortar árvore', '(precisa de machado)'));
-      if (tool.kind === 'rock') { const on = tool.o.ore ? { iron: 'Minerar ferro', copper: 'Minerar cobre', silver: 'Minerar prata', gold: 'Minerar ouro', sulfur: 'Minerar enxofre' }[tool.o.ore] : 'Minerar rocha'; parts.push(h && (h.tool === 'pickaxe' || h.mine) ? k('🖱', on) : k('🖱', on, '(precisa de picareta)')); }
+      if (tool.kind === 'rock') { const on = tool.o.ore ? { iron: 'Minerar ferro', copper: 'Minerar cobre', lead: 'Minerar chumbo', silver: 'Minerar prata', gold: 'Minerar ouro', crystal: 'Minerar cristal', sulfur: 'Minerar enxofre' }[tool.o.ore] : 'Minerar rocha'; parts.push(h && (h.tool === 'pickaxe' || h.mine) ? k('🖱', on) : k('🖱', on, '(precisa de picareta)')); }
     }
     else if (this.player.hang) parts.push(k('E', this.player.hang.face ? 'Escalar' : 'Subir'), '<kbd>Espaço</kbd>Soltar');
     if (!this.player.hang && this.player.onGround && this.player.windowNear()) parts.unshift(`<kbd>${this.input.touchActive ? '⤒' : 'Espaço'}</kbd>Pular a janela`);
@@ -1589,7 +1589,7 @@ export class Game {
   addBloodPool(x, z, yaw) { if (!this.bloodPools) this.bloodPools = []; this.bloodPools.push({ x, z, y: this.world.height(x, z), yaw: yaw || 0, t: 0 }); if (this.bloodPools.length > 40) this.bloodPools.shift(); }
   _renderBlood(items) { const L = this.bloodPools; if (!L || !L.length) return; const r = this.renderer;
     if (!this._bloodMesh) { const mb = new MeshBuilder(); const c = HX(0x420505); mb.setColor(c, 0.2); const n = [0, 1, 0]; const ctr = mb.vert([0, 0, 0], n, c); const K = 24, ring = []; for (let k = 0; k < K; k++) { const a = k / K * 6.2832, rr = 0.85 + 0.12 * Math.sin(a * 3 + 0.7) + 0.07 * Math.cos(a * 5 + 1.9); ring.push(mb.vert([Math.cos(a) * rr, 0, Math.sin(a) * rr * 1.3], n, c)); } for (let k = 0; k < K; k++) mb.tri(ctr, ring[(k + 1) % K], ring[k]); this._bloodMesh = r.createMesh(mb.build()); }
-    for (const b of L) { const g = Math.min(1, Math.max(0, b.t - 0.8) / 16); const sc = 0.06 + 1.24 * Math.sqrt(g); items.push({ mesh: this._bloodMesh, model: mat4.compose([b.x, b.y + 0.035, b.z], b.yaw, [sc, 1, sc]), shadow: false, sphere: [b.x, b.y, b.z, 2] }); } }
+    for (const b of L) { const g = Math.min(1, Math.max(0, b.t - 0.8) / 16); const sc = 0.05 + 0.5 * Math.sqrt(g) * (b.s || 1); /* poça pequena (~0,5 m) */ items.push({ mesh: this._bloodMesh, model: mat4.compose([b.x, b.y + 0.035, b.z], b.yaw, [sc, 1, sc]), shadow: false, sphere: [b.x, b.y, b.z, 2] }); } }
   onWake() { document.getElementById('fade').classList.remove('on'); this.rest.wakeEyes(); this.ui.toast('😵 Você acordou e virou de bruços — Z (ou Espaço) para levantar', 'info'); }
   // vomita: perde metade da fome e da sede
   // risada de quem tem kuru: todos por perto ouvem (no multiplayer também)
@@ -2057,7 +2057,7 @@ export class Game {
   _mine(o, hand, quiet) {
     if (o.mined) return; o.hp -= 1; if (!quiet) this.audio.play('mine'); const Y = hand.yield || 1; const N = gatherN(hand, 'mine');
     this.fx.burst([o.x, o.y + 0.8 * o.s, o.z], 10, [0.6, 0.58, 0.55], 3.5, 0.5, 0.05); this.fx.burst([o.x, o.y + 0.9 * o.s, o.z], 4, [1, 0.9, 0.5], 4, 0.2, 0.03);
-    if (o.ore) this.give('ore_' + o.ore, N); else this.give('stone', N);
+    if (o.ore === 'crystal') { this.give('crystal', Math.max(1, N >> 1)); if (Math.random() < 0.5) this.give('stone', 1); } else if (o.ore) this.give('ore_' + o.ore, N); else this.give('stone', N);
     if (o.rich && Math.random() < 0.45) this.give('scrap', 1); if (o.rich && Math.random() < 0.15) this.give('crystal', 1);
     if (o.hp <= 0) { o.mined = true; o.regrowAt = this.env.day + 3; o.collider.ghost = true; o._grp.dirty(o); this.audio.play('rockbreak'); this.fx.burst([o.x, o.y + 0.5, o.z], 30, [0.55, 0.53, 0.5], 4, 0.9, 0.09); this.ui.toast('🪨 Rocha quebrada', 'info'); } void Y;
   }

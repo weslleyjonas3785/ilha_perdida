@@ -101,12 +101,19 @@ export class BuildSystem {
       if (!this._onTop && w.height(x, z) < WATER + 0.15 && y < WATER + 0.2 && type !== 'waterwheel') reason = 'Não pode construir na água';
       if (w.caveAt(x, z) && type !== 'campfire' && !isContainer(type)) reason = 'Pouco espaço na caverna';
     }
+    this._snapPl = null; if (type === 'planter' && !this._topHit) { /* canteiro gruda no vizinho: mesma rotação, lado a lado (1,3 m) */ let best = null, bd = 2.4; for (const q of this.pieces) if (q.type === 'planter') { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } }
+      if (best) { const c = Math.cos(best.rot), s = Math.sin(best.rot), dx = x - best.x, dz = z - best.z, lx = dx * c - dz * s, lz = dx * s + dz * c; const S = 1.3, ax = Math.abs(lx) >= Math.abs(lz); const nx = ax ? Math.sign(lx || 1) * S : 0, nz = ax ? 0 : Math.sign(lz || 1) * S;
+        x = best.x + nx * c + nz * s; z = best.z - nx * s + nz * c; rot = best.rot; y = g.physics.ground(x, z, 0.2, best.y + 0.6, 0.8)[0]; if (Math.abs(y - best.y) < 0.35) y = best.y; this._snapPl = best; if (reason === 'Terreno muito inclinado') reason = ''; if (this.pieces.some((q) => q.type === 'planter' && Math.hypot(q.x - x, q.z - z) < 0.6)) reason = 'Já tem canteiro aqui'; } }
+    if (type === 'planter') { /* canteiro: só no chão de terra — nunca em fundação/piso/telhado, rua, dentro de casa, caverna, areia ou pedra */ const bio = w.biome(x, z);
+      if (this._topHit || this._onTop || y > w.height(x, z) + 0.35) reason = 'Canteiro só no chão de terra (não pode em fundação ou piso)';
+      else if (w.onRoad(x, z, 0.8) || w.bldAt(x, z) || w.caveAt(x, z)) reason = 'Canteiro só no chão de terra (fora de rua, casa e caverna)';
+      else if (bio === 'desert' || bio === 'snow' || w.height(x, z) < WATER + 1.2) reason = 'Aqui não é terra boa para plantar (areia da praia/deserto ou neve)'; }
     if (def.deco && def.deco.onVein) { /* máquina de mineração: só em cima de um veio (encaixa no meio dele) */ const v = g.mining && g.mining.veinAt(x, z, 3.2);
       if (!v) reason = 'A máquina de mineração só pode ser colocada EM CIMA de um veio de minério'; else if (g.mining.rigOn(v)) reason = 'Esse veio já tem uma máquina de mineração'; else { x = v.x; z = v.z; y = w.height(x, z); if (reason === 'Terreno muito inclinado' || reason === 'Sem espaço (obstáculo)') reason = ''; } }
     let water = false; if (type === 'waterwheel') { reason = reason === 'Terreno muito inclinado' || reason === 'Água profunda' ? '' : reason; const hc = w.height(x, z); water = hc < WATER - 0.25 && hc > WATER - 4 && !w.isSalt(x, z); if (!water && !reason) reason = hc <= WATER - 4 ? 'Água funda demais para a roda d’água' : 'A roda d’água só pode ser colocada dentro da água (rio ou lago de água doce)'; if (water) y = WATER - 1.0; }
     const shapes = this._shapes(type, x, y, z, rot);
     if (!reason) for (const s of shapes) {
-      const hit = g.physics.overlaps(s, (c) => (this._topHit && c.piece === this._topHit.col.piece) || (this._onTop && c.piece === this._onTop) || (def.deco && def.deco.wallMount && c.piece && (STYPES[c.piece.type] || ['wall', 'wallgate', 'door'].includes(c.piece.type))) || c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
+      const hit = g.physics.overlaps(s, (c) => (this._snapPl && c.piece && c.piece.type === 'planter') || (this._topHit && c.piece === this._topHit.col.piece) || (this._onTop && c.piece === this._onTop) || (def.deco && def.deco.wallMount && c.piece && (STYPES[c.piece.type] || ['wall', 'wallgate', 'door'].includes(c.piece.type))) || c.piece && ((def.snap === 'edge' && c.piece.type === 'floor') || (type === 'floor' && (c.piece.type === 'wall' || c.piece.type === 'door'))) || c.dyn || c.isPlayer);
       if (hit) { reason = hit.piece ? 'Sobreposição com construção' : 'Sem espaço (obstáculo)'; break; }
       if (g.physics.insideXZ(s.type === 'box' ? { ...s, cos: Math.cos(s.rot), sin: Math.sin(s.rot) } : s, P.pos[0], P.pos[2], 0.36) && s.y1 > P.pos[1] + 0.1 && s.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; }
     }
@@ -151,7 +158,7 @@ export class BuildSystem {
       case 'gtrap': return [box(0, 0, 1.2, 0.1, -0.05, 0.3, { ghost: true, noClimb: true })];
       case 'bench': case 'bench_mech': case 'bench_guns': return [box(0, 0, 0.95, 0.48, -0.05, 1.0)];
       case 'furnace': return [{ type: 'cyl', x, z, r: 0.85, y0: y - 0.1, y1: y + 1.9 }, box(0.95, 0.15, 0.24, 0.24, -0.1, 0.55)];
-      case 'planter': return [box(0, 0, 0.65, 0.65, -0.05, 0.2)];
+      case 'planter': return [box(0, 0, 0.64, 0.64, -0.05, 0.2)];
       case 'collector': return [box(-0.02, 0.06, 0.62, 0.42, -0.1, 1.24)];
       case 'composter': return [box(0, 0, 0.77, 0.57, -0.05, 1.0)];
       case 'printer': return [box(0, 0, 0.48, 0.38, -0.05, 1.05)];

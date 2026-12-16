@@ -1,5 +1,6 @@
 // Criaturas: fauna (cervo, javali) e androides inimigos com IA (patrulha, detecção, perseguição,
 // corpo a corpo, tiro, investida, voo com mergulho, sentinelas de alarme, dano e morte) + população dia/noite.
+import * as FARM from './farm.js';
 import { Skeleton, bakeClip, Animator } from '../engine/skeleton.js';
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat, clamp, dampAngle, angleDiff, rng } from '../engine/math.js';
@@ -419,6 +420,7 @@ export class CreatureManager {
         const gx = hv.x + Math.cos(a) * rr, gz = hv.z + Math.sin(a) * rr; faceYaw = Math.atan2(gx - c.pos[0], gz - c.pos[2]); moveSpeed = Math.min(def.walk, Math.hypot(gx - c.pos[0], gz - c.pos[2]) * 2 + 0.6);
         targetAlt = hv.y + 0.3 + Math.sin(a * 1.7) * 0.6; break; }
       case 'wander':
+        if (FARM.cropRaid(g, c, dt, (m, f) => { moveSpeed = m; faceYaw = f; })) break; /* bicho indo comer a plantação sem cerca */
         if (!c.goal || c.timer <= 0) {
           if (Math.random() < 0.4 && !c.flyer) { c.goal = null; c.timer = 2 + Math.random() * 4; c.grazing = (c.kind === 'deer' || c.kind === 'cow' || c.kind === 'sheep' || c.kind === 'chicken') && Math.random() < 0.6; }
           else { const a = Math.random() * 6.283, r = 4 + Math.random() * (c.flyer ? 25 : 14); c.goal = [c.home[0] + Math.cos(a) * r, c.home[1] + Math.sin(a) * r]; c.timer = 8; c.grazing = false; }

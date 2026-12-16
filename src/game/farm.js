@@ -72,3 +72,54 @@ const _cache = new Map();
 // malha das 4 plantas de uma cultura num estágio (0 semente, 1 muda, 2 crescendo, 3 pronta)
 export function cropMesh(renderer, crop, st) { const k = crop + st; if (_cache.has(k)) return _cache.get(k); const mb = new MeshBuilder(); mb.flex = 0.6; const c = CROPS[crop];
   SPOTS.forEach(([x, z], i) => plant(mb, c.kind, st, c, x, z, i * 1.7 + crop.length)); const m = renderer.createMesh(mb.build()); _cache.set(k, m); return m; }
+
+// ---- rochas de minério: a rocha grande nova com veios/manchas da cor do minério (ferro, cobre, chumbo, prata, ouro, cristal, enxofre) ----
+export const ORE_LOOK = {
+  iron: { v: [0.62, 0.32, 0.16], v2: [0.42, 0.22, 0.12], base: [0.95, 0.88, 0.84], amt: 0.26 },   // ferrugem
+  copper: { v: [0.86, 0.48, 0.22], v2: [0.22, 0.62, 0.5], base: [1.0, 0.9, 0.84], amt: 0.26 },    // cobre + malaquita verde
+  lead: { v: [0.3, 0.34, 0.42], v2: [0.4, 0.44, 0.52], base: [0.7, 0.72, 0.78], amt: 0.28, matte: true },    // cinza-azulado metálico
+  silver: { v: [1.0, 1.0, 1.0], v2: [0.88, 0.9, 0.95], base: [0.62, 0.6, 0.58], amt: 0.2 },
+  gold: { v: [1.0, 0.78, 0.18], v2: [0.85, 0.6, 0.1], base: [0.95, 0.9, 0.82], amt: 0.22 },
+  crystal: { v: [0.45, 0.85, 1.0], v2: [0.3, 0.6, 0.95], base: [0.85, 0.9, 1.0], amt: 0.2, prisms: true },
+  sulfur: { v: [0.95, 0.88, 0.2], v2: [0.8, 0.75, 0.15], base: [1.0, 0.97, 0.85], amt: 0.3 },
+};
+export function oreRockMesh(kind) {
+  const L = ORE_LOOK[kind] || ORE_LOOK.iron, idx = Object.keys(ORE_LOOK).indexOf(kind) % FARM_GLB.rocks.length, D = FARM_GLB.rocks[idx];
+  const P = new Int16Array(dec(D.pos).buffer), C = dec(D.col); const mb = new MeshBuilder();
+  const h = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const k0 = kind.length * 1.37;
+  for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]);
+    const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cy = (v[0][1] + v[1][1] + v[2][1]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
+    let c = [C[t * 3] / 255 * L.base[0], C[t * 3 + 1] / 255 * L.base[1], C[t * 3 + 2] / 255 * L.base[2]];
+    // veios: faixas inclinadas que serpenteiam pela rocha + manchas soltas
+    const w = Math.sin(cx * 2.3 + cy * 3.1 + Math.sin(cz * 2.7 + k0) * 1.4 + k0) , w2 = Math.sin(cz * 2.9 - cy * 2.2 + Math.sin(cx * 3.3) * 1.2 + k0 * 2);
+    const vein = Math.abs(w) < L.amt * 0.55 || Math.abs(w2) < L.amt * 0.35, spot = h(Math.round(cx * 5), Math.round(cy * 5), Math.round(cz * 5)) < L.amt * 0.45;
+    if (vein || spot) { const m = h(cx, cy, cz); c = (m < 0.6 ? L.v : L.v2).map((x) => x * (0.85 + m * 0.3)); mb.setColor(c, L.matte ? 0.4 : ['copper', 'silver', 'gold', 'crystal'].includes(kind) ? 0.5 : 0.4); } else mb.setColor(c, 0.93); /* veio: metal (brilho) ou brilho próprio no cristal */
+    mb.flatTri(v[0], v[1], v[2], c); }
+  if (L.prisms) { const r = (i) => h(i, k0, 7); for (let i = 0; i < 9; i++) { const a = r(i) * 6.28, d = 0.35 + r(i + 20) * 0.6, x = Math.cos(a) * d, z = Math.sin(a) * d, hh = 0.35 + r(i + 40) * 0.5; mb.setColor(L.v, 0.02);
+      mb.cylinder(M(x, 0.6 + r(i + 60) * 0.35, z, a, 1, Math.cos(a) * 0.5, Math.sin(a) * 0.5), 0.09, 0.0, hh, 6, i % 2 ? L.v : L.v2); } }
+  return mb.build();
+}
+
+// ---- bichos comem a plantação: galinha/galo, ovelha, cervo e vaca vão até canteiros com planta que NÃO estão cercados,
+// comem e destroem o canteiro. Cercado = não dá para sair do canteiro até 11 m sem atravessar construção (muro, cerca, parede, portão fechado).
+const RAIDERS = new Set(['chicken', 'sheep', 'deer', 'cow']);
+export function enclosed(g, p) { const now = g.env.elapsed; if (p._encT !== undefined && now - p._encT < 4) return p._enc; p._encT = now;
+  const S = 0.5, N = 23, ph = g.physics, w = g.world; const blocked = (x, z) => { const y = w.height(x, z) + 0.45; for (const c of ph.query(x, z, 0.05)) { if (c.ghost || !c.piece || c.piece.type === 'planter' || c.piece.type === 'sprinkler') continue; if (y < c.y0 - 0.2 || y > c.y1 + 0.2) continue; if (ph.insideXZ(c, x, z, 0.05)) return true; } return false; };
+  const seen = new Uint8Array((2 * N + 1) ** 2), q = [[0, 0]]; seen[N * (2 * N + 1) + N] = 1; let open = false;
+  while (q.length && !open) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (Math.abs(a) >= N || Math.abs(b) >= N) { open = true; break; }
+      const k = (b + N) * (2 * N + 1) + (a + N); if (seen[k]) continue; seen[k] = 1; if (blocked(p.x + a * S, p.z + b * S)) continue; q.push([a, b]); } }
+  return (p._enc = !open); }
+export function cropRaid(g, c, dt, set) {
+  if (!RAIDERS.has(c.kind) || c.dead) return false; const now = g._clock(); let p = c.raid;
+  if (p && (!g.build.pieces.includes(p) || !p.data || !p.data.crop)) p = c.raid = null;
+  if (!p) { c.raidT = (c.raidT === undefined ? 2 + Math.random() * 4 : c.raidT) - dt; if (c.raidT > 0) return false; c.raidT = 6 + Math.random() * 6;
+    let best = null, bd = 40; for (const q of g.build.pieces) { if (q.type !== 'planter' || !q.data || !q.data.crop || stageOf(q.data, now) < 1) continue; const d = Math.hypot(q.x - c.pos[0], q.z - c.pos[2]); if (d < bd && !enclosed(g, q)) { bd = d; best = q; } }
+    if (!best) return false; p = c.raid = best; c.eatT = 0; c.raidStuck = 0; }
+  const dx = p.x - c.pos[0], dz = p.z - c.pos[2], d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+  if (d > 0.9 + (c.def.radius || 0.4)) { if (enclosed(g, p)) { c.raid = null; return false; } /* cercaram no caminho */ c.grazing = false; set(c.def.walk * 1.3, yaw); c.raidStuck += dt; if (c.raidStuck > 30) { c.raid = null; c.raidT = 40; } return true; }
+  set(0, yaw); c.grazing = true; c.eatT += dt; if (Math.random() < dt * 2) g.fx.burst([p.x + (Math.random() - 0.5), p.y + 0.3, p.z + (Math.random() - 0.5)], 3, [0.3, 0.5, 0.2], 1, 0.4, 0.03);
+  if (c.eatT > 5) { const cr = CROPS[p.data.crop]; g.fx.burst([p.x, p.y + 0.3, p.z], 26, [0.36, 0.25, 0.15], 2, 0.8, 0.06); g.audio.play('cloth', { at: [p.x, p.y, p.z], max: 40 }); g.build.remove(p, false); c.raid = null; c.grazing = false; c.raidT = 20;
+    const P = g.player.pos; if (Math.hypot(P[0] - p.x, P[2] - p.z) < 120) g.ui.toast(`🐾 ${c.def.name || 'Um bicho'} comeu ${cr ? cr.name.toLowerCase() : 'a plantação'} e destruiu o canteiro — cerque a plantação (cerca, muro ou parede em volta)`, 'warn');
+    if (g.net && g.net.active && g.net.host) g.net.send({ to: 'all', t: 'ftoast', at: [p.x, p.z], msg: `🐾 ${c.def.name || 'Um bicho'} comeu a plantação e destruiu um canteiro — cerque a plantação` }); }
+  return true; }

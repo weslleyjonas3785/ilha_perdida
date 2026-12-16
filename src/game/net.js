@@ -83,6 +83,7 @@ export class Net {
       case 'hit': if (o.to === this.id) this._takeHit(o); break;
       case 'radTouch': if (o.to === this.id) { const st = g.player.stats; if ((st.rad || 0) < o.v) { st.rad = Math.min(100, (st.rad || 0) + Math.min(5, o.v)); g.ui.toast('☢️ Você encostou em alguém contaminado — pegou radiação!', 'warn'); } } break;
       case 'gore': if (g.gore) g.gore.onNet(o); break;
+      case 'ftoast': { const P = g.player.pos; if (o.at && Math.hypot(P[0] - o.at[0], P[2] - o.at[1]) < 120) g.ui.toast(o.msg, 'warn'); break; } // bicho comeu um canteiro (plantação)
       case 'calarm': if (g.vehicles) g.vehicles.onAlarmNet(o); break; // alarme de carro disparou/parou // braço/perna/cabeça arrancados (o dono repassa para todos)
       case 'chit': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c && !c.dead) { const P0 = g.player; const pr = this.peers.get(o.from); c.lastHitBy = o.from; g.creatures.damage(c, o.dmg, o.yaw, o.kind); if (pr && c.npc && !c.dead) { c.target = 'player'; c.netTarget = o.from; } void P0; } } break;
       case 'cloot': if (this.host) { const c = g.creatures.list.find((q) => q.uid === o.nid); if (c) { if (o.butch) { g.creatures.remove(c); break; } if (o.searched) { c.searched = true; if (c.loadout) { c.loadout.weapon = []; c.loadout.misc = []; } } else c.looted = true; } } break;

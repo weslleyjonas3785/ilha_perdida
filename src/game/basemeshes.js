@@ -214,7 +214,7 @@ export function furnaceMesh() {
   return mb.build(); }
 
 // ---------- rochas de minério (do desenho): ferro (cinza com ferrugem), cobre (marrom com verde), prata (cristais prateados), ouro (cristais dourados) ----------
-export const ORE_KINDS = ['iron', 'copper', 'silver', 'gold', 'sulfur'];
+export const ORE_KINDS = ['iron', 'copper', 'lead', 'silver', 'gold', 'crystal', 'sulfur'];
 export function oreMesh(kind) {
   const mb = new MeshBuilder(); const r = rnd({ iron: 5, copper: 9, silver: 13, gold: 17, sulfur: 21 }[kind] || 3); const base = hex(0x8e8c86);
   C0(mb, base); mb.cylinder(M(0, -0.05, 0), 1.0, 1.1, 0.12, 9, base); // laje rachada
