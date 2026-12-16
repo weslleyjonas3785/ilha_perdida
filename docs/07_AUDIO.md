@@ -16,3 +16,4 @@
 - Motosserra (jogador, amigos e escorpião): ouvida até 100 m (`max: 100, ref: 14`). Passos metálicos só nos robôs de duas pernas (`def.rig === 'human'`). Motor do carro: parado = marcha lenta; sobe só quando a velocidade sobe de verdade (`v._ld`). Câmera do passageiro a 8,5 m e não bate no próprio carro (`cam.skipVeh`).
 
 - Molotov: `molotov_acende` (acende e crepita na mão, laço depois de 2,2 s), `garrafa_quebrando` (impacto), `fogo_no_chao` (44 s, tocado em laço só enquanto o fogo dura). Precisam estar na lista de amostras de `audio.js` (linha do `for (const k of [...])`) — senão não tocam.
+- Necessidades: `xixi` (11,8 s) e `coco` (10,3 s), tocados no lugar durante a ação (xixi 7 s, cocô 9 s) e cortados com fade no fim; os outros jogadores também ouvem. Sem o arquivo, cai no som sintetizado.

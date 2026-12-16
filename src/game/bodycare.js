@@ -38,16 +38,19 @@ export class BodyCare {
   // necessidades: agacha (homem faz xixi em pé de costas para a câmera), embaça a região, som e partículas; marca no chão some em 3 min
   openVaso() { const g = this.g; g.ui.choose('🚽 Necessidades', [['💧 Fazer xixi', () => this._go('xixi')], ['💩 Fazer cocô', () => this._go('coco')]]); }
   _go(k) { const g = this.g, P = g.player; if (this._busy) return; if (P.swimming || P.seat || P.dead || P.sleeping) return g.ui.toast('Agora não dá', 'warn'); if (!this.want(k)) return g.ui.toast(`Você está sem vontade de ${k === 'xixi' ? 'fazer xixi' : 'fazer cocô'} agora`, 'info');
-    const fem = g.look && g.look.sex === 'f', stand = k === 'xixi' && !fem; const T = k === 'xixi' ? 5 : 8;
+    const fem = g.look && g.look.sex === 'f', stand = k === 'xixi' && !fem; const T = k === 'xixi' ? 7 : 9; /* acompanha os sons gravados */
     if (stand) P.yaw = (g.cam.yaw || 0); /* de costas para a câmera */ P.crouch = !stand; P.vel[0] = P.vel[2] = 0; g.equip.hand = null; g.audio.play('cloth');
     this._busy = { k, t: 0, T, fem, stand }; g.ui.readProgress(0, k === 'xixi' ? 'Fazendo xixi' : 'Fazendo cocô'); if (g.net && g.net.active) g.net.send({ to: 'all', t: 'wc', k, f: fem ? 1 : 0, d: T }); }
   _wcTick(dt) { const g = this.g, P = g.player, B = this._busy; if (!B) return; if (P.dead || P.swimming || P.seat) { this._end(false); return; } B.t += dt; P.vel[0] = P.vel[2] = 0; if (B.stand) P.yaw = g.cam.yaw || P.yaw; P.crouch = !B.stand; g.ui.readProgress(Math.min(1, B.t / B.T), B.k === 'xixi' ? 'Fazendo xixi' : 'Fazendo cocô');
     this._fxAt(P.pos, P.yaw, B, dt); if (B.t >= B.T) this._end(true); }
   _fxAt(pos, yaw, B, dt) { const g = this.g, f = [Math.sin(yaw), Math.cos(yaw)];
+    const A = g.audio, nm = B.k === 'xixi' ? 'xixi' : 'coco'; if (B.v === undefined) { B.v = A.samples && A.samples[nm] && A.voice ? A.voice(nm, { at: pos, vol: 0.9, max: 30 }) : null; } /* som gravado (xixi.mp3 / coco.mp3); sem ele, o som sintetizado */
+    if (B.v) { B.v.update && B.v.update(); if (B.t >= B.T - 0.4) { B.v.stop(0.4); B.v = null; B.snd = 1e9; B.fart = 1e9; } }
+    if (B.v || B.snd === 1e9) { B.snd = 1e9; B.fart = 1e9; }
     if (B.k === 'xixi') { const st = B.stand && !B.fem; const o = st ? [pos[0] + f[0] * 0.25, pos[1] + 0.78, pos[2] + f[1] * 0.25] : [pos[0] - f[0] * 0.05, pos[1] + 0.28, pos[2] - f[1] * 0.05];
       if (Math.random() < dt * 40) g.fx.burst(o, 2, [0.95, 0.85, 0.35], 0.4, 0.5, 0.018, -9.8); if ((B.snd = (B.snd || 0) - dt) <= 0) { B.snd = 0.55; this._water(pos); } }
     else { if ((B.fart = (B.fart === undefined ? 1.2 : B.fart) - dt) <= 0) { B.fart = 1.6 + Math.random() * 2.2; this._fart(pos); } if (!B.drop && B.t > B.T * 0.55) { B.drop = true; g.fx.burst([pos[0] - f[0] * 0.12, pos[1] + 0.25, pos[2] - f[1] * 0.12], 4, [0.36, 0.22, 0.1], 0.3, 0.8, 0.05, -9.8); } } }
-  _end(ok) { const g = this.g, P = g.player, B = this._busy; this._busy = null; g.ui.readProgress(null); P.crouch = false; if (!ok || !B) return; const s = P.stats;
+  _end(ok) { const g = this.g, P = g.player, B = this._busy; this._busy = null; if (B && B.v) { B.v.stop(0.3); B.v = null; } g.ui.readProgress(null); P.crouch = false; if (!ok || !B) return; const s = P.stats;
     if (B.k === 'xixi') s.pee = 0; else s.poo = 0; s.dirt = Math.min(100, (s.dirt || 0) + (B.k === 'coco' ? 4 : 1)); this.marks.push({ k: B.k, p: [P.pos[0] - Math.sin(P.yaw) * (B.k === 'coco' ? 0.15 : -0.35), P.pos[1], P.pos[2] - Math.cos(P.yaw) * (B.k === 'coco' ? 0.15 : -0.35)], t: 180 }); g.audio.play('cloth'); g.ui.toast(B.k === 'xixi' ? '😌 Aliviado' : '😌 Aliviado — lave as mãos (água + sabonete)', 'ok'); }
   // som: água caindo (xixi) e pum (cocô) feitos na hora (Web Audio)
   _water(pos) { const A = this.g.audio, c = A.ctx; if (!c || !A.sfx) return; const fall = this._fall(pos); if (fall <= 0.01) return; const t = c.currentTime, n = Math.floor(c.sampleRate * 0.6), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (0.6 + 0.4 * Math.sin(i / 90));
@@ -58,7 +61,7 @@ export class BodyCare {
   _fall(pos) { const P = this.g.player, d = Math.hypot(pos[0] - P.pos[0], pos[2] - P.pos[2]); return d > 25 ? 0 : 1 - d / 25; }
   // embaçado em cima da região (de quem está fazendo: eu e os outros jogadores)
   _censor(dt) { const g = this.g, P = g.player; this._wcTick(dt); const list = []; if (this._busy) list.push({ pos: P.pos, B: this._busy });
-    if (g.net && g.net.peers) for (const pr of g.net.peers.values()) { const R = pr.wc; if (!R || !pr.av) continue; R.t += dt; if (R.t >= R.T) { pr.wc = null; continue; } list.push({ pos: pr.av.pos, B: R }); this._fxAt(pr.av.pos, pr.av.yaw || 0, R, dt); }
+    if (g.net && g.net.peers) for (const pr of g.net.peers.values()) { const R = pr.wc; if (!R || !pr.av) continue; R.t += dt; if (R.t >= R.T) { if (R.v) R.v.stop(0.3); pr.wc = null; continue; } list.push({ pos: pr.av.pos, B: R }); this._fxAt(pr.av.pos, pr.av.yaw || 0, R, dt); }
     let box = document.getElementById('wcBlur'); if (!list.length) { if (box) box.innerHTML = ''; return; } if (!box) { box = document.createElement('div'); box.id = 'wcBlur'; document.body.appendChild(box); }
     const r = g.renderer, VP = r.viewProj, cv = r.canvas, Wd = cv.clientWidth, H = cv.clientHeight, eye = g.cam.eye || P.pos; let h = '';
     for (const q of list) { const y = q.pos[1] + (q.B.stand && !q.B.fem ? 0.85 : 0.45), x = q.pos[0], z = q.pos[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (cw <= 0.1) continue;
