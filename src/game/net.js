@@ -91,7 +91,7 @@ export class Net {
       case 'vc': if (g.voice) g.voice.onRemote(o); break;
       case 'sfxAt': if (o.n === 'static' && Array.isArray(o.p)) g.audio.play('static', { at: o.p, vol: o.v || 0.6, max: 25 }); break; /* rádio de outro jogador chiando perto */
       case 'chat': if (g.chat) g.chat.recv(o); break;
-      case 'sfx': if (o.n === 'risada' && Array.isArray(o.p)) g.kuruLaughAt(o.p, false); break;
+      case 'sfx': if ((o.n === 'risada' || /^riso_/.test(o.n || '')) && Array.isArray(o.p)) g.kuruLaughAt(o.p, false, o.n, o.v ?? 1, o.r || 90); break; // risada do kuru de outro jogador
       case 'sleep': case 'sleepN': case 'dawn': if (g.rest) g.rest.onNet(o); break;
       case 'boom': g.explode(o.p, null, { ...o.o, fxOnly: true }); break;
       case 'crq': if (this.host) { const c = g.world.crates[o.id]; if (c) { if (!c.looted) g._crateItems(c); this.send({ to: o.from, t: 'crs', id: o.id, items: c.looted ? [] : c.lootItems || [], lt: c.looted ? 1 : 0, ask: o.open ? 1 : 0 }); } } break;

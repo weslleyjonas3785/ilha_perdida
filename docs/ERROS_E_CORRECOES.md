@@ -56,3 +56,4 @@
 - Pálpebra com `tint` saía branca (o tint não pinta a malha): malha própria por tom de pele.
 - Arma das costas "sumia" ao largar: ia num saco (`dropNear` com `bag`) — agora `dropBeside` deixa a própria arma no chão.
 - `play106` garupa da moto: às vezes a moto do dono demora mais de 3 s para chegar no amigo (máquina de teste lenta); com 8 s passa.
+- `play79`/`play83` (encanamento): falham no começo com "sem margem" (não acham margem de rio no mundo gerado atual) — o teste precisa de outro jeito de achar água.

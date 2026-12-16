@@ -1038,8 +1038,8 @@ export class Game {
       if (n === 'bite') this.audio.play('bite'); else if (n === 'gulp') this.audio.play('gulp'); else if (n === 'unscrew' || n === 'screw') this.audio.play('unscrew'); else if (n === 'shake') this.audio.play('pillShake'); else if (n === 'pop') this.audio.play('blister'); else if (n === 'swallow') this.audio.play('swallow');
       if (n !== 'apply') return;
       if (it.type === 'food') {
-        if (it.human && !st.kuru) { st.kuru = 1; st.kuruT = 0; st.kuruSym = 0; st.kuruN = 0; } // kuru: fica incubado (sem aviso); o símbolo aparece depois de 30 min reais
-        else if (st.kuruSym && !it.human) { after = () => this.vomit('🤢 O kuru não deixa outra comida parar no estômago — você vomitou (−10% de fome e sede).', null, 10); return; }
+        if (it.human && !st.kuru) { st.kuru = 1; st.kuruT = 0; st.kuruSym = 0; st.kuruN = 0; st.kuruDay0 = this._clock(); } // kuru: conta em dias do jogo a partir da primeira carne humana
+        else if (this.kuruDays() >= 5 && !it.human) { after = () => this.vomit('🤢 O kuru não deixa outra comida parar no estômago — você vomitou (−10% de fome e sede).', null, 10); return; }
         if (overfull) after = () => this.vomit('🤢 Você comeu demais e vomitou…', () => this.faintPlayer(10, '💫 Você desmaiou de tanto comer'));
         if (it.burnt && !it.human && !st.burntSick) st.burntSick = this._clock() + 10 / 1440;
       }
@@ -1579,8 +1579,12 @@ export class Game {
   onWake() { document.getElementById('fade').classList.remove('on'); this.rest.wakeEyes(); this.ui.toast('😵 Você acordou e virou de bruços — Z (ou Espaço) para levantar', 'info'); }
   // vomita: perde metade da fome e da sede
   // risada de quem tem kuru: todos por perto ouvem (no multiplayer também)
-  kuruLaughAt(pos, mine) { this.audio.play('risada', { at: mine ? null : pos, max: 70 }); if (mine) { this.noise(pos, 30, 'risada'); this.ui.toast('😆 Você solta a risada do kuru… quem estiver perto ouviu.', 'info'); this.cam.shake = Math.max(this.cam.shake || 0, 0.25); if (this.net && this.net.active) this.net.send({ to: 'all', t: 'sfx', n: 'risada', p: pos.map((v) => +v.toFixed(1)) }); } }
-  kuruShake() { const st = this.player && this.player.stats; return st && st.kuruSym ? 1 : 0; }
+  kuruLaughAt(pos, mine, name, vol = 1, R = 90) { const g = this; if (!name || !/^riso_/.test(name)) name = 'riso_h' + (1 + Math.floor(Math.random() * 5));
+    this.audio.play(name, { at: mine ? null : pos, max: Math.max(70, R * 0.9), vol }); if (mine) { this.noise(pos, R, 'risada'); this.cam.shake = Math.max(this.cam.shake || 0, 0.15 + vol * 0.2); if (this.net && this.net.active) this.net.send({ to: 'all', t: 'sfx', n: name, v: +vol.toFixed(2), r: Math.round(R), p: pos.map((v) => +v.toFixed(1)) }); } void g; }
+  // kuru por dias do jogo desde a primeira carne humana: 0–3 só a mira treme; dia 2 enxerga no escuro; depois do dia 5 risadas (cada vez mais frequentes e altas) e tremor maior
+  kuruDays() { const st = this.player && this.player.stats; if (!st || !st.kuru) return -1; if (st.kuruDay0 == null) st.kuruDay0 = this._clock() - (st.kuruSym ? 5 : 0); return this._clock() - st.kuruDay0; }
+  kuruShake() { const d = this.kuruDays(); if (d < 0) return 0; return d < 5 ? 0.45 : 0.8 + Math.min(0.8, (d - 5) * 0.08); }
+  kuruNight() { const d = this.kuruDays(); return d < 2 ? 0 : Math.min(1, 0.6 + (d - 2) * 0.2); } // visão no escuro (anda sem lanterna)
   fillBottleHere() { const P = this.player; if (this.inv.room('dirtywater') < 1) return this.ui.toast('Inventário cheio', 'warn'); P.doAction('pickup', (n) => { if (n === 'grab') { if (this.inv.count('bottle') > 0) this.inv.remove('bottle', 1); /* usa uma garrafa vazia se tiver */ this.give('dirtywater', 1); this.audio.play('splash', { vol: 0.5 }); } }); }
   // se lavar na beira da água: tira o sangue (e molha a roupa)
   washSelf() { if (this.health) this.health.startWash(); }
@@ -1592,14 +1596,16 @@ export class Game {
     // comida queimada: uns 10 minutos (do jogo) depois começa a vomitar
     if (st.burntSick && this._clock() >= st.burntSick) { st.burntSick = 0; this.addStatus('poison', 30); this.vomit('🤢 A carne queimada te fez mal — você está vomitando!'); st.sickVomits = 2; st.sickNext = this._clock() + 3 / 1440; }
     if (st.sickVomits > 0 && this._clock() >= (st.sickNext || 0) && !this.player.anim.busy) { st.sickVomits--; st.sickNext = this._clock() + 3 / 1440; this.vomit('🤢 Vomitando de novo…'); }
-    // kuru (sem cura): 5 min depois de comer carne humana começa a gemer e a dar risadas sem querer (a cada 5 min, faz barulho);
-    // com 30 min reais aparece o símbolo 🧠 e vêm os tremores (mira treme), mas o corpo fica mais resistente e enxerga melhor no escuro
-    if (st.kuru && !this.player.dead) { const P = this.player; st.kuruT = (st.kuruT || 0) + dt;
-      if (!st.kuruSym && st.kuruT >= 1800) { st.kuruSym = 1; this.ui.toast('🧠 <b>KURU</b> — a doença apareceu: tremores, a mira não fica firme e só carne humana para no estômago. Em troca o corpo aguenta mais dano e enxerga um pouco melhor no escuro. Não tem cura.', 'warn'); }
-      if (st.kuruSym && !P.sleeping) { /* doente de kuru: a risada é a marca — tempos aleatórios (às vezes logo de novo, às vezes demora muito) */ st.kuruLaugh = (st.kuruLaugh ?? 20 + Math.random() * 60) - dt; if (st.kuruLaugh <= 0) { const r = Math.random(); st.kuruLaugh = r < 0.3 ? 25 + Math.random() * 70 : r < 0.75 ? 240 + Math.random() * 360 : 900 + Math.random() * 1500; this.kuruLaughAt(P.pos, true); } }
-      const n = Math.floor(st.kuruT / 300); if (!st.kuruSym && n > (st.kuruN || 0) && !P.sleeping) { st.kuruN = n; const laugh = false; const f0 = this.look && this.look.voice ? this.look.voice : 150; this.audio.play(laugh ? 'laugh' : 'groan', { f0, big: false }); this.noise(P.pos, 18, laugh ? 'risada' : 'gemido'); this.ui.toast(laugh ? '😆 Você solta uma risada sem motivo…' : '😖 Você geme sem querer…', 'info'); if (st.kuruSym) this.cam.shake = Math.max(this.cam.shake || 0, 0.25); } }
+    // kuru (sem cura): conta em dias do jogo. Dia 2: visão no escuro e o símbolo 🧠; dia 5: começam as risadas involuntárias (cada vez mais frequentes e altas, sempre trocando) — a risada chama atenção de longe
+    if (st.kuru && !this.player.dead) { const P = this.player, d = this.kuruDays();
+      if (!st.kuruSym && d >= 2) { st.kuruSym = 1; this.ui.toast('🧠 <b>KURU</b> — você percebe que enxerga melhor no escuro (dá para andar sem lanterna). As mãos tremem e a mira não fica firme. Não tem cura.', 'warn'); }
+      if (d >= 5 && !st.kuruL5) { st.kuruL5 = 1; this.ui.toast('😆 O kuru piorou: você vai rir sem querer — e qualquer barulho chama atenção. Só carne humana para no estômago agora.', 'danger'); }
+      if (d >= 5 && !P.sleeping && !P.fainted) { const x = d - 5; st.kuruLaugh = (st.kuruLaugh ?? 60 + Math.random() * 120) - dt;
+        if (st.kuruLaugh <= 0) { if (!this.audio.canLaugh()) st.kuruLaugh = 2.5; /* espera o gemido acabar */ else { const base = Math.max(35, 420 - x * 45); st.kuruLaugh = base * (0.55 + Math.random() * 0.9);
+            const fem = this.look && this.look.sex === 'f', n = fem ? 12 : 5; let k; do { k = 1 + Math.floor(Math.random() * n); } while (k === st.kuruLastK && n > 1); st.kuruLastK = k;
+            const vol = Math.min(1, 0.4 + x * 0.07), R = Math.min(180, 70 + x * 14); this.kuruLaughAt(P.pos, true, (fem ? 'riso_m' : 'riso_h') + k, vol, R); } } } }
     // kuru: tremores e a mira dá trancos para cima e para os lados (só depois que o símbolo aparece)
-    if (st.kuruSym && !this.player.dead) { const t = this.env.elapsed; const gun = this.equip.hand && GUNS[this.equip.hand]; const k = gun ? (this.guns.aiming ? 1 : 0.6) : 0.25;
+    if (st.kuru && !this.player.dead) { const t = this.env.elapsed; const gun = this.equip.hand && GUNS[this.equip.hand]; const k = (gun ? (this.guns.aiming ? 1 : 0.6) : 0.25) * this.kuruShake();
       this.cam.yaw += (Math.sin(t * 13.1) * 0.0016 + Math.sin(t * 7.3) * 0.001) * k; this.cam.pitch += Math.sin(t * 11.7 + 1) * 0.0012 * k;
       this._kuruT = (this._kuruT ?? 2) - dt; if (this._kuruT <= 0) { this._kuruT = 1.5 + Math.random() * 3; if (gun) { this.cam.pitch = clamp(this.cam.pitch - (0.05 + Math.random() * 0.08), -1.15, 1.2); this.cam.yaw += (Math.random() - 0.5) * 0.12; this.guns.recoilV = Math.min(1.5, (this.guns.recoilV || 0) + 0.5); } } } }
   // ---------- canteiro, coletor de chuva e composteira ----------

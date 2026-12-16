@@ -12,6 +12,7 @@ import { MeshBuilder, M, hex } from '../engine/mesh.js';
 import { segMesh } from './machines.js';
 import { ITEMS } from './items.js';
 import { WATER } from './world.js';
+import { PUMP_GLB } from './pump_glb.js';
 
 export const PIPE_ITEMS = { pipe_s: 's', pipe_l: 'l', pipe_t: 't' };
 export const TANK_CAP = 500, PUMP_W = 80, FLOW = 2.5; // litros, watts, litros por segundo
@@ -31,16 +32,20 @@ export function pipeHandMesh(k) {
   else { mb.cylinder(M(0, -0.1, 0), 0.045, 0.045, 0.28, 8, c); mb.box(M(0, 0.18, 0), 0.11, 0.11, 0.11, dk); mb.box(M(0.14, 0.18, 0), 0.26, 0.08, 0.08, c); if (k === 't') mb.box(M(-0.14, 0.18, 0), 0.26, 0.08, 0.08, c); }
   return mb.build();
 }
-function motorMesh() { const mb = new MeshBuilder(); const g = hex(0x2f6a3a), dk = hex(0x26282c), cu = hex(0xb87333); mb.setColor(g, 0.5);
-  mb.box(M(-0.3, 0.32, 0), 0.38, 0.34, 0.34, g); mb.setColor(dk, 0.5); for (let i = 0; i < 5; i++) mb.box(M(-0.42 + i * 0.06, 0.32, 0), 0.02, 0.38, 0.38, dk);
-  mb.box(M(-0.55, 0.32, 0), 0.14, 0.16, 0.16, dk); mb.setColor(cu, 0.5); mb.box(M(-0.25, 0.52, 0.1), 0.08, 0.06, 0.08, cu); return mb.build(); }
-function filterMesh() { const mb = new MeshBuilder(); const w = hex(0xd8dde2), b = hex(0x2a6ab0); mb.setColor(w, 0.7); mb.cylinder(M(0.15, 0.6, 0), 0.12, 0.12, 0.26, 10, w); mb.setColor(b, 0.6); mb.cylinder(M(0.15, 0.86, 0), 0.13, 0.13, 0.05, 10, b); return mb.build(); }
+// peças com modelo (pump_glb.js): motor elétrico, cano reto, joelho e T
+function glbPart(name) { const D = PUMP_GLB[name], b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col); const mb = new MeshBuilder();
+  for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); let c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; if (name !== 'motor') c = c.map((v, k) => [0.5, 0.52, 0.55][k] * 0.8 + v * 0.2); /* cano: ferro liso (a textura pontilhava) */ mb.setColor(c, 0.45); mb.flatTri(v[0], v[1], v[2], c); } return mb.build(); }
+function motorMesh() { return glbPart('motor'); }
+function filterMesh() { const mb = new MeshBuilder(); const w = hex(0xd8dde2), b = hex(0x2a6ab0); mb.setColor(w, 0.7); mb.cylinder(M(-0.57, 0.12, 0.05), 0.08, 0.08, 0.24, 10, w); mb.setColor(b, 0.6); mb.cylinder(M(-0.57, 0.36, 0.05), 0.085, 0.085, 0.04, 10, b); return mb.build(); } // filtro na linha de entrada
+function leverMesh() { const mb = new MeshBuilder(); const k = hex(0x1a1a1a), r = hex(0xc83020); mb.setColor(k, 0.5); mb.box(M(0, 0.05, 0), 0.025, 0.1, 0.025, k); mb.setColor(r, 0.6); mb.box(M(0, 0.11, 0), 0.05, 0.03, 0.04, r); return mb.build(); }
+// matriz a partir dos eixos X, Y (colunas), escala e posição
+function axesMat(X, Y, s, c) { const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]; const m = mat4.create(); m[0] = X[0] * s; m[1] = X[1] * s; m[2] = X[2] * s; m[4] = Y[0] * s; m[5] = Y[1] * s; m[6] = Y[2] * s; m[8] = Z[0] * s; m[9] = Z[1] * s; m[10] = Z[2] * s; m[12] = c[0]; m[13] = c[1]; m[14] = c[2]; return m; }
 function cubeMesh(col) { const mb = new MeshBuilder(); const c = hex(col); mb.setColor(c, 0.02); mb.box(M(0, 0, 0), 1, 1, 1, c); return mb.build(); }
 
 export class PipeSystem {
   constructor(g) { this.g = g; this.rot = 0; this.target = null; this.ghost = null; this._t = 0; const r = g.renderer;
-    this._faucet(); this.mesh = { seg: r.createMesh(segMesh(hex(0x8a8e94))), fit: r.createMesh(segMesh(hex(0x55585c))), motor: r.createMesh(motorMesh()), filter: r.createMesh(filterMesh()), cube: r.createMesh(cubeMesh(0x3a8ad8)), led: r.createMesh(cubeMesh(0xffffff)) }; }
-  _faucet() { this.g.regInteract((p) => { const out = []; for (const tk of this.tanks()) { if (Math.abs(tk.x - p[0]) > 3 || Math.abs(tk.z - p[2]) > 3) continue; const f = mat4.transformPoint(tk.model, [0.32, 0.3, 1.05]); const lv = Math.floor((tk.data && tk.data.level) || 0);
+    this._faucet(); this.mesh = { seg: r.createMesh(glbPart('straight')), elbow: r.createMesh(glbPart('elbow')), tee: r.createMesh(glbPart('tee')), lever: r.createMesh(leverMesh()), fit: r.createMesh(segMesh(hex(0x55585c))), motor: r.createMesh(motorMesh()), filter: r.createMesh(filterMesh()), cube: r.createMesh(cubeMesh(0x3a8ad8)), led: r.createMesh(cubeMesh(0xffffff)) }; }
+  _faucet() { this.g.regInteract((p) => { const out = []; for (const pp of this.pumps()) { if (Math.abs(pp.x - p[0]) > 3 || Math.abs(pp.z - p[2]) > 3) continue; const d = this.data(pp), q = mat4.transformPoint(pp.model, [0.2, 0.26, 0.33]); out.push({ x: q[0], y: q[1], z: q[2], r: 1.1, prio: 1.2, label: () => (d.on ? '🔴 Desligar a bomba' : '🟢 Ligar a bomba') + (d.on && !d.run ? ' (sem energia, motor, filtro ou água)' : ''), use: () => { d.on = !d.on; this.g.audio.play('click'); this.g.ui.toast(d.on ? '🟢 Bomba ligada' : '🔴 Bomba desligada', 'info'); } }); } /* chave da bomba */ for (const tk of this.tanks()) { if (Math.abs(tk.x - p[0]) > 3 || Math.abs(tk.z - p[2]) > 3) continue; const f = mat4.transformPoint(tk.model, [0.32, 0.3, 1.05]); const lv = Math.floor((tk.data && tk.data.level) || 0);
       out.push({ x: f[0], y: f[1] - 0.3, z: f[2], r: 1.6, prio: 0.8, label: `🚰 Torneira do reservatório (${lv} L)`, use: () => this.g.ui.choose(`🚰 Torneira — ${lv} L de água filtrada`, [['💧 Encher garrafas (10 L cada)', () => this.fillBottles(tk), lv >= 10 ? null : 'pouca água'], ['🥤 Beber', () => this.drink(tk), lv >= 2 ? null : 'vazio']]) }); } return out; }); }
   pumps() { return this.g.build.pieces.filter((p) => p.type === 'pump'); }
   tanks() { return this.g.build.pieces.filter((p) => p.type === 'wtank'); }
@@ -134,11 +139,15 @@ export class PipeSystem {
   _seg(items, a, b, r, mesh, extra) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d); if (len < 1e-3) return; const h = Math.hypot(d[0], d[2]);
     items.push({ mesh, model: mat4.compose(a, h < 1e-4 ? 0 : Math.atan2(d[0], d[2]), [r, r, len], -Math.atan2(d[1], h)), sphere: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, len / 2 + 0.3], ...extra }); }
   _fit(items, c, d, mesh, extra) { this._seg(items, add(c, d, -0.06), add(c, d, 0.06), R * 1.35, mesh, extra); }
-  _drawShape(items, sh, o, d, extra) { for (const [a, b] of sh.segs) this._seg(items, a, b, R, this.mesh.seg, extra); this._fit(items, o, d, this.mesh.fit, extra); if (sh.joint) items.push({ mesh: this.mesh.fit, model: mat4.compose(add(sh.joint, [0, -0.1, 0]), 0, [R * 1.5, R * 1.5, 0.2], -Math.PI / 2), sphere: [...sh.joint, 0.4], ...extra }); }
+  _drawShape(items, sh, o, d, extra) { for (const [a, b] of sh.segs) this._seg(items, a, b, R, this.mesh.seg, extra); this._fit(items, o, d, this.mesh.fit, extra); if (sh.joint) { const c = sh.joint, dirs = sh.segs.map(([a, b]) => { const q = near(a, c, 0.01) ? b : a; return norm([q[0] - c[0], q[1] - c[1], q[2] - c[2]]); }); let done = false;
+      if (dirs.length === 2) { items.push({ mesh: this.mesh.elbow, model: axesMat(dirs[0], neg(dirs[1]), R, c), sphere: [...c, 0.4], ...extra }); done = true; } // joelho do modelo
+      else if (dirs.length === 3) { for (let i = 0; i < 3 && !done; i++) for (let k = i + 1; k < 3 && !done; k++) { const dt = dirs[i][0] * dirs[k][0] + dirs[i][1] * dirs[k][1] + dirs[i][2] * dirs[k][2]; if (dt < -0.9) { const br = dirs[3 - i - k]; items.push({ mesh: this.mesh.tee, model: axesMat(dirs[i], br, R, c), sphere: [...c, 0.4], ...extra }); done = true; } } } // T do modelo
+      if (!done) items.push({ mesh: this.mesh.fit, model: mat4.compose(add(c, [0, -0.1, 0]), 0, [R * 1.5, R * 1.5, 0.2], -Math.PI / 2), sphere: [...c, 0.4], ...extra }); } }
   render(items) { const g = this.g, eye = g.renderer.camPos || g.player.pos;
     for (const p of this.pumps()) { if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 160) continue; const d = this.data(p); const sph = [p.x, p.y + 0.5, p.z, 1.5];
       if (d.motor) items.push({ mesh: this.mesh.motor, model: p.model, sphere: sph }); if (d.filter) items.push({ mesh: this.mesh.filter, model: p.model, sphere: sph });
-      items.push({ mesh: this.mesh.led, model: mat4.mul(mat4.create(), p.model, mat4.compose([0.15, 0.4, 0.23], 0, [0.05, 0.05, 0.02])), sphere: sph, emissive: 1.5, tint: d.run ? [0.3, 2.2, 0.4, 1] : [2, 0.3, 0.2, 1] });
+      items.push({ mesh: this.mesh.led, model: mat4.mul(mat4.create(), p.model, mat4.compose([0.2, 0.39, 0.27], 0, [0.04, 0.04, 0.04])), sphere: sph, emissive: 1.5, tint: d.run ? [0.3, 2.2, 0.4, 1] : d.on ? [2.2, 1.6, 0.2, 1] : [2, 0.3, 0.2, 1] }); // luz da chave: verde rodando, amarela ligada sem água/energia, vermelha desligada
+      items.push({ mesh: this.mesh.lever, model: mat4.mul(mat4.create(), p.model, mat4.compose([0.2, 0.24, 0.315], 0, 1, d.on ? -0.7 : 0.7)), sphere: sph }); // alavanca: para cima = ligada
       for (const x of d.pipes) this._drawShape(items, this.shape(x.t, { p: x.o, d: x.d, ref: x.ref, pts: x.pts }, x.rot || 0), x.o, x.d, {});
       // setas: VERDE na entrada (motor) e VERMELHA na saída — para não confundir onde vai cada cano
       if (Math.hypot(p.x - eye[0], p.z - eye[2]) < 25) for (const [side, col] of [['in', [0.3, 2.4, 0.4, 1]], ['out', [2.6, 0.3, 0.25, 1]]]) { const pt = this.port(p, side); const bob = Math.sin((g.env.elapsed || 0) * 3) * 0.04; const a = add(pt.p, [0, 0.45 + bob, 0]); const tipDir = side === 'in' ? neg(pt.d) : pt.d; const b = add(a, tipDir, 0.3);

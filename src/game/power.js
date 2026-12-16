@@ -22,7 +22,7 @@ export const PRINTS = [
 const MAXLINK = { drillrig: 1, printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
 const KIND = (p) => (PIECES[p.type] && PIECES[p.type].power) || null; // gen | store | hub | use
 // ponto onde o fio encosta em cada aparelho (coordenadas locais)
-const ANCHOR = { drillrig: [0.6, 1.3, -0.84], printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [0.15, 0.55, 0.2], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
+const ANCHOR = { drillrig: [0.6, 1.3, -0.84], printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [-0.32, 0.27, 0.33], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
 const B_IN = [-0.15, 0.62, 0], B_OUT = [0.15, 0.62, 0]; // polos da bateria: vermelho = entrada, verde = saída
 let UID = 1; const WIND_MIN = 0.45; // abaixo disso (neblina, calmaria) a turbina não gira
 

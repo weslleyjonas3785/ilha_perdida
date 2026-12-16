@@ -234,10 +234,12 @@ export class CreatureManager {
     const city = g.world.cityAt(p[0], p[2], 60), ruinsNear = !!city; const caveNear = g.world.caves.find((c) => Math.hypot(c.x - p[0], c.z - p[2]) < 70);
     const mul = g.settings.enemyMul * ((g.wcfg && g.wcfg.robots) || 1); const target = Math.round((night ? 8 : 5) * mul + (ruinsNear ? 2 : 0) + (g.world.toxicAt(p[0], p[2]) > 0 ? 3 : 0));
     // fauna
-    if ((counts.deer || 0) < (night ? 1 : 4)) this.spawnNear('deer', p[0], p[2], 50, 130);
-    if ((counts.sheep || 0) < (night ? 2 : 4)) { const sh = this.spawnNear('sheep', p[0], p[2], 50, 130); if (sh) for (let k = 0; k < 2; k++) { const s2 = this.spawnNear('sheep', sh.pos[0], sh.pos[2], 2, 7); if (s2) s2.home = sh.home.slice(); } } // ovelhas em grupinho (o javali saiu do jogo)
-    if ((counts.cow || 0) < (night ? 1 : 2)) this.spawnNear('cow', p[0], p[2], 50, 130);
-    if ((counts.chicken || 0) < 3) { const ch = this.spawnNear('chicken', p[0], p[2], 45, 120); if (ch) for (let k = 0; k < 2; k++) { const c2 = this.spawnNear('chicken', ch.pos[0], ch.pos[2], 1.5, 5); if (c2) c2.home = ch.home.slice(); } }
+    // poucos animais (força a pescar… ou a comer carne humana): limites baixos e reposição lenta (a cada 1,5–3 min)
+    this.faunaT = (this.faunaT ?? 0) - 2.5; const faunaOK = this.faunaT <= 0; if (faunaOK) this.faunaT = 90 + this.r() * 90;
+    if (faunaOK && (counts.deer || 0) < (night ? 0 : 2) && this.r() < 0.6) this.spawnNear('deer', p[0], p[2], 60, 140);
+    if (faunaOK && (counts.sheep || 0) < (night ? 0 : 2) && this.r() < 0.5) { const sh = this.spawnNear('sheep', p[0], p[2], 60, 140); if (sh) for (let k = 0; k < 1 + Math.floor(this.r() * 2); k++) { const s2 = this.spawnNear('sheep', sh.pos[0], sh.pos[2], 2, 7); if (s2) s2.home = sh.home.slice(); } } // ovelhas em grupinho (o javali saiu do jogo)
+    if (faunaOK && (counts.cow || 0) < (night ? 0 : 1) && this.r() < 0.5) this.spawnNear('cow', p[0], p[2], 60, 140);
+    if (faunaOK && (counts.chicken || 0) < 2 && this.r() < 0.5) { const ch = this.spawnNear('chicken', p[0], p[2], 45, 120); if (ch) for (let k = 0; k < 2; k++) { const c2 = this.spawnNear('chicken', ch.pos[0], ch.pos[2], 1.5, 5); if (c2) c2.home = ch.home.slice(); } }
     // borboletas solares: raras, grupos de ~3 em qualquer região (menos água), depois demoram a reaparecer
     this.bflyT = (this.bflyT ?? 90 + this.r() * 120) - 2.5;
     if (this.bflyT <= 0 && !night && !(counts.butterfly > 0)) { this.bflyT = 300 + this.r() * 300;
