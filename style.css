@@ -849,3 +849,10 @@ body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile
 #invPanel .eqbox,#invPanel .invbox,#invPanel .sect,#invPanel .card,#invPanel .pane>div{background-color:rgba(10,12,9,.28)}
 #invPanel .eqs,#invPanel .gcell,#invPanel .cell,#invPanel .hslot,#invPanel .qslot{background-color:rgba(0,0,0,.30)}
 #invPanel .gitem{background-color:rgba(40,44,36,.55)}
+
+/* tempestade de areia (deserto): véu cor de areia com rajadas passando; some dentro de construção/caverna */
+#sandFx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(214,170,110,.25) 0%,rgba(190,145,85,.55) 60%,rgba(160,115,60,.8) 100%)}
+#sandFx::before,#sandFx::after{content:"";position:absolute;inset:-50% -50%;background:repeating-linear-gradient(168deg,rgba(230,190,130,0) 0 18px,rgba(230,190,130,.35) 19px 21px,rgba(230,190,130,0) 22px 46px);animation:sandBlow .55s linear infinite;opacity:.8}
+#sandFx::after{background:repeating-linear-gradient(172deg,rgba(200,150,90,0) 0 30px,rgba(200,150,90,.28) 31px 34px,rgba(200,150,90,0) 35px 80px);animation-duration:.9s;opacity:.6}
+#sandFx:not(.on)::before,#sandFx:not(.on)::after{animation:none}
+@keyframes sandBlow{from{transform:translate(0,0)}to{transform:translate(-160px,-34px)}}

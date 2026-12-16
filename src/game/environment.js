@@ -16,10 +16,11 @@ export class Environment {
     this.game = game; this.dayLength = 960; // segundos reais por dia
     this.time = 0.3; this.day = 1; this.weather = 'limpo'; this.next = 'limpo'; this.blend = 1; this.weatherT = 240;
     this.cur = { ...WEATHERS.limpo }; this.flash = 0; this.thunderT = 8; this.wet = 0; this.elapsed = 0;
+    this.sand = 0; this.sandOn = false; this.sandT = 90; // tempestade de areia do deserto (só aparece dentro do deserto)
   }
   get hours() { return (this.time * 24) % 24; }
   get isNight() { const h = this.hours; return h < 5.5 || h > 19.5; }
-  get label() { return WEATHERS[this.next].label; }
+  get label() { const g = this.game; if ((g._sandHere || 0) > 0.25) return 'Tempestade de areia'; if ((g._desK || 0) > 0.5 && WEATHERS[this.next].rain > 0) return 'Nublado (seco)'; return WEATHERS[this.next].label; }
   setWeather(w) { if (WEATHERS[w]) { this.next = w; this.blend = 0; } }
   update(dt) {
     this.elapsed += dt;
@@ -35,6 +36,9 @@ export class Environment {
     this.wet = clamp(this.wet + (this.cur.rain > 0.2 ? dt / 30 : -dt / 90), 0, 1);
     if ((this.next === 'tempestade' || this.next === 'vendaval') && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }
     this.flash = Math.max(0, this.flash - dt * 3.5);
+    // deserto: tempestades de areia frequentes (1,5–3,5 min, a cada 2–5 min)
+    this.sandT -= dt; if (this.sandT <= 0) { this.sandOn = !this.sandOn; this.sandT = this.sandOn ? 90 + Math.random() * 120 : 120 + Math.random() * 180; }
+    this.sand = lerp(this.sand, this.sandOn ? 1 : 0, 1 - Math.exp(-dt / 10));
   }
   apply(r, playerPos, inCave) {
     const e = r.env; const ang = (this.time - 0.25) * Math.PI * 2;
@@ -58,7 +62,9 @@ export class Environment {
     e.ambGround = e.ambSky.map((v, i) => v * [0.55, 0.5, 0.4][i]);
     e.fogCol = lerp3(e.horizon, [0.55 * day + 0.04, 0.58 * day + 0.045, 0.6 * day + 0.06], fogA * 0.8);
     e.fogDensity = (0.0028 + fogA * 0.014 + this.cur.rain * 0.004) * (this.game.settings.viewDist === 'curta' ? 1.6 : 1);
-    e.fogAmt = fogA * 0.9; e.cloud = cl; e.wind = 0.6 + this.cur.wind + (this.game.windGust || 0) + (this.game.stormWind || 0); e.wet = this.wet; e.rain = this.cur.rain;
+    const dk = this.game._desK || 0, sk = this.game._sandVis || 0; // deserto: quase não chove; na tempestade de areia o ar fica cor de areia e a visão cai
+    e.fogAmt = fogA * 0.9; e.cloud = cl; e.wind = 0.6 + this.cur.wind + (this.game.windGust || 0) + (this.game.stormWind || 0) + sk * 6; e.wet = this.wet * (1 - 0.9 * dk); e.rain = this.cur.rain * (1 - 0.95 * dk);
+    if (sk > 0.01) { const sc = [0.78 * day + 0.06, 0.6 * day + 0.05, 0.38 * day + 0.04]; e.fogCol = lerp3(e.fogCol, sc, Math.min(1, sk * 1.3)); e.horizon = lerp3(e.horizon, sc, sk); e.zenith = lerp3(e.zenith, sc, sk * 0.7); e.fogDensity = lerp(e.fogDensity, 0.06, sk); e.sunCol = e.sunCol.map((v) => v * (1 - sk * 0.55)); }
     e.flash = this.flash; e.time = this.elapsed;
     // dispersão solar na névoa/céu (linear) e altura da névoa
     const warm = lerp3([1.0, 0.82, 0.62], [1.0, 0.5, 0.22], dusk);
@@ -74,8 +80,8 @@ export class Environment {
     // relâmpago ilumina tudo
     if (this.flash > 0) { e.ambSky = e.ambSky.map((v) => v + this.flash * 0.6); }
   }
-  serialize() { return { time: this.time, day: this.day, weather: this.next, weatherT: this.weatherT }; }
-  load(s) { if (!s) return; this.time = s.time; this.day = s.day; this.next = this.weather = s.weather in WEATHERS ? s.weather : 'limpo'; this.weatherT = s.weatherT || 200; Object.assign(this.cur, WEATHERS[this.next]); }
+  serialize() { return { time: this.time, day: this.day, weather: this.next, weatherT: this.weatherT, sandOn: this.sandOn, sandT: this.sandT }; }
+  load(s) { if (!s) return; this.time = s.time; this.day = s.day; this.next = this.weather = s.weather in WEATHERS ? s.weather : 'limpo'; this.weatherT = s.weatherT || 200; Object.assign(this.cur, WEATHERS[this.next]); if (typeof s.sandOn === 'boolean') { this.sandOn = s.sandOn; this.sandT = s.sandT || 90; } }
 }
 
 // Sistema de partículas leve (CPU), renderizado como billboards instanciados
@@ -108,6 +114,13 @@ export class FX {
       const y = (h0 ? h0(x, z) : 0) + 2 + Math.random() * (inside ? 18 : 55); const life = 6 + Math.random() * 5;
       this.parts.push({ p: [x, y, z], v: [(Math.random() - 0.5) * 0.6, 0.15, (Math.random() - 0.5) * 0.6], life, max: life, col: [0.72, 0.8, 0.4], size: inside ? 6 + Math.random() * 6 : 16 + Math.random() * 18, grav: 0, haze: true }); }
   }
+  // tempestade de areia: grãos e rajadas voando com o vento em volta da câmera
+  sandStorm(r, camPos, k, night) { if (k < 0.02) return; const t = this.game.env.elapsed, b = 1 - night * 0.75, n = Math.floor(k * 1100), wx = 1, wz = 0.35;
+    for (let i = 0; i < n; i++) { const hx = Math.sin(i * 12.9898) * 43758.5453, hz = Math.sin(i * 78.233) * 12345.678, hy = Math.sin(i * 39.425) * 24634.6345; const fx = hx - Math.floor(hx), fz = hz - Math.floor(hz), fy = hy - Math.floor(hy);
+      const sp = 16 + fx * 10, run = ((t * sp + fz * 40) % 40) - 20; const x = camPos[0] + (fx - 0.5) * 34 + wx * run, z = camPos[2] + (fz - 0.5) * 34 + wz * run, y = camPos[1] - 2 + fy * 9 + Math.sin(t * 3 + i) * 0.3;
+      if (y < this.game.world.height(x, z)) continue; r.particle(x, y, z, 0.03 + fy * 0.05, 0.85 * b, 0.68 * b, 0.45 * b, 0.55 * k); }
+    for (let i = 0; i < Math.floor(k * 26); i++) { const hx = Math.sin(i * 91.7) * 43758.5453, fx = hx - Math.floor(hx), run = ((t * (9 + fx * 6) + fx * 60) % 60) - 30; const x = camPos[0] + (fx - 0.5) * 50 + run, z = camPos[2] + (Math.sin(i * 3.3) * 20) + run * 0.35, y = this.game.world.height(x, z) + 1.5 + fx * 4;
+      r.particle(x, y, z, 5 + fx * 6, 0.8 * b, 0.64 * b, 0.42 * b, 0.22 * k); } }
   update(dt, r, camPos, rain, night) {
     const out = [];
     for (const q of this.parts) {

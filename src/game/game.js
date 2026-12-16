@@ -3,7 +3,7 @@
 import * as BK from './bunkers.js';
 import { Renderer } from '../engine/renderer.js';
 import { MeshBuilder } from '../engine/mesh.js';
-import { mat4, quat, clamp, rng, angleDiff } from '../engine/math.js';
+import { mat4, quat, clamp, rng, angleDiff, lerp } from '../engine/math.js';
 import { World, WATER, RUINS, TOXIC } from './world.js';
 import { WorldStream, fenceKey } from './stream.js';
 const STREAM = { fenceKey };
@@ -611,7 +611,7 @@ export class Game {
     if (this.equip.lampCell != null && this.countAll('flashlight') < 1) this.equip.lampCell = null;
     // molhado (chuva/natação) e temperatura corporal
     this._updateFarm(dt);
-    const rainV = (this.env.cur && this.env.cur.rain) || 0; if ((this._shT = (this._shT || 0) - dt) <= 0) { this._shT = 0.3; this._shP = this.sheltered(P.pos); this._shE = this.cam && this.cam.eye ? this.sheltered(this.cam.eye) || this._shP : this._shP; } const rainHere = rainV > 0.2 && !P.inCave && !this._shP && !(this.nearPiece && this.nearPiece('shelter', 2.2));
+    const rainV = (this.env.cur && this.env.cur.rain) || 0; if ((this._shT = (this._shT || 0) - dt) <= 0) { this._shT = 0.3; this._shP = this.sheltered(P.pos); this._shE = this.cam && this.cam.eye ? this.sheltered(this.cam.eye) || this._shP : this._shP; } const rainHere = rainV * (1 - 0.95 * (this._desK || 0)) > 0.2 && !P.inCave && !this._shP && !(this.nearPiece && this.nearPiece('shelter', 2.2));
     s.wet = this.health ? this.health.wetTick(dt, P, rainHere, this.nearFire(P.pos[0], P.pos[2], 3)) : Math.max(0, Math.min(100, (s.wet || 0) + (P.swimming ? 40 : rainHere ? 4 * rainV : -(this.nearFire(P.pos[0], P.pos[2], 4.5) ? 6 : 1.2)) * dt));
     const amb = this.ambientTemp() - (s.wet || 0) * 0.12; const warm = this.warmVal(); const fireB = this.health ? this.health.tempBoost(dt, P, zone) : 0;
     const hotZ = zone === 'desert' || zone === 'volcano'; const target = 37 + Math.max(-6, Math.min(hotZ ? 4 : 3, (amb + (hotZ ? 0 : warm) - 16) * 0.12)) + (P.sprinting ? 0.6 : 0) + fireB;
@@ -2178,7 +2178,9 @@ export class Game {
     lights.sort((a, b) => a.d - b.d); r.pointLights = lights.slice(0, 8);
     const night = this.env.isNight ? 1 : 0;
     if (!inCave) this.fx.toxicHaze(dt, eye, TOXIC, (x, z) => this.world.height(x, z));
-    this.fx.update(dt, r, eye, inCave || this._shE ? 0 : this.env.cur.rain, night);
+    { const de = this.world.ch ? this.world.ch('desert', eye[0], eye[2]) : 0, dk = Math.max(0, Math.min(1, (de - 0.3) / 0.4)); this._desK = lerp(this._desK || 0, dk, Math.min(1, dt * 1.5)); // deserto: chuva raríssima; tempestade de areia lá fora (dentro de construção ou caverna não entra)
+      const sv = (this.env.sand || 0) * this._desK; this._sandHere = sv; this._sandVis = lerp(this._sandVis || 0, inCave || this._shE ? 0 : sv, Math.min(1, dt * 3)); const el = document.getElementById('sandFx'); if (el) { const o = this._sandVis > 0.02 ? (this._sandVis * 0.8).toFixed(2) : '0'; if (el._o !== o) { el._o = o; el.style.opacity = o; el.classList.toggle('on', o !== '0'); } } }
+    this.fx.update(dt, r, eye, inCave || this._shE ? 0 : this.env.cur.rain * (1 - 0.95 * (this._desK || 0)), night); this.fx.sandStorm(r, eye, this._sandVis || 0, night);
     const under = eye[1] < WATER - 0.05 && this.world.height(eye[0], eye[2]) < WATER;
     r.renderFrame(items, { overlay: under ? [0.05, 0.25, 0.32, 0.55] : null });
     // áudio ambiente

@@ -11,6 +11,9 @@ import { suburbPlan } from './houses.js';
 import { PITCH, HC, ladderWorld } from './town.js';
 import { genBunker, bunkerSpots, cellOf as bunkCell, toWorld as bunkW, BC as BUNK_C, BH as BUNK_H } from './bunkers.js';
 
+// perfil de praia a partir da linha d'água (s = distância da borda; >0 terra, <0 água): areia quase plana nos primeiros 14 m
+// (sobe 11 cm por metro), depois rampa suave; dentro d'água desce devagar nos primeiros 6 m e então até o fundo
+const shoreH = (s, bed) => (s >= 0 ? (s < 14 ? s * 0.11 : 1.54 + (s - 14) * 0.4) : Math.max(bed, s > -6 ? s * 0.17 : -1.02 + (s + 6) * 0.45));
 export const CELL = 3, TC = 64, TILE = TC * CELL, TILES = 54, SIZE = TILE * TILES, HALF = SIZE / 2, WATER = 0;
 const digKey = (gi, gj) => gj * (TC * TILES + 1) + gi;
 export const CC = 24, NC = SIZE / CC + 1; // grid grosso
@@ -180,14 +183,15 @@ export class World {
     h = lerp(-18, h, island);
     const coast = smoothstep(0.0, 0.5, island) * (1 - smoothstep(55, 150, sdf));
     h = lerp(h, Math.min(h, 1.6 + n.fbm(x / 30, z / 30, 2) * 1.2), coast * 0.85 * (1 - sn * 0.6));
+    h = sdf < 18.5 ? shoreH(sdf - 18.5, -18) : Math.min(h, shoreH(sdf - 18.5, -18)); // mar: praia suave (sem barranco) e fundo descendo devagar
     if (F.riv.length && !noRiver) { const [rd, rt] = this.riverDist(x + n.fbm(x / 60, z / 60, 2) * 10, z); const w = 12 + rt * 14;
-      h = lerp(h, Math.min(h, -2.4 - rt * 1.5), smoothstep(w * 1.2, w * 0.45, rd)); h = lerp(h, Math.min(h, 1.5 + rd * 0.08), smoothstep(w * 3.2, w * 1.2, rd) * 0.75); }
-    for (const l of F.lakes) { const ld = Math.hypot(x - l.x, z - l.z) + n.fbm(x / 25, z / 25, 2) * 10; h = lerp(h, Math.min(h, -3.8), smoothstep(l.r, l.r * 0.55, ld)); h = lerp(h, Math.min(h, 1.2), smoothstep(l.r * 1.5, l.r, ld) * 0.6); }
+      h = Math.min(h, shoreH(rd - w * 0.62, -2.4 - rt * 1.5)); } // rio: margem de praia dos dois lados
+    for (const l of F.lakes) { const ld = Math.hypot(x - l.x, z - l.z) + n.fbm(x / 25, z / 25, 2) * 10; h = Math.min(h, shoreH(ld - l.r * 0.78, -3.8)); } // lago: borda de praia em volta
     for (const f of F.falls) h = this._fallH(f, x, z, h);
     for (const st of F.sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; const lx = Math.abs(dx * st.cr - dz * st.sr), lz = Math.abs(dx * st.sr + dz * st.cr); if (lx > st.half + 45 || lz > st.half + 45) continue; // cidade: quadrado de cantos arredondados, chão plano
         const d = Math.pow(lx ** 6 + lz ** 6, 1 / 6); const f = smoothstep(st.half + 42, st.half + 9, d); if (f > 0) h = lerp(h, st.y, f); continue; }
       const f = smoothstep(st.r + 34, st.r - 4, Math.hypot(x - st.x, z - st.z)); if (f > 0) h = lerp(h, st.y + n.fbm(x / 40, z / 40, 2) * (st.kind === 'village' ? 0.15 : 0.3), f); }
-    if (!noRoads) for (const s of F.roads) { const w = s[4]; const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 40 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
+    if (!noRoads && h >= 0.9) for (const s of F.roads) { const w = s[4]; /* sobre a água não aterra: a ponte passa por cima */ const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 40 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
       const band = w + 7 + Math.min(32, Math.abs(h - yc) * 1.1); if (dd < band) h = lerp(h, yc, smoothstep(band, w * 0.5 + 1.5, dd)); } }
     return h;
   }
@@ -376,7 +380,7 @@ export class World {
     for (const rd of roads) {
       const P = rd.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = cum[cum.length - 1];
       const n = Math.max(2, Math.ceil(L / 10) + 1), dsp = L / (n - 1); const at = (s) => { let lo = 1, hi = cum.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < s) lo = md + 1; else hi = md; } let i = lo; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
-      let pr = new Float32Array(n); for (let k = 0; k < n; k++) { const [x, z] = at(k * dsp); pr[k] = rd.flatY ?? Math.max(1.5, this.baseHeight(x, z, true)); }
+      let pr = new Float32Array(n); for (let k = 0; k < n; k++) { const [x, z] = at(k * dsp); const bh = this.baseHeight(x, z, true); pr[k] = rd.flatY ?? (bh < 0.9 ? 3.6 : Math.max(1.5, bh)); } /* sobre a água: ponte a ~3,6 m (a água passa por baixo) */
       if (rd.kind === 'rail') { for (let it = 0; it < 30; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; } for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp; const d = Math.max(sm.s0 - sk, sk - sm.s1, 0); if (d < 60) pr[k] = lerp(sm.y, pr[k], smoothstep(0, 60, d)); } }
       else if (rd.flatY === undefined) for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
       if (rd.startY !== undefined) for (let k = 0; k < n; k++) { const s = k * dsp; if (s > 70) break; pr[k] = lerp(rd.startY, pr[k], smoothstep(rd.cityGate ? 55 : 8, 70, s)); }
@@ -622,14 +626,16 @@ export class World {
     for (const p of props) if (p.kind === 'cargo') { p.cid = (this.cargos || (this.cargos = [])).length; this.cargos.push(p); if (p.torch) this.crateSpots.push({ x: p.x, z: p.z, y: p.y + 0.12, yFix: true, rot: p.rot, site: 'cargo', cargo: p.cid, siteId: p.siteId }); }
     // faixas das estradas (malha que acompanha o terreno) em pedaços de ~40 m; guard-rail onde a estrada passa sobre a água
     for (const rd of this.roads) { const s0 = rd.cityGate ? HC + 0.2 : 0; let s1 = rd.L; if (rd.joinRoad !== undefined) s1 -= this.roads[rd.joinRoad].w / 2 + 0.3; if (s1 - s0 < 4) continue;
+      let run = null; const runs = []; for (let sq = 0; sq <= rd.L; sq += 4) { const [x, z] = rd.at(sq); const wet = this.baseHeight(x, z, true) < 0.9 && !this.siteAt(x, z, 4); if (wet) { if (!run) run = [sq, sq]; run[1] = sq; } else if (run) { runs.push(run); run = null; } } if (run) runs.push(run);
+      const deckAt = (sq) => (runs.some(([ra, rb]) => sq >= ra - 3 && sq <= rb + 3) ? rd.profAt(sq) : null); // trecho de ponte: a pista fica na altura do tabuleiro
       const n = Math.max(1, Math.round((s1 - s0) / 40)), step = (s1 - s0) / n; const site = rd.kind === 'vstreet' ? this.sites[rd.site] : null;
       for (let k = 0; k < n; k++) { const a = s0 + k * step, b = a + step; const m = Math.max(2, Math.ceil(step / 4)); const S = [];
-        for (let q = 0; q <= m; q++) { const sq = a + (b - a) * q / m; const [x, z] = rd.at(sq), [x2, z2] = rd.at(Math.min(rd.L, sq + 1)), [x0, z0] = rd.at(Math.max(0, sq - 1)); const tl = Math.hypot(x2 - x0, z2 - z0) || 1; S.push([x, z, (x2 - x0) / tl, (z2 - z0) / tl, sq]); }
+        for (let q = 0; q <= m; q++) { const sq = a + (b - a) * q / m; const [x, z] = rd.at(sq), [x2, z2] = rd.at(Math.min(rd.L, sq + 1)), [x0, z0] = rd.at(Math.max(0, sq - 1)); const tl = Math.hypot(x2 - x0, z2 - z0) || 1; S.push([x, z, (x2 - x0) / tl, (z2 - z0) / tl, sq, deckAt(sq)]); }
         const [mx, mz] = rd.at((a + b) / 2); const o = { kind: 'strip', x: mx, z: mz, y: rd.profAt((a + b) / 2), rot: 0, s: S, w: rd.w, surf: rd.surf, hwy: !!rd.hwy, toxic: this.toxicAt(mx, mz) > 0.3 }; if (site) { o.site = 'village'; o.siteId = site.id; } props.push(o); }
-      let run = null; const runs = []; for (let sq = 0; sq <= rd.L; sq += 4) { const [x, z] = rd.at(sq); const wet = this.baseHeight(x, z, true) < 0.9 && !this.siteAt(x, z, 4); if (wet) { if (!run) run = [sq, sq]; run[1] = sq; } else if (run) { runs.push(run); run = null; } } if (run) runs.push(run);
       for (const [ra, rb] of runs) { const a0 = Math.max(0, ra - 8), b0 = Math.min(rd.L, rb + 8); const n2 = Math.max(1, Math.ceil((b0 - a0) / 12));
         for (let k = 0; k < n2; k++) { const sa = a0 + (b0 - a0) * k / n2, sb = a0 + (b0 - a0) * (k + 1) / n2; const [x0, z0] = rd.at(sa), [x1, z1] = rd.at(sb); const L = Math.hypot(x1 - x0, z1 - z0) || 1; const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
-          for (const sd of [-1, 1]) { const off = rd.w / 2 + 0.35; props.push({ kind: 'rail', a: [x0 + nx * off * sd, z0 + nz * off * sd], b: [x1 + nx * off * sd, z1 + nz * off * sd], x: (x0 + x1) / 2 + nx * off * sd, z: (z0 + z1) / 2 + nz * off * sd, y: rd.profAt((sa + sb) / 2), rot: Math.atan2(-(z1 - z0), x1 - x0), len: L }); } } } }
+          for (const sd of [-1, 1]) { const off = rd.w / 2 + 0.35; props.push({ kind: 'rail', ya: rd.profAt(sa), yb: rd.profAt(sb), a: [x0 + nx * off * sd, z0 + nz * off * sd], b: [x1 + nx * off * sd, z1 + nz * off * sd], x: (x0 + x1) / 2 + nx * off * sd, z: (z0 + z1) / 2 + nz * off * sd, y: rd.profAt((sa + sb) / 2), rot: Math.atan2(-(z1 - z0), x1 - x0), len: L }); } }
+        { const pts = []; const b1 = Math.min(rd.L, rb + 4), a1 = Math.max(0, ra - 4), nb = Math.max(2, Math.ceil((b1 - a1) / 6)); for (let k = 0; k <= nb; k++) { const sq = a1 + (b1 - a1) * k / nb, [x, z] = rd.at(sq); pts.push([x, z, rd.profAt(sq)]); } const [mx, mz] = rd.at((a1 + b1) / 2); props.push({ kind: 'bridge', x: mx, z: mz, y: rd.profAt((a1 + b1) / 2), rot: 0, w: rd.w, rail: rd.kind === 'rail', span: b1 - a1, pts }); } } } // ponte de verdade: tabuleiro, pilares e (nas grandes) treliça de aço
     // acampamentos de saqueadores (NPCs) em lugares aleatórios: barracas, fogueira, caixas
     { const rc = rng(this.seed + 77); this.camps = []; for (let att = 0; att < 3000 && this.camps.length < 18; att++) { const x = MAP.x0 + rc() * -2 * MAP.x0, z = MAP.z0 + rc() * -2 * MAP.z0; const h = this.baseHeight(x, z);
         if (this.ch('land', x, z) < 200 || h < 3 || h > 45 || this.toxicAt(x, z) > 0 || this.siteAt(x, z, 160) || this.onRoad(x, z, 40) || this.riverDist(x, z)[0] < 40 || this.inLake(x, z, 40) || this.caves.some((c) => Math.hypot(c.x - x, c.z - z) < 80) || this.falls.some((f) => Math.hypot(f.x - x, f.z - z) < 120)) continue;

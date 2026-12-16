@@ -100,7 +100,7 @@ export function facadeExtras(mb, b, FH) {
 // ---------- faixa de estrada (asfalto ou terra) acompanhando o terreno; p.s = [[x, z, tx, tz, s], ...] ----------
 export function roadStripMesh(p, world) {
   const mb = new MeshBuilder(); const hw = p.w / 2, track = p.surf === 'track', dirt = p.surf === 'dirt' || track, S = p.s; const H = (x, z) => world.height0(x, z);
-  const rows = S.map(([x, z, tx, tz]) => { const nx = -tz, nz = tx; const L = [x + nx * hw, z + nz * hw], R = [x - nx * hw, z - nz * hw]; return { x, z, nx, nz, L: [L[0], H(L[0], L[1]) + 0.1, L[1]], C: [x, H(x, z) + 0.1, z], R: [R[0], H(R[0], R[1]) + 0.1, R[1]] }; });
+  const rows = S.map(([x, z, tx, tz, sq, deck]) => { const nx = -tz, nz = tx; const L = [x + nx * hw, z + nz * hw], R = [x - nx * hw, z - nz * hw]; const Hd = (px, pz) => (deck != null ? Math.max(deck, H(px, pz)) : H(px, pz)); /* na ponte: pista no tabuleiro */ return { x, z, nx, nz, L: [L[0], Hd(L[0], L[1]) + 0.1, L[1]], C: [x, Hd(x, z) + 0.1, z], R: [R[0], Hd(R[0], R[1]) + 0.1, R[1]] }; });
   const r = rng(Math.floor(S[0][0] * 7 + S[0][1] * 13) >>> 0);
   for (let k = 0; k < rows.length - 1; k++) { const a = rows[k], b = rows[k + 1]; const c = dirt ? shade(DIRT, 0.9 + r() * 0.15) : shade(p.toxic ? hex(0x45443f) : ASPH, 0.96 + r() * 0.06);
     mb.setColor(c, dirt ? 0.93 : STONE); upQuad(mb, a.L, b.L, b.C, a.C, c); upQuad(mb, a.C, b.C, b.R, a.R, c); }
@@ -118,10 +118,29 @@ export function roadStripMesh(p, world) {
     if (p.hwy) for (const s of [-1, 1]) lineQ(s * (hw - 0.35), 0.13, WHITE, null); }
   return mb.build();
 }
+// ponte sobre rio/lago: tabuleiro de concreto com viga de borda, pilares até o fundo e, nas grandes (≥ 36 m), treliça de aço dos dois lados
+export function bridgeMesh(p, world) {
+  const mb = new MeshBuilder(); const conc = hex(0x9a978f), concD = hex(0x7a776f), steel = hex(0x4a6a8a), steelD = hex(0x3a5470); const P = p.pts, hw = p.w / 2 + 0.6;
+  for (let k = 0; k < P.length - 1; k++) { const a = P[k], b = P[k + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]), pitch = Math.atan2(b[2] - a[2], L); const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, cy = (a[2] + b[2]) / 2;
+    mb.setColor(conc, STONE); mb.box(M(cx, cy - 0.35, cz, yaw, 1, -pitch, 0), hw * 2, 0.7, L + 0.06, conc);
+    mb.setColor(concD, STONE); for (const sd of [-1, 1]) { const ox = Math.cos(yaw) * sd * (hw - 0.15), oz = -Math.sin(yaw) * sd * (hw - 0.15); mb.box(M(cx + ox, cy + 0.25, cz + oz, yaw, 1, -pitch, 0), 0.3, 0.5, L + 0.06, concD); } }
+  // pilares: a cada dois pontos, onde há água/vão embaixo
+  for (let k = 1; k < P.length - 1; k += 2) { const [x, z, y] = P[k]; const g0 = world.height0(x, z); if (y - g0 < 1.6) continue; const a = P[k - 1], b = P[k + 1], yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    for (const sd of [-1, 1]) { const ox = Math.cos(yaw) * sd * hw * 0.55, oz = -Math.sin(yaw) * sd * hw * 0.55; mb.setColor(concD, STONE); mb.cylinder(M(x + ox, g0 - 1.5, z + oz), 0.55, 0.5, y - 0.7 - (g0 - 1.5), 10, concD); }
+    mb.setColor(conc, STONE); mb.box(M(x, y - 0.85, z, yaw), hw * 2 - 0.4, 0.3, 1.2, conc); }
+  if (p.span >= 36) { const H = 4.2; // treliça de aço: banzo de cima, montantes e diagonais
+    for (const sd of [-1, 1]) { const side = (q) => { const k2 = Math.min(P.length - 2, q), a = P[k2], b = P[k2 + 1], yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); return [Math.cos(yaw) * sd * (hw - 0.15), -Math.sin(yaw) * sd * (hw - 0.15)]; };
+      const top = P.map((q, i) => { const [ox, oz] = side(i); return [q[0] + ox, q[2] + 0.5 + H * Math.sin(Math.PI * (0.15 + 0.7 * i / (P.length - 1))), q[1] + oz]; }), bot = P.map((q, i) => { const [ox, oz] = side(i); return [q[0] + ox, q[2] + 0.5, q[1] + oz]; });
+      const beam = (u, v, r, c) => { const dx = v[0] - u[0], dy = v[1] - u[1], dz = v[2] - u[2], L = Math.hypot(dx, dy, dz); if (L < 0.05) return; const yaw = Math.atan2(dx, dz), pitch = Math.atan2(dy, Math.hypot(dx, dz)); mb.setColor(c, MET); mb.box(M((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2, yaw, 1, -pitch, 0), r, r, L + r, c); };
+      for (let i = 0; i < P.length - 1; i++) { beam(top[i], top[i + 1], 0.32, steel); beam(bot[i], top[i], 0.2, steelD); beam(i % 2 ? bot[i] : bot[i + 1], i % 2 ? top[i + 1] : top[i], 0.16, steelD); }
+      beam(bot[P.length - 1], top[P.length - 1], 0.2, steelD); }
+    for (let i = 1; i < P.length - 1; i += 2) { const q = P[i], a = P[i - 1], b = P[i + 1], yaw = Math.atan2(b[0] - a[0], b[1] - a[1]); const y = q[2] + 0.5 + H * Math.sin(Math.PI * (0.15 + 0.7 * i / (P.length - 1))); mb.setColor(steelD, MET); mb.box(M(q[0], y, q[1], yaw), hw * 2, 0.18, 0.18, steelD); } }
+  return mb.build();
+}
 // guard-rail das pontes/aterros sobre a água (pontos em mundo: a → b)
 export function railMesh(p, world) {
   const mb = new MeshBuilder(); const [ax, az] = p.a, [bx, bz] = p.b; const L = Math.hypot(bx - ax, bz - az); const n = Math.max(1, Math.ceil(L / 2)); const steel = hex(0xa8acb0), post = hex(0x5a5e62);
-  const pts = []; for (let k = 0; k <= n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; pts.push([x, world.height0(x, z), z]); }
+  const pts = []; for (let k = 0; k <= n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; const dy = p.ya != null ? p.ya + (p.yb - p.ya) * t + 0.1 : -1e9; pts.push([x, Math.max(world.height0(x, z), dy), z]); }
   for (const q of pts) { mb.setColor(post, MET); mb.box(M(q[0], q[1] + 0.45, q[2]), 0.14, 1.0, 0.14, post); }
   const yaw = Math.atan2(bx - ax, bz - az);
   for (let k = 0; k < n; k++) { const a = pts[k], b = pts[k + 1]; const len = Math.hypot(b[0] - a[0], b[2] - a[2]), pitch = Math.atan2(b[1] - a[1], len);
