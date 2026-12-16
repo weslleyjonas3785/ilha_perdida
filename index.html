@@ -93,15 +93,16 @@
 
   <!-- Inventário / fabricação / equipamento -->
   <div id="invPanel" class="panel hidden">
-    <div class="phead"><div class="tabs"><button data-tab="inv" class="on">Inventário</button><button data-tab="craft">Fabricação</button><button data-tab="equip">Equipamento</button><button data-tab="skills">Habilidades</button></div><button class="close" data-close>✕</button></div>
+    <div class="phead"><div class="tabs"><button data-tab="inv" class="on">🎒 Inventário</button><button data-tab="craft">🔨 Criar</button><button data-tab="skills">⭐ Habilidades</button><button data-tab="prog">📊 Skills</button></div><button class="close" data-close>✕</button></div>
     <div class="pbody">
       <div data-pane="inv" class="pane on">
         <div class="invwrap3"><div id="equipCol" class="equipCol"></div>
-          <div><h3 class="hbtitle">Barra rápida (teclas 1–6) <span class="muted">— arraste um item até aqui</span></h3><div id="invHotbar" class="hbgrid2"></div><div id="invGrids"></div><div class="cap" id="invCap"></div><div id="invNear" class="nearBox"></div></div>
+          <div class="invRight"><div class="eqhead invhead2">🎒 <b>Inventário</b><span id="invKg"></span></div><h3 class="hbtitle">Barra rápida (teclas 1–6) <span class="muted">— arraste um item até aqui</span></h3><div id="invHotbar" class="hbgrid2"></div><div id="invGrids"></div><div class="cap" id="invCap"></div><div id="invNear" class="nearBox"></div></div>
           <div id="invDetail" class="detail"><p class="muted">Selecione um item.</p></div></div>
       </div>
       <div data-pane="craft" class="pane"><div id="craftStation" class="muted"></div><div id="craftList" class="list"></div></div>
       <div data-pane="skills" class="pane"><p class="muted">Cada habilidade só é liberada lendo o livro dela (botão direito no livro → <b>Ler</b>). Os livros são raros: um de cada no mapa, no lugar de origem, e reaparecem em outro lugar 15 dias depois de pegos.</p><div id="skillList" class="skillgrid"></div></div>
+      <div data-pane="prog" class="pane"><div id="progBox"></div></div>
       <div data-pane="equip" class="pane"><div id="equipSlots" class="equip"></div><p class="muted">Equipe ferramentas pela barra rápida (1–6) ou pelo inventário. Armaduras reduzem o dano recebido.</p></div>
     </div>
   </div>

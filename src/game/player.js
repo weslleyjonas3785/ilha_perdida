@@ -88,7 +88,7 @@ export class Player {
 
     // estamina
     let drain = 0; if (this.sprinting) drain = 14; if (this.swimming) drain = wantSprint ? 11 : (moving ? 2.5 : 1.5);
-    if (drain > 0) { st.stamina -= drain * dt; this.staminaDelay = 0.9; } else { this.staminaDelay -= dt; if (this.staminaDelay <= 0) st.stamina += (st.energy < 15 ? 9 : 20) * dt; }
+    { const PR = g.prog; if (drain > 0) { st.stamina -= drain * dt * (PR ? PR.mul('est') : 1); this.staminaDelay = 0.9; } else { this.staminaDelay -= dt; if (this.staminaDelay <= 0) st.stamina += (st.energy < 15 ? 9 : 20) * dt * (PR ? PR.staminaRegen() : 1); } } /* skill Estamina */
     const maxSt = st.energy < 25 ? 60 : 100; st.stamina = clamp(st.stamina, 0, maxSt);
     if (st.stamina <= 0) { this.staminaLock = true; if (this.swimming) this.game.damage(4 * dt, 'afogamento', true); }
     if (this.staminaLock && st.stamina > 25) this.staminaLock = false;
@@ -388,7 +388,7 @@ export class Player {
     if (this.anim.busy || this.attackCd > 0 || this.dead || this.swimming || this.climb) return false;
     const C = this.clips; let clip = C[type];
     if (type === 'punch') { clip = this.punchAlt ? C.punchL : C.punch; this.punchAlt = !this.punchAlt; }
-    const calm = ['pickup', 'use', 'eat', 'drink', 'pillBottle', 'blister', 'cough', 'read', 'pour', 'packOff', 'packOn'].includes(type);
+    const calm = ['dress', 'pickup', 'use', 'eat', 'drink', 'pillBottle', 'blister', 'cough', 'read', 'pour', 'packOff', 'packOn'].includes(type);
     const st = this.stats; if (st.stamina < 5 && !calm) { this.game.ui.toast('Sem fôlego!', 'warn'); return false; }
     if (!calm) { st.stamina -= opts.cost ?? 7; this.staminaDelay = 0.9; }
     const full = type === 'pickup';

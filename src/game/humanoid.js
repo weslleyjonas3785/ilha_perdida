@@ -221,6 +221,11 @@ export function buildHumanClips(skel, variant = 'player') {
   mk('eat', 2.2, (ph) => { const d = kf(ph, [[0, 0], [0.12, 1], [0.92, 1], [1, 0]]); const chew = Math.max(0, Math.sin(ph * 3 * TAU)) * 0.25 * d;
     return { bones: { ...toMouth(d * (1 - chew)), head: [0.12 * d + chew * 0.2, 0, 0], upperArmL: [-0.4 * d, 0, 0.1], foreArmL: [-0.9 * d, 0, 0] } }; }, { loop: false, events: [{ t: 0.2, name: 'bite' }, { t: 0.5, name: 'bite' }, { t: 0.78, name: 'bite' }, { t: 0.85, name: 'apply' }] });
   // ler um livro: segura aberto na frente do peito, cabeça baixa, a mão direita vira as páginas
+  // vestir roupa: bate nos braços (um e depois o outro) e ajeita a roupa — a peça aparece no meio ('wear')
+  mk('dress', 1.4, (ph) => { const d = kf(ph, [[0, 0], [0.1, 1], [0.88, 1], [1, 0]]); const pat = Math.abs(Math.sin(ph * Math.PI * 7)), a = ph < 0.5;
+    return { bones: { spine: [0.14 * d, 0, 0], head: [0.22 * d, 0, 0],
+      upperArmR: a ? [-0.85 * d, 0.85 * d, -0.15 * d] : [0.05 * d, 0, -0.15 * d], foreArmR: a ? [(-1.55 - 0.3 * pat) * d, 0, 0] : [-0.3 * d, 0, 0],
+      upperArmL: a ? [0.05 * d, 0, 0.15 * d] : [-0.85 * d, -0.85 * d, 0.15 * d], foreArmL: a ? [-0.3 * d, 0, 0] : [(-1.55 - 0.3 * pat) * d, 0, 0] } }; }, { loop: false, events: [{ t: 0.45, name: 'wear' }] });
   mk('read', 5.2, (ph) => { const d = kf(ph, [[0, 0], [0.07, 1], [0.94, 1], [1, 0]]); const pg = Math.max(0, Math.sin(ph * 4 * TAU - 1.2)) ** 3 * d;
     return { bones: { upperArmR: [-0.85 * d, 0.32 * d, -0.05], foreArmR: [-1.25 * d, -0.45 * pg, 0.25 * pg], upperArmL: [-0.85 * d, -0.32 * d, 0.05], foreArmL: [-1.25 * d, 0, 0], head: [0.42 * d, 0.05 * Math.sin(ph * 9) * d, 0], neck: [0.12 * d, 0, 0] } }; },
     { loop: false, events: [{ t: 0.22, name: 'page' }, { t: 0.47, name: 'page' }, { t: 0.72, name: 'page' }, { t: 0.97, name: 'done' }] });

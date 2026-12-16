@@ -422,7 +422,11 @@ export class Game {
     const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } return o; }
   // aparência completa (corpo + roupa + traje + mochila nas costas): a mesma para o próprio boneco e para o que os outros jogadores veem
   fullLook() { return { ...this.look, ...this.clothLook(), suit: (this.equip && this.equip.suit) || null, pack: this.equip && !this.equip.suit && !this.packOnGround ? this.equip.back || null : null }; }
-  applyLook() { const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
+  applyLook(now) { const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return;
+    // trocou de roupa jogando: anima "vestindo" (bate nos braços) e a peça aparece no meio da animação
+    const P = this.player, ck = JSON.stringify([this.clothLook(), L.suit]); if (!now && old && this._clothKey && ck !== this._clothKey && this.state === 'playing' && P && !P.dead && !P.sleeping && !P.seat) { if (this._dressing) return; this._dressing = true;
+      const fin = () => { if (!this._dressing) return; this._dressing = false; this.applyLook(true); }; if (P.doAction('dress', (n) => { if (n === 'wear') fin(); }, { onEnd: fin })) { this.audio.play('cloth'); return; } this._dressing = false; }
+    this._clothKey = ck; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
   isGun(id) { return !!GUNS[id]; }
   _createCamera(dt) {
     const P = this.player, inp = this.input; if (inp.mouse.left || inp.touchActive) this.creatorYaw += inp.mouse.dx * 0.01; else this.creatorYaw += dt * 0.25;
@@ -584,13 +588,14 @@ export class Game {
     if (!P.dead) for (const sl of ['shirt', 'pants', 'vest', 'hat']) { const id = this.equip[sl]; if (!id || id === 'nvg') continue; const it = ITEMS[id]; const life = it.life || (it.mil ? 21600 : sl === 'vest' && it.armor ? 0 : 10800); if (life) this.wear(sl, dt * (it.dur || 1000) / life * (P.sleeping ? 0.5 : 1) * (P.swimming ? 2 : 1)); }
     { const hs = P.onGround && !P.swimming ? Math.hypot(P.vel[0], P.vel[2]) * dt : 0; if (hs > 0) { if (this.equip.shoes) this.wear('shoes', hs * (P.sprinting ? 1.5 : 1)); else { this._bareM = (this._bareM || 0) + hs; if (this._bareM > 45) { this._bareM = 0; } /* descalço não sangra mais sozinho */ } } }
     const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const zone = P.inCave ? null : this.climateZone(), zp = this.climateProt(zone); const desert = zone === 'desert' ? 1 + 1.6 * (1 - zp) : zone === 'volcano' ? 1 + 2 * (1 - zp) : 1; // calor: a água seca mais rápido (desidrata)
-    let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; P.weightMul = kg <= CARRY_KG ? 1 : Math.max(0.45, 1 - (kg - CARRY_KG) / (MAX_KG - CARRY_KG) * 0.55); if (s.pneu > 0) P.weightMul = Math.min(P.weightMul, 0.62); /* pneumonia: lento mesmo sem peso */
-    const hk = (this.wcfg && this.wcfg.hunger) || 1; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk);
-    s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk);
-    s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1));
+    let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; const CAP = this.carryCap(); P.weightMul = kg <= CAP ? 1 : Math.max(0.45, 1 - (kg - CAP) / Math.max(10, MAX_KG - CAP) * 0.55); if (s.pneu > 0) P.weightMul = Math.min(P.weightMul, 0.62); /* pneumonia: lento mesmo sem peso */
+    const hk = (this.wcfg && this.wcfg.hunger) || 1; const PR = this.prog; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk * (PR ? PR.mul('fome') : 1));
+    s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk * (PR ? PR.mul('sede') : 1));
+    if (P.resting) s.energy = Math.min(100, s.energy + dt * 0.5); /* descansando na cama: o cansaço diminui devagar */ else s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1) * (PR ? PR.mul('sono') : 1));
+    this._sleepCollapse(dt);
     if (s.hunger <= 0) this.damage(0.45 * dt, 'fome', true); if (s.thirst <= 0) this.damage(0.7 * dt, 'sede', true);
     // ferimentos: sangramento e veneno
-    if (s.bleed > 0) { this.damage(0.55 * dt * Math.min(2, 0.5 + s.bleed / 20), 'sangramento', true); if (s.bleed < 5) s.bleed = Math.max(0, s.bleed - dt * 0.05); /* só arranhão estanca sozinho; o resto precisa de bandagem/kit médico */ if (Math.random() < dt * 3) this.fx.burst([P.pos[0], P.pos[1] + 0.9, P.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); }
+    if (s.bleed > 0) { this.damage(0.55 * dt * Math.min(2, 0.5 + s.bleed / 20) * (PR ? PR.bleedMul() : 1), 'sangramento', true); if (s.bleed < 5) s.bleed = Math.max(0, s.bleed - dt * 0.05); /* só arranhão estanca sozinho; o resto precisa de bandagem/kit médico */ if (Math.random() < dt * 3) this.fx.burst([P.pos[0], P.pos[1] + 0.9, P.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); }
     // dor: geme de tempos em tempos (todos perto ouvem) até tomar um analgésico
     if (s.pain > 0 && s.hp > 0 && !P.dead) { this._painT = (this._painT ?? 5) - dt; if (this._painT <= 0) { this._painT = (s.hp < 35 ? 3.5 : 5.5) + Math.random() * 4; if (!P.sleeping) this._moan(s.bleed > 0 ? 'golpe' : 'golpe', s.hp < 35); } }
     if (s.poison > 0) { this.damage(0.8 * dt, 'veneno', true); s.poison = Math.max(0, s.poison - dt * 0.35); s.stamina = Math.max(0, s.stamina - 3 * dt); }
@@ -615,7 +620,7 @@ export class Game {
     if ((zone === 'desert' || zone === 'volcano') && zp < 1 && s.temp > 38.8) this.damage(0.3 * dt * (1 - zp) * (s.temp - 38.4) * (zone === 'volcano' ? 1.6 : 0.6), 'calor', true);
     if (zone !== this._zoneWas) { this._zoneWas = zone; if (zone && zp < 1) this.ui.toast({ cold: '❄️ Região de NEVE: muito frio! Sem o casaco e a calça de pele (bancada têxtil) você congela e toma dano.', desert: '☀️ DESERTO: calor forte, sua água seca bem mais rápido. Vista a túnica e a calça do deserto (bancada têxtil).', volcano: '🌋 VULCÃO: calor extremo! Você desidrata e toma dano de calor. Vista a roupa refratária (bancada têxtil).' }[zone], 'warn'); }
     if (s.temp < 35.6 && !this._coldWarn) { this._coldWarn = true; this.ui.toast('🥶 Você está com frio. Aqueça-se numa fogueira ou vista roupas quentes.', 'warn'); } if (s.temp > 36.3) this._coldWarn = false;
-    if (s.hunger > 45 && s.thirst > 45 && s.hp < 100) s.hp = Math.min(100, s.hp + (s.hunger > 75 && s.thirst > 75 ? 0.5 : 0.22) * dt);
+    if (s.hunger > 45 && s.thirst > 45 && s.hp < 100) s.hp = Math.min(100, s.hp + (s.hunger > 75 && s.thirst > 75 ? 0.5 : 0.22) * dt * (this.prog ? this.prog.regenMul() : 1));
     if (s.energy <= 0 && Math.random() < dt * 0.05) this.ui.toast('Você está exausto. Durma numa barraca ou abrigo.', 'warn');
     // queimadura na fogueira
     for (const p of this.build.pieces) if (p.type === 'campfire' && p.lit && Math.hypot(p.x - P.pos[0], p.z - P.pos[2]) < 0.65 && Math.abs(p.y - P.pos[1]) < 0.6) this.damage(8 * dt, 'queimaduras', true);
@@ -1199,7 +1204,7 @@ export class Game {
         case 'bkreader': { const d = this._bkDoor(o), card = this.countAll('bkcard' + o.idx) > 0, cor = BK_COR[o.idx]; t = d && (d.open || d.bkPend) ? 'Porta do bunker aberta' : card ? `Passar o cartão ${cor}` : `Leitor de cartão (${cor})`; parts.push(`<span class="sub">${card ? '💳 abre a porta do ' + o.name : '🔒 precisa do Cartão ' + cor + ' — ' + o.name}</span>`); break; }
         case 'cargo': t = this.torch.promptFor(o) || 'Contêiner'; break;
         case 'carcut': t = this.torch.carJob ? 'Desmontando…' : 'Desmontar o carro com o maçarico (sucata e peças)'; break;
-        case 'housebed': t = 'Deitar na cama'; parts.push(`<span class="sub">${this.rest.canSleepNow() ? '😴 dormir até amanhecer' : 'dormir só depois das 20:00'}</span>`); break;
+        case 'housebed': t = this.rest.canSleepNow() ? 'Dormir / Descansar' : 'Descansar'; parts.push(`<span class="sub">${this.rest.canSleepNow() ? '😴 Dormir ou 🛋 Descansar' : '🛋 Descansar (dormir só depois das 20:00)'}</span>`); break;
         case 'ladder': t = best.top ? 'Descer a escada' : 'Subir a escada'; parts.push('<span class="sub">W/S sobe e desce · Shift rápido (escorrega na descida) · Espaço solta</span>'); break;
         case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type], nm = VEH.vName(o), pct = Math.round(o.fuel / T.tank * 100);
           if (this._push) { t = `Parar de empurrar o ${nm}`; parts.push(k('P', 'Soltar', 'segure W para empurrar')); break; }
@@ -1290,7 +1295,7 @@ export class Game {
       case 'bkreader': { const d = this._bkDoor(o); if (!d || d.open || d.bkPend) break; if (this.countAll('bkcard' + o.idx) < 1) { this.ui.toast(`🔒 Acesso negado — precisa do Cartão ${BK_COR[o.idx]} do ${o.name}`, 'warn'); this.audio.play('click', { at: o.reader }); this.audio.play('error', { at: o.reader }); break; } this.player.doAction && this.player.doAction('pickup', () => {}, { faceCam: false, cost: 0 }); this.useCard(o.idx); this.ui.toast(`💳 Cartão ${BK_COR[o.idx]} aceito (o leitor ficou com ele) — a porta do ${o.name} vai abrir`, 'ok'); this.bunkerOpen(d); break; }
       case 'cargo': this.torch.interact(o); break;
       case 'carcut': this.torch.carCut(o); break;
-      case 'housebed': this.rest.lie(o); break;
+      case 'housebed': this.rest.bedAct(o); break;
       case 'trunk': this.openTrunk(o); break;
       case 'ladder': if (P.anim.busy) return; if (t.top) P.setPosition(o.x, o.y1 - 1.3, o.z); P.grabLadder(o); break;
       case 'vehicle': { const VS = this.vehicles, T = VEH.VTYPES[o.type]; if (this.equip.hand === 'jerrycan' && !this.territory.canOpen(o)) { this.territory.access(o, () => {}); break; } /* trancado: nem o tanque */ if (this.equip.hand === 'jerrycan') { if (this.jerryFuel > 0.2 && o.fuel < T.tank - 0.3) this._startXfer('fill', o); else if (o.fuel > 0.2 && this.jerryFuel < VS.jerryCap() - 0.2) this._startXfer('siphon', o); else this.ui.toast(o.fuel >= T.tank - 0.3 ? 'O tanque já está cheio' : 'O galão está vazio', 'info'); break; }
@@ -1485,6 +1490,11 @@ export class Game {
     this.creatures.remove(c); this.audio.play('butcher', { at: c.pos }); this.fx.burst([c.pos[0], gy + 0.3, c.pos[2]], 20, [0.55, 0.04, 0.04], 2.5, 0.6, 0.05); this.ui.toast(`🥩 ${d.name} estripado: carne, ossos e couro ficaram no chão — pegue com E`, 'ok'); }
   sharpInHand() { const it = this.equip.hand && ITEMS[this.equip.hand]; return !!(it && (it.tool === 'knife' || it.tool === 'axe' || it.sharp)); }
   // carcaça de robô + maçarico: corta por uns segundos e solta sucata e circuitos (única fonte de sucata dos robôs)
+  carryCap() { return this.prog ? this.prog.carryCap() : CARRY_KG; }
+  // sono no zero fora da cama: cai e dorme no chão sozinho; acorda com menos vida, fome e sede, e o sono só um pouco melhor
+  _sleepCollapse(dt) { const P = this.player, s = P.stats; if (this._ko && !(P.fainted > 0) && !P.dead) { this._ko = false; s.hp = Math.max(5, s.hp - 15); s.hunger = Math.max(0, s.hunger - 15); s.thirst = Math.max(0, s.thirst - 18); s.energy = Math.max(s.energy, 30); this.env.time = (this.env.time + 2 / 24) % 1; this.ui.toast('😵 Você acordou no chão: dormiu de exaustão. Vida, fome e sede caíram — procure uma cama.', 'warn'); }
+    if (s.energy > 0 || P.sleeping || P.fainted > 0 || P.dead || P.swimming || (this.vehicles && (this.vehicles.driving || this.vehicles.riding)) || this.admin && this.admin.on && this.admin.on.vital) return;
+    this._ko = true; this.faintPlayer(25, '😴 O sono bateu e você apagou ali mesmo…', true); }
   _lampPitch() { const c = this.cam; return Math.max(-0.6, Math.min(0.5, -(c.pitch || 0) * 0.9 + 0.1)); }
   // feixe da lanterna: sai da mão na direção do personagem (inclinação da câmera) e para no que bater (máx. 28 m)
   _lampBeam() { const P = this.player, hp = P.handWorldPos(), pt = this._lampPitch(); const d = [Math.sin(P.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(P.yaw) * Math.cos(pt)]; const MAX = 28; const end = [hp[0] + d[0] * MAX, hp[1] + d[1] * MAX, hp[2] + d[2] * MAX];
@@ -1599,8 +1609,8 @@ export class Game {
     if (!put) { this.ui.toast(`Precisa de terra (cave com a picareta) e comida: terra ${d.dirt}/10 · comida ${d.food}/10`, 'warn'); return; }
     this.audio.play('pickup'); if (d.dirt >= 10 && d.food >= 10) { d.start = this._clock(); this.ui.toast('♻️ Composteira cheia — a compostagem começou!', 'ok'); } else this.ui.toast(`♻️ Terra ${d.dirt}/10 · comida ${d.food}/10`, 'info'); }
   _updateFarm(dt) { const rain = this.env.cur.rain || 0; if (rain < 0.2) return; for (const p of this.build.pieces) if (p.type === 'collector') { const d = p.data || (p.data = { water: 0 }); if (this.world.bldAt(p.x, p.z) || this.world.caveAt(p.x, p.z)) continue; d.water = Math.min(10, d.water + rain * 0.055 * dt); } }
-  sleep(p) { this.rest.lie({ x: p.x, y: p.y, z: p.z, rot: p.rot || 0, piece: p }); }
-  wake() { const P = this.player; if (P.bed) { P.bed = null; if (this.net && this.net.active) { this.net.send({ to: 'all', t: 'sleep', on: 0 }); if (this.net.host) { this.rest.sleepers.delete('host'); this.rest._check(); } } this.rest._hideHud(); } P.sleeping = false; P.anim.play(P.clips.idle, 0.4); this.input.enabled = true; document.getElementById('fade').classList.remove('on'); }
+  sleep(p) { this.rest.bedAct({ x: p.x, y: p.y, z: p.z, rot: p.rot || 0, piece: p }); }
+  wake() { const P = this.player; P.resting = false; if (P.bed) { P.bed = null; if (this.net && this.net.active) { this.net.send({ to: 'all', t: 'sleep', on: 0 }); if (this.net.host) { this.rest.sleepers.delete('host'); this.rest._check(); } } this.rest._hideHud(); } P.sleeping = false; P.anim.play(P.clips.idle, 0.4); this.input.enabled = true; document.getElementById('fade').classList.remove('on'); }
   onNewDay() {
     const d = this.env.day, w = this.world, P = this.player.pos;
     const away = (o) => Math.hypot(o.x - P[0], o.z - P[2]) > 25;

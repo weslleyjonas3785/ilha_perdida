@@ -16,6 +16,15 @@ export class Rest {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = w._bIdx.get((Math.floor(p[0] / 32) + i) + ',' + (Math.floor(p[2] / 32) + j)); if (!L) continue;
       for (const b of L) { if (seen.has(b) || !b.furnish) continue; seen.add(b); if (Math.hypot(b.x - p[0], b.z - p[2]) > R + 20) continue; if (!b._beds) b._beds = interiorBeds(b); for (const q of b._beds) if (Math.hypot(q.x - p[0], q.z - p[2]) < R && Math.abs(q.y - p[1]) < 2.5) out.push(q); } }
     return out; }
+  // cama: de dia só Descansar; depois das 20:00 escolhe Dormir (pula a noite) ou Descansar
+  bedAct(bed) { const g = this.g; if (g.player.dead || g.player.sleeping) return; if (!this.canSleepNow()) return this.restOn(bed);
+    g.ui.choose('🛏 O que fazer na cama?', [['😴 Dormir (até amanhecer)', () => this.lie(bed)], ['🛋 Descansar (diminui o cansaço devagar)', () => this.restOn(bed)]]); }
+  // descansar: deita e o cansaço cai devagar; o tempo segue normal; Espaço/E levanta
+  restOn(bed) { const g = this.g, P = g.player; if (P.dead || P.sleeping) return;
+    if (bed.piece) { g.home = [bed.x, bed.y, bed.z]; g.homeBed = [+bed.x.toFixed(2), +bed.z.toFixed(2)]; }
+    for (const [id, b] of this.taken) if (b && (!g.net || !g.net.peers || g.net.peers.has(id)) && Math.hypot(b[0] - bed.x, b[1] - bed.z) < 0.7) { g.ui.toast('🛏 Essa cama já está ocupada por outro jogador', 'warn'); return; }
+    P.bed = bed; P.sleeping = true; P.resting = true; P.crouch = false; P.vel = [0, 0, 0]; P.setPosition(bed.x, bed.y + 0.5, bed.z); P.yaw = bed.rot; P.anim.play(P.clips.sleep, 0.5); g.audio.play('cloth');
+    g.ui.toast('🛋 Descansando… o cansaço diminui devagar (Espaço ou E para levantar)', 'info'); }
   // deitar: cama própria marca o renascimento; de noite dorme
   lie(bed) {
     const g = this.g, P = g.player; if (P.dead || P.sleeping) return;

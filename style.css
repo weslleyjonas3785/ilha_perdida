@@ -780,3 +780,34 @@ body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile
 /* inventário: sem o painel do lado — as opções aparecem no próprio item clicado */
 #invDetail{display:none!important}.invwrap3{grid-template-columns:228px auto}
 .imenu .imd{font-size:11px;opacity:.75;max-width:240px;padding:0 8px 6px;line-height:1.3}
+/* ===== inventário novo (Equipar 2 colunas, Mão, Ombros) ===== */
+#invPanel .tabs button{font-weight:700;padding:8px 16px}
+.eqhead{display:flex;align-items:center;gap:8px;font-size:16px;padding:2px 2px 6px;border-bottom:2px solid #4fbf4f;margin:4px 0 8px}
+.eqhead b{font-size:16px}
+.invhead2{justify-content:space-between}.invhead2 #invKg{margin-left:auto;font-size:14px;color:#ddd}.invhead2 #invKg.heavy{color:#ff7a5a}
+.eqgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eqs.eq2{position:relative;min-height:78px;padding:6px 4px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.14);justify-content:center}
+.eqs.eq2 small{font-size:12px;color:#e8e8e8}
+.eqs.eq2 .ic{height:44px}.eqs.eq2 .ic img,.eqs.eq2 .ic .iimg{width:44px;height:44px;object-fit:contain}
+.eqs.eq2 .ghostic{font-size:40px;opacity:.16;filter:grayscale(1);line-height:1}
+.eqs.eq2 .eqname{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;color:#d8d8d8;text-shadow:0 1px 2px #000}
+.eqs.eq2 .ic.plus{width:46px;height:40px;border:1px solid rgba(255,255,255,.25);border-radius:8px;font-size:24px;color:#bbb}
+.eqhand .eqs.handbig{min-height:70px}
+.eqhand .eqs.handbig .ghostic{font-size:34px}
+.eqshoulders{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.eqs.eq2.on{border-color:rgba(120,210,120,.55)}
+.invwrap3{grid-template-columns:250px 1fr!important}
+/* ===== Skills (nível e pontos) ===== */
+.prog{display:flex;flex-direction:column;gap:12px;max-width:640px}
+.prog .lvl{display:flex;align-items:center;gap:14px}.prog .lvl .big{font-size:34px;font-weight:800;color:#ffd36a}
+.prog .xpbar{flex:1;height:12px;background:#0006;border-radius:6px;overflow:hidden}.prog .xpbar i{display:block;height:100%;background:linear-gradient(90deg,#4fbf4f,#a6e86a)}
+.prog .pts{font-weight:700;color:#7fe08a}
+.prog .row{display:grid;grid-template-columns:150px 1fr 70px 44px;align-items:center;gap:10px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.035)}
+.prog .row b{font-size:14px}.prog .row small{color:#aaa;font-size:12px}
+.prog .pips{display:flex;gap:3px}.prog .pips i{width:14px;height:10px;border-radius:2px;background:#ffffff1a}.prog .pips i.on{background:#7fe08a}
+.prog .row button{font-size:18px;font-weight:800;padding:2px 10px}
+/* inventário novo: mais compacto para caber Mão e Ombros sem cortar */
+.eqs.eq2{min-height:62px;padding:4px}.eqgrid2{gap:6px}.eqs.eq2 .ic{height:36px}.eqs.eq2 .ic img,.eqs.eq2 .ic .iimg{width:36px;height:36px}
+.eqs.eq2 .ghostic{font-size:32px}.eqhand .eqs.handbig{min-height:58px}.eqshoulders{gap:6px;margin-top:6px}.eqshoulders .eqs.eq2{min-height:58px}
+.eqs.eq2 .ic.plus{height:30px;width:40px;font-size:20px}
+#equipCol{overflow-y:auto;max-height:100%}

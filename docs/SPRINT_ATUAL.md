@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 15/12: inventário novo (Equipar/Mão/Ombros, abas Criar/Habilidades/Skills), nível e pontos de skill (peso, sede, fome, vitalidade, estamina, sono), desmaio de sono, Descansar/Dormir na cama, animação de vestir.
 - 15/12: defesa com a arma na frente do rosto; lanterna (bateria arrastada/clique, L liga, braço apontando, feixe que ilumina a direção, visível para os outros); clicar item do chão: inventário ou mão, nunca some; robô/NPC atingido: perto vem, longe procura.
 - 15/12: nome dos outros jogadores escondido (etiqueta, avisos de entrar/sair, lista P, chat, banco) até virar amigo ou entrar na mesma equipe/clã.
 - 15/12: sons do Molotov (acender/na mão, garrafa quebrando, fogo no chão), área do fogo ~4 m, fogo no corpo 4 s.
