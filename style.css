@@ -856,3 +856,8 @@ body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile
 #sandFx::after{background:repeating-linear-gradient(172deg,rgba(200,150,90,0) 0 30px,rgba(200,150,90,.28) 31px 34px,rgba(200,150,90,0) 35px 80px);animation-duration:.9s;opacity:.6}
 #sandFx:not(.on)::before,#sandFx:not(.on)::after{animation:none}
 @keyframes sandBlow{from{transform:translate(0,0)}to{transform:translate(-160px,-34px)}}
+/* câmera lenta seguindo a bala (sniper que arranca uma parte): some o HUD, faixas de cinema */
+body.killcam #hud, body.killcam #scope, body.killcam #crosshair, body.killcam #reticle, body.killcam #hitmark, body.killcam #touchZone { visibility: hidden !important; }
+body.killcam::before, body.killcam::after { content: ''; position: fixed; left: 0; right: 0; height: 11vh; background: #000; z-index: 50; pointer-events: none; animation: kcBars 0.25s ease-out; }
+body.killcam::before { top: 0; } body.killcam::after { bottom: 0; }
+@keyframes kcBars { from { height: 0; } to { height: 11vh; } }

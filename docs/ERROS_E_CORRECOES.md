@@ -47,3 +47,6 @@
 | Modelo humano GLB em pose A (braços a 45°, pernas abertas) não casa com o esqueleto do jogo (braços retos) | Posar no Python com skinning (girar braço/antebraço/coxa/canela até ficar reto e levar o ombro ao pivô do jogo) e salvar os pesos já nos ossos do jogo |
 | GLB modular da mulher com os ossos sem posição (todos na origem) e pele aparecendo por dentro da roupa | Usar só as matrizes inversas (IBM) para achar as juntas; remover triângulos de pele cobertos (raio na normal de cada vértice bate na roupa a menos de 4,5 cm) |
 | Estrada sobre o rio virava aterro (a água sumia embaixo da "ponte") | Não aterrar onde o terreno sem estrada é água; pista na altura do tabuleiro (`deck`) e prop `bridge` com colisores de plataforma |
+- Câmera lenta da bala: o traçante da própria bala cobria a tela → `a.tracer = false` quando a câmera liga; a câmera do impacto entrava em parede → testa lados com `_worldTrace` e escolhe um livre; tempo da câmera por relógio real (`performance.now`), não pelo `dt` limitado.
+- Acerto em criatura usa esferas nas juntas (`firearms.trace`): o meio da coxa pode não acertar nada; perna conta pelo joelho/pé.
+- Robô GLB em pose T (brutamontes): baixar os braços girando em volta do ombro antes de mapear para o esqueleto; braços ficavam dentro do tronco largo → deslocados 17 cm para fora.

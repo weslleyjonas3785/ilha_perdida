@@ -10,6 +10,7 @@ import { makeChibiSkeleton, buildChibiMesh } from './chibi.js';
 import { ANIMALS_GLB } from './animals_glb.js';
 import { MECHA_GLB } from './mecha_glb.js';
 import { ROBOT_GLB } from './robot_glb.js';
+import { BRUTE_GLB } from './brute_glb.js';
 import { gunMesh } from './weapons.js';
 import { NPC_LOOKS, hasSuit as NPCSUIT } from './npcs.js';
 import { makeDeerSkeleton, makeBoarSkeleton, buildDeerMesh, buildBoarMesh, facetize, makeCowSkeleton, buildCowMesh, COW_COATS, makeSheepSkeleton, buildSheepMesh, SHEEP_COATS, makeChickenSkeleton, buildChickenMesh, buildChickenClips } from './fauna.js';
@@ -98,7 +99,7 @@ export const DEFS = {
   soldier: { name: 'Androide soldado', robot: true, hostile: true, ai: 'ranged', tactical: true, mag: 6, reloadT: 2.2, hp: 60, dmg: 8, walk: 1.4, run: 3.9, detect: 32, range: 1.6, rig: 'human', scale: 1.0, radius: 0.38, attack: 'punch', shoot: { min: 4, max: 24, cd: 1.8, dmg: 9, speed: 95, y: 1.35 }, loot: R_LOOT([['scrap', 1, 3], ['circuit', 0, 1], ['ammo555', 6, 18]]), lootChance: [['rifle', 0.12], ['rifle540', 0.06], ['medkit', 0.1]] },
   hunter: { name: 'Androide caçador', robot: true, hostile: true, ai: 'melee', hp: 85, dmg: 14, walk: 1.5, run: 5.1, detect: 26, range: 1.8, rig: 'human', scale: 1.05, radius: 0.38, attack: 'claw', shoot: { min: 6, max: 20, cd: 2.4, dmg: 8, speed: 96, y: 1.35 }, loot: [['scrap', 2, 3], ['circuit', 0, 1]] },
   mecha: { name: 'Mecha de combate', robot: true, hostile: true, ai: 'melee', gatling: true, heavyArmor: true, noRoar: true, blindBack: true, fov: 1.95, gunRange: 48, hp: 600, dmg: 40, walk: 1.5, run: 2.6, detect: 46, range: 2.2, rig: 'human', scale: 2.9, radius: 1.3, attack: 'punch', attackSpeed: 0.6, leash: 90, loot: [['scrap', 14, 22], ['core', 3, 5], ['circuit', 4, 7], ['gunparts', 4, 7], ['ammo555', 25, 50], ['ammo790', 6, 14], ['copperwire', 4, 8]], lootChance: [['rifle', 0.4], ['sniper', 0.18], ['scope4', 0.45], ['scope8', 0.3], ['sil_rifle', 0.25], ['mag_fa1', 0.4], ['nvg', 0.35], ['bat_l', 0.6], ['bat_m', 0.8], ['medkit', 0.6], ['ratsuit', 0.15], ['flashlight', 0.4]] }, // sentinela: loot melhor (sem foguete nem granada de lança-granadas)
-  heavy: { name: 'Gorila de combate', robot: true, hostile: true, ai: 'melee', hp: 260, dmg: 30, walk: 1.2, run: 4.2, detect: 26, range: 2.5, rig: 'human', scale: 1.55, radius: 0.7, attack: 'punch', attackSpeed: 0.75, charge: 9, hearMul: 1.3, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
+  heavy: { name: 'Brutamontes de combate', robot: true, hostile: true, ai: 'melee', hp: 300, dmg: 30, walk: 1.3, run: 4.6, detect: 30, range: 2.5, rig: 'human', scale: 1.5, radius: 0.7, attack: 'punch', attackSpeed: 0.75, charge: 10, windup: 0.8, shoulder: true, hearMul: 1.3, loot: [['scrap', 4, 6], ['core', 1, 1], ['circuit', 1, 2]] },
   // quadrúpedes
   rhino: { name: 'Rinoceronte blindado', robot: true, hostile: true, ai: 'melee', missile: true, hp: 190, dmg: 18, walk: 1.2, run: 4.4, detect: 18, range: 2.3, rig: 'quad', scale: 1.95, radius: 0.9, charge: 9, /* menos apelão: menos vida, dano, alcance de visão e investida mais lenta */ loot: [['scrap', 4, 6], ['core', 1, 1]] },
   tiger: { name: 'Tigre-canhão', robot: true, hostile: true, ai: 'melee', gatling: true, gunRange: 30, leap: true, leapSpeed: 11, hearMul: 1.6, hp: 140, dmg: 18, walk: 1.6, run: 6.8, detect: 28, range: 2.0, rig: 'quad', scale: 1.45, radius: 0.6, loot: [['scrap', 3, 5], ['circuit', 1, 2]] },
@@ -142,6 +143,10 @@ function buildRobotGlbMesh(sk, col, gid) { const D = ROBOT_GLB, b = (t) => Uint8
     const tf = (i) => [hp[0] + G.pos[i * 3] * K, hp[1] - 0.06 - G.pos[i * 3 + 2] * K, hp[2] + 0.04 + G.pos[i * 3 + 1] * K];
     for (let q = 0; q < G.idx.length; q += 3) { const a = G.idx[q], bb = G.idx[q + 1], cc = G.idx[q + 2]; const c = [G.col[a * 4], G.col[a * 4 + 1], G.col[a * 4 + 2]]; mb.setColor(c, 0.5); mb.flatTri(tf(a), tf(bb), tf(cc), c); } }
   return mb.build(); }
+// brutamontes (brute_glb.js): preto com vermelho; as luzes vermelhas brilham (flex baixo)
+function buildBruteMesh(sk) { const D = BRUTE_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), BN = b(D.bone), GL = b(D.glow); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0);
+  const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setBone(BI[BN[t]]); mb.setColor(c, GL[t] ? 0.02 : 0.45); mb.flatTri(v[0], v[1], v[2], c); }
+  return mb.build(); }
 // mecha low poly (mecha_glb.js): cada triângulo preso a um osso do esqueleto humano (mesma animação do mecha antigo)
 function buildMechaGlbMesh(sk) { const D = MECHA_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), BN = b(D.bone); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0);
   const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setBone(BI[BN[t]]); mb.setColor(c, 0.5); mb.flatTri(v[0], v[1], v[2], c); }
@@ -171,6 +176,7 @@ export function buildCreatureAssets(renderer) {
   rigs.duck = { skel: bs, clips: bc }; meshes.duck = renderer.createMesh(buildDuckMesh(bs));
   for (const [k, gid] of [['soldier', 'rifle540'], ['hunter', 'rifle577']]) { meshes[k + 'V'] = ROBOT_COLORS[k].map((cl) => renderer.createMesh(buildRobotGlbMesh(hs, cl, gid))); meshes[k] = meshes[k + 'V'][0]; } // androides armados: modelo novo em 3 cores
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaGlbMesh(hs));
+  meshes.heavy = renderer.createMesh(buildBruteMesh(hs)); // brutamontes: robô preto e vermelho de ombros e braços grandes
   { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'helena', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
   return { rigs, meshes };
 }
@@ -188,10 +194,8 @@ export class Creature {
     this.soundT = 3 + Math.random() * 8; this.missileCd = 0; this.gunCd = 0; this.heat = 0; this.spinSpeed = 0; this.spinAng = 0; this.overheated = false; this.hive = null;
     if (kind === 'rhino') { this.anim.extra.set(rig.skel.index.neck, quat.fromEuler(0.75, 0, 0)); this.anim.extra.set(rig.skel.index.head, quat.fromEuler(0.25, 0, 0)); }
     if (kind === 'tiger') this.anim.extra.set(rig.skel.index.neck, quat.fromEuler(0.35, 0, 0));
-    if (kind === 'heavy') { const I = rig.skel.index, X = this.anim.extra; // postura de gorila: tronco inclinado, cabeça erguida, braços longos apoiados nos punhos
-      X.set(I.spine, quat.fromEuler(0.5, 0, 0)); X.set(I.chest, quat.fromEuler(0.28, 0, 0)); X.set(I.neck, quat.fromEuler(-0.3, 0, 0)); X.set(I.head, quat.fromEuler(-0.55, 0, 0));
-      X.set(I.upperArmL, quat.fromEuler(0.35, 0, 0.32)); X.set(I.upperArmR, quat.fromEuler(0.35, 0, -0.32)); X.set(I.foreArmL, quat.fromEuler(-0.25, 0, 0)); X.set(I.foreArmR, quat.fromEuler(-0.25, 0, 0));
-      X.set(I.thighL, quat.fromEuler(-0.3, 0, 0.08)); X.set(I.thighR, quat.fromEuler(-0.3, 0, -0.08)); X.set(I.shinL, quat.fromEuler(0.38, 0, 0)); X.set(I.shinR, quat.fromEuler(0.38, 0, 0)); }
+    if (kind === 'heavy') { const I = rig.skel.index, X = this.anim.extra; // brutamontes: tronco curvado, braços longos e pesados, joelhos dobrados
+      X.set(I.thighL, quat.fromEuler(-0.22, 0, 0.08)); X.set(I.thighR, quat.fromEuler(-0.22, 0, -0.08)); X.set(I.shinL, quat.fromEuler(0.3, 0, 0)); X.set(I.shinR, quat.fromEuler(0.3, 0, 0)); CreatureManager.prototype._brutePose.call(null, this, 'base'); }
   }
 }
 
@@ -243,15 +247,15 @@ export class CreatureManager {
       const want = st.toxic ? 3 : 1; let have = this.list.filter((c) => c.kind === 'mecha' && c.siteId === st.id && !c.dead).length;
       for (; have < want; have++) { const c = this.spawnNear('mecha', st.x, st.z, 4, Math.max(8, st.r * (st.toxic ? 0.7 : 0.45))); if (c) { c.siteId = st.id; c.home = [c.pos[0], c.pos[2]]; c.origin = c.home.slice(); } else break; }
       // base militar da zona tóxica: guarnição de robôs
-      if (st.toxic && Math.hypot(st.x - p[0], st.z - p[2]) < 170) { const pool = ['soldier', 'soldier', 'soldier', 'heavy', 'hunter', 'spidertank', 'drone']; if (st.garDay !== undefined && g.env.day >= st.garDay + 2) { st.garDead = 0; st.garDay = undefined; } let n = this.list.filter((c) => c.garrison === st.id && !c.dead).length;
+      if (st.toxic && Math.hypot(st.x - p[0], st.z - p[2]) < 170) { const pool = ['soldier', 'soldier', 'soldier', 'heavy', 'heavy', 'heavy', 'hunter', 'spidertank', 'drone']; if (st.garDay !== undefined && g.env.day >= st.garDay + 2) { st.garDead = 0; st.garDay = undefined; } let n = this.list.filter((c) => c.garrison === st.id && !c.dead).length;
         for (; n < 14 - (st.garDead || 0); n++) { const c = this.spawnNear(pool[Math.floor(this.r() * pool.length)], st.x, st.z, 6, st.r * 0.85); if (!c) break; c.garrison = st.id; c.home = [c.pos[0], c.pos[2]]; c.origin = c.home.slice(); } } }
     this._oreGuards(g, p);
     if (hostile >= target) return;
-    const caps = { hauler: 1, drone: 2, soldier: 6, hunter: 4, heavy: 1, spidertank: 1, scorpion: 3, rhino: 1, tiger: 2, eagle: 2, beetle: 2, tick: 2, butterfly: 2 };
+    const caps = { hauler: 1, drone: 2, soldier: 6, hunter: 4, heavy: 3, spidertank: 1, scorpion: 3, rhino: 1, tiger: 2, eagle: 2, beetle: 2, tick: 2, butterfly: 2 };
     let pool, area = 'player';
     const site = g.world.sites.find((q) => q.kind !== 'city' && Math.hypot(q.x - p[0], q.z - p[2]) < q.r + 90);
     const tox = g.world.toxicAt(p[0], p[2]) > 0;
-    if (tox) { pool = ['soldier', 'soldier', 'heavy', 'spidertank', 'tick', 'tick', 'drone', 'spider', 'spider']; area = 'toxic'; } // Cidade Morta: androides armados e máquinas mutantes
+    if (tox) { pool = ['soldier', 'soldier', 'heavy', 'heavy', 'spidertank', 'tick', 'tick', 'drone', 'spider', 'spider']; area = 'toxic'; } // Cidade Morta: androides armados e máquinas mutantes
     else if (site && site.kind === 'military') return; // base militar: só os soldados humanos (NPCs) e o mecha sentinela
     else if (site && site.kind === 'industry' && this.r() < 0.8) { pool = ['hauler', 'ant', 'ant', 'drone', 'spidertank', 'soldier', 'beetle']; area = 'site'; }
     else if (site && site.kind === 'village' && this.r() < 0.6) { pool = ['hunter', 'soldier', 'spider', 'drone', 'tiger']; area = 'site'; }
@@ -278,10 +282,10 @@ export class CreatureManager {
       if (s.spawned) continue; let n = alive;
       for (let t = 0; t < want * 3 && n < want; t++) { const kind = POOL[Math.floor(this.r() * POOL.length)]; if (kind === 'spidertank' && this.list.some((q) => q.oreArea === k && q.kind === 'spidertank' && !q.dead)) continue; const q = this.spawnNear(kind, cx, cz, 3, 22); if (!q) continue; q.oreArea = k; q.home = [q.pos[0], q.pos[2]]; q.origin = q.home.slice(); n++; }
       if (n > 0) s.spawned = 1; } }
-  update(dt) {
+  update(dtG) { let dt = dtG;
     const g = this.game; const N = g.net && g.net.active ? g.net : null; if (!g.netClient) { this.populate(dt); this._reedTick(dt); } this.updateHives(dt); this.alarmToastT -= dt;
     const P0 = g.player, multi = N && N.host && N.peers.size;
-    for (const c of this.list) {
+    for (const c of this.list) { dt = c.kcSlow ? dtG * c.kcSlow : dtG; /* câmera lenta da bala no multiplayer: só o alvo fica lento */
       if (c.playerBody) continue; // corpo de jogador: quem cuida é o sistema de corpos
       if (c.net) { if (N) N.stepProxy(c, dt); continue; } if (g.netClient) continue;
       if (c.def.robot && !c.dead && (c.hp < (c.def.hp || 50) * 0.3 || c.grounded) && Math.random() < dt * 5 && Math.abs(c.pos[0] - P0.pos[0]) < 60 && Math.abs(c.pos[2] - P0.pos[2]) < 60) { g.fx.burst([c.pos[0] + (Math.random() - 0.5) * 0.6 * c.def.scale, c.pos[1] + (0.4 + Math.random() * 0.8) * c.def.scale, c.pos[2] + (Math.random() - 0.5) * 0.6 * c.def.scale], 5, [3, 2.4, 1.2], 3, 0.25, 0.02, 6); if (Math.random() < 0.3) g.audio.play('spark', { at: c.pos, vol: 0.4, max: 25 }); } // robô quase morrendo: soltando faísca
@@ -292,7 +296,7 @@ export class CreatureManager {
       if (c.nestSit && !c.dead && c.state !== 'flee' && c.state !== 'hurt') { const n = c.nestSit; c.pos[0] = n.x; c.pos[2] = n.z; c.pos[1] = n.y + 0.06; c.yaw = n.rot; c.anim.update(dt * 0.4); this._matrices(c); continue; } /* galinha chocando no ninho */ // LOD de IA: congela longe (o comboio continua andando)
       if (multi && !c.dead) { const T = N.nearestTarget(c); g.player = T; try { this._think(c, dt, Math.hypot(c.pos[0] - T.pos[0], c.pos[2] - T.pos[2])); c.anim.update(dt); } finally { g.player = P0; } this._matrices(c); if (c.kind === 'hunter' || c.kind === 'soldier') g.npcs.robotRig(c, dt); continue; } // eventos da animação (golpe) também acertam o alvo certo
       else { const nt = this._npcTarget(c, d, dt); if (nt) { const px = this._npcProxy(nt); g.player = px; try { this._think(c, dt, Math.hypot(c.pos[0] - px.pos[0], c.pos[2] - px.pos[2])); c.anim.update(dt); } finally { g.player = P0; } } else { this._think(c, dt, d); c.anim.update(dt); } } this._matrices(c); if (c.npc) g.npcs.rigStep(c, dt); else if (c.kind === 'hunter' || c.kind === 'soldier') g.npcs.robotRig(c, dt);
-    }
+    } dt = dtG;
   }
   // robôs (animais metálicos, androides e sentinelas) também atacam NPCs que estão mais perto que o jogador;
   // a sentinela não ataca os soldados da base militar onde ela fica
@@ -475,8 +479,8 @@ export class CreatureManager {
         else if (shoot && dist > shoot.min && dist < shoot.max && c.shootCd <= 0 && this._los(c)) { this._shoot(c); }
         if (def.leap && (c.leapCd || 0) <= 0 && dist > 3.5 && dist < 9 && Math.abs(pp[1] - c.pos[1]) < 2 && this._los(c) && (!def.gatling || c.overheated || c.gunCd > 0)) { c.state = 'leap'; c.leapYaw = toP; c.vy = 5.2; c.hitDone = false; g.audio.play('tigerRoar', { at: c.pos, max: 120, vol: clamp(1.2 - dist / 30, 0.3, 1) }); break; }
         if (def.tactical && c.hp < def.hp * 0.45 && (c.coverCd || 0) <= 0 && !c.usedCover) { c.usedCover = true; this._takeCover(c, false); break; }
-        if (def.charge && c.chargeCd <= 0 && dist > 5 && dist < 18 && this._los(c) && this._chargeClear(c, toP, dist)) { c.charges = (c.charges || 0) + 1; c.state = 'charge'; c.timer = 2.4; c.chargeYaw = toP; c.hitDone = false; g.audio.play('servo', { at: c.pos, max: 80, vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.15); break; }
-        if (def.ai === 'ranged' && dist > def.range + 0.6) { // mantém distância de tiro e se move lateralmente
+        if (def.charge && c.chargeCd <= 0 && dist > 5 && dist < (def.shoulder ? 26 : 18) && this._los(c) && this._chargeClear(c, toP, dist)) { c.charges = (c.charges || 0) + 1; if (def.windup) { c.state = 'windup'; c.timer = def.windup; this._brutePose(c, 'windup'); g.audio.play('servo', { at: c.pos, max: 90, vol: 1 }); g.audio.play('rhinoRoar', { at: c.pos, max: 90, vol: 0.7 }); break; } c.state = 'charge'; c.timer = 2.4; c.chargeYaw = toP; c.hitDone = false; g.audio.play('servo', { at: c.pos, max: 80, vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.15); break; }
+        if (def.ai === 'ranged' && !c.noGun && dist > def.range + 0.6) { // mantém distância de tiro e se move lateralmente
           if (dist > 15) moveSpeed = def.run; else if (dist < 6) { faceYaw = toP + Math.PI; moveSpeed = def.walk * 1.4; } else { faceYaw = toP + Math.PI / 2 * c.strafe; moveSpeed = def.walk; if (Math.random() < dt * 0.3) c.strafe *= -1; }
           if (C.aim && !c.anim.busy && dist < shoot.max) c.anim.playAction(C.aim, { mask: C.masks.upper, fadeIn: 0.2, fadeOut: 0.2 });
           c.aimYaw = toP;
@@ -485,12 +489,13 @@ export class CreatureManager {
         if (dist < def.range * def.scale ** 0.3 && c.attackCd <= 0) { c.state = 'attack'; this._attack(c); }
         break; }
       case 'attack': faceYaw = toP; if (!c.anim.busy || (c.anim.action && c.anim.action.clip === C.aim)) c.state = 'chase'; break;
+      case 'windup': faceYaw = toP; moveSpeed = 0; if (c.timer <= 0) { c.state = 'charge'; c.timer = 2.6; c.chargeYaw = toP; c.hitDone = false; this._brutePose(c, 'charge'); g.audio.play('servo', { at: c.pos, max: 90, vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.2); } break; // arma os braços antes de sair correndo
       case 'charge': {
         faceYaw = c.chargeYaw; moveSpeed = def.charge;
         const before = [c.pos[0], c.pos[2]];
-        if (!c.hitDone && dist < def.radius * def.scale + 0.9 && Math.abs(pp[1] - c.pos[1]) < 1.5) { c.hitDone = true; g.playerHit(def.dmg * 1.3, c); g.knockback(c.chargeYaw, 9); }
+        if (!c.hitDone && dist < def.radius * def.scale + 0.9 && Math.abs(pp[1] - c.pos[1]) < 1.5) { c.hitDone = true; g.playerHit(def.dmg * (def.shoulder ? 1.1 : 1.3), c); if (def.shoulder) { g.knockback(c.chargeYaw, 17); const P2 = g.player; if (!P2.swimming) P2.vel[1] = 7.5; g.audio.play('metalHit', { at: c.pos, vol: 1 }); g.audio.play('thud', { vol: 1 }); g.cam.shake = Math.max(g.cam.shake, 0.6); } else g.knockback(c.chargeYaw, 9); } /* ombrada: arremessa o jogador longe */
         c._chargeCheck = before; this._smash(c);
-        if (c.timer <= 0 || (dist > 6 && Math.abs(angleDiff(c.chargeYaw, toP)) > 2.2 && c.timer < 1.6)) { c.state = 'chase'; c.chargeCd = 6 + Math.random() * 3; }
+        if (c.timer <= 0 || (dist > 6 && Math.abs(angleDiff(c.chargeYaw, toP)) > 2.2 && c.timer < 1.6)) { c.state = 'chase'; c.chargeCd = 6 + Math.random() * 3; if (def.windup) this._brutePose(c, 'base'); }
         break; }
       case 'stun': if (c.timer <= 0) c.state = 'chase'; break;
       case 'ambush': { // parada, rente ao chão; ataca de surpresa com um salto
@@ -520,7 +525,8 @@ export class CreatureManager {
     }
     if (c.kind === 'ant' && g.mining) g.mining.pose(c); if (c.kind === 'scorpion' && g.sawsc) g.sawsc.pose(c);
     if (faceYaw !== null) c.yaw = dampAngle(c.yaw, faceYaw, c.state === 'attack' ? 8 : c.state === 'charge' ? 3 : 6, dt);
-    if (['attack', 'hurt', 'stun', 'roar', 'spinup', 'firing'].includes(c.state)) moveSpeed = c.flyer ? def.walk * 0.3 : 0;
+    if (['attack', 'hurt', 'stun', 'roar', 'spinup', 'firing', 'windup'].includes(c.state)) moveSpeed = c.flyer ? def.walk * 0.3 : 0;
+    if (c.legLost && !c.flyer) { if (c.state === 'charge') { c.state = 'chase'; c.chargeCd = 99; } moveSpeed = Math.min(moveSpeed, def.walk * 1.1); } /* sem uma perna: anda pulando na outra, devagar */
     // ----- locomoção -----
     if (c.flyer) {
       c.pos[0] += Math.sin(c.yaw) * moveSpeed * dt; c.pos[2] += Math.cos(c.yaw) * moveSpeed * dt;
@@ -531,11 +537,11 @@ export class CreatureManager {
       if (moveSpeed > 0) {
         let yaw = c.state === 'charge' ? c.chargeYaw : c.yaw + (c.moveBack ? Math.PI : 0); const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.4 * def.scale, z = c.pos[2] + Math.cos(yw) * 1.4 * def.scale; if (w.height(x, z) < WATER + 0.4) return true;
           if (w.normal(x, z)[1] < 0.6) return true; for (const k of g.physics.query(x, z, 1)) if (!k.dyn && !k.ghost && !k.camOnly && k.y1 > c.pos[1] + 0.6 && k.y0 < c.pos[1] + 1.2 && g.physics.insideXZ(k, x, z, def.radius * 0.8)) return true; return false; };
-        if (c.state === 'charge') { if (blocked(yaw)) { c.state = 'stun'; c.timer = 1.6; c.chargeCd = 7; g.audio.play('rockbreak', { vol: 0.6 }); g.fx.burst([c.pos[0] + Math.sin(yaw) * def.radius * def.scale, c.pos[1] + 0.8, c.pos[2] + Math.cos(yaw) * def.radius * def.scale], 16, [1, 0.8, 0.4], 4, 0.4, 0.04); moveSpeed = 0; } }
+        if (c.state === 'charge') { if (blocked(yaw)) { c.state = 'stun'; c.timer = 1.6; c.chargeCd = 7; if (def.windup) this._brutePose(c, 'base'); g.audio.play('rockbreak', { vol: 0.6 }); g.fx.burst([c.pos[0] + Math.sin(yaw) * def.radius * def.scale, c.pos[1] + 0.8, c.pos[2] + Math.cos(yaw) * def.radius * def.scale], 16, [1, 0.8, 0.4], 4, 0.4, 0.04); moveSpeed = 0; } }
         else if (blocked(yaw)) { let found = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; found = true; break; } if (!found) moveSpeed = 0; if (!c.moveBack) c.yaw = dampAngle(c.yaw, yaw, 10, dt); }
         c._mv = [Math.sin(yaw) * moveSpeed * dt, Math.cos(yaw) * moveSpeed * dt];
       }
-      if (c.dodgeT > 0 && c.kind === 'tiger' && c.dodgeT0) { const u = 1 - Math.max(0, c.dodgeT - dt) / c.dodgeT0; c.hopY = Math.sin(Math.min(1, u) * Math.PI) * 1.1; } else c.hopY = 0; /* salto lateral */
+      if (c.dodgeT > 0 && c.kind === 'tiger' && c.dodgeT0) { const u = 1 - Math.max(0, c.dodgeT - dt) / c.dodgeT0; c.hopY = Math.sin(Math.min(1, u) * Math.PI) * 1.1; } else if (c.legLost && moveSpeed > 0.05) { c.hopPh = (c.hopPh || 0) + dt * 7.5; c.hopY = Math.abs(Math.sin(c.hopPh)) * 0.2 * def.scale; if (Math.sin(c.hopPh) * Math.sin(c.hopPh - dt * 7.5) < 0 && c.def.robot) g.audio.play('metalHit', { at: c.pos, max: 30, vol: 0.35 }); } else c.hopY = 0; /* salto lateral / pulando numa perna só */
       if (c.dodgeT > 0) { c.dodgeT -= dt; const sy = c.yaw + Math.PI / 2 * (c.dodgeDir || 1), nx = c.pos[0] + Math.sin(sy) * 2, nz = c.pos[2] + Math.cos(sy) * 2; if (w.height(nx, nz) > WATER + 0.4) { const m = c._mv || [0, 0]; c._mv = [m[0] + Math.sin(sy) * 8 * dt, m[1] + Math.cos(sy) * 8 * dt]; } else c.dodgeT = 0; }
       c.dodgeCd = (c.dodgeCd || 0) - dt;
       c.moveBack = false;
@@ -622,8 +628,12 @@ export class CreatureManager {
   _web(c) { const g = this.game, P = g.player, def = c.def; c.shootCd = (def.shoot.cd || 2.5) + Math.random(); const back = [-Math.sin(c.yaw), -Math.cos(c.yaw)];
     const from = [c.pos[0] + back[0] * 1.2 * def.scale, c.pos[1] + 0.55 * def.scale, c.pos[2] + back[1] * 1.2 * def.scale]; const tgt = [P.pos[0] + (Math.random() - 0.5) * 0.8, P.pos[1] + 1.0, P.pos[2] + (Math.random() - 0.5) * 0.8];
     g.spawnProjectile(from, tgt, 38, 2, c); g.projectiles[g.projectiles.length - 1].web = true; g.audio.play('webShot', { at: from, max: 50 }); }
+  _brutePose(c, mode) { const I = c.skel.index, X = c.anim.extra; const E = (b, x, y, z) => X.set(I[b], quat.fromEuler(x, y, z)); c.bruteMode = mode;
+    if (mode === 'windup') { E('spine', -0.12, 0, 0); E('chest', -0.15, 0, 0); E('neck', 0.1, 0, 0); E('head', 0.05, 0, 0); E('upperArmL', -2.3, 0, 0.55); E('upperArmR', -2.3, 0, -0.55); E('foreArmL', -1.1, 0, 0); E('foreArmR', -1.1, 0, 0); }
+    else if (mode === 'charge') { E('spine', 0.55, 0.5, 0); E('chest', 0.25, 0.35, 0); E('neck', -0.35, -0.6, 0); E('head', -0.4, -0.25, 0); E('upperArmL', 0.5, 0, 0.25); E('upperArmR', -0.4, 0, -0.5); E('foreArmL', -1.4, 0, 0); E('foreArmR', -1.6, 0, 0); }
+    else { E('spine', 0.32, 0, 0); E('chest', 0.18, 0, 0); E('neck', -0.2, 0, 0); E('head', -0.35, 0, 0); E('upperArmL', 0.2, 0, 0.22); E('upperArmR', 0.2, 0, -0.22); E('foreArmL', -0.3, 0, 0); E('foreArmR', -0.3, 0, 0); } }
   _shoot(c) {
-    const g = this.game, def = c.def, C = c.clips, P = g.player; const sh = def.shoot; c.shootCd = sh.cd + Math.random() * 0.8;
+    const g = this.game, def = c.def, C = c.clips, P = g.player; const sh = def.shoot; c.shootCd = sh.cd + Math.random() * 0.8; if (c.noGun) { c.shootCd = 99; return; } /* perdeu o braço da arma */ if (c.armLost) c.shootCd += 0.6; /* atira segurando com um braço só: mais devagar */
     if (def.tactical) { if (c.ammo === undefined) c.ammo = def.mag; c.ammo--; if (c.ammo <= 0) setTimeout(() => { if (!c.dead) this._takeCover(c, true); }, 450); }
     const n = sh.burst || 1;
     const fire = (k) => {

@@ -14,3 +14,4 @@
 - Testar visibilidade (sentinela, raios) em lugar aberto: o ponto inicial tem construções que bloqueiam raios.
 - No multiplayer, o quadro do dono em headless é lento: esperar com `wait_for_function` em vez de `sleep` curto.
 - O servidor http cai entre comandos às vezes: religar antes (ver [01_PROJETO.md](01_PROJETO.md)).
+- `tests/play110.py` (MP): gore — braço arrancado pelo dono aparece no amigo; perna arrancada pelo amigo vale no dono.

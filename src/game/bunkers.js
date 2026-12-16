@@ -79,13 +79,13 @@ export function cellOf(b, x, z) { const dx = x - b.x, dz = z - b.z; const lx = d
 export function toWorld(b, lx, lz) { return [b.x + lx * b.cos + lz * b.sin, b.z - lx * b.sin + lz * b.cos]; }
 // pontos para soldados (salas, menos a de entrada) e para o loot
 export function bunkerSpots(b, r) { const loot = [], npc = [];
-  for (const q of b.rooms) { if (q.kind === 'entry') continue; const n = q.kind === 'exit' ? 1 : 2; for (let k = 0; k < n; k++) { const i = q.i0 + 1 + Math.floor(r() * Math.max(1, q.i1 - q.i0 - 1)), j = q.j0 + 1 + Math.floor(r() * Math.max(1, q.j1 - q.j0 - 1)); const [x, z] = toWorld(b, i * BC + (r() - 0.5), j * BC + (r() - 0.5)); npc.push([x, z]); }
+  for (const q of b.rooms) { const n = q.kind === 'entry' ? 2 : q.kind === 'exit' ? 3 : 3; /* mais guardas: 2 na entrada, 3 na saída e em cada sala */ for (let k = 0; k < n; k++) { const i = q.i0 + 1 + Math.floor(r() * Math.max(1, q.i1 - q.i0 - 1)), j = q.j0 + 1 + Math.floor(r() * Math.max(1, q.j1 - q.j0 - 1)); const [x, z] = toWorld(b, i * BC + (r() - 0.5), j * BC + (r() - 0.5)); npc.push([x, z]); }
     // loot encostado nas duas paredes compridas (salas maiores = bem mais caixas e armários)
     const kinds = q.kind === 'lab' ? ['lab', 'medcab', 'lab', 'locker', 'medcab', 'lab', 'lab', 'medcab'] : q.kind === 'dorm' ? ['locker', 'wardrobe', 'night', 'locker', 'wardrobe', 'night', 'locker', 'crate', 'night', 'locker'] : q.kind === 'mil' ? ['milcrate', 'locker', 'milcrate', 'milcrate', 'locker', 'milcrate', 'crate', 'milcrate'] : q.kind === 'exit' ? ['locker', 'crate', 'locker', 'milcrate'] : [];
     const half = Math.ceil(kinds.length / 2); kinds.forEach((kd, n) => { const side = n < half ? -1 : 1, m = side < 0 ? n : n - half, cnt = side < 0 ? half : kinds.length - half; const along = q.i0 + (m + 1) * (q.i1 - q.i0 + 1) / (cnt + 1); const [x, z] = toWorld(b, (along - 0.5) * BC, (side > 0 ? q.j1 + 0.5 : q.j0 - 0.5) * BC - side * 0.7); loot.push({ x, z, kind: kd, rot: b.rot + (side > 0 ? Math.PI : 0) }); }); }
   const cors = []; for (const [k, kind] of b.cells) if (kind === 'cor') { const [i, j] = ijOf(k); if (j <= 7) continue; cors.push([i, j]); if (r() < 0.06) { const [x, z] = toWorld(b, i * BC + 0.9, j * BC + 0.9); loot.push({ x, z, kind: 'crate', rot: b.rot }); } }
   // guardas espalhados pelos corredores do labirinto
-  for (let k = 0; k < Math.min(7, Math.floor(cors.length / 35) + 3) && cors.length; k++) { const [i, j] = cors[Math.floor(r() * cors.length)]; const [x, z] = toWorld(b, i * BC, j * BC); npc.push([x, z]); }
+  for (let k = 0; k < Math.min(10, Math.floor(cors.length / 28) + 4) && cors.length; k++) { const [i, j] = cors[Math.floor(r() * cors.length)]; const [x, z] = toWorld(b, i * BC, j * BC); npc.push([x, z]); }
   return { loot, npc }; }
 // placas com setas nos cruzamentos do labirinto: para cada destino, a seta aponta o caminho mais curto
 export const SIGN_DEST = [['exit', 'Saída', 0x2ecc40], ['entry', 'Entrada', 0xe8e8e8], ['lab', 'Laboratório', 0x2f8cff], ['dorm', 'Alojamento', 0xffc61e], ['mil', 'Sala militar', 0xe0302a]];

@@ -70,12 +70,12 @@ export class NPCManager {
     // portos: civis armados vigiando o pátio de contêineres e o navio
     for (const st of w.sites) if (st.kind === 'port') groups.push({ key: 'po' + st.id, x: st.x, z: st.z, r: st.r * 0.75, n: 10, kind: 'civarmed', home: st, far: 220 });
     // bunkers: soldados nas salas de dentro (a sala de entrada fica vazia)
-    for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(16, b.npc.length + 1), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
+    for (const b of w.bunk2 || []) groups.push({ key: 'bk' + b.id, x: b.cx, z: b.cz, r: 4, n: Math.min(24, b.npc.length + 1), kind: 'milsoldier', home: b, far: 190, pts: b.npc, y: b.y0 });
     for (const G of groups) { const d = Math.hypot(G.x - p[0], G.z - p[2]); if (d > (G.far || 175)) continue; const H = G.home;
       if ((H.npcRespawn || 0) > g.env.day) continue; if (H.npcRespawn && H.npcRespawn <= g.env.day) { H.npcRespawn = 0; H.npcDead = 0; }
       const alive = CM.list.filter((c) => c.group === G.key && !c.dead).length; const want = Math.max(0, Math.round(G.n * ((g.wcfg && g.wcfg.npcs) || 1)) - (H.npcDead || 0)); if (alive >= want) continue;
       let route = null, lead = null; if (G.patrol) { route = this.cityRoute(H); lead = CM.list.find((c) => c.group === G.key && !c.dead && c.patrolLead) || null; }
-      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); if (G.key.startsWith('bk')) this.vestirNVG(c); } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
+      for (let k = alive; k < want; k++) { const sp = route ? (lead ? [lead.pos[0], lead.pos[2]] : route[0]) : [G.x, G.z]; let c; if (G.pts) { const pt = G.pts[k % G.pts.length]; c = CM.spawnAt(G.kind, pt[0] + (Math.random() - 0.5), G.y, pt[1] + (Math.random() - 0.5)); if (c) { c.group = G.key; c.home = [pt[0], pt[1]]; c.homeR = 3; this._setup(c, G.kind); if (G.key.startsWith('bk')) { this.vestirNVG(c); c.bk = true; } } continue; } c = CM.spawnNear(G.kind, sp[0], sp[1], route ? 1 : 2, route ? 5 : G.r); if (!c) continue; c.group = G.key; c.home = [G.x, G.z]; c.homeR = G.r; this._setup(c, G.kind);
         if (route) { c.patrol = route; c.pi = 0; if (!lead) { lead = c; c.patrolLead = true; } else { c.leader = lead; c.slot = [[-1.6, -2], [1.6, -2], [0, -4]][(k - 1) % 3]; } c.homeR = 0; } } }
   }
   // rota de patrulha numa cidade: volta pela 2ª rua de dentro da grade (quadrado), no sentido horário
@@ -119,11 +119,12 @@ export class NPCManager {
       if (!c.target && !c.surv) { const dx = c.pos[0] - TOXIC.x, dz = c.pos[2] - TOXIC.z, L = Math.hypot(dx, dz) || 1; this._move(c, dt, def.run, Math.atan2(dx / L, dz / L), dist); return; } }
     // desmaiado: caído de bruços até acordar
     if (c.fainted > 0) { c.fainted -= dt; if (c.fainted <= 0) { c.fainted = 0; c.anim.play(C.idle, 0.6); c.state = 'search'; c.lastSeen = P.invis ? [c.pos[0], c.pos[2]] : [P.pos[0], P.pos[2]]; c.timer = 10; } c.anim.update && 0; return; }
+    if (c.gore && g.gore && g.gore.npcThink(c, dt)) { c.fireCd -= dt; return; } // perdeu braço/perna: caído gritando, depois amarra o toco
     c.timer -= dt; c.fireCd -= dt; c.attackCd = Math.max(0, c.attackCd - dt); c.shoutCd = (c.shoutCd || 0) - dt; c.scanT = (c.scanT || 0) - dt;
     // cego pela granada de luz: braço no rosto, parado
     if ((c.blindT || 0) > 0) { c.blindT -= dt; if (!c.anim.action || c.anim.action.clip !== C.block) c.anim.playAction(C.block, { mask: C.masks.upper, fadeIn: 0.08, fadeOut: 0.2 }); this._move(c, dt, 0, null, dist); return; }
     // alvos: jogador e robôs à vista
-    const detect = def.detect * (P.crouch ? 0.55 : 1) * (P.cover ? 0.6 : 1) * (P.inShrub ? (P.crouch || P.prone ? 0.3 : 0.55) : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
+    const detect = def.detect * (c.bk ? 1.45 : 1) * (P.crouch ? 0.55 : 1) * (P.cover ? 0.6 : 1) * (P.inShrub ? (P.crouch || P.prone ? 0.3 : 0.55) : 1) * (g.env.isNight && !c.nvg ? 0.6 : 1);
     if (c.scanT <= 0) { c.scanT = 0.25 + Math.random() * 0.15; const engaged = !!c.target || c.state === 'cover';
       const pv = !P.dead && !P.sleeping && !P.invis && !(P.seat && P.seat.hidden && dist > 6) && this._visible(c, P.pos, engaged ? detect * 1.3 : detect, engaged ? null : c.yaw);
       let best = pv ? { t: 'player', d: dist } : null;
@@ -169,7 +170,7 @@ export class NPCManager {
       if (!c.idle) { const d = Math.hypot(c.goal[0] - c.pos[0], c.goal[1] - c.pos[2]); if (d > 1) { face = Math.atan2(c.goal[0] - c.pos[0], c.goal[1] - c.pos[2]); speed = def.walk; } } }
     this._move(c, dt, speed, face, dist);
   }
-  _alertGroup(c, at) { for (const o of this.g.creatures.list) if (o !== c && o.npc && !o.dead && !o.target && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) { o.state = 'search'; o.lastSeen = [at[0], at[2]]; o.timer = 12; } }
+  _alertGroup(c, at) { for (const o of this.g.creatures.list) if (o !== c && o.npc && !o.dead && !o.target && (Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45 || (c.bk && o.group === c.group))) { /* bunker: o alarme vai para todos lá dentro */ o.state = 'search'; o.lastSeen = [at[0], at[2]]; o.timer = 12; } }
   // barulho (passos, tiros, granada barulhenta…): NPCs perto vão ver o que foi
   hear(pos, radius) { for (const o of this.g.creatures.list) if (o.npc && !o.dead && !o.target && !(o.fainted > 0) && Math.hypot(o.pos[0] - pos[0], o.pos[2] - pos[2]) < radius) { o.lastSeen = [pos[0], pos[2]]; if (o.W && o.W.gun && !o.avatar && !o.surv && this._seekCover(o, pos)) continue; if (o.state === 'cover') continue; o.state = 'search'; o.timer = 10; } }
   // ouviu tiro: corre para trás de alguma coisa (árvore, parede, carro, pedra) entre ele e o tiro, agacha e atira de lá
@@ -181,7 +182,7 @@ export class NPCManager {
     if (!best) return false; o.coverPt = best; o.threat = [th[0], th[2]]; o.state = 'cover'; o.timer = 14; o.sneak = true; if ((o.shoutCd || 0) <= 0) { o.shoutCd = 6; this.g.audio.play('shout', { at: o.pos, f0: o.voice, vol: 0.8, max: 60 }); } return true; }
   blind(c, t) { c.blindT = Math.max(c.blindT || 0, t); c.target = null; c.state = 'search'; c.timer = t + 4; }
   _fire(c, T, d) {
-    const g = this.g, P = g.player, Wp = c.W; c.burst++; if (c.burst >= Wp.burst) { c.burst = 0; c.fireCd = Wp.pause + Math.random() * 0.6; } else c.fireCd = Wp.cd;
+    const g = this.g, P = g.player, Wp = c.W; c.burst++; if (c.burst >= Wp.burst) { c.burst = 0; c.fireCd = Wp.pause + Math.random() * 0.6; } else c.fireCd = Wp.cd; if (c.bk) c.fireCd *= 0.7; /* bunker: atiram mais rápido */ if (c.armLost) c.fireCd *= 1.4; /* um braço só */
     const mz = this.muzzle(c); c._recoil = 1; const isP = c.target === 'player'; const moving = isP ? Math.hypot(P.vel[0], P.vel[2]) > 2 : (c.target.speed || 0) > 1;
     const smk = g.smokeBlocks && g.smokeBlocks(mz, [T[0], T[1] + 1.2, T[2]]) ? 0.1 : 1; let hit = Math.random() < (isP ? 0.6 * (d > Wp.range * 1.3 ? 0.5 : 1) * smk /* no jogador: 60% de acerto (metade disso bem longe ou na fumaça) */ : Wp.acc * clamp(1.15 - d / (Wp.range * 1.3), 0.2, 1) * (moving ? 0.7 : 1) * smk);
     // a bala não atravessa parede, árvore, pedra, carro nem construção: precisa de linha livre até o corpo (no cover só a cabeça aparece)
@@ -220,7 +221,7 @@ export class NPCManager {
   hitRobot(r, dmg, src) { if (milAlly(r, src)) return; const CM = this.g.creatures, st = r.state, ls = r.lastSeen; CM.damage(r, dmg, Math.atan2(r.pos[0] - src.pos[0], r.pos[2] - src.pos[2]), 'npc'); if (!r.dead) { r.state = st === 'wander' || st === 'return' ? 'wander' : st; r.lastSeen = ls; if (!(r.npcFoe && !r.npcFoe.dead && r.focusNpc)) r.npcFoe = src; /* já focado em alguém: continua nele até matar */ if (r.def.human && src && src.def && !r.target) { r.target = src; r.lostT = 0; r.sneak = false; } } }
   // movimento com desvio de obstáculos (mesma lógica das criaturas) e animação de andar/correr
   _move(c, dt, speed, face, dist) {
-    const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt);
+    const g = this.g, w = g.world, def = c.def, C = c.clips; if (face !== null) c.yaw = dampAngle(c.yaw, face, 7, dt); if (c.legLost) { speed = 0; } /* sem perna: atira agachado, parado */
     let mv = Math.abs(speed); const back = speed < 0; let yaw = back ? c.yaw + Math.PI : c.yaw;
     const noTox = !c.def.robot && !hasSuit(c) && !(w.toxicAt(c.pos[0], c.pos[2]) > 0);
     if (mv > 0.02) { const blocked = (yw) => { const x = c.pos[0] + Math.sin(yw) * 1.2, z = c.pos[2] + Math.cos(yw) * 1.2; if (w.height(x, z) < WATER + 0.4 || w.normal(x, z)[1] < 0.6) return true; if (noTox && w.toxicAt(x, z) > 0) return true; for (const k of g.physics.query(x, z, 1)) if (!k.dyn && !k.ghost && !k.camOnly && k.y1 > c.pos[1] + 0.5 && k.y0 < c.pos[1] + 1.2 && g.physics.insideXZ(k, x, z, def.radius * 0.8)) return true; return false; };
@@ -231,7 +232,7 @@ export class NPCManager {
     c.speed = mv; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.7;
     // passos (som posicional e barulho para os outros)
     if (mv > 0.5 && dist < 40) { c.stepT = (c.stepT || 0) - dt * mv / 1.6; if (c.stepT <= 0) { c.stepT = 0.45; g.audio.play('step', { at: c.pos, surface: 'grass', vol: mv > 3 ? 0.9 : 0.5, max: 30 }); } }
-    const sn = c.sneak && !c.target && C.crouchWalk; const clip = sn ? (mv > 0.1 ? C.crouchWalk : C.crouchIdle) : mv > def.walk * 1.5 ? C.run : mv > 0.1 ? C.walk : C.idle; const sp = mv > def.walk * 1.5 ? mv / 4.3 : mv > 0.1 ? mv / 1.75 : 1; c.anim.play(clip, 0.25, Math.max(0.3, Math.min(sp, 2)));
+    const sn = (c.legLost || (c.sneak && !c.target)) && C.crouchWalk; const clip = sn ? (mv > 0.1 ? C.crouchWalk : C.crouchIdle) : mv > def.walk * 1.5 ? C.run : mv > 0.1 ? C.walk : C.idle; const sp = mv > def.walk * 1.5 ? mv / 4.3 : mv > 0.1 ? mv / 1.75 : 1; c.anim.play(clip, 0.25, Math.max(0.3, Math.min(sp, 2)));
   }
   // robôs também atacam os humanos que estão à vista (quando o jogador não está mais perto deles)
   update(dt) {

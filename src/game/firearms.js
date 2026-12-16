@@ -166,7 +166,7 @@ export class Firearms {
     for (let k = 0; k < gun.pellets; k++) {
       // o projétil segue a linha da mira (sem paralaxe entre cano e câmera); só a gravidade o desvia
       const d = jitter(dir0, spread);
-      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg * (String(gun.ammo).endsWith('_ti') ? TI_DMG : 1), ti: String(gun.ammo).endsWith('_ti'), arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom || (gun.ammo === 'arrow_exp' || gun.ammo === 'arrow_shock' ? gun.ammo : undefined), btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2) }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
+      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg * (String(gun.ammo).endsWith('_ti') ? TI_DMG : 1), ti: String(gun.ammo).endsWith('_ti'), arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom || (gun.ammo === 'arrow_exp' || gun.ammo === 'arrow_shock' ? gun.ammo : undefined), btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2), gid: id, mine: true }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
     }
     if (gun.boom) { this.flash = 0.08; g.gunLight = { pos: mz, t: 0.08 }; g.fx.burst(mz, 14, [0.6, 0.6, 0.6], 1.6, 1.0, 0.12, -0.6); g.fx.burst(mz, 8, [6, 3.5, 1.2], 2.5, 0.08, 0.08, 0);
       if (gun.boom === 'rocket') { const P0 = g.player.pos, f = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)]; g.fx.burst([P0[0] - f[0] * 1.2, P0[1] + 1.4, P0[2] - f[1] * 1.2], 22, [0.7, 0.7, 0.7], 3, 1.2, 0.18, -0.5); }
@@ -202,12 +202,12 @@ export class Firearms {
       const bones = c.skel.bones; const rad = Math.max(0.09, (c.def.radius || 0.4) * 0.55) * Math.min(1.6, sc);
       for (let i = 0; i < bones.length; i++) {
         // zonas de acerto: cabeça centrada no crânio (acima do osso), pescoço estreito, tronco largo, membros finos
-        const reg = REGION(bones[i].name); mat4.mul(tmp, c.model, c.anim.world[i]);
+        if (c.lostSet && c.lostSet.has(i)) continue; /* parte arrancada */ const reg = REGION(bones[i].name); mat4.mul(tmp, c.model, c.anim.world[i]);
         const up = reg === 'head' ? rad * 0.5 : 0; const bx = tmp[12] + tmp[4] * up - o[0], by = tmp[13] + tmp[5] * up - o[1], bz = tmp[14] + tmp[6] * up - o[2];
         const r = reg === 'head' ? rad * 0.95 : reg === 'neck' ? rad * 0.5 : reg === 'limb' ? rad * 0.8 : rad * 1.15;
         const tb = bx * d[0] + by * d[1] + bz * d[2]; if (tb < 0) continue;
         const ex = bx - d[0] * tb, ey = by - d[1] * tb, ez = bz - d[2] * tb; const d2 = ex * ex + ey * ey + ez * ez; if (d2 > r * r) continue;
-        const th = tb - Math.sqrt(r * r - d2); if (th < (best ? best.t : range)) best = { t: th, p: [o[0] + d[0] * th, o[1] + d[1] * th, o[2] + d[2] * th], c, region: reg };
+        const th = tb - Math.sqrt(r * r - d2); if (th < (best ? best.t : range)) best = { t: th, p: [o[0] + d[0] * th, o[1] + d[1] * th, o[2] + d[2] * th], c, region: reg, bone: bones[i].name };
       }
       if (c.kind === 'butterfly' && !c.grounded && best && best.c === c && best.region !== 'head') { const ex = best.p[0] - c.pos[0], ez = best.p[2] - c.pos[2]; if (Math.abs(ex * Math.cos(c.yaw) - ez * Math.sin(c.yaw)) > 0.22) best.region = 'wing'; }
       if (c.kind === 'butterfly' && !c.grounded && !(best && best.c === c)) { /* asas: placas finas dos lados do corpo */

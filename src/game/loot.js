@@ -46,7 +46,8 @@ export function rollLoot(kind, r = Math.random, ctx = {}) {
       p(0.08, r() < 0.6 ? pick(PISTOLS, r) : 'shotgun', 1, 1); p(0.04, pick(RIFLES, r), 1, 1); p(0.03, 'scope4', 1, 1); atts(0.05, 0.02); packs(0.08); pills(0.2); p(0.1, 'soap', 1, 1); p(0.15, 'iron', 1, 2); p(0.12, 'filament', 1, 1); p(0.12, 'copperwire', 1, 3);
   }
   // zona tóxica: loot mais rico, mochila de escalada só aqui e em bases militares
-  if (ctx.toxic) { p(0.006, 'barrett', 1, 1); p(0.02, 'ammo50', 1, 2); p(0.12, 'pack_climb', 1, 1); p(0.25, 'radpills', 1, 2); p(0.2, pick(RIFLES, r), 1, 1); p(0.3, GUNS[pick(RIFLES, r)].ammo, 10, 30); p(0.1, 'scope4', 1, 1); atts(0.2, 0.08); }
+  if ((kind === 'milcrate' || kind === 'milcontainer' || kind === 'military') && (ctx.bunker || ctx.toxic)) { p(0.025, 'barrett', 1, 1); p(0.06, 'ammo50', 1, 3); } /* Barrett: só em caixa militar de bunker ou da área militar tóxica (rara) */
+  if (ctx.toxic) { p(0.015, 'ammo50', 1, 2); p(0.12, 'pack_climb', 1, 1); p(0.25, 'radpills', 1, 2); p(0.2, pick(RIFLES, r), 1, 1); p(0.3, GUNS[pick(RIFLES, r)].ammo, 10, 30); p(0.1, 'scope4', 1, 1); atts(0.2, 0.08); }
   for (let i = out.length - 1; i >= 0; i--) if (out[i][0] === 'scrap') out.splice(i, 1); // sucata não vem mais em caixas/móveis: só desmontando carros, estruturas de metal ou robôs (maçarico)
   if (['kcab', 'fridge', 'shelf', 'default', 'house', 'trash', 'garage'].includes(kind) && r() < 0.16) out.push(['bottle', 1 + Math.floor(r() * 2)]); // garrafas de vidro vazias
   // configuração do mundo: mais ou menos loot

@@ -13,6 +13,7 @@ import { BK_COR } from './bunkers.js';
 import { Grapple } from './grapple.js';
 import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
+import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
 import { Trains } from './trains.js';
 import { Torch, blowtorchMesh } from './torch.js';
@@ -139,7 +140,7 @@ export class Game {
     this.settings = Object.assign(defaults, saved); this.settings.v = 4;
     this.renderer = new Renderer(canvas); this.audio = new GameAudio(); { const A = this.audio, orig = A.play.bind(A); A.play = (name, o = {}) => { const res = orig(name, o); const R = NOISE_R[name]; const P0 = this.player; const quiet = P0 && (P0.crouch || P0.inCover || P0.hidden) && !LOUD.has(name); if (R && !quiet && !o.at && !o.noNoise && P0 && !P0.dead && this.state === 'playing') this.noise(this.player.pos, name === 'step' ? R * (o.vol ?? 1) : R, name === 'step' ? 'passo' : name); return res; }; } this.audio.listener = () => this.cam ? { eye: this.cam.eye, yaw: Math.atan2(this.cam.target[0] - this.cam.eye[0], this.cam.target[2] - this.cam.eye[2]) } : null; this.ui = new UI(this); this.input = new Input(canvas, this.ui); this.touchUI = new TouchControls(this); this.voice = new Voice(this);
     this.cam = new ThirdPersonCamera(); this.env = new Environment(this); this.fx = new FX(this);
-    this.guns = new Firearms(this); this.npcs = new NPCManager(this); this.fires = new FIRE.Campfires(this); this.convoys = new Convoys(this); this.survivors = new Survivors(this); this.trains = new Trains(this); this.thrower = new Thrower(this); this.torch = new Torch(this); this.ptools = new PowerTools(this); this.sawsc = new SawScorpions(this); this.helis = new Helis(this); this.territory = new Territory(this); this.markers = new Markers(this); this.rest = new Rest(this); this.furnace = new Furnaces(this); this.fishing = new Fishing(this); this.grenades = new Grenades(this); this.smoke = new SmokeSignals(this); this.admin = new Admin(this); this.blasts = new Blasts(this); this.struct = new STR.StructSystem(this); this.net = new Net(this); this.inv = new GridInventory(); this._bigPockets = typeof window !== 'undefined' && !!window.__TEST_BIG_POCKETS; this.quick = Array(8).fill(null); this.inv.onChange = () => { this.syncHand && this.equip && this.syncHand(); if (this.ui.open) this.ui.refresh(); }; this.inv.onAdd = (id) => { this._autoQuick(id); this._toBack && this._toBack(id); };
+    this.guns = new Firearms(this); this.gore = new Gore(this); this.npcs = new NPCManager(this); this.fires = new FIRE.Campfires(this); this.convoys = new Convoys(this); this.survivors = new Survivors(this); this.trains = new Trains(this); this.thrower = new Thrower(this); this.torch = new Torch(this); this.ptools = new PowerTools(this); this.sawsc = new SawScorpions(this); this.helis = new Helis(this); this.territory = new Territory(this); this.markers = new Markers(this); this.rest = new Rest(this); this.furnace = new Furnaces(this); this.fishing = new Fishing(this); this.grenades = new Grenades(this); this.smoke = new SmokeSignals(this); this.admin = new Admin(this); this.blasts = new Blasts(this); this.struct = new STR.StructSystem(this); this.net = new Net(this); this.inv = new GridInventory(); this._bigPockets = typeof window !== 'undefined' && !!window.__TEST_BIG_POCKETS; this.quick = Array(8).fill(null); this.inv.onChange = () => { this.syncHand && this.equip && this.syncHand(); if (this.ui.open) this.ui.refresh(); }; this.inv.onAdd = (id) => { this._autoQuick(id); this._toBack && this._toBack(id); };
     this.equip = this.freshEquip(); this._applyBack(); this.attach = {}; this.home = null; this.drops = []; this.logs = []; this.falling = []; this.projectiles = []; this.arrows = []; this.clouds = []; this.stats = { built: 0, kills: 0 };
     this.lastFire = [0, 0]; this.saveT = 60; this.grassCells = new Map(); this.menuT = 0; this.playTime = 0;
     this.input.wantLock = true;
@@ -402,7 +403,7 @@ export class Game {
     const tf0 = performance.now();
     try {
       this.frameCount = (this.frameCount || 0) + 1; this.simTime = (this.simTime || 0) + dt;
-      if (this.state === "playing") this.update(dt);
+      if (this.state === "playing") { const ts = this.gore ? this.gore.timeScale() : 1; if (this.gore) this.gore.kcStep(dt); this.update(dt * ts); }
       else if (this.state === 'paused') { this._idleUpd = true; /* ESC não pausa o mundo: tudo continua rodando, só abre o menu para quem apertou */ try { this.update(dt); } finally { this._idleUpd = false; } }
       if (this.net.active) this.net.update(dt);
       else if (this.state === 'menu') this._menuCamera(dt);
@@ -524,7 +525,7 @@ export class Game {
     this.env.update(dt); this.furnace.update(dt);
     { const h = this.env.hours; if (this._prevH != null && ((this._prevH < 6 && h >= 6) || (this._prevH > 20 && h >= 6 && h < 7))) { this.audio._ambSample && this.audio._ambSample('galo', 1, Math.random() * 1.2 - 0.6); this.ui.toast('🐓 06:00 — o dia está amanhecendo', 'info'); } this._prevH = h; } /* galo canta às 06:00 */ this.helis.update(dt); this.creatures.update(dt); this.npcs.update(dt); if (this.survivors) this.survivors.update(dt); this.grenades.update(dt); this.blasts.update(dt); this.smoke.update(dt); this.admin.tick(dt); this.struct.update(dt); this.territory.update(dt, act); this.fishing.update(dt, act); this.fires.update(dt); this.convoys.update(dt); this._trapTick(dt); this._mineTick(dt); this._decoTick(dt); this._mineTick(dt); if (this.ui.open === 'fire' && this.ui.fire) { this._fireUiT = (this._fireUiT || 0) - dt; if (this._fireUiT <= 0) { this._fireUiT = 0.25; this.ui.renderFire(); } } this._updateButcher(dt); this._updateSalvage(dt); this._signT = (this._signT || 0) - dt; if (this._signT <= 0) { this._signT = 0.25; this._bkSignHud(); } this._cardT = (this._cardT || 0) - dt; if (this._cardT <= 0) { this._cardT = 5; this._cardState(); } if (this._bkPendSet && this._bkPendSet.size) for (const d of [...this._bkPendSet]) { this._bkDoorTick(d); if (!d.bkPend) this._bkPendSet.delete(d); }; if (this._bkOpenSet && this._bkOpenSet.size) for (const d of [...this._bkOpenSet]) { this._bkCloseTick(d); if (!d.open) this._bkOpenSet.delete(d); } this.ui.flash && this.ui.flash(this.grenades.flashT); this._smokeOv(); this.build.update2(dt); this.power.update(dt); this.mining.update(dt); this.pipes.update(dt); for (const a of this.addons) if (a.update) a.update(dt); this.grapple.update(dt); this.geiger.update(dt);
     if (this._reading) { this._reading.t += dt; this.ui.readProgress(Math.min(1, this._reading.t / this._reading.T)); if (this.player.dead) this._reading = null; }
-    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._dropPhysics(dt); this._unflipTick(dt); this._dragTick(dt); this._updateProjectiles(dt); this._updateArrows(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
+    this._updateClouds(dt); this._survival(dt); this._updateFalling(dt); this._dropPhysics(dt); this._unflipTick(dt); this._dragTick(dt); this._updateProjectiles(dt); this._updateArrows(dt); if (this.gore) this.gore.update(dt); this._updateC4(dt); this._updateWebs(dt); this._interactPrompt();
     this.saveT -= dt; if (this.saveT <= 0) { this.saveT = 60; this.saveGame(false); }
     ui.update(dt); this.map.updateHUD(); this.markers.update(act); this._coverStep(act, dt); if (ui.open === 'map' && (this._mapT = (this._mapT || 0) - dt) < 0) { this._mapT = 0.25; this.map.draw(); }
   }
@@ -1083,7 +1084,7 @@ export class Game {
   // tudo que é pego dentro da zona tóxica fica contaminado por radiação
   // conteúdo do móvel/caixa sorteado uma vez (aparece antes de abrir); o painel mostra o móvel e o seu inventário lado a lado
   _crateItems(o) { if (o.lootItems) return o.lootItems; if (this.netClient && this.net && this.net.active && this.world.crates[o.id] === o) { this.net.crateAsk(o); return []; } /* amigo: o conteúdo vem do dono (todos veem o mesmo) */ const kind = o.furn || (o.kind === 'milcrate' ? 'milcrate' : o.kind === 'tentbox' ? 'tentbox' : o.site === 'lab' ? 'lab_crate' : o.site || 'ruins');
-    const box = new Inventory(16); for (const [id, q] of rollLoot(kind, Math.random, { toxic: o.toxic || this.world.toxicAt(o.x, o.z) > 0 })) if (q > 0 && ITEMS[id]) box.add(id, q); o.lootItems = box.serialize(); return o.lootItems; }
+    const box = new Inventory(16); for (const [id, q] of rollLoot(kind, Math.random, { toxic: o.toxic || this.world.toxicAt(o.x, o.z) > 0, bunker: !!(o.mil && o.yFix) })) if (q > 0 && ITEMS[id]) box.add(id, q); o.lootItems = box.serialize(); return o.lootItems; }
   _openCrate(o) { if (o.looted || !o.lootItems) return; this.audio.play(o.furn === 'fridge' || o.furn === 'wardrobe' ? 'door' : 'pickup');
     if (!o.lootItems.some((q) => q)) { this._crateEmptied(o); this.ui.toast(o.furn ? 'Vazio' : 'Caixa vazia', 'info'); return; } this.ui.openPanel('chest', { piece: this._crateBox(o) }); }
   _crateEmptied(o) { if (o.looted) return; o.looted = true; o.lootItems = null; o.regrowAt = this.env.day + (o.furn ? 4 : 3); if (!o.furn) (o.kind === 'milcrate' ? this.groups.milcrate : this.groups.crate).dirty(o); this.net && this.net.onLoot && this.net.onLoot(o); }
@@ -1913,7 +1914,7 @@ export class Game {
     const inv = mat4.invert(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[bi])); if (!inv) return; const q = [p[0] - dir[0] * 0.02, p[1] - dir[1] * 0.02, p[2] - dir[2] * 0.02];
     const l = [inv[0] * q[0] + inv[4] * q[1] + inv[8] * q[2] + inv[12], inv[1] * q[0] + inv[5] * q[1] + inv[9] * q[2] + inv[13], inv[2] * q[0] + inv[6] * q[1] + inv[10] * q[2] + inv[14]];
     const H = c.holes || (c.holes = []); H.push({ bi, l, t: this.env.elapsed || 0 }); if (H.length > 30) H.shift(); this.fx.burst(p.slice(), 10, [3, 2.2, 1], 4, 0.3, 0.025, 6); }
-  spawnShot(p, v, o) { if (o.from) o.off = [o.from[0] - p[0], o.from[1] - p[1], o.from[2] - p[2]]; this.arrows.push({ p: p.slice(), v: v.slice(), v0: Math.hypot(...v), dist: 0, life: Math.max(2, (o.range || 200) / Math.hypot(...v) * 2.5), stuck: false, ...o });
+  spawnShot(p, v, o) { if (o.from) o.off = [o.from[0] - p[0], o.from[1] - p[1], o.from[2] - p[2]]; const A = { p: p.slice(), v: v.slice(), v0: Math.hypot(...v), dist: 0, life: Math.max(2, (o.range || 200) / Math.hypot(...v) * 2.5), stuck: false, ...o }; this.arrows.push(A); if (A.mine && this.gore) { const sp = A.v0 || 1; this.gore.tryKillcam(A, p, [v[0] / sp, v[1] / sp, v[2] / sp]); }
     if (this.arrows.length > 160) { const i = this.arrows.findIndex((a) => a.stuck); this.arrows.splice(i >= 0 ? i : 0, 1); } }
   // impacto do foguete / granada
   _boom(a, p) { const q = [p[0], p[1] + 0.1, p[2]];
@@ -1934,7 +1935,8 @@ export class Game {
   spawnArrow(p, v, dmg) { this.spawnShot(p, v, { dmg, arrow: true, range: 140 }); }
   _updateArrows(dt) {
     const keep = [];
-    for (const a of this.arrows) {
+    const dtG = dt;
+    for (const a of this.arrows) { dt = a.kcSlow ? dtG * a.kcSlow : dtG;
       if (a.stuck) { a.life -= dt; if (a.life > 0) keep.push(a); continue; }
       a.life -= dt; if (a.life <= 0) { if (a.boom) this._boom(a, a.p); continue; }
       if (a.boom) { const sp = Math.hypot(...a.v) || 1; const back = [a.p[0] - a.v[0] / sp * 0.4, a.p[1] - a.v[1] / sp * 0.4, a.p[2] - a.v[2] / sp * 0.4]; if (a.boom === 'rocket') { this.fx.parts.push({ p: back, v: [(Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4], life: 1.6, max: 1.6, col: [0.62, 0.62, 0.62], size: 0.3, grav: -0.2, smoke: true }); this.fx.burst(back, 2, [6, 3, 0.8], 1, 0.08, 0.06, 0); } else if (Math.random() < 0.5) this.fx.parts.push({ p: back, v: [0, 0.2, 0], life: 0.7, max: 0.7, col: [0.5, 0.5, 0.5], size: 0.1, grav: -0.1, smoke: true }); }
@@ -1955,6 +1957,7 @@ export class Game {
           let dmgC = a.dmg * mult * fall * (this.admin ? this.admin.dmgMul(c) : 1);
           if (c.def.robot && !(this.admin && this.admin.on && this.admin.on.oneShot)) { const cal = Math.min(1.4, 0.55 + a.dmg / 90); dmgC = Math.min(dmgC * 0.7 * cal, (c.def.hp || 50) * (0.22 + cal * 0.16)); } // robôs blindados: nenhum morre com 1 tiro (nem na cabeça); calibre maior faz mais estrago
           this.creatures.damage(c, dmgC, Math.atan2(d[0], d[2])); if (a.ti && c.def.robot) this._robotHole(c, hit.p, d); /* bala de titânio fura a blindagem: fica o buraco */
+          if (this.gore && a.mine && !a.noSever) { const F = a.sevForce, pt = partOf(hit.bone); let sp = null; if (F && F.c === c) sp = ((c.lost || 0) & PART_BIT[F.part]) ? pt : F.part; else if (pt && Math.random() < severChance(a)) sp = pt; if (sp && canSever(c)) this.gore.sever(c, sp, d); if (F) this.gore.onImpact(a, hit.p); } // tiro forte arranca braço/perna/cabeça
           if (hit.region === 'wing' && c.kind === 'butterfly' && !c.dead) this.creatures.groundButterfly(c);
           if (a.arrow) this.audio.play('arrowHit'); else if (c.def.robot) this.fx.burst(hit.p, 8, [3, 2.2, 1], 5, 0.25, 0.025, 6); else this.fx.burst(hit.p, 10, [0.55, 0.04, 0.04], 2.5, 0.5, 0.04);
           this.guns.hitMark = 0.18; this.guns.hitKill = c.dead; this.guns.lastHitRegion = hit.region; this.audio.play('hitmark');
@@ -1967,7 +1970,7 @@ export class Game {
         if (a.arrow) { this.audio.play('arrowHit', { vol: 0.7 }); if (Math.random() < 0.85) { a.stuck = true; a.life = 120; a.v = d; keep.push(a); } }
       }
       if (!done) keep.push(a);
-    }
+    } dt = dtG;
     this.arrows = keep;
   }
   // cada pancada (ou cada "mordida" da motosserra) já põe a madeira no inventário (cheio: cai no chão):
@@ -2051,6 +2054,7 @@ export class Game {
     if (this.dedicated) { const c = this.simCenter(); this.stream.update(c); return; } // servidor oficial: sem desenho
     const r = this.renderer, P = this.player, cam = this.cam, items = [];
     r.beginFrame();
+    if (this.gore && this.gore.kc) this.gore.camera(cam); // câmera lenta seguindo a bala
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;
     this.env.apply(r, P.pos, inCave);
     r.setCamera(eye, cam.target, cam.fov, 0.1, 1800);
@@ -2064,7 +2068,7 @@ export class Game {
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }
     for (const c of this.caveMeshes) items.push({ mesh: c.mesh, sphere: [c.c.x, c.c.y + 3, c.c.z, c.c.R + 8], doubleSided: true });
-    this.build.renderItems(items); this.power.render(items); this.mining.render(items); this.pipes.render(items); if (this.bulletHoles && this.bulletHoles.length) { if (!this._holeM) { const mb = new MeshBuilder(); mb.setColor(HX(0x121212), 0.95); mb.box(MM(0, 0, 0), 1, 1, 1, HX(0x121212)); this._holeM = this.renderer.createMesh(mb.build()); } for (const q of this.bulletHoles) { if (Math.abs(q[0] - eye[0]) > 60 || Math.abs(q[2] - eye[2]) > 60) continue; items.push({ mesh: this._holeM, model: mat4.compose([q[0], q[1], q[2]], q[0] * 7 % 6, 0.055), sphere: [q[0], q[1], q[2], 0.2], shadow: false, tint: q[3] ? [0.35, 0.33, 0.3, 1] : null }); } } for (const a of this.addons) if (a.render) a.render(items, eye); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); if (this.installMode) this._installRender(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; });
+    this.build.renderItems(items); this.power.render(items); this.mining.render(items); this.pipes.render(items); if (this.bulletHoles && this.bulletHoles.length) { if (!this._holeM) { const mb = new MeshBuilder(); mb.setColor(HX(0x121212), 0.95); mb.box(MM(0, 0, 0), 1, 1, 1, HX(0x121212)); this._holeM = this.renderer.createMesh(mb.build()); } for (const q of this.bulletHoles) { if (Math.abs(q[0] - eye[0]) > 60 || Math.abs(q[2] - eye[2]) > 60) continue; items.push({ mesh: this._holeM, model: mat4.compose([q[0], q[1], q[2]], q[0] * 7 % 6, 0.055), sphere: [q[0], q[1], q[2], 0.2], shadow: false, tint: q[3] ? [0.35, 0.33, 0.3, 1] : null }); } } for (const a of this.addons) if (a.render) a.render(items, eye); this.grapple.render(items); if (this.fishLife) this.fishLife.render(items); if (this.storms) this.storms.render(items); if (this.thrower) this.thrower.render(items, eye); if (this.trains) this._trainLights = this.trains.render(items, eye); if (this.torch) this.torch.render(items, eye); if (this.labs) this.labs.render(items); if (this.missions) this.missions.render(items); if (this.installMode) this._installRender(items); this.geiger.render(items); this.grenades.render(items); this.fires.render(items); this.smoke.render(items, eye); this.blasts.render(items); this.helis.render(items, eye); this.territory.render(items, eye); this.fishing.render(items); this.struct.render(items, eye); this._renderSheet(items); if (!this._porterMesh) this._porterMesh = this.renderer.createMesh(porterLoadMesh()); this.convoys.render(items, this._porterMesh); this.npcs.render(items, eye, (wid) => { const id = { club: 'scrapaxe', knife: 'scrapknife' }[wid] || wid; return this.tools[id]; }); if (this.gore) this.gore.render(items, eye); /* pedaços arrancados e a bala da câmera lenta */
     if (P.rig) { if (!this.rigMeshes) this.rigMeshes = { mag: r.createMesh(magMesh()), shell: r.createMesh(MXS.shellMesh()), bolt: this.grapple.boltMesh, rbolt: this.grapple.spearMesh }; P.rig.render(items, this.rigMeshes); }
     const I = mat4.create();
     for (const f of this.falling) { const t = f.t; const ax = [Math.cos(f.dir), 0, -Math.sin(f.dir)]; const s = Math.sin(f.a / 2); const q = [ax[0] * s, 0, ax[2] * s, Math.cos(f.a / 2)];
@@ -2127,7 +2131,7 @@ export class Game {
       const now = this.env.elapsed || 0; for (const c of this.creatures.list) { if (!c.holes || !c.holes.length || !c.anim || !c.anim.world || c.gone) continue; if (Math.abs(c.pos[0] - eye[0]) > 60 || Math.abs(c.pos[2] - eye[2]) > 60) continue;
         for (const h of c.holes) { const W = c.anim.world[h.bi]; if (!W) continue; const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, W), mat4.compose(h.l, 0, 0.046)); items.push({ mesh: this._holeRM, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false });
           const age = now - h.t; if (age < 6) items.push({ mesh: this._holeGM, model: mat4.mul(mat4.create(), m, mat4.compose([0, 0, 0], 0, 1.35)), emissive: 3 * (1 - age / 6), alpha: 0.6 * (1 - age / 6), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false }); } } }
-    for (const c of this.creatures.list) { const d = Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]); if (d > 130 || (c.avatar && c.invis) || c.inVeh) continue; items.push({ mesh: c.mesh, model: c.model, bones: c.anim.boneMats, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2 * c.def.scale], rim: 0.3 });
+    for (const c of this.creatures.list) { const d = Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]); if (d > 130 || (c.avatar && c.invis) || c.inVeh) continue; if (c.lostBones && this.gore) this.gore.fix(c); items.push({ mesh: c.mesh, model: c.model, bones: c.anim.boneMats, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2 * c.def.scale], rim: 0.3 });
       if (c.kind === 'mecha') { if (!this.mechaGun) { this.mechaGun = r.createMesh(MECHA.mechaGunMesh()); this.mechaLampM = r.createMesh(MECHA.mechaLampMesh()); } const h = c.heat;
         /* as metralhadoras já fazem parte do modelo novo */
         if (!c.dead) { const lm = this.creatures.mechaLamp(c); const red = c.engaged; items.push({ mesh: this.mechaLampM, model: lm, sphere: [c.pos[0], c.pos[1] + 3, c.pos[2], 1], tint: red ? [1, 0.12, 0.08, 1] : [1, 0.85, 0.55, 1], emissive: 1 });
