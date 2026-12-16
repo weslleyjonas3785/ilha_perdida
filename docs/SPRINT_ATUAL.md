@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 16/12: armas novas low poly (pistolas, escopeta, fuzis de assalto) e a Barrett .50 rara (munição .50 raríssima, só achada).
 - 16/12: muro de tábuas alto (4×5 m, 3 C4); nível Pedra com a parede de pedra do pacote em todas as peças (incl. escada e rampa); bancadas com a mesa do pacote + ferramentas em cima; bancada tecnológica = torno amarelo.
 - 16/12: 8 rostos para o homem na criação; fundação com pernas de tronco e Shift + rodinha para travar e mudar a altura (verde com os pés no chão, vermelho no ar); paredes/piso de madeira do pacote low poly.
 - 16/12: personagem mulher trocada pelo modelo modular (Sketchfab), com os mesmos movimentos e a personalização (pele, cabelo, roupas, descalça); vale também no multiplayer e nas NPCs.

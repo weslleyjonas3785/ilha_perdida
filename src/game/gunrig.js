@@ -15,6 +15,7 @@ export const GRIPS = {
   shotgun: { cls: 'rifle', rail: [0.3, 0.44], railY: -0.006, port: [0, -0.005, 0.13], butt: 0.32, pump: true },
   gl: { cls: 'rifle', rail: [0.23, 0.39], railY: -0.05, butt: 0.23, load: [0, 0.016, 0.094], launcher: 'shell' },
   rpg: { cls: 'rifle', rail: [0.26, 0.46], railY: -0.06, butt: 0.1, load: [0, 0.03, 0.6], launcher: 'bolt' },
+  barrett: { cls: 'rifle', rail: [0.3, 0.55], railY: -0.01, mag: [0, -0.07, 0.06], butt: 0.39 }, // Barrett .50 (semiautomática)
   sniper: { cls: 'rifle', rail: [0.14, 0.44], railY: -0.012, mag: [0, -0.06, 0.08], bolt: [0.062, 0.072, -0.03], butt: 0.32, boltAction: true },
 };
 const POUCH = [0.13, 1.03, 0.12], QUIVER = [0.17, 1.3, -0.14];

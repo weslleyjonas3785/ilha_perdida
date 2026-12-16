@@ -954,7 +954,7 @@ export class Game {
   att(gun) { return (this.attach[gun] = this.attach[gun] || {}); }
   // arma sem pente encaixado: modelo sem o carregador
   _gunMeshFor(id) { if (!GUNS[id] || this.hasMag(id) || !['rifle', 'sniper'].includes(GUNS[id].model)) return this.tools[id]; this._noMagM = this._noMagM || {}; return this._noMagM[id] || (this._noMagM[id] = this.renderer.createMesh(gunMesh(id, { noMag: true }))); }
-  attOf(gun, slot) { const a = this.attach[gun] || {}; if (slot === 'mag') { if (!attSlots(gun).includes('mag')) return null; return a.mag === undefined ? magFor(gun) : a.mag; } return a[slot] || null; }
+  attOf(gun, slot) { const a = this.attach[gun] || {}; if (slot === 'scope' && GUNS[gun] && GUNS[gun].fixedScope) return GUNS[gun].fixedScope; /* luneta própria (Barrett) */ if (slot === 'mag') { if (!attSlots(gun).includes('mag')) return null; return a.mag === undefined ? magFor(gun) : a.mag; } return a[slot] || null; }
   hasMag(gun) { return !attSlots(gun).includes('mag') || !!this.attOf(gun, 'mag'); }
   // encaixa o acessório do espaço i do inventário na arma (padrão: a da mão)
   attachItem(i, gun = this.equip.hand) {
@@ -2148,7 +2148,7 @@ export class Game {
           items.push({ smooth: true, mesh: this.tools[id], model: mat4.mul(mat4.create(), CW, off), alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2.5] }); } }
       if (this.equip.hand && this.tools[this.equip.hand] && !P.sleeping && !P.swimming && !(P.anim.action && P.anim.action.clip === P.clips.blueprint && !P.anim.action.ending)) items.push({ smooth: true, mesh: this._gunMeshFor(this.equip.hand), model: P.toolModel, alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2.5], emissive: this.equip.hand === 'torch' ? 0.0 : 0 });
       if (this.equip.hand && GUNS[this.equip.hand] && !P.sleeping && !P.swimming) { const gid = this.equip.hand, G = GUNS[gid], sc = this.attOf(gid, 'scope'), sl = this.attOf(gid, 'sil'), al = a < 0.99 ? a : undefined, sph = [P.pos[0], P.pos[1] + 1, P.pos[2], 2.5];
-        if (sc && this.scopeMeshes[sc]) { const mt = SCOPE_MOUNT[G.model] || [0, 0.13, 0.06]; items.push({ smooth: true, mesh: this.scopeMeshes[sc], model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(mt, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); }
+        if (sc && this.scopeMeshes[sc] && !G.fixedScope) { const mt = SCOPE_MOUNT[G.model] || [0, 0.13, 0.06]; items.push({ smooth: true, mesh: this.scopeMeshes[sc], model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(mt, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); }
         const sm = sl && silMount(gid); if (sm) { this.silMeshes = this.silMeshes || {}; const m = this.silMeshes[sl] || (this.silMeshes[sl] = this.renderer.createMesh(silencerMesh(sl))); items.push({ smooth: true, mesh: m, model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(sm, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); } }
     }
     // luzes pontuais: fogueiras, tocha, cristais

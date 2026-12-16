@@ -8,6 +8,7 @@ const RX = Math.PI / 2; // cilindros (eixo Y) deitados ao longo de +Z
 
 // Cada arma usa uma munição própria; o dano cresce com o calibre. 'scopes' = lunetas que encaixam no trilho.
 // speed = velocidade na boca do cano (m/s, escala de jogo): quanto maior, menor a queda pela gravidade.
+import { GUNS_GLB } from './guns_glb.js';
 export const GUNS = {
   bow: { ammo: 'arrow', direct: true, mag: 1, dmg: 46, rate: 0.9, auto: false, pellets: 1, spread: 0.003, hipSpread: 0.035, recoil: 0.01, range: 140, projectile: true, speed: 52, sound: 'bowShot', muzzle: [0, 0.02, 0.12], hold: 'pistol', falloff: 999, silent: true },
   // pistolas (não aceitam luneta)
@@ -30,6 +31,8 @@ export const GUNS = {
   sniper745: { model: 'sniper', ammo: 'ammo745', mag: 5, dmg: 74, rate: 1.1, auto: false, pellets: 1, spread: 0.0009, hipSpread: 0.06, recoil: 0.08, range: 650, speed: 540, drag: 0.0022, reload: 2.6, sound: 'sniper', pitch: 1.06, muzzle: [0, 0.07, 0.92], hold: 'rifle', falloff: 380, bolt: true, scopes: ['scope4', 'scope8'], look: { len: 0.95, wood: 0x26272a } },
   sniper: { model: 'sniper', ammo: 'ammo769', mag: 5, dmg: 88, rate: 1.25, auto: false, pellets: 1, spread: 0.0008, hipSpread: 0.06, recoil: 0.09, range: 700, speed: 576, drag: 0.002, reload: 2.8, sound: 'sniper', muzzle: [0, 0.07, 0.95], hold: 'rifle', falloff: 400, bolt: true, scopes: ['scope4', 'scope8'] },
   sniper790: { model: 'sniper', ammo: 'ammo790', mag: 4, dmg: 108, rate: 1.5, auto: false, pellets: 1, spread: 0.0007, hipSpread: 0.065, recoil: 0.12, range: 800, speed: 621, drag: 0.0018, reload: 3.1, sound: 'sniper', pitch: 0.92, muzzle: [0, 0.07, 1.05], hold: 'rifle', falloff: 450, bolt: true, scopes: ['scope4', 'scope8'], look: { len: 1.1, wood: 0x5a5e3a } },
+  // Barrett .50: arma rara (só achada), semiautomática, luneta própria, tiro muito alto e devastador; munição .50 raríssima
+  barrett: { model: 'barrett', ammo: 'ammo50', ammoTypes: ['ammo50'], mag: 5, dmg: 260, rate: 1.0, auto: false, pellets: 1, spread: 0.0004, hipSpread: 0.09, recoil: 0.26, range: 1300, speed: 860, drag: 0.0011, reload: 3.6, sound: 'sniper', pitch: 0.62, vol: 2.2, noiseR: 320, muzzle: [0, 0.02, 1.06], hold: 'rifle', falloff: 650, fixedScope: 'scope8', shake: 0.6 },
 };
 // armas que usam munição com versão de titânio: segurando R escolhe entre a normal e a reforçada
 for (const G of Object.values(GUNS)) if (G.ammo && /^(ammo\d+|shells)$/.test(G.ammo) && !G.ammoTypes) G.ammoTypes = [G.ammo, G.ammo + '_ti'];
@@ -79,7 +82,17 @@ export const SCOPES = { scope4: { mag: 4, min: 3, max: 5 }, scope8: { mag: 8, mi
 // posição do centro da luneta sobre o trilho de cada modelo
 export const SCOPE_MOUNT = { rifle: [0, 0.128, 0.06], sniper: [0, 0.13, 0.06] };
 
-export function gunMesh(gid, o = {}) {
+// armas dos modelos low poly (guns_glb.js): pistolas, escopeta, fuzis de assalto e o Barrett .50
+const _gg = {};
+function ggData(k) { if (_gg[k]) return _gg[k]; const D = GUNS_GLB[k]; if (!D) return null; const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return (_gg[k] = { n: D.n, P: new Int16Array(b(D.pos).buffer), C: b(D.col), mag: D.mag ? b(D.mag) : null }); }
+const GLB_FIT = { pistol: 'top', shotgun: 'top', rifle: 'bottom' };
+export function gunMesh(gid, o = {}) { const G = GUNS[gid] || {}, id = G.model || gid; const D = ggData(id); if (!D) return _gunMeshProc(gid, o);
+  let f = (x, y, z) => [x, y, z];
+  if (GLB_FIT[id]) { const ref = _gunMeshProc(gid, {}), p = ref.pos; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[i + k]); hi[k] = Math.max(hi[k], p[i + k]); }
+    const S = GUNS_GLB[id].size, k = (hi[2] - lo[2]) / S[2], top = GLB_FIT[id] === 'top'; f = (x, y, z) => [x * k * 1.25, top ? hi[1] - (S[1] - y) * k : lo[1] + y * k, lo[2] + z * k]; }
+  const mb = new MeshBuilder(), P = D.P; for (let t = 0; t < D.n; t++) { if (o.noMag && D.mag && D.mag[t]) continue; const q = t * 9; const v = [0, 1, 2].map((i) => f(P[q + i * 3] / 1000, P[q + i * 3 + 1] / 1000, P[q + i * 3 + 2] / 1000)); const c = [D.C[t * 3] / 255, D.C[t * 3 + 1] / 255, D.C[t * 3 + 2] / 255]; mb.setColor(c, 0.5); mb.flatTri(v[0], v[1], v[2], c); }
+  return mb.build(); }
+function _gunMeshProc(gid, o = {}) {
   const G = GUNS[gid] || {}, V = G.look || {}; const id = G.model || gid;
   if (id === 'harpoon') return harpoonGunMesh();
   if (id === 'gl') { // lança-granadas de sucata: coronha de vergalhão, corpo de chapa com trapos camuflados, cano largo, guarda-mão de madeira

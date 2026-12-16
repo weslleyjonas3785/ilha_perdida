@@ -158,7 +158,7 @@ export class Firearms {
     const t0 = Math.max(0, (piv[0] - e[0]) * dir0[0] + (piv[1] - e[1]) * dir0[1] + (piv[2] - e[2]) * dir0[2]);
     const origin = [e[0] + dir0[0] * t0, e[1] + dir0[1] * t0, e[2] + dir0[2] * t0];
     const mz = this.muzzle();
-    if (g.net && g.net.active) g.net.onShot(origin, dir0, this.silencer(id) ? 'suppressed' : gun.sound);
+    if (g.net && g.net.active) g.net.onShot(origin, dir0, this.silencer(id) ? 'suppressed' : gun.sound, gun.vol > 1.5 && !this.silencer(id));
     if (gun.grapple && this.grappleBan) { if (!(g.admin && g.admin.on.ammo)) this.mags[id] = this.mag(id) + 1; g.audio.play('dryfire'); g.ui.toast('❌ O arpão não pode ser usado aqui' + (this.grappleBan === 'alvo' ? ' (não funciona em jogadores, NPCs ou animais)' : ' — área de outro jogador'), 'warn'); this.cool = 0.6; return; }
     if (gun.grapple) { g.grapple.fire(origin, dir0, mz, gun); g.audio.play(g.audio.samples && g.audio.samples.gancho_disparo ? 'gancho_disparo' : 'harpoon'); cam.pitch = clamp(cam.pitch - gun.recoil, -1.15, 1.2); this.recoilV = Math.min(1.5, this.recoilV + 0.3); return; }
     // balística: cada bala/flecha é um projétil físico. Sai da boca do cano rumo ao ponto sob a mira
@@ -177,16 +177,16 @@ export class Firearms {
     if (sil) { this.flash = 0.02; g.fx.burst(mz, 3, [0.45, 0.45, 0.45], 0.5, 0.5, 0.05, -0.5); g.audio.play('suppressed', { vol: 1, rate: (gun.pitch || 1) * (gun.model === 'pistol' ? 1.15 : 0.9) }); }
     else { this.flash = 0.06; g.gunLight = { pos: mz, t: 0.06 };
     g.fx.burst(mz, 5, [7, 4.5, 1.8], 1.5, 0.05, 0.07, 0); g.fx.burst(mz, 3, [0.5, 0.5, 0.5], 0.6, 0.6, 0.06, -0.6);
-    g.audio.play(gun.sound, { vol: 1, rate: gun.pitch || 1 }); } if (!gun.perShell) g.audio.play('shell', { vol: 0.6 });
+    g.audio.play(gun.sound, { vol: gun.vol || 1, rate: gun.pitch || 1 }); if (gun.vol > 1.5) g.audio.play(gun.sound, { vol: gun.vol - 1, rate: (gun.pitch || 1) * 0.8 }); } if (!gun.perShell) g.audio.play('shell', { vol: 0.6 });
     if (this.g.player.rig) this.g.player.rig.onShot(gun, gun.model);
     if (gun.perShell) setTimeout(() => this.g.audio.play('pump'), 380);
     if (gun.bolt) setTimeout(() => this.g.audio.play('bolt'), 450);
     const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.prone ? 0.5 : P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06);
     cam.pitch = clamp(cam.pitch - kick, -1.15, 1.2); cam.yaw += (Math.random() - 0.5) * kick * 0.6;
-    cam.shake = Math.max(cam.shake, gun.pellets > 1 ? 0.35 : 0.12); this.recoilV = Math.min(1.5, this.recoilV + gun.recoil * 12);
+    cam.shake = Math.max(cam.shake, gun.shake || (gun.pellets > 1 ? 0.35 : 0.12)); this.recoilV = Math.min(1.5, this.recoilV + gun.recoil * 12);
     this.bloom = Math.min(1.5, this.bloom + (this.isAuto(this.gunId) ? 0.18 : 0.35));
     // o barulho do tiro atrai androides num raio grande
-    const nR = (gun.pellets > 1 ? 70 : gun.bolt ? 140 : 85) * (sil ? SIL_NOISE[sil] || 0.25 : 1); // silenciador: o barulho alcança bem menos
+    const nR = (gun.noiseR || (gun.pellets > 1 ? 70 : gun.bolt ? 140 : 85)) * (sil ? SIL_NOISE[sil] || 0.25 : 1); // silenciador: o barulho alcança bem menos
     if (g.noise) g.noise(P.pos, nR, 'tiro'); else g.creatures.hearShot(P.pos, nR);
   }
 

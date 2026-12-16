@@ -86,6 +86,7 @@ export const ITEMS = {
   rifle577: { name: 'Fuzil de assalto 5.77', icon: '🎯', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, desc: 'Automático, 25 tiros, o mais forte dos fuzis de assalto. Munição 5.77. Aceita luneta 4x.' },
   sniper745: { name: 'Fuzil de precisão 7.45', icon: '🔭', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, desc: 'Ferrolho, 5 tiros. Munição 7.45. Aceita lunetas 4x e 8x.' },
   sniper: { name: 'Fuzil de precisão 7.69', icon: '🔭', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, desc: 'Ferrolho, 5 tiros. Munição 7.69. Aceita lunetas 4x e 8x.' },
+  barrett: { img: 'gun_barrett', name: 'Barrett .50', icon: '🎯', stack: 1, type: 'tool', tool: 'gun', dmg: 10, reach: 1.7, rare: true, desc: 'A arma mais rara do jogo: só pode ser encontrada. Semiautomática, 5 tiros, luneta própria, tiro muito alto e dano devastador. Munição .50 (raríssima).' },
   sniper790: { name: 'Fuzil de precisão 7.90', icon: '🔭', stack: 1, type: 'tool', tool: 'gun', dmg: 8, reach: 1.6, desc: 'Ferrolho, 4 tiros, o mais potente. Munição 7.90. Aceita lunetas 4x e 8x.' },
   scope4: { name: 'Luneta 4x', icon: '🔍', stack: 1, type: 'attachment', att: 'scope', img: 'att_scope4', desc: 'Mira para fuzis de assalto e de precisão. Botão direito na arma → Verificar → arraste/clique para encaixar. Roda do mouse: 3x–5x.' },
   scope8: { name: 'Luneta 8x', icon: '🔎', stack: 1, type: 'attachment', att: 'scope', img: 'att_scope8', desc: 'Mira só para fuzis de precisão. Botão direito na arma → Verificar. Roda do mouse: 6x–10x.' },
@@ -109,6 +110,7 @@ export const ITEMS = {
   ammo577: { img: 'ammo577', name: 'Munição 5.77', icon: '⁍', stack: 50, type: 'ammo', desc: 'Para o fuzil de assalto 5.77.' },
   ammo745: { img: 'ammo745', name: 'Munição 7.45', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.45.' },
   ammo769: { img: 'ammo769', name: 'Munição 7.69', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.69.' },
+  ammo50: { img: 'ammo50', name: 'Munição .50 BMG', icon: '⁌', stack: 20, type: 'ammo', rare: true, desc: 'Cartucho .50 do Barrett. Muito difícil de achar — não dá para fabricar.' },
   ammo790: { img: 'ammo790', name: 'Munição 7.90', icon: '⁌', stack: 50, type: 'ammo', desc: 'Para o fuzil de precisão 7.90.' },
   solarlamp: { img: 'solarlamp', name: 'Lanterna solar', icon: '🔦', stack: 1, type: 'tool', tool: 'torch', light: true, dmg: 4, reach: 1.4, desc: 'Ilumina como a tocha, mas não apaga com chuva nem se gasta: recarrega com a placa solar.' },
   iron: { img: 'iron', name: 'Lingote de ferro', icon: '🧱', stack: 20, type: 'resource', desc: 'Derreta minério de ferro no forno (ou 3 sucatas no forno). Também aparece em carros, galpões e bases.' },
@@ -458,7 +460,7 @@ const SIZE_BY_ID = {
   canned: [1, 2], water: [1, 2], dirtywater: [1, 2], medkit: [2, 1], bandage: [1, 1],
   pill_green: [2, 1], pill_orange: [2, 1], pill_yellow: [2, 1], pill_blue: [2, 1], radpills: [1, 1], soap: [1, 2],
   axe: [1, 3], scrapaxe: [1, 3], axe_titan: [1, 3], pickaxe_titan: [2, 3], armor_titan: [2, 2], chainsaw: [1, 4], mdrill: [2, 2], knife: [1, 2], scrapknife: [1, 2], pickaxe: [2, 3], spear: [1, 4], scrapspear: [1, 4], shockspear: [1, 4], torch: [1, 2], solarlamp: [1, 2], bow: [1, 4],
-  pistol35: [2, 1], pistol: [2, 2], pistol65: [2, 2], shotgun: [4, 2], rifle540: [4, 2], rifle: [4, 2], rifle577: [4, 2], sniper745: [5, 2], sniper: [5, 2], sniper790: [5, 2],
+  pistol35: [2, 1], pistol: [2, 2], pistol65: [2, 2], shotgun: [4, 2], rifle540: [4, 2], rifle: [4, 2], rifle577: [4, 2], sniper745: [5, 2], sniper: [5, 2], sniper790: [5, 2], barrett: [6, 2],
   scope4: [2, 1], scope8: [2, 1], mag_pistol: [1, 1], mag_fa1: [1, 2], mag_fa2: [1, 2], mag_fa3: [1, 2], mag_fp1: [1, 1], mag_fp2: [1, 1], mag_fp3: [1, 2], sil_pistol: [2, 1], sil_rifle: [2, 1], sil_rifle_long: [3, 1], sil_sniper: [3, 1], sil_sniper_max: [4, 1], ratsuit: [2, 2], scraparmor: [2, 2], barkarmor: [2, 2], vest: [2, 2], parka: [2, 2],
   rags_shirt: [2, 2], rags_pants: [2, 2], sunga: [2, 1], top_f: [2, 1], short_f: [2, 1], rags_shoes: [2, 1], tenis: [2, 1], shirt: [2, 2], pants: [2, 2], clothvest: [2, 2], parka: [2, 2], milshirt: [2, 2], milpants: [2, 2], barkarmor: [2, 2], scraparmor: [2, 2], vest: [2, 2], hat: [2, 1], milhelmet: [2, 2], fibergloves: [1, 1], leathergloves: [1, 1], milgloves: [1, 1], fibershoes: [2, 1], leatherboots: [2, 1], milboots: [2, 1],
   harpoon: [2, 2], jack: [2, 1], motobag: [2, 2], repairkit: [1, 1], ingot_copper: [2, 1], ingot_silver: [2, 1], ingot_gold: [2, 1], geiger: [2, 2], c4: [2, 1], lock_wood: [1, 1], fishing_rod: [1, 3], fish_bass: [2, 1], fish_koi: [2, 1], fish_angel: [1, 1], lock_iron: [1, 1], lock_gold: [1, 1], nvg: [2, 1], tire: [2, 2], tire_suv: [2, 2], tire_sedan: [2, 2], tire_hatch: [2, 2], tire_pickup: [2, 2], mototire: [2, 2], engine: [3, 2], motoengine: [2, 2], gearbox: [2, 2], jerrycan: [2, 2], gl: [4, 2], rpg: [5, 1], rocket: [3, 1], gren_he: [1, 1], gren_gas: [1, 1], gren_smoke: [1, 1], soro: [1, 2], book_carpintaria: [2, 2], book_medicina: [2, 2], book_engenharia: [2, 2], book_mecanica: [2, 2], book_eletrica: [2, 2], book_agricultura: [2, 2], book_metalurgia: [2, 2], book_costura: [2, 2], book_eletronica: [2, 2], nvcell: [1, 1], nvcell_dead: [1, 1], harpoonammo: [3, 1], printer3d: [3, 3], epanel: [2, 2], windkit: [2, 4], wheelkit: [3, 3], battery: [2, 2], copperwire: [1, 1], filament: [2, 2], iron: [1, 1], gunparts: [1, 1],
@@ -473,13 +475,13 @@ export const PACKS = { pack_impro: [5, 4], pack_small: [7, 5], pack_medium: [5, 
 // peso (kg) por item: valor próprio (it.kg) ou pelo tipo
 const KG_TYPE = { part: 8, clothing: 0.6, resource: 0.3, food: 0.35, drink: 0.6, medical: 0.12, ammo: 0.02, tool: 1.2, armor: 3, backpack: 0.9, suit: 2.5, attachment: 0.4, machine: 6, misc: 0.3 };
 const KG_ID = { wood: 0.8, stone: 1.0, scrap: 0.6, iron: 1.5, log: 6, stick: 0.2, fiber: 0.05, leaf: 0.02, cloth: 0.1, cord: 0.1, water: 0.6, shells: 0.04, arrow: 0.05, harpoonammo: 0.5,
-  pistol: 1.0, pistol35: 0.8, pistol65: 1.3, shotgun: 3.4, rifle: 3.5, rifle540: 3.3, rifle577: 3.8, sniper: 5.5, sniper745: 5.0, sniper790: 6.2, bow: 1.0, harpoon: 1.3, spear: 1.5, scrapspear: 1.8, shockspear: 2.0, axe: 1.6, scrapaxe: 1.8, pickaxe: 2.0, knife: 0.3, scrapknife: 0.35 };
+  pistol: 1.0, pistol35: 0.8, pistol65: 1.3, shotgun: 3.4, rifle: 3.5, rifle540: 3.3, rifle577: 3.8, sniper: 5.5, sniper745: 5.0, sniper790: 6.2, barrett: 12.9, bow: 1.0, harpoon: 1.3, spear: 1.5, scrapspear: 1.8, shockspear: 2.0, axe: 1.6, scrapaxe: 1.8, pickaxe: 2.0, knife: 0.3, scrapknife: 0.35 };
 export function itemKg(id) { const it = ITEMS[id]; if (!it) return 0; return it.kg ?? KG_ID[id] ?? KG_TYPE[it.type] ?? 0.3; }
 export const CARRY_KG = 45, MAX_KG = 95; // só fica lento com MUITA coisa pesada
 export const CLOTH_SLOTS = ['hat', 'shirt', 'vest', 'gloves', 'pants', 'shoes'];
 export const SLOT_NAMES = { hat: 'Chapéu', shirt: 'Camisa', vest: 'Colete', gloves: 'Luvas', pants: 'Calça', shoes: 'Sapatos' };
 // armas grandes vão para as costas (2 espaços), não para o inventário
-export const LARGE = new Set(['gl', 'rpg', 'bow', 'bow2', 'crossbow', 'shotgun', 'rifle', 'rifle540', 'rifle577', 'sniper', 'sniper745', 'sniper790', 'axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear']);
+export const LARGE = new Set(['gl', 'rpg', 'bow', 'bow2', 'crossbow', 'shotgun', 'rifle', 'rifle540', 'rifle577', 'sniper', 'sniper745', 'sniper790', 'barrett', 'axe', 'scrapaxe', 'pickaxe', 'spear', 'scrapspear', 'shockspear']);
 export const POCKETS = [5, 3];
 export const SIDEARMS = new Set(['pistol35', 'pistol', 'pistol65', 'knife', 'scrapknife']);
 export function quickClass(id) { return LARGE.has(id) ? 'big' : SIDEARMS.has(id) || id === 'harpoon' ? 'side' : 'misc'; }

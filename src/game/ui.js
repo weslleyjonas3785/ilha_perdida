@@ -561,7 +561,7 @@ export class UI {
   gunCheck(gid) { this._gc = gid; this._renderGunCheck(); }
   closeGunCheck() { this._gc = null; document.getElementById('gunCheck')?.remove(); }
   gunPreview(gid, cv) { const g = this.game, G = GUNS[gid]; const S = (G.look && G.look.scale) || 1; const parts = [[gunMesh(gid, { noMag: !g.hasMag(gid) }), null]]; const sc = g.attOf(gid, 'scope'), sl = g.attOf(gid, 'sil');
-    if (sc) parts.push([scopeMesh(sc), mat4.compose(SCOPE_MOUNT[G.model] || [0, 0.13, 0.06], 0, S)]); const sm = sl && silMount(gid); if (sm) parts.push([silencerMesh(sl), mat4.compose(sm, 0, S)]);
+    if (sc && !G.fixedScope) parts.push([scopeMesh(sc), mat4.compose(SCOPE_MOUNT[G.model] || [0, 0.13, 0.06], 0, S)]); const sm = sl && silMount(gid); if (sm) parts.push([silencerMesh(sl), mat4.compose(sm, 0, S)]);
     // enquadramento fixo por arma (com tudo encaixado), para a arma não "pular" de tamanho ao trocar acessórios
     this._gcFrame = this._gcFrame || {}; if (!this._gcFrame[gid]) { const full = [[gunMesh(gid), null]]; const sl0 = attSlots(gid); if (sl0.includes('scope')) full.push([scopeMesh((G.scopes || []).includes('scope8') ? 'scope8' : 'scope4'), mat4.compose(SCOPE_MOUNT[G.model] || [0, 0.13, 0.06], 0, S)]); if (sl0.includes('sil')) full.push([silencerMesh(G.model === 'pistol' ? 'sil_pistol' : G.model === 'sniper' ? 'sil_sniper_max' : 'sil_rifle_long'), mat4.compose(silMount(gid), 0, S)]); const f = meshIcon(mergeMeshes(full), { w: 8, h: 8 }); this._gcFrame[gid] = { frame: f.frame, axis: f.axis }; }
     const F = this._gcFrame[gid]; return meshIcon(mergeMeshes(parts), { canvas: cv, w: 480, h: 200, fit: 0.9, frame: F.frame, axis: F.axis }); }
