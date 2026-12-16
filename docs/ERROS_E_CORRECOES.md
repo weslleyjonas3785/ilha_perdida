@@ -54,3 +54,5 @@
 - ESC para voltar ao jogo: o navegador solta a trava do mouse ao soltar o Esc e o `onUnlock` pausava de novo → trava só no keyup e ignora o unlock por 600 ms.
 - Mercador da Safe abria a pausa: a loja fechava na hora (o mercador da Safe não está na lista dos ambulantes) e soltar o mouse pausava → `m.safe` e `onUnlock` ignora janelas abertas.
 - Pálpebra com `tint` saía branca (o tint não pinta a malha): malha própria por tom de pele.
+- Arma das costas "sumia" ao largar: ia num saco (`dropNear` com `bag`) — agora `dropBeside` deixa a própria arma no chão.
+- `play106` garupa da moto: às vezes a moto do dono demora mais de 3 s para chegar no amigo (máquina de teste lenta); com 8 s passa.

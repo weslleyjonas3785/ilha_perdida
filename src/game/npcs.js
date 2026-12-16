@@ -108,6 +108,7 @@ export class NPCManager {
     const g = this.g, d = Math.hypot(tp[0] - c.pos[0], tp[2] - c.pos[2]); if (d > maxD) return false;
     if (lookYaw !== null && d > 3 && Math.abs(angleDiff(c.yaw, Math.atan2(tp[0] - c.pos[0], tp[2] - c.pos[2]))) > 1.35) return false;
     if (g.smokeBlocks && g.smokeBlocks([c.pos[0], c.pos[1] + 1.5, c.pos[2]], [tp[0], tp[1] + 1.3, tp[2]])) return false;
+    if (tp === g.player.pos && g.roofBlocks && g.roofBlocks([c.pos[0], c.pos[1] + 1.55, c.pos[2]])) return false; /* você debaixo do teto, ele lá em cima de fora */
     return g.physics.rayFree([c.pos[0], c.pos[1] + 1.55, c.pos[2]], [tp[0], tp[1] + 1.3, tp[2]], 0.05) > 0.97;
   }
   // chamado pelo CreatureManager para cada NPC vivo

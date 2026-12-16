@@ -204,6 +204,7 @@ export class GameAudio {
       case 'bolt': this._noise(t, 0.06, 'bandpass', 2000, 3, 0.35); this._noise(t + 0.12, 0.05, 'bandpass', 2800, 3, 0.35); break;
       case 'pump': this._noise(t, 0.09, 'bandpass', 1300, 2, 0.35); this._noise(t + 0.16, 0.08, 'bandpass', 1700, 2, 0.35); break;
       case 'shell': this._tone(t + 0.25, 'sine', 4200 + R() * 600, 3800, 0.06, 0.05 * v); this._tone(t + 0.38, 'sine', 3900, 3600, 0.05, 0.03 * v); break;
+      case 'carAlarm': for (let i = 0; i < 3; i++) { const t0 = t + i * 0.3; this._tone(t0, 'square', 880, 1320, 0.14, 0.22 * v); this._tone(t0 + 0.15, 'square', 1320, 880, 0.14, 0.22 * v); } break; // sirene do alarme do carro (vai e volta)
       case 'zap': for (let i = 0; i < 4; i++) this._noise(t + i * 0.035 + Math.random() * 0.02, 0.03, 'bandpass', 3200 + Math.random() * 2500, 3, 0.45 * v); this._tone(t, 'square', 1800, 600, 0.08, 0.08 * v); break; // faísca elétrica (toco de robô)
       case 'splat': this._noise(t, 0.22, 'lowpass', 700, 1.2, 0.7 * v); this._noise(t + 0.02, 0.1, 'bandpass', 1500, 2, 0.35 * v); this._tone(t, 'sine', 110, 45, 0.18, 0.4 * v); break; // carne sendo arrancada
       case 'whoosh': this._noise(t, 0.9, 'bandpass', 900, 1.5, 0.35 * v, this.sfx, 0.25); this._tone(t, 'sine', 220, 90, 1.1, 0.12 * v); break; // câmera lenta da bala
