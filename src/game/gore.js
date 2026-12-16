@@ -17,7 +17,7 @@ export function partOf(bone) { if (!bone) return null; if (bone === 'head') retu
 export function canSever(c) { return !!(c && c.skel && c.skel.index && c.skel.index.thighL !== undefined && c.skel.index.upperArmL !== undefined && c.kind !== 'mecha' && !c.def.heavyArmor && !c.avatar && !c.def.invuln && (c.def.robot || c.def.human || c.npc)); }
 export function severChance(a) {
   if (!a || !a.mine || a.arrow || a.boom || !a.gid) return 0; const G = GUNS[a.gid]; if (!G) return 0;
-  if (a.gid === 'barrett') return 0.6; if (G.model === 'sniper') return a.ti ? 0.45 : 0.25; return (G.dmg || 0) >= 40 || a.ti ? (a.ti ? 0.15 : 0.06) : 0;
+  if (a.gid === 'barrett') return 0.92; /* Barrett: quase sempre arranca */ if (G.model === 'sniper') return a.ti ? 0.45 : 0.25; return (G.dmg || 0) >= 40 || a.ti ? (a.ti ? 0.15 : 0.06) : 0;
 }
 export const isSniperShot = (a) => !!(a && a.gid && (a.gid === 'barrett' || (GUNS[a.gid] && GUNS[a.gid].model === 'sniper')));
 
@@ -132,7 +132,7 @@ export class Gore {
     const hit = g.guns.trace(origin, dir, a.range || 700); if (!hit || !hit.c || !canSever(hit.c) || hit.c.dead) return; let part = partOf(hit.bone); if (!part || ((hit.c.lost || 0) & PART_BIT[part])) return;
     if (Math.random() >= severChance(a)) { a.noSever = true; return; }
     const tgt = hit.c, bi = tgt.skel.index[hit.bone]; a.sevForce = { c: tgt, part, bi };
-    if (g.settings.goreCam === false || Math.random() >= 0.35) return; /* câmera lenta só às vezes (e dá para desligar em Configurações) */
+    if (g.settings.goreCam === false || Math.random() >= (a.gid === 'barrett' ? 0.92 : 0.35)) return; /* câmera lenta: Barrett quase sempre, sniper às vezes (dá para desligar em Configurações) */
     a.grav = 0; a.drag = 0; a.tracer = false; /* sem o rastro luminoso: a câmera está colada na bala */
     const T = hit.t / (Math.hypot(...a.v) || 1); const mp = g.net && g.net.active;
     this.kc = { a, c: tgt, part, bi, phase: 'fly', t: 0, simT: T, ts: Math.max(0.006, Math.min(0.35, T / 1.35)), mp, side: Math.random() < 0.5 ? 1 : -1, hitP: null };

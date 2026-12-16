@@ -12,8 +12,17 @@ const MULT = { head: 2.4, neck: 1.6, torso: 1.0, limb: 0.65 };
 
 const moving0 = (P) => Math.hypot(P.vel[0], P.vel[2]) > 0.5;
 export class Firearms {
+  // fuzil de precisão na mão (e Barrett): tem ajuste de distância
+  zeroable() { const id = this.g.equip.hand, G = id && GUNS[id]; return !!(G && (G.model === 'sniper' || id === 'barrett')); }
+  // ângulo para cima que faz a bala cruzar a linha da mira na distância ajustada (gravidade do jogo + arrasto da bala)
+  zeroAngle(gun) { const d = this.zero, v = gun.speed, k = (gun.drag || 0) * 10, gEff = 9.8 * (gun.grav ?? 3.2); const t = k > 0 && k * d / v < 0.95 ? -Math.log(1 - k * d / v) / k : d / v; return Math.atan2(0.5 * gEff * t * t, d); }
+  _zeroHud(flash) { let el = document.getElementById('zeroHud'); if (!el) { el = document.createElement('div'); el.id = 'zeroHud'; el.className = 'zero-hud'; document.body.appendChild(el); }
+    const on = this.g.state === 'playing' && this.zeroable() && this.aiming && !(this.g.gore && this.g.gore.kc); el.style.display = on ? 'block' : 'none'; if (!on) return; const t = `🎯 <b>${this.zero} m</b><small>F1 − · F2 +</small>`; if (el._t !== t) { el._t = t; el.innerHTML = t; } if (flash) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
   constructor(game) {
     this.g = game; this.mags = {}; this.reloading = null; this.cool = 0; this.bloom = 0; this.aimT = 0; this.aiming = false;
+    // ajuste de distância da luneta (fuzil de precisão / Barrett): 100 m padrão; mirando, F2 aumenta e F1 diminui (de 50 em 50 m)
+    this.zero = 100; window.addEventListener('keydown', (e) => { if (e.code !== 'F1' && e.code !== 'F2') return; const g = this.g; if (g.state !== 'playing' || !this.zeroable() || !this.aiming) return; e.preventDefault(); e.stopPropagation();
+      this.zero = clamp(this.zero + (e.code === 'F2' ? 50 : -50), 50, 1200); g.audio.play('click', { vol: 0.6 }); this._zeroHud(true); }, true);
     this.flash = 0; this.hitMark = 0; this.hitKill = false; this.lastHitRegion = null; this.recoilV = 0; this.shots = 0;
     this.modes = {}; if (game.regSave) game.regSave('fireModes', { save: () => this.modes, load: (d) => { this.modes = d && typeof d === 'object' ? d : {}; } });
   }
@@ -54,7 +63,7 @@ export class Firearms {
     // luneta encaixada: abre a mira enquanto o botão direito está segurado; a roda ajusta a ampliação
     const scId = gun && g.attOf ? g.attOf(id, 'scope') : null, sc = scId && SCOPES[scId]; this.scope = sc ? scId : null; this.scopes = this.scopes || {};
     if (sc) { let m = this.scopes[id] ?? sc.mag; if (this.aiming && this.aimT > 0.5 && g.input.mouse.wheel) m = clamp(m - Math.sign(g.input.mouse.wheel) * 0.5, sc.min, sc.max); this.scopes[id] = Math.min(sc.max, Math.max(sc.min, m)); this.magX = this.scopes[id]; }
-    this.scoped = !!sc && this.aimT > 0.05;
+    this.scoped = !!sc && this.aimT > 0.05; this._zeroHud(false);
     // mira viva: com a arma apontada a mira balança um pouco; SHIFT segura a respiração (mira firme) até o fôlego acabar
     { if (this.breath == null) this.breath = 1; const hold = this.aiming && act.sprint && !this.breathLock && this.breath > 0; this.holding = hold;
       if (hold) { this.breath -= dt / 5; if (this.breath <= 0) { this.breath = 0; this.breathLock = true; g.audio.play('breathOut', { vol: 0.6 }); } } else { this.breath = Math.min(1, this.breath + dt / (this.breathLock ? 4 : 3)); if (this.breathLock && this.breath >= 0.65) this.breathLock = false; }
@@ -165,8 +174,8 @@ export class Firearms {
     // e cai com a gravidade: de longe é preciso mirar acima do alvo (calibres mais rápidos caem menos)
     for (let k = 0; k < gun.pellets; k++) {
       // o projétil segue a linha da mira (sem paralaxe entre cano e câmera); só a gravidade o desvia
-      const d = jitter(dir0, spread);
-      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg * (String(gun.ammo).endsWith('_ti') ? TI_DMG : 1), ti: String(gun.ammo).endsWith('_ti'), arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom || (gun.ammo === 'arrow_exp' || gun.ammo === 'arrow_shock' ? gun.ammo : undefined), btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2), gid: id, mine: true }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
+      let d = jitter(dir0, spread); if (this.zeroable()) { const th = this.zeroAngle(gun); const up = [-d[0] * d[1], 1 - d[1] * d[1], -d[2] * d[1]], ul = Math.hypot(...up) || 1; d = [d[0] + up[0] / ul * Math.tan(th), d[1] + up[1] / ul * Math.tan(th), d[2] + up[2] / ul * Math.tan(th)]; const dl = Math.hypot(...d); d = d.map((x) => x / dl); } /* luneta ajustada para a distância (F1/F2) */
+      g.spawnShot(origin, d.map((x) => x * gun.speed), { dmg: gun.dmg * (String(gun.ammo).endsWith('_ti') ? TI_DMG : 1), ti: String(gun.ammo).endsWith('_ti'), arrow: !!gun.direct, drag: gun.drag || 0, falloff: gun.falloff, range: gun.range, tracer: !gun.direct && !gun.boom && k < 3, from: mz, boom: gun.boom || (gun.ammo === 'arrow_exp' || gun.ammo === 'arrow_shock' ? gun.ammo : undefined), btype: gun.ammo, grav: gun.grav ?? (gun.direct || gun.boom ? 1 : 3.2), gid: id, mine: true, aimDir: dir0 }); /* balas caem bem mais (dá para ver de longe: precisa levantar a mira) */
     }
     if (gun.boom) { this.flash = 0.08; g.gunLight = { pos: mz, t: 0.08 }; g.fx.burst(mz, 14, [0.6, 0.6, 0.6], 1.6, 1.0, 0.12, -0.6); g.fx.burst(mz, 8, [6, 3.5, 1.2], 2.5, 0.08, 0.08, 0);
       if (gun.boom === 'rocket') { const P0 = g.player.pos, f = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)]; g.fx.burst([P0[0] - f[0] * 1.2, P0[1] + 1.4, P0[2] - f[1] * 1.2], 22, [0.7, 0.7, 0.7], 3, 1.2, 0.18, -0.5); }

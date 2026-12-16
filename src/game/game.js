@@ -1937,7 +1937,7 @@ export class Game {
     const inv = mat4.invert(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[bi])); if (!inv) return; const q = [p[0] - dir[0] * 0.02, p[1] - dir[1] * 0.02, p[2] - dir[2] * 0.02];
     const l = [inv[0] * q[0] + inv[4] * q[1] + inv[8] * q[2] + inv[12], inv[1] * q[0] + inv[5] * q[1] + inv[9] * q[2] + inv[13], inv[2] * q[0] + inv[6] * q[1] + inv[10] * q[2] + inv[14]];
     const H = c.holes || (c.holes = []); H.push({ bi, l, t: this.env.elapsed || 0 }); if (H.length > 30) H.shift(); this.fx.burst(p.slice(), 10, [3, 2.2, 1], 4, 0.3, 0.025, 6); }
-  spawnShot(p, v, o) { if (o.from) o.off = [o.from[0] - p[0], o.from[1] - p[1], o.from[2] - p[2]]; const A = { p: p.slice(), v: v.slice(), v0: Math.hypot(...v), dist: 0, life: Math.max(2, (o.range || 200) / Math.hypot(...v) * 2.5), stuck: false, ...o }; this.arrows.push(A); if (A.mine && this.gore) { const sp = A.v0 || 1; this.gore.tryKillcam(A, p, [v[0] / sp, v[1] / sp, v[2] / sp]); }
+  spawnShot(p, v, o) { if (o.from) o.off = [o.from[0] - p[0], o.from[1] - p[1], o.from[2] - p[2]]; const A = { p: p.slice(), v: v.slice(), v0: Math.hypot(...v), dist: 0, life: Math.max(2, (o.range || 200) / Math.hypot(...v) * 2.5), stuck: false, ...o }; this.arrows.push(A); if (A.mine && this.gore) { const sp = A.v0 || 1; this.gore.tryKillcam(A, p, A.aimDir || [v[0] / sp, v[1] / sp, v[2] / sp]); } /* previsão pela linha da mira */
     if (this.arrows.length > 160) { const i = this.arrows.findIndex((a) => a.stuck); this.arrows.splice(i >= 0 ? i : 0, 1); } }
   // impacto do foguete / granada
   _boom(a, p) { const q = [p[0], p[1] + 0.1, p[2]];
