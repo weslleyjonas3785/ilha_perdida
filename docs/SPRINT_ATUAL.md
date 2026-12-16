@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 16/12: inventário transparente (vê o mundo em volta).
 - 16/12: sons gravados de xixi e cocô.
 - 15/12: amigo no carro não morre; rodinha passa por todos os espaços; som do motor sem acelerar sempre; arrastar do chão para qualquer lugar; mochila no chão com o inventário aberto; inimigos não nascem colados; higiene mais lenta e Infecção por sujeira; roda do TAB (vaso com xixi/cocô e corpo com bandagem na parte cortada); helicóptero a cada 20–30 min.
 - 15/12: menu do projeto por categorias (fundações/paredes/telhados/muros/escadas) com fundação e telhado com alçapão e telhado inclinado; não bebe mais água sem querer (envenenamento "do nada").
