@@ -29,6 +29,12 @@
 - **Fogo** (`flames.js`, `g.flames`): Molotov (`molotov`, granada com `impact`: quebra ao bater; F acende com `molotov_acende`, que fica em laço a partir de 2,2 s enquanto está na mão — `voice` com `loopStart`). `zone(p)`: até ~4 m por 7 s (som `fogo_no_chao` em laço até apagar), cada ponto testado com raio a partir do centro (não passa parede); na água apaga. Fogo no corpo `P.burnT` 4 s, 5 de dano a cada 0,5 s, apaga entrando na água. Tiro com Molotov na mão: 30% de estourar (`handBreak`). Rede: `fz` (área) e `brn` (jogador pegando fogo).
 
 ## Controles e interface
+- **TAB**: toque = inventário (com mochila nas costas, tira, põe no chão e mexe nela; ao fechar, põe de volta); **segurar** = roda (`bodycare.js`): 🚽 Vaso e 🧍 Corpo.
+  - **Vaso**: passar no vaso abre 💧 Xixi e 💩 Cocô (apagados sem vontade; vontade `s.pee`/`s.poo` sobe com o tempo, beber e comer; ≥30 libera). Solta o TAB em cima → faz: mulher agacha nos dois, homem faz xixi em pé de costas para a câmera e agacha no cocô; região embaçada (`#wcBlur`), partículas (jato / cocô), som feito na hora (água caindo, pum). Rede: `wc` (os outros veem embaçado, partículas e ouvem).
+  - **Corpo**: boneco com cabeça, tronco, braços e pernas; vermelho = sangramento, roxo = hematoma. Sangramento **só** para arrastando bandagem/curativo até a parte cortada.
+- **Rodinha**: passa por todos os espaços da barra, um por vez (acumula o giro, 70 ms entre passos).
+- **Arrastar do chão** (Próximo): para a grade, barra rápida, Mão ou roupa/ombro.
+- **Higiene**: sujeira sobe mais devagar (100% em ~3,5 dias); acima de 85% pode dar **Infecção por sujeira** (`dirtinf`, banho + antibiótico curam).
 - **Inventário (Tab)**: abas Inventário · Criar (fabricação na mão) · Habilidades (livros lidos e os que faltam) · Skills. Inventário: à esquerda **Equipar** em 2 colunas (Cabeça, Colete, Blusa, Mochila, Calças, Roupa RAT, Sapato, Luva — vazio = desenho transparente com o nome no meio), **Mão** (arrastar item até ela = segurar) e **Ombro Direito/Esquerdo** (`backA`/`backB`, armas longas); à direita barra rápida, grade e peso `kg / capacidade`.
 - **Skills** (`progress.js`, `g.prog`): pontuação por coletar (1), fabricar (5), construir (3), abater (6–22), andar 150 m (2), novo dia (30), missão (60). Nível `need = 120·lv^1,35`; cada nível = 1 ponto (máx. 10 por skill): Peso +5 kg (`carryCap`), Sede/Fome/Sono −6% de gasto, Vitalidade (sangra menos, regenera mais), Estamina (gasta menos, enche mais).
 - **Sono**: energia em 0 fora da cama → desmaia e dorme no chão (`_sleepCollapse`): acorda com −15 vida, −15 fome, −18 sede, energia 30 e 2 h depois. Cama: de dia só **Descansar** (`rest.restOn`, `P.resting`: energia +0,5/s, Espaço/E levanta); depois das 20:00 escolhe **Dormir** (pula a noite) ou Descansar.
@@ -50,6 +56,7 @@
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
 ## Veículos (`vehicles.js`, `g.vehicles`)
+- Passageiro/piloto (avatar com `st.dr`/`st.rd`) não é atropelado pelo próprio carro. Som do motor: laço só no trecho constante da gravação (`ENG_LOOP`), sem a acelerada.
 - **Capô**: E na frente do carro abre um menu — Abrir o capô / Mexer no motor / **Fechar o capô** / Entrar no veículo (se já dá para dirigir). Depois de tirar o macaco dá para entrar direto pela frente.
 - **Moto com garupa**: com alguém pilotando, E na moto = "Subir na garupa" (`seatPosKey 'garupa'`, clip `rideBack`, mãos na cintura de quem pilota). Quem pilota é conhecido pelo `veh.d` mesmo parado (`_netDrv`).
 - Veículo criado no jogo (painel do dono, `spawned`) vai no `rec` (`[tipo, cor]` no fim) e os outros jogadores criam igual.
@@ -68,6 +75,7 @@
 - Com carro a até 9 m, o menu tem **Arrastar para o porta-malas** (3 s, vale mesmo cheio/pesado). No carro fica em `v.bags` com `chest: 1` (até 2 por carro, moto não); no porta-malas: “Pegar na mão” (checa peso) ou “Tirar e pôr no chão” (sem limite).
 
 ## Criaturas
+- Inimigo nunca surge a menos de 45 m de nenhum jogador (`_nearAnyPlayer`). Helicóptero: o primeiro em 20–30 min de jogo real e depois a cada 20–30 min.
 - Rinoceronte mais fraco (vida 190, dano 18, visão 18 m, míssil a cada 18–22 s). Tigre-canhão: não dá mais ré, fica parado de frente atirando quando perto; levou tiro → salto lateral (`dodgeT`, `hopY`).
 - **Levou dano do jogador** (`creatures.damage`): até 30 m vem direto (`chase` / NPC `target='player'`); mais longe fica em `search` em volta de um ponto perto de onde veio o tiro (erro até 18 m) por 14–20 s.
 - Abelha (`wasp`) e libélula (`fly`): `hostile: false, retaliate: true`. Abelha da colmeia ataca se chegar a 5,5 m da colmeia, correr perto dela, pegar o mel ou ferir uma abelha (`hive.angry`). Libélula só revida.

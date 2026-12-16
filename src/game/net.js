@@ -68,7 +68,7 @@ export class Net {
     for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return;
+    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return; if (g.bodycare && g.bodycare.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} entrou na partida`, 'ok'); g.ui.mpEvent(`${nm} entrou na partida`); } this._badge(); break; }
@@ -107,7 +107,7 @@ export class Net {
   _sendPS() {
     if (this.g.dedicated) return; // servidor oficial: o "dono" é só o servidor, não aparece no mundo
     const g = this.g, P = g.player, A = P.anim; const st = A.states[A.states.length - 1]; const act = A.action && !A.action.ending ? A.action.clip.name : null; const ov = A.overlays && A.overlays.length ? A.overlays[A.overlays.length - 1] : null;
-    const o = { to: 'all', t: 'ps', lp: g.lampOn ? +g._lampPitch().toFixed(2) : undefined, name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0, bl: (P.stats.bleed || 0) > 0 ? 1 : 0 };
+    const o = { to: 'all', t: 'ps', lp: g.lampOn ? +g._lampPitch().toFixed(2) : undefined, name: g.look?.name || 'Jogador', pid: this.pid(), p: P.pos.map((v) => +v.toFixed(2)), y: +P.yaw.toFixed(3), b: st ? st.clip.name : 'idle', a: act, ov: ov && ov.target === 1 ? ov.clip.name : null, h: g.equip.hand || null, d: P.dead ? 1 : 0, f: P.fainted > 0 ? 1 : 0, cr: P.crouch ? 1 : 0, dr: g.vehicles.driving ? 1 : 0, rd: g.vehicles.riding ? 1 : 0, iv: g.admin && g.admin.on.invis ? 1 : 0, pt: g.ptools ? g.ptools.netState() : 0, bl: (P.stats.bleed || 0) > 0 ? 1 : 0, pg: g.packOnGround && g.equip.back ? g.equip.back : undefined };
     const LF = g.fullLook ? g.fullLook() : { ...(g.look || {}) }; o.bk = [g.equip.backA || null, g.equip.backB || null]; o.cb = g.carryBox ? g.carryBox.type : null; o.am = g.guns && g.guns.aiming ? 1 : 0; o.ap = +((g.cam && g.cam.pitch) || 0).toFixed(2); const lk = JSON.stringify(LF); if (lk !== this._lookSent || (this._lookT = (this._lookT || 0) - 1 / PS_HZ) <= 0) { o.look = LF; /* manda a roupa vestida junto: todos veem */ this._lookSent = lk; this._lookT = 5; }
     this.send(o);
   }
@@ -138,6 +138,8 @@ export class Net {
     for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.h || c.dead || c.invis || c.hidden || !c.anim || !c.anim.world) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; const mesh = g.tools && (g._gunMeshFor ? g._gunMeshFor(s.h) : g.tools[s.h]); if (!mesh) continue;
       if (c._rigOn && c._rigP) { items.push({ smooth: true, mesh, model: c._rigP.toolModel, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); continue; }
       const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, c.anim.world[I.handR]), T); if (ks) mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0, 0, 0], [0, 0, 0, 1], [ks, ks, ks])); items.push({ smooth: true, mesh, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2.5] }); }
+    // mochila no chão na frente de quem está com o inventário aberto
+    for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.pg || c.dead || !g.gpMesh || !g.gpMesh[s.pg]) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 80) continue; const yw = c.yaw || 0, x = c.pos[0] + Math.sin(yw) * 0.55, z = c.pos[2] + Math.cos(yw) * 0.55; items.push({ mesh: g.gpMesh[s.pg], model: mat4.compose([x, c.pos[1] + 0.02, z], yw + Math.PI / 2, 1), sphere: [x, c.pos[1], z, 1] }); }
     // baú carregado nas mãos dos outros
     for (const p of this.peers.values()) { const c = p.av, s = p.st; if (!c || !s || !s.cb || c.dead || c.invis || !g.build.meshes[s.cb]) continue; if (Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]) > 120) continue; items.push({ mesh: g.build.meshes[s.cb], model: mat4.mul(mat4.create(), c.model, g.BOX_HOLD), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2] }); }
     // armas/ferramentas penduradas nas costas (os 2 espaços), igual ao próprio boneco

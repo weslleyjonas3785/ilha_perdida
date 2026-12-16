@@ -20,4 +20,5 @@ import { SafeZones } from './safezones.js';
 import { Shock } from './shock.js';
 import { Flames } from './flames.js';
 import { Progress } from './progress.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList, SafeZones, Shock, Flames, Progress];
+import { BodyCare } from './bodycare.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList, SafeZones, Shock, Flames, Progress, BodyCare];

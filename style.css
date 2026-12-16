@@ -811,3 +811,36 @@ body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile
 .eqs.eq2 .ghostic{font-size:32px}.eqhand .eqs.handbig{min-height:58px}.eqshoulders{gap:6px;margin-top:6px}.eqshoulders .eqs.eq2{min-height:58px}
 .eqs.eq2 .ic.plus{height:30px;width:40px;font-size:20px}
 #equipCol{overflow-y:auto;max-height:100%}
+/* roda do TAB (segurar): vaso e corpo */
+#tabWheel{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;gap:40px;background:radial-gradient(circle,#0008 0,#0000 60%);pointer-events:auto}
+#tabWheel.hidden{display:none}
+#tabWheel .tw-c{position:absolute;top:calc(50% + 110px);color:#ddd;font-size:13px;text-shadow:0 1px 2px #000}
+#tabWheel .tw-o{width:150px;height:150px;border-radius:50%;background:#181c18e6;border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#eee;cursor:pointer;transition:transform .12s}
+#tabWheel .tw-o span{font-size:48px}#tabWheel .tw-o small{color:#aaa;font-size:11px}
+#tabWheel .tw-o.on,#tabWheel .tw-o:hover{border-color:#7fe08a;transform:scale(1.08);background:#1f2a1fef}
+/* painel do corpo */
+#bodyPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);z-index:8500}
+#bodyPanel .phead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:16px}
+#bodyPanel .bwrap{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:6px 16px 16px}
+#bodyPanel .bdoll{width:180px;height:285px}
+#bodyPanel .bp{fill:#c9b49a;stroke:#0006;stroke-width:1.5;transition:fill .2s}
+#bodyPanel .bp.bleed{fill:#d8352a;animation:bpPulse 1s infinite}#bodyPanel .bp.bruise{fill:#8a4fb0}
+#bodyPanel .bp.hov{stroke:#7fe08a;stroke-width:4}
+@keyframes bpPulse{50%{fill:#ff5a4a}}
+#bodyPanel .bpl{display:flex;justify-content:space-between;padding:5px 8px;border-radius:6px;margin-bottom:4px;background:#ffffff0d;font-size:13px}
+#bodyPanel .bpl.bleed{background:#d8352a33;color:#ffb0a8}#bodyPanel .bpl.bruise{background:#8a4fb033;color:#e0c0ff}#bodyPanel .bpl.hov{outline:2px solid #7fe08a}
+#bodyPanel h4{margin:10px 0 6px;font-size:13px;color:#ccc}
+#bodyPanel .bchips{display:flex;flex-wrap:wrap;gap:6px}
+.bchip{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:#ffffff14;border:1px solid #ffffff2a;cursor:grab;font-size:12px;color:#eee;user-select:none}
+.bchip img,.bchip .iimg{width:28px;height:28px;object-fit:contain}
+/* roda do TAB: o vaso abre xixi/cocô (apagado = sem vontade) */
+#tabWheel .tw-vaso{position:relative;display:flex;align-items:center}
+#tabWheel .tw-sub{position:absolute;left:50%;top:-118px;transform:translateX(-50%);display:none;gap:10px}
+#tabWheel .tw-vaso.open .tw-sub{display:flex}
+#tabWheel .tw-s{width:104px;height:104px;border-radius:50%;background:#181c18f0;border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#eee;cursor:pointer;text-align:center}
+#tabWheel .tw-s span{font-size:34px}#tabWheel .tw-s small{font-size:10px;color:#aaa}
+#tabWheel .tw-s.on{border-color:#7fe08a;transform:scale(1.08)}
+#tabWheel .tw-s.off{opacity:.35;filter:grayscale(1);cursor:not-allowed}
+/* embaçado das necessidades */
+#wcBlur{position:fixed;inset:0;pointer-events:none;z-index:50}
+#wcBlur .wcb{position:absolute;border-radius:50%;backdrop-filter:blur(14px) saturate(.6);-webkit-backdrop-filter:blur(14px);background:#8884;box-shadow:0 0 18px 8px #8883}

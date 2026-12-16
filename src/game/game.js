@@ -460,7 +460,8 @@ export class Game {
     if (act.map) { if (ui.open === 'map') ui.closePanels(); else ui.openPanel('map'); }
     if (act.nvg) this.toggleNvg();
     if (act.lights && this.equip.hand === 'flashlight' && !(this.vehicles && (this.vehicles.driving || this.vehicles.riding))) { if (!(this.equip.lampCell > 0)) this.ui.toast('🔋 Lanterna sem bateria — arraste uma bateria até ela ou clique nela no inventário', 'warn'); else { this.equip.lampSw = !this.equip.lampSw; this.audio.play('click'); this.ui.toast(this.equip.lampSw ? '🔦 Lanterna ligada (L)' : 'Lanterna desligada (L)', 'info'); } } /* L liga/desliga a lanterna na mão */
-    if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } }
+    if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) this._tabDown = performance.now(); }
+    if (this._tabDown) { const held = this.input.keys.has('Tab'), dtab = performance.now() - this._tabDown; if (!held || P.dead) { this._tabDown = 0; if (!P.dead && dtab < 320 && !ui.open) { ui.openPanel('inv', { tab: 'inv' }); this._invAnimStart(); } } else if (dtab >= 320) { this._tabDown = 0; if (this.bodycare) this.bodycare.openWheel(); } } /* toque no TAB = inventário; segurar = roda (vaso / corpo) */
     this._invAnimTick();
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
     if (act.build && this.guns.canToggle(this.guns.gunId) && !ui.anyOpen && !this.build.mode) { this.guns.toggleMode(); act = { ...act, build: false }; } // B com fuzil na mão: modo de disparo
@@ -480,7 +481,7 @@ export class Game {
     const throwing = this.thrower.input(act, dt, blocked || placing); // G: arremesso do item da mão
     const gunUsed = this.guns.update(dt, act, blocked || placing || throwing); if (this.torch) this.torch.update(dt, blocked || placing ? {} : act); if (this.ptools) this.ptools.update(dt, blocked || placing ? {} : act);
     if (!blocked) {
-      if (act.slot && !(this.guns._rHold && this.guns._rT > 0.3)) this.hotbar(act.slot - 1); if (act.unequip) this.unequip('hand');
+      if (act.slot && !(this.guns._rHold && this.guns._rT > 0.3)) { this.hotbar(act.slot - 1); this._wheelSel = act.slot - 1; } if (act.unequip) { this.unequip('hand'); this._wheelSel = -1; }
       if (this.installMode) { if (act.cancel && !act.pause) this._installEnd(); else this._installUpdate(act); }
       else if (this.build.mode) { if (act.cancel && !act.pause) this.build.cancel(); else this.build.update(dt, act); }
       else {
@@ -566,7 +567,7 @@ export class Game {
   }
   addStatus(kind, amt) {
     const s = this.player.stats; const had = (s[kind] || 0) > 0.5; s[kind] = Math.min(kind === 'rad' ? 100 : 90, (s[kind] || 0) + amt); if (!had && s[kind] <= 0.5) return;
-    if (!had) this.ui.toast({ bleed: '🩸 Você está sangrando! Use uma bandagem ou um kit médico.', pain: '😣 Você está com dor: vai gemer até tomar um analgésico.', poison: '🤢 Intoxicado! Tome um comprimido verde.', fever: '🌡️ Febre e inflamação! Tome um comprimido laranja.', fatigue: '⚡ Fadiga e fraqueza! Tome um comprimido amarelo.', hypo: '❄️ Hipotermia! Aqueça-se ou tome um comprimido azul.', breath: '🫁 Falta de ar! Tome um comprimido azul.', rad: '☢️ Você absorveu radiação.' }[kind] || '', 'warn');
+    if (!had) this.ui.toast({ bleed: '🩸 Você está sangrando! Use uma bandagem ou um kit médico.', pain: '😣 Você está com dor: vai gemer até tomar um analgésico.', poison: '🤢 Intoxicado! Tome um comprimido verde.', dirtinf: '🦠 Infecção por sujeira! Tome banho e um antibiótico.', fever: '🌡️ Febre e inflamação! Tome um comprimido laranja.', fatigue: '⚡ Fadiga e fraqueza! Tome um comprimido amarelo.', hypo: '❄️ Hipotermia! Aqueça-se ou tome um comprimido azul.', breath: '🫁 Falta de ar! Tome um comprimido azul.', rad: '☢️ Você absorveu radiação.' }[kind] || '', 'warn');
   }
   // temperatura ambiente (°C) no local do jogador
   // clima da região: neve (frio), deserto e vulcão (calor). Cada um pede a sua roupa (2 peças = proteção total)
@@ -598,6 +599,7 @@ export class Game {
     if (s.bleed > 0) { this.damage(0.55 * dt * Math.min(2, 0.5 + s.bleed / 20) * (PR ? PR.bleedMul() : 1), 'sangramento', true); if (s.bleed < 5) s.bleed = Math.max(0, s.bleed - dt * 0.05); /* só arranhão estanca sozinho; o resto precisa de bandagem/kit médico */ if (Math.random() < dt * 3) this.fx.burst([P.pos[0], P.pos[1] + 0.9, P.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); }
     // dor: geme de tempos em tempos (todos perto ouvem) até tomar um analgésico
     if (s.pain > 0 && s.hp > 0 && !P.dead) { this._painT = (this._painT ?? 5) - dt; if (this._painT <= 0) { this._painT = (s.hp < 35 ? 3.5 : 5.5) + Math.random() * 4; if (!P.sleeping) this._moan(s.bleed > 0 ? 'golpe' : 'golpe', s.hp < 35); } }
+    if (s.dirtinf > 0) { this.damage(0.22 * dt, 'infecção por sujeira', true); s.dirtinf = Math.max(0, s.dirtinf - dt * 0.02); s.stamina = Math.max(0, s.stamina - 1 * dt); } /* infecção por sujeira: banho + antibiótico curam */
     if (s.poison > 0) { this.damage(0.8 * dt, 'veneno', true); s.poison = Math.max(0, s.poison - dt * 0.35); s.stamina = Math.max(0, s.stamina - 3 * dt); }
     this._conditions(dt, s, P); if (this.nvgOn && this.equip.hat !== 'nvg') this.toggleNvg(false);
     if (this.nvgOn) { this.equip.nvgCell = Math.max(0, (this.equip.nvgCell || 0) - dt); if (this.equip.nvgCell <= 0) { this.toggleNvg(false); this.ui.toast('🪫 A bateria do óculos acabou — a luz verde apagou', 'warn'); } }
@@ -774,14 +776,15 @@ export class Game {
   handPackToTrunk(v) { if (!this.equip.handPack || !v) return; const r = this._takeHandPack(); if (!r.bag.length) { if (!(v.trunk || (v.trunk = [])).some((q, k) => { if (!q) { v.trunk[k] = [r.id, 1]; return true; } return false; })) v.trunk.push([r.id, 1]); } else (v.bags || (v.bags = [])).push({ id: r.id, bag: r.bag }); this.audio.play('cloth'); this.ui.toast(`🧳 ${ITEMS[r.id].name} guardada no ${v.type === 'moto' ? 'bagageiro' : 'porta-malas'}`, 'ok'); }
   trunkBagToHand(v, i) { const b = v && v.bags && v.bags[i]; if (!b) return; if (this.equip.handPack) return this.ui.toast('Suas mãos já estão com uma mochila', 'warn'); v.bags.splice(i, 1); this.carryPack(b.id, b.bag); }
   // ---------- animação do TAB: tira a mochila, agacha e abre; ao fechar levanta e põe nas costas ----------
-  _invAnimStart() { const P = this.player; if (P.dead || P.swimming || P.ladder || P.climb || P.seat || this.vehicles.driving || !P.onGround || P.hang || P.grapple) return;
+  _invAnimStart() { const P = this.player; if (!this.equip.back || this.equip.suit) return; /* sem mochila nas costas: fica normal */ if (P.dead || P.swimming || P.ladder || P.climb || P.seat || this.vehicles.driving || !P.onGround || P.hang || P.grapple) return;
     if (!P.doAction('packOff', (n) => { if (n === 'packDown' && this._invAnim) { this.packOnGround = !!(this.equip.back && !this.equip.suit); if (this.packOnGround) { this.applyLook(); this.audio.play('cloth', { vol: 0.6 }); } } }, { faceCam: false })) return;
     this._invAnim = 'off'; this.audio.play('cloth', { vol: 0.5 }); }
   _invAnimTick() { const P = this.player, A = this._invAnim; if (!A) return; const open = this.ui.open === 'inv' && !this.ui.craftAt; /* agachar só no inventário aberto com TAB (bancada e baú: em pé) */
     if (P.dead || this.vehicles.driving || P.swimming) { this._invAnim = null; if (P.seat && P.seat.inv) P.seat = null; if (this.packOnGround) { this.packOnGround = false; this.applyLook(); } return; }
     if (open && A === 'off' && !P.anim.busy) { this._invAnim = 'idle'; P.seat = { clip: 'packIdle', inv: true, hidden: false }; }
     if (!open) { this._invAnim = null; if (P.seat && P.seat.inv) P.seat = null; const back = () => { if (this.packOnGround) { this.packOnGround = false; this.applyLook(); this.audio.play('cloth', { vol: 0.6 }); } };
-      back(); if (P.anim && P.anim.action && /pack/.test((P.anim.action.clip && P.anim.action.clip.name) || '') && P.anim.stopAction) P.anim.stopAction(0.15); } } /* sair do inventário: só levanta (sem a animação de braços para cima) */
+      if (P.anim && P.anim.action && /pack/.test((P.anim.action.clip && P.anim.action.clip.name) || '') && P.anim.stopAction) P.anim.stopAction(0.1);
+      if (this.packOnGround && P.clips.packOn) { P.attackCd = 0; if (P.doAction('packOn', (n) => { if (n === 'packUp') back(); }, { faceCam: false, onEnd: back })) return; } back(); } } /* fechou o inventário: pega a mochila do chão e coloca de volta nas costas */
   // ---------- mundos oficiais SEM servidor: sempre online. O primeiro jogador que entra abre o mundo (o navegador dele hospeda, como na LAN);
   // o mundo fica salvo na nuvem (Firebase) e, quando quem hospeda sai, outro jogador assume sozinho e o mundo continua de onde parou. Ninguém tem ADM.
   /* ---------- mundos compartilhados: o mundo fica salvo na nuvem (Firebase) pelo código; quem tiver o código abre e hospeda
@@ -926,7 +929,9 @@ export class Game {
   _autoQuick(id) { if (id === 'harpoon') { if (this.quick[2] !== 'harpoon') this.bindQuick('harpoon', 2); return; } const t = ITEMS[id].type; if (!['tool', 'food', 'drink', 'medical'].includes(t) || this.quick.includes(id)) return; const c = quickClass(id); if (!this.quick.some((x, i) => !x && slotClass(i) === c)) return; if (c === 'misc' && t !== 'tool' && this.quick.slice(3).filter(Boolean).length >= 3) return; this.bindQuick(id); }
   // rodinha do mouse: passa para a próxima ferramenta/arma da barra (pula comida e remédio para não consumir sem querer); passa também pela mão vazia
   _wheelSlot(dir) { this.syncQuick(); const q = this.quick || [], n = q.length || 8; const ok = (k) => { const id = q[k]; return id && ITEMS[id] && ITEMS[id].type === 'tool' && this.countAll(id) > 0; };
-    let cur = this.equip.hand ? q.indexOf(this.equip.hand) : -1; for (let s = 0; s <= n; s++) { cur += dir; if (cur >= n) cur = -1; else if (cur < -1) cur = n - 1; if (cur === -1 || ok(cur)) break; }
+    const now = performance.now(); if (now - (this._wheelT || 0) < 70) return; this._wheelT = now; /* rodinha: passa por TODOS os espaços, um de cada vez (vazio = mão livre) */
+    let cur = this._wheelSel !== undefined && this._wheelSel >= 0 && (q[this._wheelSel] === this.equip.hand || (!ok(this._wheelSel) && !this.equip.hand)) ? this._wheelSel : this.equip.hand ? q.indexOf(this.equip.hand) : -1; cur += dir; if (cur >= n) cur = 0; else if (cur < 0) cur = n - 1;
+    if (!ok(cur)) { if (this.equip.hand) { this.equip.hand = null; this.audio.play('pickup'); } this._wheelSel = cur; return; }
     if (cur === -1) { if (this.equip.hand) { this.equip.hand = null; this.audio.play('pickup'); } } else if (this.equip.hand !== q[cur]) { this.equip.hand = q[cur]; this.equip.debugHand = false; this.audio.play('pickup'); }
     this._wheelSel = cur; }
   hotbar(k) {
@@ -1013,6 +1018,7 @@ export class Game {
   // comer, beber e tomar remédio com animação e som (frasco: desrosqueia, despeja, engole, rosqueia; cartela: destaca e engole)
   consume(i) {
     const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; const P = this.player, st = P.stats;
+    if (it.cure && it.cure.includes('bleed') && (st.bleed || 0) > 0 && this.bodycare) { this.ui.closePanels(true); this.bodycare.openBody(); this.ui.toast('🩹 Arraste a bandagem até a parte do corpo que está sangrando', 'info'); return; } /* sangramento só para pondo a bandagem no corte */
     const overfull = it.type === 'food' && st.hunger >= 99; let after = null; // comer de barriga cheia: vomita e desmaia
     if (it.type === 'drink' && st.thirst > 97 && !(it.cure || []).some((k) => (st[k] || 0) > 0.5)) return this.ui.toast('Você não está com sede', 'info');
     const cures = (it.cure || []).some((k) => (st[k] || 0) > 0.5); if (it.type === 'medical' && !cures && !(it.cure && it.cure.includes('rad')) /* remédio de radiação sem radiação: deixa doente */ && !(it.heal && st.hp < 100) && !(it.energy && st.energy < 95)) return this.ui.toast(it.pill || it.bottle ? 'Você não precisa desse remédio agora' : 'Vida já está cheia', 'info');
@@ -1034,7 +1040,7 @@ export class Game {
       if (it.food) st.hunger = Math.min(100, st.hunger + it.food); if (it.water) st.thirst = Math.min(100, st.thirst + it.water); if (it.heal) st.hp = Math.min(100, st.hp + it.heal); if (it.energy) st.energy = Math.min(100, st.energy + it.energy);
       if (it.cure && it.cure.includes('rad') && (st.rad || 0) <= 0.5) { st.rad = 30; st.radSick = 1; this.ui.toast('☢️ Você tomou remédio de radiação sem estar contaminado — ficou doente por radiação!', 'warn'); }
       else if (it.cure) for (const k of it.cure) if ((st[k] || 0) > 0) { if (k === 'rad') { const before = st.rad; st.rad = before <= 15 ? before : Math.max(15, before - 60); this.ui.toast(st.rad > 15 ? `☢️ Radiação reduzida para ${Math.round(st.rad)}% — tome mais um` : `☢️ O remédio baixou a radiação até ${Math.round(st.rad)}% — o resto só sai tomando banho com sabonete`, st.rad > 15 ? 'warn' : 'ok'); continue; } else st[k] = 0; if (k === 'fever') st.infect = 0; if (k === 'hypo') st.temp = Math.max(st.temp ?? 37, 36.6);
-        this.ui.toast({ pain: '😮‍💨 A dor passou', bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada', flu: '🤧 Gripe curada', pneu: '🫁 Pneumonia curada', gut: '🤮 Infecção do estômago curada' }[k] || 'Curado', 'ok'); }
+        this.ui.toast({ pain: '😮‍💨 A dor passou', bleed: '🩸 Sangramento estancado', poison: '🤢 Intoxicação curada', dirtinf: '🦠 Infecção por sujeira curada', tox: '🤢 Toxinas eliminadas', fever: '🌡️ Febre curada', fatigue: '⚡ Fadiga curada', hypo: '❄️ Hipotermia curada', breath: '🫁 Respiração normal', rad: '☢️ Radiação eliminada', flu: '🤧 Gripe curada', pneu: '🫁 Pneumonia curada', gut: '🤮 Infecção do estômago curada' }[k] || 'Curado', 'ok'); }
       if (it.cure && it.cure.includes('hypo')) { st.breath = 0; st.temp = Math.max(st.temp ?? 37, 36.6); }
       if (rad) { this.addStatus('rad', 15); this.ui.toast('☢️ Você consumiu algo contaminado!', 'warn'); }
       if (it.risk && Math.random() < it.risk) { this.addStatus('poison', 25); st.thirst = Math.max(0, st.thirst - 10); this.ui.toast(it.riskMsg || '🤢 Intoxicação! Asse a carne na fogueira.', 'warn'); }

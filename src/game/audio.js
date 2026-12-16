@@ -1,6 +1,8 @@
 // Áudio procedural (Web Audio): ambiente, passos por superfície, coleta, combate, clima e música.
 // Todos os sons são sintetizados em tempo real — não há arquivos de áudio externos.
 const GUNSND = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 'harpoon', 'laser', 'minigun']); /* tiros de robô também usam o som das armas reais */
+// trechos de motor constante das gravações (carro: a acelerada no meio fica de fora)
+const ENG_LOOP = { carro: [8.0, 15.4], moto: [2.6, 3.8] };
 export class GameAudio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, sfx: 0.9, music: 0.35, ambient: 0.7 }; this.musicOn = true; this.lastPlay = {}; this.amb = {}; this.nextBird = 0; this.nextCricket = 0; this.nextMusic = 6; this.nextDrip = 0; }
   init() {
@@ -48,7 +50,7 @@ export class GameAudio {
     g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.sfx); o1.frequency.value = 42; o2.frequency.value = 21; o1.start(); o2.start(); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 0.6); this._eng = { o1, o2, lp, g }; }
   // motor: acelerando o giro sobe (moto mais aguda e rasgada); soltando, cai
   engineSet(rpm, load, moto) { const e = this._eng; if (!e) return; const nm = moto ? 'moto' : 'carro'; const buf = this.samples && this.samples[nm];
-    if (buf) { const c = this.ctx, t = c.currentTime; if (!e.smp || e.smp.nm !== nm) { if (e.smp) { try { e.smp.src.stop(); } catch (x) { /* já parado */ } } const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.sfx); src.start(t, Math.random() * buf.duration * 0.8); e.smp = { nm, src, g }; e.g.gain.setTargetAtTime(0, t, 0.1); }
+    if (buf) { const c = this.ctx, t = c.currentTime; if (!e.smp || e.smp.nm !== nm) { if (e.smp) { try { e.smp.src.stop(); } catch (x) { /* já parado */ } } const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.sfx); const LR = ENG_LOOP[nm]; let off = Math.random() * buf.duration * 0.8; if (LR && buf.duration > LR[1]) { src.loopStart = LR[0]; src.loopEnd = LR[1]; off = LR[0] + Math.random() * (LR[1] - LR[0]); } /* só o trecho de motor constante: a gravação tem uma acelerada no meio (16 s) que fazia parecer que estava sempre acelerando */ src.start(t, off); e.smp = { nm, src, g }; e.g.gain.setTargetAtTime(0, t, 0.1); }
       e.smp.src.playbackRate.setTargetAtTime((moto ? 0.8 : 0.75) + rpm * (moto ? 0.75 : 0.6) + load * 0.06, t, 0.12); e.smp.g.gain.setTargetAtTime((0.8 + rpm * 0.4 + load * 0.25) * (this.sampleGain[nm] || 1) * 0.6, t, 0.2); return; } const t = this.ctx.currentTime, f = moto ? 62 + rpm * 230 + load * 22 : 40 + rpm * 120 + load * 14; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.11 + rpm * 0.08 + load * 0.06, t, 0.2); }
   engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; if (e.smp) { e.smp.g.gain.setTargetAtTime(0, t, 0.15); try { e.smp.src.stop(t + 0.8); } catch (x) { /* ok */ } } e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
   _noise(t, dur, type, freq, q, peak, dest = this.sfx, a = 0.004) {
@@ -266,7 +268,7 @@ export class GameAudio {
   loopAt(key, name, at, o = {}) { const c = this.ctx; if (!c || c.state !== 'running' || !this.samples || !this.samples[name] || !this.listener) return; const L = this.listener(); if (!L) return;
     const dx = at[0] - L.eye[0], dz = at[2] - L.eye[2], d = Math.hypot(dx, dz, (at[1] || 0) - (L.eye[1] || 0)), max = o.max || 40; const vol = this._fall(d, max, o.ref) * (o.vol ?? 1) * (this.sampleGain[name] || 1);
     const t = c.currentTime; let s = (this._loops || (this._loops = new Map())).get(key);
-    if (!s) { if (vol <= 0.001) return; const src = c.createBufferSource(); src.buffer = this.samples[name]; src.loop = true; const g = c.createGain(); g.gain.value = 0; const pan = this._mkPan(); src.connect(g); g.connect(pan); pan.connect(this.sfx); src.start(t, Math.random() * src.buffer.duration); s = { src, g, pan }; this._loops.set(key, s); }
+    if (!s) { if (vol <= 0.001) return; const src = c.createBufferSource(); src.buffer = this.samples[name]; src.loop = true; const g = c.createGain(); g.gain.value = 0; const pan = this._mkPan(); src.connect(g); g.connect(pan); pan.connect(this.sfx); { const LR = ENG_LOOP[name], B = src.buffer; if (LR && B.duration > LR[1]) { src.loopStart = LR[0]; src.loopEnd = LR[1]; src.start(t, LR[0] + Math.random() * (LR[1] - LR[0])); } else src.start(t, Math.random() * B.duration); } s = { src, g, pan }; this._loops.set(key, s); }
     s.seen = t; s.g.gain.setTargetAtTime(vol, t, 0.2); this._aimPan(s.pan, at, true); if (o.rate) s.src.playbackRate.setTargetAtTime(o.rate, t, 0.2); }
   _loopsTick() { if (!this._loops) return; const t = this.ctx.currentTime; for (const [k, s] of this._loops) if (t - s.seen > 0.35) { s.g.gain.setTargetAtTime(0, t, 0.15); try { s.src.stop(t + 0.7); } catch (e) { /* ok */ } this._loops.delete(k); } }
   update(dt, e) {

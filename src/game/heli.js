@@ -72,7 +72,7 @@ const SPAWN_R = 700, PASS_ALT = 58, CIRCLE_ALT = 30, CIRCLE_R = 30;
 const BOXES = [[[-1.3, 0.35, -2.1], [1.3, 0.71, 2.9]], [[-1.3, 2.1, -2.1], [1.3, 2.55, 2.9]], [[-1.3, 0.71, -2.1], [-1.1, 2.1, 1.6]], [[1.1, 0.71, -2.1], [1.3, 2.1, -1.2]], [[-1.3, 0.71, -2.1], [1.3, 2.1, -1.9]],
   [[-1.15, 0.35, 1.9], [1.15, 1.3, 4.4]], [[-0.8, 2.4, -2.2], [0.8, 3.2, 1.2]], [[-0.5, 1.6, -9.8], [0.5, 2.6, -2.1]], [[-0.15, 2.0, -9.9], [0.15, 3.7, -8.8]]];
 export class Helis {
-  constructor(game) { this.g = game; this.list = []; this.wrecks = []; this.cool = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? 1e9 : 300 + Math.random() * 180; this.t = 0; }
+  constructor(game) { this.g = game; this.list = []; this.wrecks = []; this.cool = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? 1e9 : 1200 + Math.random() * 600; /* primeiro helicóptero: 20–30 min de jogo real */ this.t = 0; }
   _ground(x, z) { const w = this.g.world; return Math.max(w.height(x, z), 0); }
   // novo helicóptero vindo de longe, passando perto do jogador (o: { at: [x,z] ponto de passagem, from: ângulo })
   spawn(o = {}) {
@@ -111,7 +111,7 @@ export class Helis {
   }
   update(dt) {
     const g = this.g; this.t += dt; if (g.state !== 'playing' || g.menuMode) { for (const h of this.list) if (h.voice) { h.voice.stop(0.5); h.voice = null; } return; }
-    if (!g.netClient) { this.cool -= dt; if (this.cool <= 0 && !this.list.length) { this.spawn(); this.cool = 420 + Math.random() * 300; } }
+    if (!g.netClient) { this.cool -= dt; if (this.cool <= 0 && !this.list.length) { this.spawn(); this.cool = 1200 + Math.random() * 600; } } /* depois, a cada 20–30 min (aleatório) */
     for (const h of [...this.list]) { if (h.mirror) { this._mirrorTick(h, dt); continue; } const N = this.g.net; /* multiplayer: persegue o jogador mais perto (dono ou amigo) */
       if (N && N.host && N.peers.size) { const P0 = this.g.player, T = N.nearestTarget({ pos: h.pos }); this.g.player = T; try { this._tick(h, dt); } finally { this.g.player = P0; } } else this._tick(h, dt); }
     for (const w of this.wrecks) this._wreckTick(w, dt);

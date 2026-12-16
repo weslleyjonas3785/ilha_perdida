@@ -179,11 +179,13 @@ export class CreatureManager {
       if (!FLYERS.has(kind)) { if (w.normal(x, z)[1] < 0.75) continue; if (g.physics.query(x, z, 1.5).some((c) => g.physics.insideXZ(c, x, z, DEFS[kind].radius + 0.5))) continue; }
       if (g.nearBase(x, z, 25) && DEFS[kind].hostile) continue;
       if (g.safes && g.safes.at && g.safes.at([x, 0, z]) && !this.force) continue; // nada nasce dentro das Áreas Safe
+      if (DEFS[kind].hostile && !this.force && this._nearAnyPlayer(x, z, 45)) continue; // inimigo nunca surge do nada colado em ninguém (dono ou amigos)
       const c = new Creature(kind, x, h, z, this.assets); if (c.flyer) c.pos[1] = h + (c.def.alt || 4);
       this.list.push(c); g.physics.dynamic.push(c.collider); return c;
     }
     return null;
   }
+  _nearAnyPlayer(x, z, r) { const g = this.game, P = g.player; if (!P.dead && Math.hypot(P.pos[0] - x, P.pos[2] - z) < r) return true; if (g.net && g.net.peers) for (const pr of g.net.peers.values()) { const q = pr.av ? pr.av.pos : pr.st && pr.st.p; if (q && Math.hypot(q[0] - x, q[2] - z) < r) return true; } return false; }
   // criatura controlada pela rede (avatar de outro jogador ou cópia de criatura do dono)
   // criatura num ponto exato (tripulação do helicóptero)
   spawnAt(kind, x, y, z) { if (!this.assets.rigs[kind] || !DEFS[kind]) return null; const c = new Creature(kind, x, y, z, this.assets); this.list.push(c); this.game.physics.dynamic.push(c.collider); return c; }
