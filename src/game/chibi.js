@@ -9,6 +9,10 @@ import { parseGLB, readAccessor } from '../engine/gltf.js';
 import { FEM_GLB } from './fem_glb.js';
 import { TOM_GLB } from './tom_glb.js';
 import { FEM2_GLB } from './fem2_glb.js';
+import { FACES_GLB } from './faces_glb.js';
+export const FACE_COUNT = FACES_GLB.length;
+const _faceC = {};
+function faceData(i) { const F = FACES_GLB[i]; if (!F) return null; if (!_faceC[i]) { const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); _faceC[i] = { n: F.n, P: new Int16Array(b(F.pos).buffer), R: b(F.rat) }; } return _faceC[i]; }
 
 // ---------- personagem feminina (modelo GLB low-poly em pose T, Y para cima, olhando para +Z) ----------
 // Cada peça é encaixada no esqueleto do jogo (mesmos ossos e animações do masculino): o tronco e as pernas por uma
@@ -62,10 +66,12 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
   const metal = hex(0x4a4d55), metalD = hex(0x2e3036), metalL = hex(0x7a7e88), blue = hex(0x2aa8ff), blueD = hex(0x1d4a6e);
   const SK = [[254, 204, 174], null, null, null, [197, 158, 136], [205, 159, 133]].map((c) => c && [c[0] / 254, c[1] / 204, c[2] / 174]);
   const robot = !L.humanArms, st = L.hairStyle || 'espetado', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot';
+  const FD = L.face > 0 ? faceData(L.face - 1) : null;
   const P = T.P, X = T.X, V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
   const wf = (k) => ({ j: [BI[T.J[k * 4]], BI[T.J[k * 4 + 1]], BI[T.J[k * 4 + 2]], BI[T.J[k * 4 + 3]]], w: [T.W[k * 4] / 255, T.W[k * 4 + 1] / 255, T.W[k * 4 + 2] / 255, T.W[k * 4 + 3] / 255] });
   for (let t = 0; t < T.t; t++) { const a = X[t * 3], b = X[t * 3 + 1], c = X[t * 3 + 2]; const pa = V(a), pb = V(b), pc = V(c); const cy = (pa[1] + pb[1] + pc[1]) / 3, cx = (pa[0] + pb[0] + pc[0]) / 3, cz = (pa[2] + pb[2] + pc[2]) / 3, ax = Math.abs(cx);
     const reg = T.C[t], bn = BN[T.TB[t]]; let col, f = SKIN;
+    if (FD && bn === 'head' && (reg !== 1 || st === 'careca' || st === 'moicano' || st === 'raspado')) continue; // rosto escolhido no lugar da cabeça do Tom
     const isFoot = bn.startsWith('foot'), isLeg = bn.startsWith('thigh') || bn.startsWith('shin'), isTorso = bn === 'spine' || bn === 'chest' || bn.startsWith('shoulder'), isUA = bn.startsWith('upperArm'), isFA = bn.startsWith('foreArm'), isHand = bn.startsWith('hand');
     if (reg === 1) { // cabelo do modelo (e sobrancelhas)
       const brow = cz > 0.085 && cy < 1.672; if (capped && !brow && cy > 1.68) continue;
@@ -81,6 +87,11 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
       else if (robot && (isFA || isHand || (isUA && cy < 1.4))) { col = ((t * 13) % 4 === 0) ? metalD : (isHand ? metalD : metal); f = MET; } }
     mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(pa, pb, pc, col); }
   mb.weightFn = null;
+  if (FD) { const FP = FD.P, hI = I.head, nI = I.neck; // rosto: cabeça na pele escolhida, pescoço emendando no do corpo
+    for (let t = 0; t < FD.n; t++) { const v = [0, 1, 2].map((q) => [FP[t * 9 + q * 3] / 1000, FP[t * 9 + q * 3 + 1] / 1000, FP[t * 9 + q * 3 + 2] / 1000]); const k = FD.R[t] / 100;
+      const col = [Math.min(1, skin[0] * k), Math.min(1, skin[1] * k), Math.min(1, skin[2] * k)]; mb.setColor(col, SKIN); let qi = 0;
+      mb.weightFn = () => { const h = Math.max(0, Math.min(1, (v[qi++][1] - 1.5) / 0.05)); return { j: [hI, nI, 0, 0], w: [h, 1 - h, 0, 0] }; }; mb.flatTri(v[0], v[1], v[2], col); }
+    mb.weightFn = null; }
   if (robot) for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1; // luzes azuis dos braços robóticos
     mb.setBone(I['upperArm' + sd]); if (L.bareTop) { S(blueD, MET); mb.box(M(x + o * 0.056, 1.3, 0), 0.006, 0.12, 0.02, blueD); S(blue, GLOW); mb.box(M(x + o * 0.059, 1.3, 0), 0.004, 0.08, 0.008, blue); }
     S(blueD, MET); mb.box(M(x + o * 0.05, 1.22, 0), 0.008, 0.06, 0.016, blueD);

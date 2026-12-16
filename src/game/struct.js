@@ -10,6 +10,11 @@
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
+import { WOOD_GLB } from './wood_glb.js';
+// peças de madeira do pacote low poly (nível Madeira): parede, meia parede, parede com porta e piso de tábuas
+function woodPiece(mb, key, c, fx, fy, fz) { const dk = shade(c, 0.72); for (const r of WOOD_GLB[key].tris) { const col = r[0] ? dk : c; mb.setColor(col, 0.85); const v = [0, 1, 2].map((k) => [fx(r[1 + k * 3]), fy(r[2 + k * 3]), fz(r[3 + k * 3])]); mb.flatTri(v[0], v[1], v[2], col); } }
+const pw = (x, a, b) => { const s = Math.sign(x), ax = Math.abs(x); return s * (ax <= a[0] ? ax * b[0] / a[0] : b[0] + (ax - a[0]) * (b[1] - b[0]) / (a[1] - a[0])); };
+const wy = (y, a, b) => (y <= a[0] ? y * b[0] / a[0] : b[0] + (y - a[0]) * (b[1] - b[0]) / (a[1] - a[0]));
 
 export const flagR = (f) => (f && f.data && f.data.lv >= 2 ? 65 : 43); /* nível 2 do Territoritek: área maior */
 export const isMember = (f, id) => { const d = (f && f.data) || {}; return d.owner === id || (d.team || []).includes(id); }; /* dono ou alguém da equipe */
@@ -114,6 +119,8 @@ export function structShapes(type, x, y, z, rot, data) {
 
 // ---------- malhas por nível ----------
 // folha de janela (metade): moldura de madeira, vidro e travessa; x de -0,3 a 0,3, altura 1,0–2,1
+// perna da fundação: tronco roliço com casca (escala [diâmetro, comprimento, diâmetro], centro no meio)
+function logLegMesh() { const mb = new MeshBuilder(); const b = [0.72, 0.62, 0.55], l = [0.95, 0.85, 0.72]; mb.setColor(b, 0.95); mb.cylinder(M(0, -0.5, 0), 0.5, 0.46, 1, 8, b, true); mb.setColor(l, 0.9); mb.cylinder(M(0, 0.495, 0), 0.4, 0.4, 0.01, 8, l, true); mb.setColor([0.6, 0.5, 0.44], 0.95); for (const y of [-0.28, 0.12]) mb.cylinder(M(0, y, 0), 0.51, 0.51, 0.03, 8, [0.6, 0.5, 0.44], false); return mb.build(); }
 function winLeafMesh(col) { const mb = new MeshBuilder(); const c = hex(col), gl = hex(0x9fc8d8); mb.setColor(c, 0.8); for (const [x, y, w, h] of [[-0.27, 1.55, 0.06, 1.1], [0.27, 1.55, 0.06, 1.1], [0, 1.03, 0.6, 0.06], [0, 2.07, 0.6, 0.06], [0, 1.55, 0.6, 0.05], [0, 1.55, 0.05, 1.1]]) mb.box(M(x, y, 0), w, h, 0.07, c); mb.setColor(gl, 0.15); mb.box(M(0, 1.55, 0), 0.5, 1.0, 0.015, gl); return mb.build(); }
 function prism(mb, pts, y0, y1, c) { // polígono convexo extrudado (pts no sentido anti-horário visto de cima)
   const n = pts.length; const top = [], bot = [];
@@ -159,16 +166,21 @@ export function metalPanelMesh(type, holes) { const mb = new MeshBuilder(); cons
   return mb.build(); }
 export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal) return metalPanelMesh(type, null);
   const mb = new MeshBuilder(); const c = hex(TIERS[tier].col); const S = (col) => mb.setColor(col, ROUGH[tier]); const dk = shade(c, 0.7);
+  if (tier === 1) { const W = WOOD_GLB, sx = 3 / W.wall.size[0], sz = 0.3 / W.wall.size[2];
+    if (type === 's_wall' || type === 's_halfwall') { const sy = (type === 's_wall' ? 3 : 1.5) / W.wall.size[1]; woodPiece(mb, 'wall', c, (x) => x * sx, (y) => y * sy, (z) => z * sz); return mb.build(); }
+    if (type === 's_doorway') { woodPiece(mb, 'door', c, (x) => pw(x, [0.52, 1.494], [0.6, 1.5]), (y) => wy(y, [2.02, 2.518], [2.2, 3]), (z) => z * 0.3 / W.door.size[2]); return mb.build(); }
+    if (type === 's_found' || type === 's_roof') { S(dk); prism(mb, SQ_PTS, type === 's_found' ? -0.3 : -0.25, -0.12, dk); const k = 3 / W.planks.size[0]; woodPiece(mb, 'planks', c, (x) => x * k, (y) => y * (0.12 / W.planks.size[1]), (z) => z * k);
+      if (type === 's_roof') { S(dk); for (const z of [-0.75, 0.75]) mb.box(M(0, -0.29, z), 2.9, 0.08, 0.12, dk); } return mb.build(); } }
   switch (type) {
-    case 's_found': S(c); prism(mb, SQ_PTS, -0.52, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); break; // bloco maciço (sem vão embaixo); as 4 pernas são desenhadas à parte (cada uma até o chão)
-    case 's_tfound': S(c); prism(mb, TRI_PTS, -0.52, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
+    case 's_found': S(c); prism(mb, SQ_PTS, -0.3, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); break; // bloco maciço (sem vão embaixo); as 4 pernas são desenhadas à parte (cada uma até o chão)
+    case 's_tfound': S(c); prism(mb, TRI_PTS, -0.3, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
     case 's_wall': wallPanel(mb, tier, 0, 3, 0, 3, 0.3, c); break;
     case 's_halfwall': wallPanel(mb, tier, 0, 3, 0, 1.5, 0.3, c); break;
     case 's_window': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 0, 1.0, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.1, 3, 0.3, c); break;
     case 's_doorway': wallPanel(mb, tier, -1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 1.05, 0.9, 0, 3, 0.3, c); wallPanel(mb, tier, 0, 1.2, 2.2, 3, 0.3, c); break;
     case 's_roof': S(c); prism(mb, SQ_PTS, -0.25, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); S(dk); for (const z of [-0.75, 0.75]) mb.box(M(0, -0.29, z), 2.9, 0.08, 0.12, dk); break;
     case 's_troof': S(c); prism(mb, TRI_PTS, -0.25, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
-    case 's_fhatch': S(c); for (const [x, z, w, d] of [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]]) prism(mb, [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], -0.52, 0, c); floorTop(mb, tier, SQ_PTS, 0, c, true); break;
+    case 's_fhatch': S(c); for (const [x, z, w, d] of [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]]) prism(mb, [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], -0.3, 0, c); floorTop(mb, tier, SQ_PTS, 0, c, true); break;
     case 's_hatch': S(c); for (const [x, z, w, d] of [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]]) prism(mb, [[x - w / 2, z - d / 2], [x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2]], -0.25, 0, c); floorTop(mb, tier, SQ_PTS, 0, c, true);
       S(dk); for (const [x, z, w, d] of [[0, 0.62, 1.28, 0.05], [0, -0.62, 1.28, 0.05], [0.62, 0, 0.05, 1.28], [-0.62, 0, 0.05, 1.28]]) mb.box(M(x, 0.02, z), w, 0.05, d, dk); break;
     case 's_stairs': { S(c); for (let k = 0; k < 12; k++) { mb.box(M(0, (k + 1) * 0.25 - 0.06, -1.5 + 0.125 + k * 0.25), 1.4, 0.12, 0.25, c); } S(dk); for (const sx of [-0.72, 0.72]) { const len = Math.hypot(3, 3); mb.box(mat4.mul(mat4.create(), M(sx, 1.4, 0), M(0, 0, 0, 0, 1, -Math.PI / 4, 0)), 0.08, 0.3, len, dk); } S(shade(c, 0.85)); for (let k = 0; k < 12; k += 3) mb.box(M(0, (k + 1) * 0.125, -1.5 + 0.125 + k * 0.25), 1.36, (k + 1) * 0.25 - 0.12, 0.08, shade(c, 0.85)); break; }
@@ -284,9 +296,16 @@ export class StructSystem {
     socks.sort((a, b) => a.dist - b.dist); const sig = type + ':' + socks.map((q) => Math.round(q.c.x * 2) + ',' + Math.round(q.c.z * 2) + ',' + Math.round(q.c.y) + ',' + Math.round(q.c.rot * 10)).sort().join('|');
     if (sig !== this._sockSig) { /* mudou o conjunto de encaixes: tenta manter o escolhido */ const prev = this._sockSel; this._sockSig = sig; this.sockIdx = 0; if (prev) { const k = socks.findIndex((q) => Math.abs(q.c.x - prev.x) < 0.1 && Math.abs(q.c.z - prev.z) < 0.1 && Math.abs(q.c.y - prev.y) < 0.1 && Math.abs(q.c.rot - prev.rot) < 0.05); if (k >= 0 && socks[0].dist < 1.9) this.sockIdx = k; } }
     const near = socks.length && socks[0].dist < 1.9;
-    if (act.rotate) { if (near && socks.length > 1) this.sockIdx = ((this.sockIdx || 0) + 1) % socks.length; else this.rot++; } if (g.input.mouse.wheel && g.input.locked) { this.rot += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
+    // fundação: Shift + rodinha trava a peça no lugar e sobe/desce a altura (verde enquanto os pés tocam o chão)
+    const HL = this._hLock && this._hLock.type === type ? this._hLock : null; if (this._hLock && !HL) this._hLock = null;
+    if (HL && (act.rotate || Math.hypot(HL.x - P.pos[0], HL.z - P.pos[2]) > 10)) { this._hLock = null; g.ui.toast('Altura destravada', 'info'); }
+    if (d.kind === 'floor' && act.sprint && g.input.mouse.wheel && g.input.locked) { const dir = g.input.mouse.wheel > 0 ? -1 : 1; g.input.mouse.wheel = 0;
+      if (!this._hLock) { const gh0 = this.ghost; if (gh0 && gh0.type === type) { const legs0 = gh0.legs || []; this._hLock = { type, x: gh0.x, z: gh0.z, rot: gh0.rot, y0: gh0.y, off: 0, legs0: legs0.slice(), stack: gh0.stack, sup: !gh0.free }; g.ui.toast('🔒 Fundação travada: Shift + rodinha sobe e desce · R destrava', 'info'); } }
+      else this._hLock.off = Math.max(-1.5, Math.min(3, +(this._hLock.off + dir * 0.1).toFixed(2))); }
+    if (act.rotate && !HL) { if (near && socks.length > 1) this.sockIdx = ((this.sockIdx || 0) + 1) % socks.length; else this.rot++; } if (g.input.mouse.wheel && g.input.locked) { this.rot += g.input.mouse.wheel > 0 ? 1 : -1; g.input.mouse.wheel = 0; }
     if (near) { best = socks[Math.min(this.sockIdx || 0, socks.length - 1)].c; this._sockSel = best; this._sockInfo = socks.length > 1 ? `R: próximo encaixe (${(this.sockIdx || 0) + 1}/${socks.length})` : ''; } else { this._sockSel = null; this._sockInfo = ''; }
-    let reason = null;
+    let reason = null; const HL2 = this._hLock && this._hLock.type === type ? this._hLock : null;
+    if (HL2) best = { x: HL2.x, z: HL2.z, rot: HL2.rot, y: HL2.y0 + HL2.off, free: true, locked: true };
     if (!best && d.kind === 'floor') { // fundação solta no terreno
       const f = g.cam.forward(); const x = P.pos[0] + f[0] * 4.2, z = P.pos[2] + f[1] * 4.2, rot = Math.round((g.cam.yaw + this.rot * Math.PI / 4) / (Math.PI / 12)) * Math.PI / 12; const w = g.world;
       const pts = (d.shape === 'tri' ? TRI_PTS : SQ_PTS).concat([[0, 0]]).map(([lx, lz]) => L(x, z, rot)(lx * 0.95, lz * 0.95)); let hmin = 1e9, hmax = -1e9; for (const [px, pz] of pts) { const h = w.height(px, pz); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
@@ -299,9 +318,13 @@ export class StructSystem {
     if (!reason && !best.free && d.kind !== 'ladder') for (const s of structShapes(type, best.x, best.y, best.z, best.rot)) { if (s.leaf) continue; const sh = { ...s, hx: s.hx ? s.hx * 0.9 : s.hx, hz: s.hz ? s.hz * 0.9 : s.hz, y0: s.y0 + 0.08, y1: s.y1 - 0.08 };
       const hit = g.physics.overlaps(sh, (c) => c.dyn || c.isPlayer || (c.piece && STYPES[c.piece.type] && compat(type, c.piece.type))); if (hit) { this._lastHit = hit; reason = 'Sem espaço'; break; }
       if (sh.type === 'box' && g.physics.insideXZ({ ...sh, cos: Math.cos(sh.rot), sin: Math.sin(sh.rot) }, P.pos[0], P.pos[2], 0.36) && sh.y1 > P.pos[1] + 0.1 && sh.y0 < P.pos[1] + 1.8) { reason = 'Você está no caminho'; break; } }
-    if (d.kind === 'floor') { best.legs = this.legsFor(type, best); if (!reason && Math.max(...best.legs) > LEG_MAX) reason = 'As pernas não alcançam o chão (alto demais) — na água, empilhe uma fundação em cima da outra'; }
+    if (d.kind === 'floor' && best.locked) { const L0 = HL2.legs0, real = this.legsFor(type, best); // troncos com o comprimento da altura travada: subiu além dele → pés no ar
+      best.legs = real.map((r, i) => Math.min(r, Math.max(0, L0[i] || 0)));
+      const air = real.some((r, i) => r > (L0[i] || 0) + 0.05); best.legFloat = air ? real.map((r, i) => Math.max(0, r - (L0[i] || 0))) : null;
+      if (!reason && air) reason = 'Os pés não tocam o chão — desça a fundação (Shift + rodinha)'; }
+    else if (d.kind === 'floor') { best.legs = this.legsFor(type, best); if (!reason && Math.max(...best.legs) > LEG_MAX) reason = 'As pernas não alcançam o chão (alto demais) — na água, empilhe uma fundação em cima da outra'; }
     const cost = costOf(type, placeTier(type)), kitId = this.kitFor(type), afford = !!kitId || g.inv.has(cost);
-    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free, sockInfo: this._sockInfo || '', legs: best.legs, stack: !!best.stack, down: !!best.down };
+    this.ghost = { type, x: best.x, y: best.y, z: best.z, rot: best.rot, valid: !reason && afford, reason: reason || (afford ? null : 'Recursos insuficientes: ' + this._costTxt(cost)), struct: true, h: best.h, hatch: best.hatch, free: !!best.free, sockInfo: this._sockInfo || '', legs: best.legs, legFloat: best.legFloat || null, locked: !!best.locked, lockOff: HL2 ? HL2.off : 0, stack: !!best.stack, down: !!best.down };
     g.ui.buildStatus && g.ui.buildStatus(this.ghost);
     if (act.use) this.place();
   }
@@ -318,7 +341,7 @@ export class StructSystem {
     if (kit) g.ui.toast(`🧰 ${ITEMS[kit].name} usado: ${STYPES[gh.type].name} já em ${TIERS[STYPES[gh.type].fixed ? 1 : tier].name.toLowerCase()}`, 'ok');
     this.grow.set(p, 0); this.onAdded(p);
     P.doAction(P.clips.blueprint ? 'blueprint' : 'use', null, { speed: 1, faceCam: true }); g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 20, [0.55, 0.45, 0.32], 2.5, 0.8, 0.08); g.noise && g.noise(P.pos, 25, 'construção');
-    g.stats.built++; g.net && g.net.onBuild && g.net.onBuild('add', p);
+    this._hLock = null; g.stats.built++; g.net && g.net.onBuild && g.net.onBuild('add', p);
   }
   // escadas verticais entram na lista de escadas do mundo (subir/descer com E, igual às dos prédios)
   onAdded(p) { if (p.type !== 's_ladder') return; const w = this.g.world; const d = p.data || {}; const nx = Math.sin(p.rot), nz = Math.cos(p.rot); const h = d.h || WALL_H;
@@ -448,14 +471,14 @@ export class StructSystem {
   // ---------- desenho ----------
   modelOf(p) { const t = this.grow.get(p); const base = mat4.fromTRS(mat4.create(), [p.x, p.y, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]); if (t === undefined) return base;
     const k = STYPES[p.type].kind; const e = 1 - Math.pow(1 - t, 3); if (k === 'floor') return mat4.fromTRS(mat4.create(), [p.x, p.y - (1 - e) * 1.2, p.z], quat.fromEuler(0, p.rot, 0), [1, 1, 1]); return mat4.mul(mat4.create(), base, mat4.fromTRS(mat4.create(), [0, k === 'ceil' ? -(1 - e) * 0.25 : 0, 0], [0, 0, 0, 1], [1, Math.max(0.02, e), 1])); }
-  render(items, eye) { this._debRender(items); if (!this.legM) { const mb = new MeshBuilder(); mb.setColor([1, 1, 1], 0.9); mb.box(M(0, 0, 0), 1, 1, 1, [1, 1, 1]); for (const y of [-0.3, 0.3]) mb.box(M(0, y, 0), 1.08, 0.06, 1.08, [0.8, 0.8, 0.8]); this.legM = this.g.renderer.createMesh(mb.build()); }
+  render(items, eye) { this._debRender(items); if (!this.legM) { this.legM = this.g.renderer.createMesh(logLegMesh()); }
     const g = this.g, B = g.build; if (!this.flagM) { this.flagM = g.renderer.createMesh(flagMesh()); this.flagF = g.renderer.createMesh(flagMesh(0x2a6ac0)); this.leafM = g.renderer.createMesh((() => { const mb = new MeshBuilder(); const c = hex(0x6a4a2c); mb.setColor(c, 0.8); mb.box(M(0, 1.1, 0), 1.18, 2.18, 0.08, c); mb.setColor(hex(0x2a2a2a), 0.5); mb.box(M(0.45, 1.1, 0.06), 0.06, 0.06, 0.05, hex(0x2a2a2a)); return mb.build(); })()); this.winM = g.renderer.createMesh(winLeafMesh(0x7a5634)); this.winM2 = g.renderer.createMesh(winLeafMesh(0x6c737a)); this.lidM = g.renderer.createMesh((() => { const mb = new MeshBuilder(); const c = hex(0x6a4a2c); mb.setColor(c, 0.8); mb.box(M(0, -0.06, 0.6), 1.18, 0.1, 1.18, c); mb.setColor(hex(0x3a3a3a), 0.5); mb.box(M(0, 0.0, 1.05), 0.3, 0.04, 0.06, hex(0x3a3a3a)); return mb.build(); })()); }
     const me = this.myId();
     for (const p of B.pieces) {
       if (p.type === 'flag') continue; // Territoritek: desenhado pelo sistema de território
       if (!STYPES[p.type]) continue; const d = p.data || {}; const dist = Math.hypot(p.x - eye[0], p.z - eye[2]); if (dist > 400) continue;
       if (!d.legs && STYPES[p.type].kind === 'floor' && p.data) { d.legs = this.legsFor(p.type, p); this.rebuildCols(p); } // fundações antigas: ganham pernas até o chão
-      if (d.legs && dist < 220) { if (!this.legM) { const mb = new MeshBuilder(); mb.setColor([1, 1, 1], 0.9); mb.box(M(0, 0, 0), 1, 1, 1, [1, 1, 1]); for (const y of [-0.3, 0.3]) mb.box(M(0, y, 0), 1.08, 0.06, 1.08, [0.8, 0.8, 0.8]); this.legM = this.g.renderer.createMesh(mb.build()); } // as 4 pernas de madeira até o chão
+      if (d.legs && dist < 220) { if (!this.legM) { this.legM = this.g.renderer.createMesh(logLegMesh()); } // as 4 pernas de madeira até o chão
         const c = Math.cos(p.rot), sn = Math.sin(p.rot), col = hex(TIERS[Math.min(2, d.tier || 0) === 0 ? 0 : 1].col); const tint = [col[0] * 1.1, col[1] * 1.1, col[2] * 1.1, 1]; legPts(p.type).forEach(([lx, lz], i) => { const len = d.legs[i] || 0; if (len < 0.05) return; const px = p.x + lx * c + lz * sn, pz = p.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, p.y - 0.32 - len / 2, pz], p.rot, [0.24, len, 0.24]), sphere: [px, p.y - len / 2, pz, len / 2 + 0.3], tint }); }); }
       let m = this.modelOf(p); const dmg = d.hp !== undefined ? d.hp / maxHp(p.type, d.tier || 0) : 1; if ((d.tier || 0) >= 3 && !STYPES[p.type].fixed && dmg < 0.97) { const k = 1 - dmg, sg = (p.id || 0) % 2 ? 1 : -1; m = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, 0], quat.fromEuler(sg * k * 0.22, sg * k * 0.12, k * 0.16), [1, 1 - k * 0.1, 1])); } /* metal amassado: vai retorcendo com o dano */ items.push({ mesh: this.meshFor(p), model: m, sphere: [p.x, p.y + 1, p.z, 3], tint: dmg < 0.5 ? [0.75 + dmg * 0.5, 0.7 + dmg * 0.5, 0.65 + dmg * 0.5, 1] : undefined });
       if (p.type === 's_doorway' && d.blown) { for (const c of p.colliders || []) if (c.leaf && !c.ghost) c.ghost = true; // folha arrancada pela C4: caída e torta no chão
@@ -467,7 +490,7 @@ export class StructSystem {
       if (p.type === 's_hatch' || p.type === 's_fhatch') { const a = (p.openAng || 0) * 1.05; const lm = mat4.mul(mat4.create(), m, mat4.fromTRS(mat4.create(), [0, 0, -0.6], quat.fromEuler(-a, 0, 0), [1, 1, 1])); items.push({ mesh: this.lidM, model: lm, sphere: [p.x, p.y, p.z, 2] }); }
     }
     // prévia
-    const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); if (gh.legs && this.legM) { const c = Math.cos(gh.rot), sn = Math.sin(gh.rot); legPts(gh.type).forEach(([lx, lz], i) => { const len = gh.legs[i] || 0; if (len < 0.05) return; const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, gh.y - 0.32 - len / 2, pz], gh.rot, [0.24, len, 0.24]), sphere: [px, gh.y, pz, len + 1], alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.6, 0.4, 0.35, 1] }); }); } items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }
+    const gh = this.ghost; if (this.mode && gh && g.equip.hand === 'blueprint') { const m = mat4.fromTRS(mat4.create(), [gh.x, gh.y, gh.z], quat.fromEuler(0, gh.rot, 0), [1, 1, 1]); if (gh.legs && this.legM) { const c = Math.cos(gh.rot), sn = Math.sin(gh.rot); legPts(gh.type).forEach(([lx, lz], i) => { const len = gh.legs[i] || 0; if (gh.legFloat && gh.legFloat[i] > 0.05) { const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c, gy = this.g.world.height(px, pz); items.push({ mesh: this.legM, model: mat4.compose([px, gy + 0.03, pz], gh.rot, [0.5, 0.06, 0.5]), alpha: 0.6, tint: [1.8, 0.4, 0.3, 1], shadow: false, sphere: [px, gy, pz, 1] }); } if (len < 0.05) return; const px = gh.x + lx * c + lz * sn, pz = gh.z - lx * sn + lz * c; items.push({ mesh: this.legM, model: mat4.compose([px, gh.y - 0.32 - len / 2, pz], gh.rot, [0.24, len, 0.24]), sphere: [px, gh.y, pz, len + 1], alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.6, 0.4, 0.35, 1] }); }); } items.push({ mesh: this.mesh(gh.type, placeTier(gh.type)), model: m, alpha: 0.45, tint: gh.valid ? [0.45, 1.5, 0.6, 1] : [1.7, 0.4, 0.35, 1], shadow: false, sphere: [gh.x, gh.y, gh.z, 3] }); }
     // limite da área da bandeira (estacas) com o projeto na mão
     if (g.equip.hand === 'blueprint' || g.equip.hand === 'hammer' || (g.build.mode === 'flag')) { if (!this.postM) { const mb = new MeshBuilder(); const c = hex(0xffd040); mb.setColor(c, 0.5); mb.box(M(0, 0.6, 0), 0.12, 1.2, 0.12, c); this.postM = g.renderer.createMesh(mb.build()); }
       const P = g.player; for (const f of this.flags()) { const FR = flagR(f); if (Math.hypot(f.x - P.pos[0], f.z - P.pos[2]) > FR + 40) continue; const own = isMember(f, me); for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, x = f.x + Math.cos(a) * FR, z = f.z + Math.sin(a) * FR, y = g.world.height(x, z); items.push({ mesh: this.postM, model: mat4.fromTRS(mat4.create(), [x, y, z], [0, 0, 0, 1], [1, 1, 1]), tint: own ? [0.6, 1.4, 0.6, 1] : [1.6, 0.5, 0.4, 1], emissive: 0.4, shadow: false, alpha: 0.75, sphere: [x, y, z, 1] }); } } }

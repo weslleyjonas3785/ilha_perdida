@@ -52,7 +52,7 @@ import { ThirdPersonCamera } from './camera.js';
 import { Player } from './player.js';
 import { makeHumanSkeleton, buildHumanClips } from './humanoid.js';
 import { Thrower } from './throwing.js';
-import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES, FEM_LOOK, SKIN_TONES } from './chibi.js';
+import { buildChibiMesh as buildPlayerMesh, makeChibiSkeleton, LOOK_DEFAULT, HAIR_STYLES, FEM_LOOK, SKIN_TONES, FACE_COUNT } from './chibi.js';
 import * as P from './props.js';
 import { makeFoliageAtlas } from './textures.js';
 import { Firearms } from './firearms.js';
@@ -126,7 +126,7 @@ const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, sw
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
 export const HAND_PIECES = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
 export class Game {
-  static HAIR_STYLES = HAIR_STYLES; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
+  static HAIR_STYLES = HAIR_STYLES; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;

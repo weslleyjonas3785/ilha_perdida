@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 16/12: 8 rostos para o homem na criação; fundação com pernas de tronco e Shift + rodinha para travar e mudar a altura (verde com os pés no chão, vermelho no ar); paredes/piso de madeira do pacote low poly.
 - 16/12: personagem mulher trocada pelo modelo modular (Sketchfab), com os mesmos movimentos e a personalização (pele, cabelo, roupas, descalça); vale também no multiplayer e nas NPCs.
 - 16/12: personagem homem trocado pelo modelo **Tom Hollow**, mantendo pele, cabelo (cor e estilo), roupas, short/descalço e braços robóticos da criação; vale também no multiplayer e nos NPCs.
 - 16/12: carros do pacote **Low Poly Cars** (Sketchfab, CC-BY) no lugar dos carros desenhados: picape = Hilux, sedã = sedã antigo, hatch = hatch fastback, SUV = minivan; cada um com 4 cores, capô que abre, rodas do próprio modelo. Moto continua a mesma. Pendente: nome do autor para o crédito.
