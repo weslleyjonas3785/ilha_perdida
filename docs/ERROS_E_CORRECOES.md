@@ -44,3 +44,4 @@
 | Cone transparente da lanterna ficava estranho (cilindro do MeshBuilder começa em y=0, não no centro) | Feixe feito com luzes ao longo da direção + poeira; `cylinder(m, r0, r1, h)` vai de 0 a h |
 | Envenenado "do nada": tocar E perto/dentro da água (mar/rio) bebia na hora (salgada 30%, rio 45% de intoxicar) | Toque só dá dica; beber só segurando E |
 | Pacote GLB de carros (conversão de OBJ do Sketchfab): 57 malhas soltas, eixo de cima = z do modelo | Agrupar triângulos por carro pela pegada no chão; frente pelas lanternas vermelhas; tirar a roda pela distância ao eixo; boneco sentado atravessava o teto → `T.seatDy` |
+| Modelo humano GLB em pose A (braços a 45°, pernas abertas) não casa com o esqueleto do jogo (braços retos) | Posar no Python com skinning (girar braço/antebraço/coxa/canela até ficar reto e levar o ombro ao pivô do jogo) e salvar os pesos já nos ossos do jogo |

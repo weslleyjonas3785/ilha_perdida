@@ -9,6 +9,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Nada pendente: o pedido grande de 10/12 foi todo entregue (último lote: itens 10–14 em 15/12). Aguardando os próximos itens numerados.
 
 ## Feito (últimas entregas)
+- 16/12: personagem homem trocado pelo modelo **Tom Hollow**, mantendo pele, cabelo (cor e estilo), roupas, short/descalço e braços robóticos da criação; vale também no multiplayer e nos NPCs.
 - 16/12: carros do pacote **Low Poly Cars** (Sketchfab, CC-BY) no lugar dos carros desenhados: picape = Hilux, sedã = sedã antigo, hatch = hatch fastback, SUV = minivan; cada um com 4 cores, capô que abre, rodas do próprio modelo. Moto continua a mesma. Pendente: nome do autor para o crédito.
 - 16/12: inventário transparente (vê o mundo em volta).
 - 16/12: sons gravados de xixi e cocô.
