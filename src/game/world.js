@@ -60,7 +60,7 @@ export class World {
     this.caves = []; this.buildings = []; this.sites = []; this.roadSegs = []; this.props = []; this.crateSpots = []; this.specials = [];
     this.tiles = new Map(); this._lt = null; this.tick = 0;
     // objetos atualmente carregados (o streaming adiciona/remove por bloco)
-    this.trees = []; this.rocks = []; this.bushes = []; this.pickups = []; this.hives = []; this.shrubs = []; this.shrubGrid = new Map();
+    this.trees = []; this.rocks = []; this.bushes = []; this.pickups = []; this.hives = []; this.shrubs = []; this.shrubGrid = new Map(); this.reedPatches = [];
     this.digs = new Map(); // buracos cavados: índice global do vértice → profundidade (m)
     this.mods = { trees: new Map(), treeHp: new Map(), rocks: new Map(), bushes: new Map(), pickups: new Map(), hives: new Map() };
     const t0 = performance.now();
@@ -87,6 +87,7 @@ export class World {
   }
   // arbustos densos: grade de 8 m para achar rápido se um ponto está dentro de um
   shrubAdd(o, on) { const key = Math.floor(o.x / 8) + ',' + Math.floor(o.z / 8); let L = this.shrubGrid.get(key); if (on) { if (!L) this.shrubGrid.set(key, (L = [])); L.push(o); } else if (L) { const i = L.indexOf(o); if (i >= 0) L.splice(i, 1); } }
+  inReed(x, z) { for (const p of this.reedPatches) if (Math.abs(p.x - x) < p.r + 1 && Math.abs(p.z - z) < p.r + 1 && Math.hypot(p.x - x, p.z - z) < p.r) return p; return null; }
   inShrub(x, z, pad = 0) { const ci = Math.floor(x / 8), cj = Math.floor(z / 8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = this.shrubGrid.get((ci + a) + ',' + (cj + b)); if (L) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < 0.95 * o.s + pad) return o; } return null; }
   biome(x, z) { const d = this.ch('desert', x, z), s = this.ch('snow', x, z), w = this.ch('swamp', x, z); return s > 0.5 ? 'snow' : d > 0.5 ? 'desert' : w > 0.5 ? 'swamp' : 'forest'; }
   _genFeatures() {
@@ -565,7 +566,11 @@ export class World {
     const hives = []; const sp = this.spawn;
     if (r() < 0.4) for (const t of T) { if ((t.type !== 'oak' && t.type !== 'birch') || this.forestDensity(t.x, t.z) < 0.15) continue; if (sp && Math.hypot(t.x - sp.x, t.z - sp.z) < 50) continue;
       const a = r() * 6.28; hives.push({ id: k, tree: t, ox: Math.cos(a) * 1.15 * t.s, oz: Math.sin(a) * 1.15 * t.s, x: t.x + Math.cos(a) * 1.15 * t.s, z: t.z + Math.sin(a) * 1.15 * t.s, y: t.y + 3.6 * t.s, honey: true, regrowAt: 0, angry: 0 }); break; }
-    return { trees: T, rocks: R, bushes: B, pickups: PK, hives, shrubs };
+    // mata alta seca (junco) na beira de rios e lagos: manchas de 4–9 m pegando a margem e a água rasa; esconde e pode ter patos
+    const reeds = [], reedPatches = []; { const r4 = rng((k * 2654435761 + this.seed * 131 + 777) >>> 0); for (let q = 0; q < 90 && reedPatches.length < 7; q++) { const cx = x0 + r4() * TILE, cz = z0 + r4() * TILE, pr = 4 + r4() * 5, o = r4();
+      const fresh = this.riverDist(cx, cz)[0] < 80 || this.inLake(cx, cz, 30); if (!fresh) continue; const bio = this.biome(cx, cz); if (bio === 'desert' || bio === 'snow') continue; const hc = this.height(cx, cz); if (hc < -0.7 || hc > 0.8 || this.onRoad(cx, cz, 6) || this.inRuins(cx, cz)) continue;
+      const pid = k * 5000 + 4600 + reedPatches.length; reedPatches.push({ x: cx, z: cz, r: pr, id: pid }); for (let gx = -pr; gx <= pr; gx += 1.15) for (let gz = -pr; gz <= pr; gz += 1.15) { const x = cx + gx + (r4() - 0.5) * 0.7, z = cz + gz + (r4() - 0.5) * 0.7; if (Math.hypot(x - cx, z - cz) > pr * (0.8 + o * 0.25)) continue; const h = this.height(x, z); if (h < -1.0 || h > 1.6) continue; reeds.push({ x, y: h, z, s: 0.85 + r4() * 0.35, rot: r4() * 6.28, patch: pid }); } } }
+    return { trees: T, rocks: R, bushes: B, pickups: PK, hives, shrubs, reeds, reedPatches };
   }
   // ponto de nascimento aleatório em qualquer lugar seguro da ilha (terra firme, fora de água, picos, cidades e cavernas)
   randomSpawn(rand = Math.random) {

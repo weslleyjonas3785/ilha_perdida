@@ -101,6 +101,13 @@ export function rockMesh(seed, rich = false) {
   mb.rockSmooth(M(-0.6, 0.12, -0.55, r() * 6), 0.26, 2, 0.4, g, r, col, 0.3);
   return mb.build();
 }
+// junco / capim alto seco da beira d'água (~2,2 m, cobre o personagem): lâminas finas cor de palha e algumas taboas
+export function reedMesh(seed = 13) { const mb = vb(); const r = rng(seed); const cols = [hex(0xc8b27a), hex(0xb89c62), hex(0xd8c48e), hex(0xa88a52)];
+  for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 1.7 + r() * 0.8, w = 0.035 + r() * 0.03, la = r() * 6.28, lean = 0.08 + r() * 0.22, c = cols[i % 4];
+    const tx = x + Math.cos(la) * lean * h, tz = z + Math.sin(la) * lean * h, px = Math.cos(la + 1.57) * w, pz = Math.sin(la + 1.57) * w; mb.flex = 0.9;
+    const p0 = [x - px, 0, z - pz], p1 = [x + px, 0, z + pz], p2 = [tx, h, tz]; mb.flatTri(p0, p1, p2, c); mb.flatTri(p0, p2, p1, shade(c, 0.9)); }
+  const bn = hex(0x5a3a22); for (let i = 0; i < 4; i++) { const a = r() * 6.28, d = r() * 0.4, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 1.6 + r() * 0.5; mb.flex = 0.8; mb.cylinder(M(x, h, z), 0.035, 0.035, 0.22, 6, bn); mb.box(M(x, h - 0.4, z), 0.012, 0.8, 0.012, hex(0x9a8656)); }
+  return mb.build(); }
 // arbusto denso (de esconder): copa larga e fechada até ~1,5 m, sem frutos
 export function shrubMesh(seed = 9) { const mb = vb(); const r = rng(seed);
   canopy(mb, r, [[0, 0.75, 0, 0.95], [0.6, 0.6, 0.2, 0.78], [-0.6, 0.62, -0.1, 0.78], [0.12, 0.55, -0.62, 0.72], [-0.12, 0.6, 0.62, 0.72], [0.05, 1.1, 0.05, 0.7], [0.45, 0.35, -0.4, 0.6], [-0.45, 0.35, 0.4, 0.6]], ATLAS.oak, 40, 0.95, [0, 0.35, 0], [0.62, 0.78, 0.55]);

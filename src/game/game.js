@@ -200,6 +200,7 @@ export class Game {
     this.groups.bushB = new InstGroup(this, r.createMesh(P.bushMesh(true, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => o.berries });
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
     this.groups.shrub = new InstGroup(this, r.createMesh(P.shrubMesh(9)), { wind: true, tex: ft, doubleSided: true, show: () => true }); // arbustos densos de esconder
+    this.groups.reed = new InstGroup(this, r.createMesh(P.reedMesh(13)), { wind: true, doubleSided: true, show: () => true }); // junco seco da beira d'água
     for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) this.groups[k] = new InstGroup(this, r.createMesh(P.pickupMesh(k)), { show: (o) => !o.taken, wind: k === 'fiber', shadow: k === 'fiber' ? false : undefined, emissive: k === 'crystal' ? 0.35 : 0, doubleSided: k === 'fiber' });
     this.groups.crate = new InstGroup(this, r.createMesh(P.crateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.55, 0.5, 0.45, 1] : null) });
     this.groups.milcrate = new InstGroup(this, r.createMesh(P.milCrateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.6, 0.6, 0.55, 1] : null) });
@@ -2056,7 +2057,7 @@ export class Game {
     this.stream.update(this.menuMode ? cam.target : P.pos); r.waterOff = [Math.round(eye[0] / 12.5) * 12.5, Math.round(eye[2] / 12.5) * 12.5];
     this.stream.terrainItems(items, eye, maxD);
     const objD = VD === 'minima' ? 110 : VD === 'curta' ? 170 : 300;
-    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : k === 'shrub' ? 110 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
+    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : k === 'shrub' ? 110 : k === 'reed' ? 100 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
     this._grass(items, eye);
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }

@@ -124,6 +124,7 @@ export class WorldStream {
     for (const o of d.bushes) { if (M.bushes.has(o.id)) { o.berries = false; o.regrowAt = M.bushes.get(o.id); M.bushes.delete(o.id); } G.bushB.add(o); G.bushE.add(o); w.bushes.push(o); }
     for (const o of d.pickups) { if (M.pickups.has(o.id)) { o.taken = true; o.regrowAt = M.pickups.get(o.id); M.pickups.delete(o.id); } G[o.kind].add(o); w.pickups.push(o); }
     for (const o of d.shrubs || []) { G.shrub.add(o); w.shrubs.push(o); w.shrubAdd(o, true); }
+    for (const o of d.reeds || []) G.reed.add(o); for (const p of d.reedPatches || []) w.reedPatches.push(p);
     for (const o of d.hives) { if (M.hives.has(o.id)) { o.honey = false; o.regrowAt = M.hives.get(o.id); M.hives.delete(o.id); } w.hives.push(o); }
     this.objs.set(k, { ti, tj, t, d }); this.stats.loads++;
     const bk = 'road:' + k; if (this.byBucket.has(bk)) this._loadBucket(bk, null);
@@ -135,7 +136,7 @@ export class WorldStream {
     for (const b of d.bushes) { if (!b.berries) M.bushes.set(b.id, b.regrowAt); G.bushB.remove(b); G.bushE.remove(b); }
     for (const p of d.pickups) { if (p.taken) M.pickups.set(p.id, p.regrowAt); G[p.kind].remove(p); }
     for (const h of d.hives) if (!h.honey) M.hives.set(h.id, h.regrowAt);
-    for (const o of d.shrubs || []) { G.shrub.remove(o); w.shrubAdd(o, false); }
+    for (const o of d.shrubs || []) { G.shrub.remove(o); w.shrubAdd(o, false); } for (const o of d.reeds || []) G.reed.remove(o); if (d.reedPatches && d.reedPatches.length) { const S = new Set(d.reedPatches); w.reedPatches = w.reedPatches.filter((p) => !S.has(p)); }
     const gone = (arr, list) => { const s = new Set(list); return arr.filter((x) => !s.has(x)); };
     w.trees = gone(w.trees, d.trees); w.rocks = gone(w.rocks, d.rocks); w.bushes = gone(w.bushes, d.bushes); w.pickups = gone(w.pickups, d.pickups); w.hives = gone(w.hives, d.hives); w.shrubs = gone(w.shrubs, d.shrubs || []);
     o.t.pin--; this.objs.delete(k); this.stats.unloads++;

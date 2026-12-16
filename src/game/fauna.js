@@ -4,6 +4,7 @@
 import { Skeleton } from '../engine/skeleton.js';
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { rng, clamp } from '../engine/math.js';
+import { ANIMALS_GLB } from './animals_glb.js';
 
 const QB = (name, parent, pos) => ({ name, parent, pos });
 function quadSkel(o) {
@@ -15,7 +16,16 @@ function quadSkel(o) {
     QB('upBR', 0, [-o.bx, o.by, 0]), QB('loBR', 15, [0, -o.bl1, 0]), QB('pawBR', 16, [0, -o.bl2, 0]),
   ]);
 }
-export const makeDeerSkeleton = () => quadSkel({ pelvis: [0, 0.98, -0.4], spine: [0, 0.02, 0.4], chest: [0, 0, 0.38], neck: [0, 0.14, 0.16], head: [0, 0.4, 0.14], tail: [0, 0.08, -0.12],
+// cervo low poly (deer_001.glb): esqueleto com as juntas do próprio modelo e malha com os pesos já nos ossos do jogo
+const DPAR = { pelvis: null, spine: 'pelvis', chest: 'spine', neck: 'chest', head: 'neck', tail: 'pelvis', upFL: 'chest', loFL: 'upFL', pawFL: 'loFL', upFR: 'chest', loFR: 'upFR', pawFR: 'loFR', upBL: 'pelvis', loBL: 'upBL', pawBL: 'loBL', upBR: 'pelvis', loBR: 'upBR', pawBR: 'loBR' };
+export const makeDeerSkeleton = () => { const D = ANIMALS_GLB.deer, P = D.wp; const rel = (k) => (DPAR[k] ? P[k].map((v, i) => v - P[DPAR[k]][i]) : P[k]);
+  return new Skeleton(D.bones.map((k) => QB(k, DPAR[k] ? D.bones.indexOf(DPAR[k]) : -1, rel(k)))); };
+export function buildDeerMesh(sk) { const D = ANIMALS_GLB.deer, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), X = new Uint16Array(b(D.idx).buffer), J = b(D.j), Wt = b(D.w), C = b(D.col); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0);
+  const mb = new MeshBuilder({ skinned: true }); mb.flex = FUR; const V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
+  for (let t = 0; t < D.t; t++) { const q = [X[t * 3], X[t * 3 + 1], X[t * 3 + 2]]; let qi = 0; mb.weightFn = () => { const k = q[qi++]; return { j: [BI[J[k * 4]], BI[J[k * 4 + 1]], BI[J[k * 4 + 2]], BI[J[k * 4 + 3]]], w: [Wt[k * 4] / 255, Wt[k * 4 + 1] / 255, Wt[k * 4 + 2] / 255, Wt[k * 4 + 3] / 255] }; };
+    const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setColor(c, FUR); mb.flatTri(V(q[0]), V(q[1]), V(q[2]), c); }
+  mb.weightFn = null; return mb.build(); }
+export const makeDeerSkeletonOld = () => quadSkel({ pelvis: [0, 0.98, -0.4], spine: [0, 0.02, 0.4], chest: [0, 0, 0.38], neck: [0, 0.14, 0.16], head: [0, 0.4, 0.14], tail: [0, 0.08, -0.12],
   fx: 0.12, fy: -0.12, fl1: 0.42, fl2: 0.44, bx: 0.12, by: -0.08, bl1: 0.44, bl2: 0.44 });
 export const makeBoarSkeleton = () => quadSkel({ pelvis: [0, 0.62, -0.42], spine: [0, 0.06, 0.42], chest: [0, 0.06, 0.36], neck: [0, -0.02, 0.16], head: [0, -0.06, 0.18], tail: [0, 0.06, -0.14],
   fx: 0.13, fy: -0.14, fl1: 0.28, fl2: 0.32, bx: 0.13, by: -0.06, bl1: 0.26, bl2: 0.28 });
@@ -56,7 +66,7 @@ const bodyW = (I, zP, zC) => (p) => { const t = clamp((p[2] - zP + 0.08) / (zC -
 const legW = (I, L, yKnee) => (p) => { const t = clamp((yKnee + 0.05 - p[1]) / 0.1, 0, 1); return { j: [I['lo' + L], I['up' + L]], w: [t, 1 - t] }; };
 const FUR = 0.83; // material: pelo (faixa de tecido = brilho de borda suave, sem reflexo especular forte)
 
-export function buildDeerMesh(sk) {
+export function buildDeerMeshOld(sk) {
   const mb = new MeshBuilder({ skinned: true }); const W = rest(sk), I = sk.index; const r = rng(77);
   const coat = hex(0x8a5332), coatD = hex(0x6e4128), cream = hex(0xe2d0b4), white = hex(0xf0e8dc), hoof = hex(0x231c18), nose = hex(0x1e1a18), antler = hex(0x6a4a30), antlerT = hex(0xc8b090);
   mb.flex = FUR; const zP = W[0][2], zC = W[2][2];
