@@ -9,22 +9,24 @@ import { GUNS } from './weapons.js';
 import { TOXIC, HALF } from './world.js';
 import { fmtSaldo } from './plant.js';
 import { rollStock } from './merchants.js';
+import * as FIRE from './campfire.js';
 
-export const SAFE_R = 100; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK_FREE = 50, LOCK_ALL = 80;
+export const SAFE_R = 52; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK_FREE = 50, LOCK_ALL = 80;
 const WEAPON_TOOLS = new Set(['gun', 'grenade', 'knife', 'spear', 'remote']);
 export const isWeapon = (id) => !!id && (!!GUNS[id] || (ITEMS[id] && WEAPON_TOOLS.has(ITEMS[id].tool)) || /^(c4|molotov|gren_|mine)/.test(id));
 // lugares locais (x para a direita, z para a frente) de cada coisa na Safe
-const L = { fire: [0, 0], barrel: [3.6, 1.2], cabin: [0, -16], counter: -12.9, merch: [0, -14.6], lockers: [-11, -6], atm: [10, -6], van: [17, 10], tent: [17, 17.5], ruins: [26, 3] };
+const L = { fire: [0, 0], barrel: [3.6, 1.2], cabin: [0, -12], counter: -8.9, merch: [0, -10.6], lockers: [-9, -5], atm: [8, -5], van: [12, 8], tent: [-12, 9], ruins: [999, 999] }; // mini cidade: praça no meio, anel de rua (r 19) e 4 ruas até os portões
+const RING = 19, ROAD_W = 6.5, GEN_R = 100; // GEN_R: raio antigo, só para escolher o lugar (a Safe continua no mesmo ponto do mapa)
 
 export class SafeZones {
   constructor(g) { this.g = g; this.key = 'safes'; g.safes = this; this.list = null; this.cols = []; this.locker = new Array(LOCK_FREE).fill(null); this.inside = false;
-    g.regSave('safes', { save: () => ({ locker: this.locker }), load: (d) => { this.locker = (d && Array.isArray(d.locker) ? d.locker : []).slice(0, LOCK_FREE); while (this.locker.length < LOCK_FREE) this.locker.push(null); } });
+    g.regSave('safes', { save: () => ({ locker: this.locker, fire: Object.fromEntries((this.list || []).filter((S) => S.fireP && S.fireP.data).map((S) => [S.id, S.fireP.data])) }), load: (d) => { this._fireSave = (d && d.fire) || {}; for (const S of this.list || []) S.fireP = null; this.locker = (d && Array.isArray(d.locker) ? d.locker : []).slice(0, LOCK_FREE); while (this.locker.length < LOCK_FREE) this.locker.push(null); } });
     g.regInteract((p) => this._targets(p)); }
   // ---------- lugar (determinístico pela semente do mundo) ----------
   _gen() { const g = this.g, w = g.world; if (!w || this._w === w) return; this._w = w; this._clear(); const r = rng((w.seed || 7) * 31 + 9001); const out = [];
     for (let t = 0; t < 6000 && out.length < 2; t++) { const x = (r() * 2 - 1) * HALF * 0.8, z = (r() * 2 - 1) * HALF * 0.8; if (Math.hypot(x - TOXIC.x, z - TOXIC.z) < TOXIC.r + 500) continue; if (w.biome && w.biome(x, z) !== 'forest' && t < 4000) continue;
-      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 2600)) continue; if (w.siteAt && w.siteAt(x, z, SAFE_R + 80)) continue; if (w.inLake && w.inLake(x, z, SAFE_R + 20)) continue;
-      let lo = 1e9, hi = -1e9, ok = true; for (let k = 0; k < 24 && ok; k++) { const a = k / 24 * 6.283, d = k % 2 ? SAFE_R + 12 : SAFE_R * 0.5; const h = w.baseHeight(x + Math.cos(a) * d, z + Math.sin(a) * d); if (h < 3 || h > 80) ok = false; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 2600)) continue; if (w.siteAt && w.siteAt(x, z, GEN_R + 80)) continue; if (w.inLake && w.inLake(x, z, GEN_R + 20)) continue;
+      let lo = 1e9, hi = -1e9, ok = true; for (let k = 0; k < 24 && ok; k++) { const a = k / 24 * 6.283, d = k % 2 ? GEN_R + 12 : GEN_R * 0.5; const h = w.baseHeight(x + Math.cos(a) * d, z + Math.sin(a) * d); if (h < 3 || h > 80) ok = false; lo = Math.min(lo, h); hi = Math.max(hi, h); }
       const hc = w.baseHeight(x, z); if (!ok || hi - lo > 9 || hc < 3) continue; out.push({ x, z, y: hc, rot: r() * 6.283, name: out.length ? 'Safe Leste' : 'Safe Oeste', id: out.length }); }
     if (out.length === 2) { const [a, b] = out[0].z <= out[1].z ? [out[0], out[1]] : [out[1], out[0]]; a.name = 'Safe Norte'; a.side = 'N'; b.name = 'Safe Sul'; b.side = 'S'; } /* norte = z menor (topo do mapa) */
     this.list = out; for (const S of out) { S.c = Math.cos(S.rot); S.s = Math.sin(S.rot); S.stock = rollStock(rng((w.seed || 7) + S.id * 77)); S.merchant = { name: `Mercador da ${S.name}`, stock: S.stock, safe: true }; this._addCols(S); }
@@ -46,9 +48,38 @@ export class SafeZones {
     const [cx, cz] = L.cabin; this._box(S, cx - 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx + 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx, cz - 3, 4, 0.15, -0.5, 3.2); // cabana (fundo e lados)
     this._box(S, cx, L.counter, 4, 0.35, -0.5, 2.8); // balcão + barreira invisível (ninguém pula)
     this._box(S, L.lockers[0], L.lockers[1] - 0.3, 2.8, 0.3, -0.5, 2.0); this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
-    for (const [x, z, hx, hz, h] of this._ruinParts()) this._box(S, L.ruins[0] + x, L.ruins[1] + z, hx, hz, -0.5, h);
+    for (const H of this._houses(S)) this._box(S, H.x, H.z, H.w / 2, H.d / 2, -1, H.h + 2.2, H.yaw); /* casas de enfeite: maciças, não dá para entrar */
     this._box(S, L.tent[0], L.tent[1], 1.6, 1.4, -0.5, 1.8);
     for (const [a, d, t] of this._wrecks(S)) this._box(S, Math.sin(a) * d, Math.cos(a) * d, 2.1, 0.95, -0.5, 1.5, t); }
+  // casas de enfeite: 3 por quarteirão (entre as ruas), viradas para a praça
+  _houses(S) { if (S._houses) return S._houses; const r = rng((S.x | 0) * 5 + (S.z | 0) * 3 + 11), out = [];
+    for (let k = 0; k < 4; k++) { const q0 = Math.PI / 4 + k * Math.PI / 2; for (const [da, rr] of [[-0.42, 31], [0.42, 31], [0, 41]]) { const a = q0 + da, x = Math.sin(a) * rr, z = Math.cos(a) * rr;
+        out.push({ x, z, yaw: a + Math.PI, w: 7 + r() * 2.5, d: 6 + r() * 2, h: 2.9 + r() * 0.9, wall: [0xd8cfb8, 0xb8c8d0, 0xd8b8a0, 0xc8d4b0, 0xe0d8d0, 0xa8b8c8][Math.floor(r() * 6)], roof: [0x7a3a2a, 0x4a4a52, 0x5a3a2a, 0x3a4a5a][Math.floor(r() * 4)], two: r() < 0.3 }); } }
+    return (S._houses = out); }
+  _townMesh(S) { if (S.town) return S.town; const mb = new MeshBuilder(), hy = (lx, lz) => this.y(S, lx, lz) - S.y; const asf = hex(0x3c3d40), line = hex(0xd8c050), curb = hex(0x8a8a86);
+    const quad = (a, b, c, d, col, f = 0.7, up = false) => { if (up) { const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); if (ny < 0) { const t = b; b = d; d = t; } } mb.setColor(col, f); mb.flatTri(a, b, c, col); mb.flatTri(a, c, d, col); }; /* up: chão (rua) sempre virado para cima */
+    const P = (lx, lz, up = 0.05) => [lx, hy(lx, lz) + up, lz];
+    // anel em volta da praça
+    const N = 72; for (let i = 0; i < N; i++) { const a0 = i / N * 6.283, a1 = (i + 1) / N * 6.283, ri = RING - ROAD_W / 2, ro = RING + ROAD_W / 2; const p = (a, r) => P(Math.sin(a) * r, Math.cos(a) * r);
+      quad(p(a0, ri), p(a1, ri), p(a1, ro), p(a0, ro), asf, 0.7, true); quad(p(a0, ri - 0.4, 0.09), p(a1, ri - 0.4, 0.09), p(a1, ri, 0.09), p(a0, ri, 0.09), curb, 0.7, true); if (i % 2) { const rm = RING; const pl = (a, r) => P(Math.sin(a) * r, Math.cos(a) * r, 0.07); quad(pl(a0, rm - 0.08), pl(a0 + 0.04, rm - 0.08), pl(a0 + 0.04, rm + 0.08), pl(a0, rm + 0.08), line, 0.4, true); } }
+    // 4 ruas até os portões
+    for (const q of this._gates()) { const ux = Math.sin(q), uz = Math.cos(q), vx = Math.cos(q), vz = -Math.sin(q), hw = ROAD_W / 2; for (let t = RING + ROAD_W / 2 - 0.3; t < SAFE_R + 3; t += 2) { const t1 = Math.min(SAFE_R + 3, t + 2); const pt = (tt, ss) => P(ux * tt + vx * ss, uz * tt + vz * ss);
+        quad(pt(t, -hw), pt(t, hw), pt(t1, hw), pt(t1, -hw), asf, 0.7, true); if (Math.floor(t / 2) % 2) { const pl = (tt, ss) => P(ux * tt + vx * ss, uz * tt + vz * ss, 0.07); quad(pl(t, -0.08), pl(t, 0.08), pl(t + 1, 0.08), pl(t + 1, -0.08), line, 0.4, true); } } }
+    // casas
+    for (const H of this._houses(S)) { const c = Math.cos(H.yaw), sn = Math.sin(H.yaw); const Wp = (x, z) => [H.x + x * c + z * sn, H.z - x * sn + z * c]; let base = 1e9; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [lx, lz] = Wp(x * H.w / 2, z * H.d / 2); base = Math.min(base, hy(lx, lz)); }
+      const wall = hex(H.wall), roof = hex(H.roof), trim = shade(wall, 0.75), glass = hex(0x2a3440), door = hex(0x5a3a24), hh = H.two ? H.h * 1.75 : H.h, T = (x, y, z) => { const [lx, lz] = Wp(x, z); return [lx, base + y, lz]; };
+      const box = (x, y, z, w, h, d, col, f = 0.8) => { const xs = [x - w / 2, x + w / 2], ys = [y, y + h], zs = [z - d / 2, z + d / 2]; const v = (i, j, k) => T(xs[i], ys[j], zs[k]);
+        quad(v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1), col, f); quad(v(1, 0, 0), v(0, 0, 0), v(0, 1, 0), v(1, 1, 0), col, f); quad(v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0), col, f); quad(v(1, 0, 1), v(1, 0, 0), v(1, 1, 0), v(1, 1, 1), col, f); quad(v(0, 1, 1), v(1, 1, 1), v(1, 1, 0), v(0, 1, 0), col, f); };
+      box(0, -1.5, 0, H.w + 0.3, 1.7, H.d + 0.3, hex(0x8a8580), 0.9); box(0, 0.2, 0, H.w, hh, H.d, wall);
+      box(0, 0.2 + hh, 0, H.w + 0.25, 0.18, H.d + 0.25, trim);
+      // telhado de duas águas
+      { const y0 = 0.38 + hh, rh = 1.6, ov = 0.45, x0 = -H.w / 2 - ov, x1 = H.w / 2 + ov, z0 = -H.d / 2 - ov, z1 = H.d / 2 + ov; quad(T(x0, y0, z1), T(x1, y0, z1), T(x1, y0 + rh, 0), T(x0, y0 + rh, 0), roof, 0.85); quad(T(x1, y0, z0), T(x0, y0, z0), T(x0, y0 + rh, 0), T(x1, y0 + rh, 0), roof, 0.85);
+        for (const sx of [-1, 1]) { const x = sx * H.w / 2; mb.setColor(wall, 0.8); const a = T(x, y0, -H.d / 2), b = T(x, y0, H.d / 2), cc = T(x, y0 + rh * (H.d / 2) / (H.d / 2 + ov), 0); if (sx > 0) mb.flatTri(a, cc, b, wall); else mb.flatTri(b, cc, a, wall); } }
+      // porta (sempre fechada) e janelas na frente (+z) e nos lados
+      box(0, 0.2, H.d / 2 + 0.01, 1.1, 2.1, 0.08, door, 0.7); box(0.35, 1.2, H.d / 2 + 0.06, 0.08, 0.08, 0.06, hex(0xc8a040), 0.3); box(0, 0.2, H.d / 2 + 0.9, 2.2, 0.15, 1.6, hex(0x9a948c), 0.9);
+      for (const fl of H.two ? [0, 1] : [0]) { const y = 1.1 + fl * H.h * 0.8; for (const x of [-H.w / 2 + 1.4, H.w / 2 - 1.4]) { box(x, y, H.d / 2 + 0.01, 1.2, 1.0, 0.06, glass, 0.15); box(x, y - 0.08, H.d / 2 + 0.06, 1.4, 0.08, 0.15, trim); }
+        for (const sx of [-1, 1]) { box(sx * (H.w / 2 + 0.01), y, 0, 0.06, 1.0, 1.2, glass, 0.15); } } }
+    return (S.town = this.g.renderer.createMesh(mb.build())); }
   _ruinParts() { return [[0, 0, 3, 0.15, 2.2], [-3, 2.5, 0.15, 2.5, 3.0], [3, 3, 0.15, 1.6, 1.2], [0, 5.5, 1.8, 0.15, 1.6]]; }
   _wrecks(S) { const r = rng((S.x | 0) * 13 + (S.z | 0)); const out = []; for (let k = 0; k < 14; k++) { let a = (k + 0.5) / 14 * Math.PI * 2; if (this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < 0.12)) a += 0.18; out.push([a, SAFE_R + 9 + r() * 10, r() * 3]); } return out; }
   // ---------- malhas ----------
@@ -84,9 +115,10 @@ export class SafeZones {
     for (const S of this.list) { if (Math.abs(S.x - eye[0]) > SAFE_R + 260 || Math.abs(S.z - eye[2]) > SAFE_R + 260) continue;
       const put = (mesh, lx, lz, turn = 0, dy = 0, extra = {}) => { const [x, z] = this.W(S, lx, lz); const y = this.y(S, lx, lz) + dy; items.push({ mesh, model: mat4.compose([x, y, z], S.rot + turn), sphere: [x, y + 1.5, z, 6], ...extra }); };
       for (const ch of this._wallMesh(S)) if (Math.hypot(ch.c[0] - eye[0], ch.c[2] - eye[2]) < 420) items.push({ mesh: ch.mesh, model: ch.model, sphere: ch.c });
+      { const T = this._townMesh(S); items.push({ mesh: T, model: mat4.compose([S.x, S.y, S.z], S.rot), sphere: [S.x, S.y + 3, S.z, SAFE_R + 4] }); } // ruas e casas
       for (const q of this._gates()) { put(m.gate, Math.sin(q) * SAFE_R, Math.cos(q) * SAFE_R, q); for (const sd of [-1, 1]) { const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); put(m.leaf, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, q + Math.PI / 2); } }
       put(m.fire, L.fire[0], L.fire[1]); put(m.flame, L.fire[0], L.fire[1], g.env.elapsed * 2, 0, { emissive: 1 }); put(m.barrel, L.barrel[0], L.barrel[1]);
-      put(m.cabin, L.cabin[0], L.cabin[1]); put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2); put(m.ruins, L.ruins[0], L.ruins[1]);
+      put(m.cabin, L.cabin[0], L.cabin[1]); put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2);
       for (const [a, d, t] of this._wrecks(S)) put(m.wreck, Math.sin(a) * d, Math.cos(a) * d, t, 0, { tint: [0.8, 0.75, 0.7, 1] }); } }
   _lightsUnused(out) { if (!this.list) return; for (const S of this.list) { const [x, z] = this.W(S, L.fire[0], L.fire[1]); out.push({ pos: [x, this.y(S, 0, 0) + 0.9, z], col: [3, 1.6, 0.5], range: 12 }); } }
   drawMap(c, map) { if (!this.list) return; for (const S of this.list) { const [a, b] = map.toScreen(S.x, S.z), [a2] = map.toScreen(S.x + SAFE_R, S.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(255,230,110,0.22)'; c.strokeStyle = 'rgba(255,220,90,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('🛡 ' + S.name, a, b - rr - 6); c.font = '600 11px Barlow, sans-serif'; c.fillStyle = '#ffd400'; c.fillText(S.side === 'S' ? '📖 Arthur (missões)' : S.side === 'N' ? '📖 Helena (missões)' : '', a, b + rr + 14); } }
@@ -108,16 +140,19 @@ export class SafeZones {
     const J = this.roast; if (J) { if (!S || Math.hypot(...[0, 2].map((i) => J.p[i] - P.pos[i])) > 3.5 || P.dead) { this.roast = null; g.ui.readProgress(null); } else { J.t += dt; g.ui.readProgress(Math.min(1, J.t / 6), 'Assando a carne'); if (J.t >= 6) { this.roast = null; g.ui.readProgress(null); if (g.inv.count(J.r.in) > 0) { g.inv.remove(J.r.in, 1); g.give(J.r.out, 1); g.audio.play('cooked'); } } } } }
   // árvores no caminho da paliçada, da praça e das construções somem (a mata em volta fica)
   _clearTrees() { const g = this.g, w = g.world; for (const S of this.list) for (const t of w.trees || []) { if (t.felled || Math.abs(t.x - S.x) > SAFE_R + 25 || Math.abs(t.z - S.z) > SAFE_R + 25) continue; const [lx, lz] = this.L(S, t.x, t.z), d = Math.hypot(lx, lz);
-      const clear = d < 34 || Math.abs(d - SAFE_R) < 3 || this._wrecks(S).some(([a, dd]) => Math.hypot(lx - Math.sin(a) * dd, lz - Math.cos(a) * dd) < 4) || this._gates().some((q) => Math.hypot(lx - Math.sin(q) * SAFE_R, lz - Math.cos(q) * SAFE_R) < 10);
-      if (!clear) continue; t.felled = true; t.regrowAt = 1e9; t.safeClear = true; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); } catch (e) { /* grupo */ } } }
+      const clear = d < SAFE_R + 3 || this._wrecks(S).some(([a, dd]) => Math.hypot(lx - Math.sin(a) * dd, lz - Math.cos(a) * dd) < 4) || this._gates().some((q) => Math.hypot(lx - Math.sin(q) * SAFE_R, lz - Math.cos(q) * SAFE_R) < 10);
+      if (!clear) continue; t.felled = true; t.regrowAt = 1e9; t.safeClear = true; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); g.groups.stump && g.groups.stump.dirty(t); } catch (e) { /* grupo */ } } }
   // ---------- E: fogueira, barril, mercador, armários, caixa eletrônico ----------
   _targets(p) { this._gen(); const g = this.g, out = []; const S = this.at(p); if (!S) return out; const [lx, lz] = this.L(S, p[0], p[2]); const near = (q, r) => Math.hypot(lx - q[0], lz - q[1]) < r; const pt = (q, h) => { const [x, z] = this.W(S, q[0], q[1]); return { x, y: this.y(S, q[0], q[1]) + h, z }; };
-    if (near(L.fire, 3)) out.push({ ...pt(L.fire, 0.8), r: 2.6, prio: 2, label: () => this.roast ? 'Assando…' : 'Fogueira (fogo eterno) — assar carne', use: () => this._roastStart(S) });
+    if (near(L.fire, 3)) out.push({ ...pt(L.fire, 0.8), r: 2.6, prio: 2, label: 'Fogueira da Safe — assar carne / ferver água', use: () => { const p = this._fire(S); FIRE.fireData(p).stand = true; /* suporte já montado: só pôr a panela */ g.ui.openPanel('fire', { piece: p }); g.audio.play('cloth', { vol: 0.5 }); } });
     if (near(L.barrel, 2.6)) out.push({ ...pt(L.barrel, 1), r: 2.2, prio: 2, label: 'Barril de água potável — beber / encher garrafa', use: () => g.ui.choose('🛢️ Água potável (infinita)', [['🥤 Beber', () => { const st = g.player.stats; st.thirst = Math.min(100, st.thirst + 35); g.audio.play('drink'); g.ui.toast('💧 Água limpa: +35 sede', 'ok'); }], ['🫙 Encher garrafa (água potável)', () => { if (g.inv.room('water') < 1) return g.ui.toast('Inventário cheio', 'warn'); g.give('water', 1); g.audio.play('pour'); }]]) });
-    if (near([L.merch[0], L.counter + 1.6], 2.8)) out.push({ ...pt(L.merch, 1.5), r: 3, prio: 3, label: `Falar com o ${S.merchant.name}`, use: () => g.merchants && g.merchants.openShop(S.merchant) });
+    if (near([L.merch[0], L.counter + 1.6], 2.8)) out.push({ ...pt(L.merch, 1.5), r: 3, prio: 3, label: `Falar com o ${S.merchant.name}`, use: () => { if (!g.merchants) return; const q = pt(L.merch, 1.5); S.merchant.ax = q.x; S.merchant.az = q.z; S.merchant.y = q.y; S.merchant.safe = true; g.merchants.openShop(S.merchant); } }); /* abre o mercado: comprar, vender e trocar */
     if (near([L.lockers[0], L.lockers[1] + 0.8], 3.2)) out.push({ ...pt(L.lockers, 1.2), r: 2.8, prio: 2, label: 'Seu armário (o mesmo nas duas Safes)', use: () => this.openLocker() });
     if (near([L.atm[0], L.atm[1] + 0.8], 2.4)) out.push({ ...pt(L.atm, 1.3), r: 2.2, prio: 2, label: 'Caixa eletrônico', use: () => this.openATM() });
     return out; }
+  // fogueira de fogo eterno: vira uma fogueira de verdade (grelha e panela), guardada com a Safe
+  _fire(S) { if (!S.fireP) { const [x, z] = this.W(S, L.fire[0], L.fire[1]); S.fireP = { type: 'campfire', safeFire: true, id: 'safeFire' + S.id, x, y: this.y(S, L.fire[0], L.fire[1]), z, rot: S.rot || 0, lit: true, data: (this._fireSave || {})[S.id] || null }; } return S.fireP; }
+  firePieces() { return (this.list || []).filter((S) => S.fireP).map((S) => S.fireP); }
   _roastStart(S) { const g = this.g; if (this.roast) return; const r = RECIPES.find((q) => q.station === 'fire' && /^cooked_?(meat|cow|boar|chicken|deer|fillet)|^cookedmeat$/.test(q.out) && Object.keys(q.cost).every((k) => g.inv.count(k) >= q.cost[k]));
     if (!r) return g.ui.toast('🔥 Essa fogueira serve só para assar carne — você não tem carne crua', 'info'); const [x, z] = this.W(S, L.fire[0], L.fire[1]); this.roast = { t: 0, p: [x, 0, z], r: { in: Object.keys(r.cost)[0], out: r.out } }; g.audio.play('sizzle'); }
   // armário compartilhado: 50 espaços livres, o resto travado (X vermelho)

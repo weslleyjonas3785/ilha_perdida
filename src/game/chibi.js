@@ -9,10 +9,9 @@ import { parseGLB, readAccessor } from '../engine/gltf.js';
 import { FEM_GLB } from './fem_glb.js';
 import { TOM_GLB } from './tom_glb.js';
 import { FEM2_GLB } from './fem2_glb.js';
-import { FACES_GLB } from './faces_glb.js';
-export const FACE_COUNT = FACES_GLB.length;
+export const FACE_COUNT = 0; // rostos extras removidos (fica só o rosto do personagem)
 const _faceC = {};
-function faceData(i) { const F = FACES_GLB[i]; if (!F) return null; if (!_faceC[i]) { const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); _faceC[i] = { n: F.n, P: new Int16Array(b(F.pos).buffer), R: b(F.rat) }; } return _faceC[i]; }
+function faceData() { return null; }
 
 // ---------- personagem feminina (modelo GLB low-poly em pose T, Y para cima, olhando para +Z) ----------
 // Cada peça é encaixada no esqueleto do jogo (mesmos ossos e animações do masculino): o tronco e as pernas por uma
@@ -60,13 +59,17 @@ function femBody(mb, I, L) { const parts = femParts(); if (!parts) return false;
 let TOM = null;
 function tomData() { if (TOM !== null) return TOM; try { const D = TOM_GLB, b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
     TOM = { n: D.n, t: D.t, bones: D.bones, P: new Int16Array(b(D.pos).buffer), X: new Uint16Array(b(D.idx).buffer), J: b(D.j), W: b(D.w), C: b(D.cell), TB: b(D.tb) }; } catch (e) { console.warn('Tom GLB:', e.message); TOM = false; } return TOM; }
+// onde ficam os olhos do homem (Tom ou um dos rostos escolhidos) para as pálpebras do piscar
+function tomEyes(L, skin) { let z = 0.081; const FD = null;
+  if (FD) { let best = -1; for (let i = 0; i < FD.P.length; i += 3) { const x = Math.abs(FD.P[i] / 1000), y = FD.P[i + 1] / 1000, zz = FD.P[i + 2] / 1000; if (Math.abs(x - 0.037) < 0.012 && Math.abs(y - 1.6515) < 0.012 && zz > best) best = zz; } if (best > 0) z = best + 0.002; }
+  return { p: [0.037, 1.6515, z - 0.0005], s: [0.035, 0.034, 0.011], skin }; }
 function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false; const S = (c, f) => mb.setColor(c, f);
   const BI = T.bones.map((n) => I[n] ?? 0), BN = T.bones;
   const skin = hex(L.skin ?? 0xe2ae88), hair = hex(L.hair), hairD = shade(hair, 0.72), jacket = hex(L.jacket), jacketD = shade(jacket, 0.78), shirt = hex(L.shirt), pants = hex(L.pants), pantsD = shade(pants, 0.8), shoe = hex(L.shoes), sole = hex(0xc4c4c6), belt = hex(0x1a1a1c);
   const metal = hex(0x4a4d55), metalD = hex(0x2e3036), metalL = hex(0x7a7e88), blue = hex(0x2aa8ff), blueD = hex(0x1d4a6e);
   const SK = [[254, 204, 174], null, null, null, [197, 158, 136], [205, 159, 133]].map((c) => c && [c[0] / 254, c[1] / 204, c[2] / 174]);
   const robot = !L.humanArms, st = L.hairStyle || 'espetado', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot';
-  const FD = L.face > 0 ? faceData(L.face - 1) : null;
+  const FD = null; /* rostos extras removidos: fica só o rosto do próprio personagem */
   const P = T.P, X = T.X, V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
   const wf = (k) => ({ j: [BI[T.J[k * 4]], BI[T.J[k * 4 + 1]], BI[T.J[k * 4 + 2]], BI[T.J[k * 4 + 3]]], w: [T.W[k * 4] / 255, T.W[k * 4 + 1] / 255, T.W[k * 4 + 2] / 255, T.W[k * 4 + 3] / 255] });
   for (let t = 0; t < T.t; t++) { const a = X[t * 3], b = X[t * 3 + 1], c = X[t * 3 + 2]; const pa = V(a), pb = V(b), pc = V(c); const cy = (pa[1] + pb[1] + pc[1]) / 3, cx = (pa[0] + pb[0] + pc[0]) / 3, cz = (pa[2] + pb[2] + pc[2]) / 3, ax = Math.abs(cx);
@@ -111,6 +114,7 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
 let FEM2 = null;
 function fem2Data() { if (FEM2 !== null) return FEM2; try { const D = FEM2_GLB, b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
     FEM2 = { n: D.n, t: D.t, bones: D.bones, P: new Int16Array(b(D.pos).buffer), X: new Uint16Array(b(D.idx).buffer), J: b(D.j), W: b(D.w), PT: b(D.part), C: b(D.col), F: b(D.fl), TB: b(D.tb) }; } catch (e) { console.warn('Fem GLB:', e.message); FEM2 = false; } return FEM2; }
+export const FEM_EYE = [0.041, 1.630, 0.1425]; // centro do olho da mulher (frente)
 function fem2Body(mb, I, L, r, spike) { const T = fem2Data(); if (!T) return false; const S = (c, f) => mb.setColor(c, f);
   const BI = T.bones.map((n) => I[n] ?? 0), BN = T.bones;
   const skin = hex(L.skin ?? 0xd27e46), hair = hex(L.hair), hairD = shade(hair, 0.6), clothed = !L.bareTop, topC = hex(clothed ? (L.jacket || L.shirt) : L.shirt), pants = hex(L.pants), shoe = hex(L.shoes);
@@ -128,13 +132,18 @@ function fem2Body(mb, I, L, r, spike) { const T = fem2Data(); if (!T) return fal
     else if (k === 3) { col = tint(pants, 3, t); f = FAB; }
     else if (k === 4) { if (L.barefoot) continue; col = tint(shoe, 4, t); f = RUB; }
     else if (k === 6) { col = tint(topC, 6, t); f = FAB; }
-    else if (k === 7) col = [T.C[t * 3] / 255, T.C[t * 3 + 1] / 255, T.C[t * 3 + 2] / 255];
+    else if (k === 7) continue; /* o olho original era só um risco: olhos novos abaixo */
     else { if ((fl & 1) && !L.barefoot) continue; col = tint(skin, 5, t);
       if (clothed && (fl & 2)) { col = tint(topC, 5, t); f = FAB; } else if (!L.shorts && (fl & 4) && cy > 0.1) { col = tint(pants, 5, t); f = FAB; }
       else if (st === 'raspado' && BN[T.TB[t]] === 'head' && cy > 1.7) col = [skin[0] * 0.5 + hair[0] * 0.5, skin[1] * 0.5 + hair[1] * 0.5, skin[2] * 0.5 + hair[2] * 0.5]; }
     mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(pa, pb, pc, col); }
   mb.weightFn = null;
   mb.setBone(I.head); const hy = 1.66;
+  // olhos: branco, íris castanha, pupila, brilho e a linha dos cílios em cima (as pálpebras do piscar ficam por cima, ver blink.js)
+  for (const sd of [-1, 1]) { const ex = sd * FEM_EYE[0], ey = FEM_EYE[1], ez = FEM_EYE[2]; const wht = [0.95, 0.94, 0.92], iris = hex(L.eyes ?? 0x5a3418), blk = [0.03, 0.025, 0.02], lash = [0.06, 0.05, 0.05];
+    S(wht, 0.3); mb.sphere(M(ex, ey, ez - 0.0135), 0.0168, 10, 7, wht, 0.72); S(iris, 0.25); mb.sphere(M(ex, ey - 0.0005, ez - 0.0035), 0.0086, 10, 7, iris, 1);
+    S(blk, 0.1); mb.sphere(M(ex, ey - 0.0005, ez + 0.0012), 0.0042, 8, 6, blk, 1); S([1, 1, 1], 0.02); mb.sphere(M(ex + 0.0032, ey + 0.003, ez + 0.0042), 0.0016, 6, 4, [1, 1, 1], 1);
+    S(lash, 0.4); mb.box(M(ex, ey + 0.0105, ez - 0.001, 0, 1, 0, -sd * 0.12), 0.034, 0.0035, 0.008, lash); }
   if (!capped) { if (st === 'afro' || st === 'coque' || st === 'trancas') newHair(mb, S, st, hy, hair, hairD, spike);
     if (st === 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.1, -0.02), 0.06, 0.07, 0.22, hair, 0.03, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.12 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); } }
     if (st === 'longo') for (let i = 0; i < 10; i++) { const x = -0.1 + i * 0.022; spike([x, hy + 0.08, -0.07 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.2], 0.26 + r() * 0.04, 0.034, i % 3 ? hair : hairD); } }
@@ -187,8 +196,9 @@ export function buildChibiMesh(skel, look = {}) {
     S(dk, FAB); mb.box(M(-0.15, hy2 - 0.055, 0.07, -0.45, 1, 0.35), 0.016, 0.016, 0.15, dk); S(hex(0x0a0a0a), FAB); mb.sphere(M(-0.11, hy2 - 0.1, 0.14), 0.022, 8, 6, hex(0x0a0a0a)); }
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
-  if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) return finish(mb, I, 'G'); femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
-  if (tomBody(mb, I, L, r, spike)) return finish(mb, I, 'T');
+  const skinC = hex(L.skin ?? 0xe2ae88);
+  if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) { const d = finish(mb, I, 'G'); d.eyes = { p: [FEM_EYE[0], FEM_EYE[1], FEM_EYE[2] + 0.0035], s: [0.038, 0.033, 0.0125], skin: skinC, k: 0.7 }; return d; } femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
+  if (tomBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'T'); d.eyes = tomEyes(L, skinC); return d; }
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);
   S(pants, FAB); mb.roundBox(M(0, 0.93, 0), 0.34, 0.16, 0.21, pants, 0.05);

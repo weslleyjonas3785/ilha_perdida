@@ -38,7 +38,7 @@ export class Merchants {
     g.regInteract((p) => { const out = []; for (const m of this.list) { if (Math.abs(m.ax - p[0]) > 4 || Math.abs(m.az - p[2]) > 4) continue; out.push({ x: m.ax, y: m.y + 1, z: m.az, r: 2.8, prio: 3, label: `🛒 Negociar com ${m.name}`, use: () => this.openShop(m) }); } return out; }); }
   // multiplayer: os mercadores são do mundo do dono; os amigos recebem a lista (lugar e estoque) e mandam as compras para ele
   applyNet(mc) { const by = new Map(this.list.map((m) => [m.name, m])); const keep = []; for (const o of mc) { const m = by.get(o.name); if (m && Math.abs(m.x - o.x) < 0.1 && Math.abs(m.z - o.z) < 0.1) { m.stock = o.stock; m.until = o.until; keep.push(m); by.delete(o.name); } else keep.push(this._mk(o)); }
-    for (const m of by.values()) this._despawn(m); this.list = keep; if (this.open && !this.list.includes(this.open)) this.closeShop(); else if (this.open) this._render(); }
+    for (const m of by.values()) this._despawn(m); this.list = keep; if (this.open && !this.open.safe && !this.list.includes(this.open)) this.closeShop(); else if (this.open) this._render(); }
   netDeal(o) { const m = this.list.find((q) => q.name === o.name); if (!m) return; for (const [i, n] of Object.entries(o.buy || {})) { const s = m.stock[i]; if (s) s.qty = Math.max(0, s.qty - n); } }
   _mk(o) { return { ...o, y: this.g.world.height(o.x, o.z), ax: o.x + Math.sin(o.yaw) * 1.6, az: o.z + Math.cos(o.yaw) * 1.6, c: null, col: null }; }
   _despawnAll() { for (const m of this.list) this._despawn(m); }
@@ -61,7 +61,7 @@ export class Merchants {
       else if (d > 230 && m.c) this._despawn(m);
       if (d < 220) { const R2 = SAFE_R + 6; for (const c of g.creatures.list) { if (c.dead || c === m.c || !c.def.hostile) continue; const dx = c.pos[0] - m.ax, dz = c.pos[2] - m.az, r = Math.hypot(dx, dz); if (r > R2 || r < 0.01) continue;
         const push = Math.min(R2 - r, 6 * dt); c.pos[0] += dx / r * push; c.pos[2] += dz / r * push; c.alerted = 0; c.angry = 0; if (c.state === 'chase' || c.state === 'attack' || c.state === 'search') { c.state = 'wander'; c.goal = [m.ax + dx / r * (R2 + 15), m.az + dz / r * (R2 + 15)]; } c.target = null; c.lastSeen = null; } } }
-    if (this.open) { const m = this.open; if (!this.list.includes(m) || Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]) > 7) this.closeShop(); } }
+    if (this.open) { const m = this.open; if ((!m.safe && !this.list.includes(m)) || Math.hypot(m.ax - P.pos[0], m.az - P.pos[2]) > 7) this.closeShop(); } } /* mercador da Safe não está na lista dos ambulantes */
   inSafe(p) { return this.list.some((m) => Math.hypot(p[0] - m.ax, p[2] - m.az) < SAFE_R); }
   render(items, eye) { if (!this.list.length) return; if (!this._st) this._st = this.g.renderer.createMesh(stallMesh());
     for (const m of this.list) { if (Math.abs(m.x - eye[0]) > 260 || Math.abs(m.z - eye[2]) > 260) continue; items.push({ mesh: this._st, model: mat4.compose([m.x, m.y, m.z], m.yaw), sphere: [m.x, m.y + 1.3, m.z, 3] }); } }

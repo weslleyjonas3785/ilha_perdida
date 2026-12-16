@@ -146,7 +146,7 @@ export class Game {
     this.input.wantLock = true;
     this.input.canLock = () => this.state === 'playing' && !this.ui.anyOpen && !(this.struct && this.struct.radial) && !(this.labs && this.labs.task) && !(this.missions && this.missions.open); /* painel do laboratório / livro de missões: mouse livre */
     // Esc solta o mouse no navegador: pausa automaticamente para não deixar o jogo sem controle
-    this.input.onUnlock = () => { if (this.state === 'playing' && performance.now() - (this._escResumeT || 0) > 600 && !this.ui.anyOpen && !this.build.mode && !this.player.sleeping && !(this.chat && (this.chat.open || performance.now() - (this.chat._closedAt || 0) < 400))) this.pause(); }; /* chat aberto: o mouse solta sem pausar */
+    this.input.onUnlock = () => { if (this.state === 'playing' && performance.now() - (this._escResumeT || 0) > 600 && !this.ui.anyOpen && !(this.merchants && this.merchants.open) && !['shopPanel', 'questBook', 'maletaPanel'].some((id) => document.getElementById(id)) && !document.querySelector('.askbox') /* caixa eletrônico e outras escolhas também */ /* janela do mercador, livro de missões ou maleta aberta: soltar o mouse não pausa */ && !this.build.mode && !this.player.sleeping && !(this.chat && (this.chat.open || performance.now() - (this.chat._closedAt || 0) < 400))) this.pause(); }; /* chat aberto: o mouse solta sem pausar */
     window.addEventListener('resize', () => this.renderer.resize());
     const persist = () => { if (this.state === 'playing' || this.state === 'paused') this.saveGame(false); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); if (this.state === 'playing') this.pause(); } });
@@ -194,7 +194,7 @@ export class Game {
     this.foliageTex = r.createTexture(makeFoliageAtlas()); const ft = this.foliageTex;
     for (const t of ['oak', 'pine', 'birch', 'dead', 'palm']) this.groups[t] = new InstGroup(this, r.createMesh(P.treeMesh(t, t.length * 7)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.felled, lod: t === 'palm' ? null : r.createMesh(P.treeLodMesh(t, t.length * 7)), lodDist: 70 });
     this.groups.cactus = new InstGroup(this, r.createMesh(P.cactusMesh(3)), { show: (o) => !o.felled });
-    this.groups.stump = new InstGroup(this, r.createMesh(P.stumpMesh()), { show: (o) => o.felled });
+    this.groups.stump = new InstGroup(this, r.createMesh(P.stumpMesh()), { show: (o) => o.felled && !o.safeClear }); /* dentro da Safe (cidade) não fica toco */
     const rockMeshes = [11, 23, 37].map((s) => r.createMesh(P.rockMesh(s))); const richMesh = r.createMesh(P.rockMesh(91, true));
     this.groups.rock = rockMeshes.map((m) => new InstGroup(this, m, { show: (o) => !o.mined }));
     this.groups.rich = new InstGroup(this, richMesh, { show: (o) => !o.mined });
@@ -433,7 +433,7 @@ export class Game {
     this._clothKey = ck; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
   isGun(id) { return !!GUNS[id]; }
   _createCamera(dt) {
-    const P = this.player, inp = this.input; if (inp.mouse.left || inp.touchActive) this.creatorYaw += inp.mouse.dx * 0.01; else this.creatorYaw += dt * 0.25;
+    const P = this.player, inp = this.input; if (inp.mouse.left || inp.touchActive) this.creatorYaw += inp.mouse.dx * 0.01; /* parado: só gira clicando e arrastando */
     P.yaw = this.creatorYaw; P.vel = [0, 0, 0]; P.anim.play(P.clips.idle, 0.2); P.anim.update(dt); P._matrices();
     const fx = Math.sin(0), fz = Math.cos(0); const c = [P.pos[0], P.pos[1] + 1.1, P.pos[2]]; this.cam.eye = [c[0] - 0.7 + fx * 3.2, c[1] + 0.2, c[2] + fz * 3.2]; this.cam.target = [c[0] - 0.7, c[1] - 0.05, c[2]];
     this.env.update(dt * 0.2); this.menuMode = false; this.creating = true;

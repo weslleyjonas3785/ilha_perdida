@@ -27,10 +27,13 @@ export const foodPos = (p, k) => { const o = [[-0.17, -0.1], [0.17, -0.1], [-0.1
 
 export class Campfires {
   constructor(game) { this.g = game; this.sizzleT = 0; }
+  // fogueiras construídas + a fogueira de fogo eterno das Safes (menu igual, sem combustível)
+  _all() { const P = this.g.build.pieces, S = this.g.safes && this.g.safes.firePieces ? this.g.safes.firePieces() : []; return S.length ? P.concat(S) : P; }
   // adiciona ao vetor de espaços (pilhas do mesmo item até o limite); devolve quanto coube
   _addTo(arr, id, n, max) { let left = n; for (const s of arr) if (s && s.id === id && left > 0) { const k = Math.min(left, max - s.qty); s.qty += k; left -= k; } for (let i = 0; i < arr.length && left > 0; i++) if (!arr[i]) { const k = Math.min(left, max); arr[i] = { id, qty: k }; left -= k; } return n - left; }
   // mochila → fogueira (combustível ou grelha); devolve quantos foram
   putFromInv(p, slotIdx) { const g = this.g, d = fireData(p), s = g.inv.slots[slotIdx]; if (!s) return 0; const id = s.id;
+    if (FUEL[id] && p.safeFire) { g.ui.toast('🔥 Essa fogueira tem fogo eterno: não precisa de lenha', 'info'); return 0; }
     if (FUEL[id]) { const k = this._addTo(d.fuel, id, s.qty, FUEL_STACK); if (k) g.inv.takeSlot(slotIdx, k); else g.ui.toast('Os espaços de combustível estão cheios', 'warn'); return k; }
     if (canGrill(id)) { let k = 0; for (let i = 0; i < COOK_SLOTS && k < s.qty; i++) if (!d.cook[i]) { d.cook[i] = { id, t: 0 }; k++; } if (k) g.inv.takeSlot(slotIdx, k); else g.ui.toast('A grelha está cheia', 'warn'); return k; }
     g.ui.toast('Isso não vai na fogueira (combustível: lenha, galhos, folhas, carvão; grelha: carnes e água suja)', 'warn'); return 0; }
@@ -41,7 +44,7 @@ export class Campfires {
     else if (!on && p.lit) { p.lit = false; g.audio.play('splash'); } return true; }
   update(dt) {
     const g = this.g, P = g.player; this.sizzleT -= dt; let sizzle = null; if (g.netClient) return; // no multiplayer quem queima a lenha e assa é o mundo do dono (evita duplicar)
-    for (const p of g.build.pieces) { if (p.type !== 'campfire') continue; const d = fireData(p); if (!p.lit) continue;
+    for (const p of this._all()) { if (p.type !== 'campfire') continue; const d = fireData(p); if (p.safeFire) { p.lit = true; d.burn = 999; d.burnId = null; } if (!p.lit) continue;
       // combustível
       if (!(d.burn > 0)) { const s = d.fuel.find((q) => q && q.qty > 0); if (!s) { p.lit = false; d.burnId = null; if (Math.hypot(p.x - P.pos[0], p.z - P.pos[2]) < 20) g.ui.toast('🔥 A fogueira apagou: acabou o combustível', 'info'); continue; }
         s.qty--; d.burn = FUEL[s.id].t; d.burnId = s.id; if (s.qty <= 0) d.fuel[d.fuel.indexOf(s)] = null; }
@@ -61,9 +64,9 @@ export class Campfires {
       const wb = new MeshBuilder(), wc = hex(0x7a9aa8); wb.setColor(wc, 0.1); wb.cylinder(M(0, 0.7, 0), 0.19, 0.19, 0.012, 14, wc);
       this.meshes.stand = r.createMesh(sb.build()); this.meshes.pot = r.createMesh(pb.build()); this.meshes.potWater = r.createMesh(wb.build()); }
     const eye = g.cam.eye;
-    for (const p of g.build.pieces) { if (p.type !== 'campfire' || !p.data || Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue; const d = p.data; if (d.stand) items.push({ mesh: this.meshes.stand, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.6, p.z, 1.2] });
+    for (const p of this._all()) { if (p.type !== 'campfire' || !p.data || Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue; const d = p.data; if (d.stand) items.push({ mesh: this.meshes.stand, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.6, p.z, 1.2] });
       if (d.pot) { items.push({ mesh: this.meshes.pot, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.6, p.z, 0.6] }); const boiling = p.lit && Array.isArray(d.cook) && d.cook.some((c) => c && COOK[c.id]); if (boiling && Math.random() < 0.25) g.fx.burst([p.x, p.y + 0.78, p.z], 1, [0.8, 0.8, 0.8], 0.5, 1.6, 0.06, -0.8); } }
-    for (const p of g.build.pieces) { if (p.type !== 'campfire' || !p.data || !Array.isArray(p.data.cook) || !p.data.cook.some(Boolean) || p.data.pot) continue; if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue;
+    for (const p of this._all()) { if (p.type !== 'campfire' || !p.data || !Array.isArray(p.data.cook) || !p.data.cook.some(Boolean) || p.data.pot) continue; if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 80) continue;
       items.push({ mesh: this.meshes.grill, model: mat4.compose([p.x, p.y, p.z], p.rot), sphere: [p.x, p.y + 0.5, p.z, 1] });
       p.data.cook.forEach((c, k) => { if (!c) return; const fp = foodPos(p, k); items.push({ mesh: this.meshes.steak, model: mat4.compose(fp, p.rot + k * 0.7, 1), tint: foodTint(c.id), sphere: [fp[0], fp[1], fp[2], 0.3] });
         if (p.lit && (COOK[c.id] || BURN[c.id]) && Math.random() < 0.12) g.fx.burst([fp[0], fp[1] + 0.05, fp[2]], 1, [0.55, 0.55, 0.55], 0.4, 1.2, 0.04, -0.6); }); }

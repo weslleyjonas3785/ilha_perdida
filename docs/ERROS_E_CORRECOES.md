@@ -52,3 +52,5 @@
 - Robô GLB em pose T (brutamontes): baixar os braços girando em volta do ombro antes de mapear para o esqueleto; braços ficavam dentro do tronco largo → deslocados 17 cm para fora.
 - Muro de madeira da Safe flutuando: `cylinder` cresce da base (0..h); a tora era posta em `h + (top-2,5)/2` → agora `h - 2,5` (2,5 m enterrada).
 - ESC para voltar ao jogo: o navegador solta a trava do mouse ao soltar o Esc e o `onUnlock` pausava de novo → trava só no keyup e ignora o unlock por 600 ms.
+- Mercador da Safe abria a pausa: a loja fechava na hora (o mercador da Safe não está na lista dos ambulantes) e soltar o mouse pausava → `m.safe` e `onUnlock` ignora janelas abertas.
+- Pálpebra com `tint` saía branca (o tint não pinta a malha): malha própria por tom de pele.

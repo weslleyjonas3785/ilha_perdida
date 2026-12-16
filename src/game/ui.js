@@ -62,14 +62,15 @@ export class UI {
     const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
     for (const [k, list] of Object.entries(P)) { const box = $('cc' + k[0].toUpperCase() + k.slice(1)); for (const c of list) { const b = document.createElement('button'); b.style.background = hexs(c); b.dataset.v = c; b.title = hexs(c); b.onclick = () => { g.look[k] = c; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } }
     for (const [k, label] of Object.entries(g.constructor.HAIR_STYLES || {})) { const b = document.createElement('button'); b.textContent = label; b.dataset.v = k; b.onclick = () => { g.look.hairStyle = k; g.applyLook(); this.syncCreator(); }; $('ccHairStyle').appendChild(b); }
-    for (let i = 0; i <= (g.constructor.FACE_COUNT || 0); i++) { const b = document.createElement('button'); b.textContent = i ? 'Rosto ' + i : 'Original'; b.dataset.v = i; b.onclick = () => { g.look.face = i; g.applyLook(); this.syncCreator(); }; $('ccFace').appendChild(b); } // rostos do homem
+    { const fr = $('ccFaceRow'); if (fr) fr.style.display = 'none'; } /* sem escolha de rosto: só cor de pele e cabelo (o rosto extra é ignorado no modelo) */
+    for (let i = 0; i <= -1; i++) { const b = document.createElement('button'); b.textContent = i ? 'Rosto ' + i : 'Original'; b.dataset.v = i; b.onclick = () => { g.look.face = i; g.applyLook(); this.syncCreator(); }; $('ccFace').appendChild(b); } // rostos do homem
     for (const b of $('ccSex').children) b.onclick = () => { const v = b.dataset.v; if (g.look.sex !== v) { g.look.sex = v; g.look.voice = v === 'f' ? 235 : null; if (v === 'f') { g.look.hairStyle = 'rabo'; Object.assign(g.look, g.constructor.FEM_LOOK || {}); } if (v === 'm') { for (const k of ['hair', 'shirt', 'jacket', 'pants']) if ((g.constructor.FEM_LOOK || {})[k] === g.look[k]) g.look[k] = g.constructor.LOOK_DEFAULT ? g.constructor.LOOK_DEFAULT[k] : g.look[k]; } if (v === 'm' && g.look.hairStyle === 'rabo') g.look.hairStyle = 'espetado'; } g.applyLook(); this.syncCreator(); };
     $('ccName').addEventListener('input', () => { g.look.name = $('ccName').value.trim() || 'Sobrevivente'; });
     $('btnCreateStart').onclick = () => { this.click(); g.look.name = $('ccName').value.trim() || 'Sobrevivente'; $('createPanel').classList.add('hidden'); g.newGame(); };
     $('btnCreateBack').onclick = () => { this.click(); $('createPanel').classList.add('hidden'); g.toMenu(); };
   }
   syncCreator() { const L = this.game.look; for (const k of ['hair', 'skin']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
-    for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); for (const b of $('ccFace').children) b.classList.toggle('on', +b.dataset.v === (L.face || 0)); $('ccFaceRow').style.display = L.sex === 'f' ? 'none' : ''; $('ccName').value = L.name; }
+    for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); for (const b of $('ccFace').children) b.classList.toggle('on', +b.dataset.v === (L.face || 0)); $('ccFaceRow').style.display = 'none'; $('ccName').value = L.name; }
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
   // ---------- Menus ----------
@@ -204,6 +205,7 @@ export class UI {
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (g.state === 'paused') { stop(); if (e.code === 'Escape' || !subs.length) { this.hideMenus(); g.resume(); g._escResumeT = performance.now(); const lock = () => { if (g.state === 'playing' && g.input.requestLock && !g.input.mobile && !g.input.touchActive) g.input.requestLock(true); }; if (e.code === 'Escape') { const up = (q) => { if (q.code !== 'Escape') return; window.removeEventListener('keyup', up, true); setTimeout(lock, 60); }; window.addEventListener('keyup', up, true); } else lock(); } else this.back(); return; } /* o navegador solta o mouse ao soltar o Esc: trava de novo depois */
     if (g.state === 'menu' && subs.length) { stop(); this.back(); return; }
+    { const ab = g.state === 'playing' && document.querySelector('.askbox'); if (ab) { stop(); ab.remove(); if (e.code === 'Escape') this.closePanels(); g.input.wantLock = true; return; } } /* caixa de escolha (caixa eletrônico, perguntas): ESC fecha tudo, TAB só ela */
     if (g.state === 'playing' && e.code === 'Tab' && (this._imenu || this._gc)) { stop(); if (this._imenu) this.closeItemMenu(); else this.closeGunCheck(); } /* inventário: TAB fecha primeiro o menu do item, depois o inventário */
   }, true); }
   _bindSettings() {
@@ -685,7 +687,8 @@ export class UI {
   }
   // fogueira: combustível, grelha (com barra de assar), sobras e a mochila
   renderFire() {
-    const g = this.game, p = this.fire; if (!p || !g.build.pieces.includes(p)) { this.fire = null; return; } const d = FIRE.fireData(p);
+    const g = this.game, p = this.fire; if (!p || (!p.safeFire && !g.build.pieces.includes(p))) { this.fire = null; return; } const d = FIRE.fireData(p);
+    { const sf = !!p.safeFire; for (const id of ['fireLit', 'fireBurn', 'fireFuel', 'fireOut']) { const e = $(id); if (e) e.style.display = sf ? 'none' : ''; } for (const h of $('firePanel').querySelectorAll('h3')) if (/Combustível|Sobras/.test(h.textContent)) h.style.display = sf ? 'none' : ''; $('firePanel').querySelector('h2').textContent = sf ? '🔥 Fogueira da Safe (fogo eterno)' : '🔥 Fogueira'; } /* Safe: só a grelha e a panela */
     const lit = $('fireLit'); lit.textContent = p.lit ? '🔥 Apagar' : '🔥 Acender'; lit.onclick = () => { g.fires.setLit(p, !p.lit); this.renderFire(); };
     { let bar = $('firePot'); if (!bar) { bar = document.createElement('div'); bar.id = 'firePot'; bar.className = 'firePot'; lit.parentElement.insertAdjacentElement('afterend', bar); } // suporte de cozimento + panela
       const btn = (id, txt, ok) => `<button id="${id}" ${ok ? '' : 'disabled'}>${txt}</button>`; const nS = g.inv.count('cookstand'), nP = g.inv.count('pot');
