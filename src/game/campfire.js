@@ -10,7 +10,7 @@ export const FUEL = { wood: { t: 60, out: 'charcoal' }, charcoal: { t: 100, out:
 export const COOK_T = 25, BURN_T = 50, FUEL_SLOTS = 3, COOK_SLOTS = 4, OUT_SLOTS = 3, FUEL_STACK = 20;
 // o que assa (receitas de fogueira com 1 ingrediente) e o que queima depois de pronto
 export const COOK = {}; for (const r of RECIPES) { if (r.station !== 'fire') continue; const k = Object.keys(r.cost); if (k.length === 1 && r.cost[k[0]] === 1 && r.n === 1) COOK[k[0]] = r.out; }
-export const BURN = { cooked_cow: 'burnt_cow', cooked_boar: 'burnt_boar', cooked_chicken: 'burnt_chicken', cooked_deer: 'burnt_deer', cooked_human: 'burnt_human', cookedmeat: 'burnt_meat', cooked_fillet: 'burnt_fillet' };
+export const BURN = { cooked_cow: 'burnt_cow', cooked_boar: 'burnt_boar', cooked_chicken: 'burnt_chicken', cooked_duck: 'burnt_duck', cooked_deer: 'burnt_deer', cooked_human: 'burnt_human', cookedmeat: 'burnt_meat', cooked_fillet: 'burnt_fillet' };
 export const isCookRecipe = (r) => r.station === 'fire' && COOK[Object.keys(r.cost)[0]] === r.out && Object.keys(r.cost).length === 1;
 export const canGrill = (id) => !!(COOK[id] || BURN[id] || ITEMS[id] && ITEMS[id].burnt);
 

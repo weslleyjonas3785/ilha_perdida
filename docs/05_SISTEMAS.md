@@ -111,3 +111,6 @@ Troca em 3 colunas (seu inventário · troca · dele); barra vermelha/verde; o q
 
 ## Arthur (`missions.js`)
 Missões; hoje também compra maletas seladas e lavadas.
+- **Robôs armados GLB** (`robot_glb.js`, `creatures.js` `buildRobotGlbMesh`): androide reposicionado no esqueleto humano do jogo; placas claras pintadas pela cor da variante (`ROBOT_COLORS`: soldado verde/azul/cinza, caçador laranja/vermelho/areia); arma do jogo (`gunMesh` rifle540/rifle577) presa ao osso da mão direita. Variante vai pela rede (`net.js` row).
+- **Esfolar**: carcaça + item cortante na mão → `_butcher` → `_gutDrop` larga a carne/penas/ossos no chão. Pato: `meat_duck` 1–2 + `feather` 3–6. Assar: `cooked_duck`; passar do ponto: `burnt_duck` (`campfire.js` BURN).
+- **Itens com modelo** (`glbitems.js` `itemGlbMesh(name, tf)`, dados em `items_glb.js`): `flashlight` (lente em +y, 22 cm) e `bottle` (garrafa 30 cm, mão `tools.bottle`). Ícones `bottle.png`, `flashlight.png`, `meat_duck/cooked_duck/burnt_duck.png`, `feather.png`.

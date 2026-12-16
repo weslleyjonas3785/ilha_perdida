@@ -9,6 +9,8 @@ import { WATER } from './world.js';
 import { makeChibiSkeleton, buildChibiMesh } from './chibi.js';
 import { ANIMALS_GLB } from './animals_glb.js';
 import { MECHA_GLB } from './mecha_glb.js';
+import { ROBOT_GLB } from './robot_glb.js';
+import { gunMesh } from './weapons.js';
 import { NPC_LOOKS, hasSuit as NPCSUIT } from './npcs.js';
 import { makeDeerSkeleton, makeBoarSkeleton, buildDeerMesh, buildBoarMesh, facetize, makeCowSkeleton, buildCowMesh, COW_COATS, makeSheepSkeleton, buildSheepMesh, SHEEP_COATS, makeChickenSkeleton, buildChickenMesh, buildChickenClips } from './fauna.js';
 
@@ -87,9 +89,9 @@ let SND_ID = 0;
 export const DEFS = {
   // fauna (fonte de carne)
   deer: { name: 'Cervo', hp: 30, dmg: 0, walk: 1.3, run: 7.6, detect: 15, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.5, loot: [['meat_deer', 2, 3], ['leather', 1, 2]] },
-  cow: { name: 'Vaca', hp: 70, dmg: 0, walk: 0.9, run: 4.6, detect: 9, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.7, noDesert: true, loot: [['meat_cow', 4, 6], ['leather', 2, 3]] },
-  duck: { name: 'Pato', hp: 6, dmg: 0, walk: 3, run: 11, detect: 0, range: 0, flee: true, ai: 'duck', rig: 'bird', scale: 1.0, radius: 0.25, small: true, alt: 12, loot: [['meat_chicken', 1, 2], ['fiber', 1, 2]] }, // pato do junco: só levanta voo quando alguém entra na mata seca
-  sheep: { name: 'Ovelha', hp: 28, dmg: 0, walk: 0.8, run: 4.4, detect: 8, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.45, noDesert: true, loot: [['meat_boar', 2, 3], ['leather', 1, 1]] }, // ovelha (no lugar do javali): carne de ovelha
+  cow: { name: 'Vaca', hp: 70, dmg: 0, walk: 0.9, run: 4.6, detect: 9, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.7, noDesert: true, loot: [['meat_cow', 7, 10], ['leather', 2, 3], ['bone', 3, 5]] },
+  duck: { name: 'Pato', hp: 6, dmg: 0, walk: 3, run: 11, detect: 0, range: 0, flee: true, ai: 'duck', rig: 'bird', scale: 1.0, radius: 0.25, small: true, alt: 12, loot: [['meat_duck', 1, 2], ['feather', 3, 6]] }, // pato do junco: só levanta voo quando alguém entra na mata seca
+  sheep: { name: 'Ovelha', hp: 28, dmg: 0, walk: 0.8, run: 4.4, detect: 8, range: 0, flee: true, rig: 'quad', scale: 1.0, radius: 0.45, noDesert: true, loot: [['meat_boar', 3, 4], ['leather', 1, 2], ['bone', 1, 2]] }, // ovelha (no lugar do javali): carne de ovelha
   chicken: { name: 'Galinha', hp: 8, dmg: 0, walk: 0.8, run: 4.2, detect: 7, range: 0, flee: true, rig: 'bird', scale: 1.0, radius: 0.22, noDesert: true, small: true, loot: [['meat_chicken', 1, 1], ['fiber', 1, 2]] },
   boar: { name: 'Javali', hp: 55, dmg: 12, walk: 1.1, run: 5.3, detect: 10, range: 1.6, retaliate: true, rig: 'quad', scale: 1.0, radius: 0.55, loot: [['meat_boar', 2, 4], ['leather', 1, 1]] },
   // androides humanoides
@@ -131,6 +133,15 @@ export const LAMP_R = 42, LAMP_A = 0.3, LAMP_PITCH = -0.22;
 for (const d of Object.values(DEFS)) if (d.robot && d.loot) { d.salvage = d.loot.filter((l) => l[0] === 'scrap' || l[0] === 'circuit'); d.loot = d.loot.filter((l) => l[0] !== 'scrap' && l[0] !== 'circuit'); if (d.lootChance) d.lootChance = d.lootChance.filter((l) => l[0] !== 'scrap'); }
 const FLYERS = new Set(['duck', 'drone', 'fly', 'wasp', 'butterfly', 'raven', 'eagle']);
 
+// androide armado low poly (robot_glb.js): placas claras pintadas na cor da variante e a arma (do jogo) presa na mão direita, apontando para baixo em repouso
+const ROBOT_COLORS = { soldier: [0x5a6a3c, 0x3c4a5a, 0x6a6a6e], hunter: [0xb0742a, 0x8a3a2a, 0xc8b490] };
+function buildRobotGlbMesh(sk, col, gid) { const D = ROBOT_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), BN = b(D.bone), PT = b(D.paint); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0), pc = hex(col);
+  const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); let c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; if (PT[t]) { const l = (c[0] + c[1] + c[2]) / 3; c = [pc[0] * l * 1.25, pc[1] * l * 1.25, pc[2] * l * 1.25].map((x) => Math.min(1, x)); }
+    mb.setBone(BI[BN[t]]); mb.setColor(c, PT[t] ? 0.55 : 0.5); mb.flatTri(v[0], v[1], v[2], c); }
+  { const G = gunMesh(gid), hp = [0.19 * -1, 0.92, 0]; const K = 0.95; mb.setBone(I.handR); // +z da arma → para baixo; topo da arma → para frente
+    const tf = (i) => [hp[0] + G.pos[i * 3] * K, hp[1] - 0.06 - G.pos[i * 3 + 2] * K, hp[2] + 0.04 + G.pos[i * 3 + 1] * K];
+    for (let q = 0; q < G.idx.length; q += 3) { const a = G.idx[q], bb = G.idx[q + 1], cc = G.idx[q + 2]; const c = [G.col[a * 4], G.col[a * 4 + 1], G.col[a * 4 + 2]]; mb.setColor(c, 0.5); mb.flatTri(tf(a), tf(bb), tf(cc), c); } }
+  return mb.build(); }
 // mecha low poly (mecha_glb.js): cada triângulo preso a um osso do esqueleto humano (mesma animação do mecha antigo)
 function buildMechaGlbMesh(sk) { const D = MECHA_GLB, b = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); const P = new Int16Array(b(D.pos).buffer), C = b(D.col), BN = b(D.bone); const I = sk.index, BI = D.bones.map((n) => I[n] ?? 0);
   const mb = new MeshBuilder({ skinned: true }); for (let t = 0; t < D.n; t++) { const o = t * 9, v = [0, 1, 2].map((q) => [P[o + q * 3] / 1000, P[o + q * 3 + 1] / 1000, P[o + q * 3 + 2] / 1000]); const c = [C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255]; mb.setBone(BI[BN[t]]); mb.setColor(c, 0.5); mb.flatTri(v[0], v[1], v[2], c); }
@@ -158,6 +169,7 @@ export function buildCreatureAssets(renderer) {
     else { const sk = makeBugSkeleton(R.p); rigs[k] = { skel: sk, clips: buildBugClips(sk, R.p, !!R.flyer) }; meshes[k] = renderer.createMesh(withPal(R.pal, () => buildBugMesh(sk, R.p, R.st))); }
   }
   rigs.duck = { skel: bs, clips: bc }; meshes.duck = renderer.createMesh(buildDuckMesh(bs));
+  for (const [k, gid] of [['soldier', 'rifle540'], ['hunter', 'rifle577']]) { meshes[k + 'V'] = ROBOT_COLORS[k].map((cl) => renderer.createMesh(buildRobotGlbMesh(hs, cl, gid))); meshes[k] = meshes[k + 'V'][0]; } // androides armados: modelo novo em 3 cores
   rigs.mecha = { skel: hs, clips: hc }; meshes.mecha = renderer.createMesh(buildMechaGlbMesh(hs));
   { const cs = makeChibiSkeleton(), cc = buildHumanClips(cs, 'player'); for (const k of ['bandit', 'milsoldier', 'porter', 'survivor', 'civarmed', 'arthur', 'helena', 'merchant']) { rigs[k] = { skel: cs, clips: cc }; meshes[k + 'V'] = NPC_LOOKS[k].map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L }))); meshes[k] = meshes[k + 'V'][0]; } meshes.npcRat = renderer.createMesh(buildChibiMesh(cs, { name: '', suit: 'ratsuit' })); meshes.milsoldierNVG = NPC_LOOKS.milsoldier.map((L) => renderer.createMesh(buildChibiMesh(cs, { name: '', ...L, hatKind: 'nvg' }))); /* soldados do bunker: óculos de visão noturna */ meshes.milsoldierPilot = renderer.createMesh(buildChibiMesh(cs, { name: '', ...NPC_LOOKS.milsoldier[0], hatKind: 'pilot', vestCol: undefined })); /* piloto do helicóptero */ }
   return { rigs, meshes };
