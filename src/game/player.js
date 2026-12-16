@@ -316,6 +316,7 @@ export class Player {
     const [gy, plat] = ph.ground(p[0], p[2], RAD, Math.max(p[1], this.lastGroundY), STEP);
     this.platform = plat;
     this.inCave = w.caveAt(p[0], p[2]) || (w.bunkerAt && w.bunkerAt(p[0], p[1] + 0.5, p[2]));
+    { const sh = w.inShrub ? w.inShrub(p[0], p[2]) : null; this.inShrub = !!(sh && p[1] < sh.y + 1.2 * sh.s); if (this.inShrub && !this._shrubWas && this.game && this.game.audio) { this.game.audio.play('leaves', { vol: 0.5 }); const nw = performance.now(); if (this.game.ui && nw - (this._shrubTip || -1e9) > 90000) { this._shrubTip = nw; this.game.ui.toast('🌿 Escondido no arbusto — agachado fica quase invisível', 'info'); } } this._shrubWas = this.inShrub; } // dentro do arbusto denso: escondido
     if (this.swimming) { if (p[1] < gy) p[1] = gy; this.onGround = false; this.airTime = 0; this._unstuck(); return; }
     if (p[1] <= gy + 0.02 || (this.onGround && v[1] <= 0 && p[1] - gy < STEP + 0.05 && p[1] > gy - 0.01)) {
       const impact = -v[1];

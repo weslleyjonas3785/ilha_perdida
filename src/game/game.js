@@ -199,6 +199,7 @@ export class Game {
     this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(BM.oreMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.12 : k === 'silver' ? 0.06 : k === 'sulfur' ? 0.08 : 0 }));
     this.groups.bushB = new InstGroup(this, r.createMesh(P.bushMesh(true, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => o.berries });
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
+    this.groups.shrub = new InstGroup(this, r.createMesh(P.shrubMesh(9)), { wind: true, tex: ft, doubleSided: true, show: () => true }); // arbustos densos de esconder
     for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) this.groups[k] = new InstGroup(this, r.createMesh(P.pickupMesh(k)), { show: (o) => !o.taken, wind: k === 'fiber', shadow: k === 'fiber' ? false : undefined, emissive: k === 'crystal' ? 0.35 : 0, doubleSided: k === 'fiber' });
     this.groups.crate = new InstGroup(this, r.createMesh(P.crateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.55, 0.5, 0.45, 1] : null) });
     this.groups.milcrate = new InstGroup(this, r.createMesh(P.milCrateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.6, 0.6, 0.55, 1] : null) });
@@ -2055,7 +2056,7 @@ export class Game {
     this.stream.update(this.menuMode ? cam.target : P.pos); r.waterOff = [Math.round(eye[0] / 12.5) * 12.5, Math.round(eye[2] / 12.5) * 12.5];
     this.stream.terrainItems(items, eye, maxD);
     const objD = VD === 'minima' ? 110 : VD === 'curta' ? 170 : 300;
-    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
+    for (const [k, g] of Object.entries(this.groups)) { const d = ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'stump'].includes(k) ? 80 : k.startsWith('bush') ? 140 : k === 'shrub' ? 110 : objD; for (const gg of (Array.isArray(g) ? g : [g])) gg.render(items, eye, d); }
     this._grass(items, eye);
     this.stream.siteItems(items);
     if (!this.menuMode) { this._renderExtras(items, eye); this._renderBlood(items); }

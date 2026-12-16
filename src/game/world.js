@@ -57,7 +57,7 @@ export class World {
     this.caves = []; this.buildings = []; this.sites = []; this.roadSegs = []; this.props = []; this.crateSpots = []; this.specials = [];
     this.tiles = new Map(); this._lt = null; this.tick = 0;
     // objetos atualmente carregados (o streaming adiciona/remove por bloco)
-    this.trees = []; this.rocks = []; this.bushes = []; this.pickups = []; this.hives = [];
+    this.trees = []; this.rocks = []; this.bushes = []; this.pickups = []; this.hives = []; this.shrubs = []; this.shrubGrid = new Map();
     this.digs = new Map(); // buracos cavados: índice global do vértice → profundidade (m)
     this.mods = { trees: new Map(), treeHp: new Map(), rocks: new Map(), bushes: new Map(), pickups: new Map(), hives: new Map() };
     const t0 = performance.now();
@@ -82,6 +82,9 @@ export class World {
     if (k === 'land') { const out = Math.max(0, Math.abs(x) - SIZE / 2 + 400, Math.abs(z) - (MAP.h - 1) * MAP.cell / 2 + 200); return (val - 128) * 8 - out * 3; }
     return val / 255;
   }
+  // arbustos densos: grade de 8 m para achar rápido se um ponto está dentro de um
+  shrubAdd(o, on) { const key = Math.floor(o.x / 8) + ',' + Math.floor(o.z / 8); let L = this.shrubGrid.get(key); if (on) { if (!L) this.shrubGrid.set(key, (L = [])); L.push(o); } else if (L) { const i = L.indexOf(o); if (i >= 0) L.splice(i, 1); } }
+  inShrub(x, z, pad = 0) { const ci = Math.floor(x / 8), cj = Math.floor(z / 8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = this.shrubGrid.get((ci + a) + ',' + (cj + b)); if (L) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < 0.95 * o.s + pad) return o; } return null; }
   biome(x, z) { const d = this.ch('desert', x, z), s = this.ch('snow', x, z), w = this.ch('swamp', x, z); return s > 0.5 ? 'snow' : d > 0.5 ? 'desert' : w > 0.5 ? 'swamp' : 'forest'; }
   _genFeatures() {
     // montanhas (para as cavernas): picos do canal 'peak' e morros rochosos
@@ -547,13 +550,18 @@ export class World {
     { const r2 = rng((k * 7919 + this.seed * 31 + 1234567) >>> 0); for (let q = 0; q < 240; q++) { const x = x0 + r2() * TILE, z = z0 + r2() * TILE, t = r2(), ro = r2() * 6.28; const h = ok(x, z, 2.0); if (h === null || h > 90 || this.onRoad(x, z, 1.5)) continue;
       const bio = this.biome(x, z); let kind; if (this.inRuins(x, z)) { if (t < 0.12) kind = 'stone'; else continue; } else if (bio === 'desert') kind = t < 0.55 ? 'stone' : t < 0.65 ? 'stick' : null; else if (bio === 'snow') kind = t < 0.45 ? 'stone' : t < 0.75 ? 'stick' : 'fiber'; else kind = t < 0.36 ? 'stick' : t < 0.68 ? 'stone' : 'fiber';
       if (kind) pickups.push({ kind, x, y: h, z, rot: ro, id: id(np++) }); } }
+    // arbustos densos para se esconder (sorteio próprio: não muda o resto do mundo); em moitas de 3–6; nunca no deserto, na neve, na praia ou na estrada
+    const shrubs = []; { const r3 = rng((k * 15485863 + this.seed * 97 + 424242) >>> 0); for (let q = 0; q < 26; q++) { const cx = x0 + r3() * TILE, cz = z0 + r3() * TILE, n = 3 + Math.floor(r3() * 4), keep = r3();
+      const b0 = this.biome(cx, cz); if (b0 === 'desert' || b0 === 'snow') continue; if (keep > 0.55 + Math.max(0, this.forestDensity(cx, cz)) * 0.8) continue;
+      for (let i = 0; i < n; i++) { const a = r3() * 6.28, d = r3() * 5.5, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, sc = 1.0 + r3() * 0.55, ro = r3() * 6.28; const h = ok(x, z, 2.0, 0.7); if (h === null || h < 2.9 || h > 80 || this.inRuins(x, z) || this.onRoad(x, z, 2.5) || this.biome(x, z) === 'desert') continue;
+        if (this.spawn && Math.hypot(x - this.spawn.x, z - this.spawn.z) < 6) continue; shrubs.push({ x, y: h, z, s: sc, rot: ro, id: k * 5000 + 4000 + shrubs.length }); } } }
     const T = trees.map((t) => ({ ...t, hp: t.type === 'pine' ? 5 : 6, felled: false, regrowAt: 0 })), R = rocks.map((t) => ({ ...t, hp: t.rich || t.ore ? 10 : 6, mined: false, regrowAt: 0 }));
     const B = bushes.map((t) => ({ ...t, regrowAt: 0 })), PK = pickups.map((t) => ({ ...t, taken: false, regrowAt: 0 }));
     // colmeia de abelhas robóticas: no máximo uma por bloco, em árvore de folhas largas de floresta densa
     const hives = []; const sp = this.spawn;
     if (r() < 0.4) for (const t of T) { if ((t.type !== 'oak' && t.type !== 'birch') || this.forestDensity(t.x, t.z) < 0.15) continue; if (sp && Math.hypot(t.x - sp.x, t.z - sp.z) < 50) continue;
       const a = r() * 6.28; hives.push({ id: k, tree: t, ox: Math.cos(a) * 1.15 * t.s, oz: Math.sin(a) * 1.15 * t.s, x: t.x + Math.cos(a) * 1.15 * t.s, z: t.z + Math.sin(a) * 1.15 * t.s, y: t.y + 3.6 * t.s, honey: true, regrowAt: 0, angry: 0 }); break; }
-    return { trees: T, rocks: R, bushes: B, pickups: PK, hives };
+    return { trees: T, rocks: R, bushes: B, pickups: PK, hives, shrubs };
   }
   // ponto de nascimento aleatório em qualquer lugar seguro da ilha (terra firme, fora de água, picos, cidades e cavernas)
   randomSpawn(rand = Math.random) {

@@ -12,7 +12,7 @@ export class NetMirror {
     if (out.length || dch) N.send({ to: 'all', t: 'veh', r: out, d: did }); }
 
   // sons do mundo do dono (bichos, robôs, motosserra do escorpião, árvore caindo, alarmes…) tocam também para os amigos perto
-  _hookAudio() { if (this._hooked) return; this._hooked = true; const A = this.g.audio, N = this.net, me = this; const SKIP = new Set(['explosion', 'step', 'pistol', 'rifle', 'shotgun', 'sniper', 'pistol35', 'pistol65']); let budget = 0, bt = 0;
+  _hookAudio() { if (this._hooked) return; this._hooked = true; const A = this.g.audio, N = this.net, me = this; const SKIP = new Set(['explosion', 'step', 'barrett', 'leaves', 'pistol', 'rifle', 'shotgun', 'sniper', 'pistol35', 'pistol65']); let budget = 0, bt = 0;
     const far = (at) => { const P = me.g.player.pos; return Math.hypot(at[0] - P[0], at[2] - P[2]) > 2.5; }, anyNear = (at, max) => { for (const p of N.peers.values()) if (p.st && Math.hypot(p.st.p[0] - at[0], p.st.p[2] - at[2]) < (max || 60)) return true; return false; };
     const ok = () => { const t = performance.now(); if (t - bt > 1000) { bt = t; budget = 40; } return budget-- > 0; };
     const play0 = A.play.bind(A); A.play = (name, o = {}) => { const r = play0(name, o); try { if (N.host && N.peers.size && o && o.at && !o._net && !SKIP.has(name) && far(o.at) && anyNear(o.at, o.max) && ok()) N.send({ to: 'all', t: 'wsfx', n: name, p: o.at.map((v) => +(+v).toFixed(2)), v: o.vol, m: o.max, r: o.rate }); } catch (e) { /* som */ } return r; };

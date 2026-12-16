@@ -177,7 +177,7 @@ export class Firearms {
     if (sil) { this.flash = 0.02; g.fx.burst(mz, 3, [0.45, 0.45, 0.45], 0.5, 0.5, 0.05, -0.5); g.audio.play('suppressed', { vol: 1, rate: (gun.pitch || 1) * (gun.model === 'pistol' ? 1.15 : 0.9) }); }
     else { this.flash = 0.06; g.gunLight = { pos: mz, t: 0.06 };
     g.fx.burst(mz, 5, [7, 4.5, 1.8], 1.5, 0.05, 0.07, 0); g.fx.burst(mz, 3, [0.5, 0.5, 0.5], 0.6, 0.6, 0.06, -0.6);
-    g.audio.play(gun.sound, { vol: gun.vol || 1, rate: gun.pitch || 1 }); if (gun.vol > 1.5) g.audio.play(gun.sound, { vol: gun.vol - 1, rate: (gun.pitch || 1) * 0.8 }); } if (!gun.perShell) g.audio.play('shell', { vol: 0.6 });
+    g.audio.play(gun.sound, { vol: gun.vol || 1, rate: gun.pitch || 1 }); if (gun.echo) for (const [ms, v] of [[420, 0.45], [950, 0.25], [1600, 0.12]]) setTimeout(() => g.audio.play(gun.sound, { vol: (gun.vol || 1) * v, rate: 0.92 }), ms); /* eco do tiro (Barrett) */ } if (!gun.perShell) g.audio.play('shell', { vol: 0.6 });
     if (this.g.player.rig) this.g.player.rig.onShot(gun, gun.model);
     if (gun.perShell) setTimeout(() => this.g.audio.play('pump'), 380);
     if (gun.bolt) setTimeout(() => this.g.audio.play('bolt'), 450);

@@ -101,6 +101,11 @@ export function rockMesh(seed, rich = false) {
   mb.rockSmooth(M(-0.6, 0.12, -0.55, r() * 6), 0.26, 2, 0.4, g, r, col, 0.3);
   return mb.build();
 }
+// arbusto denso (de esconder): copa larga e fechada até ~1,5 m, sem frutos
+export function shrubMesh(seed = 9) { const mb = vb(); const r = rng(seed);
+  canopy(mb, r, [[0, 0.75, 0, 0.95], [0.6, 0.6, 0.2, 0.78], [-0.6, 0.62, -0.1, 0.78], [0.12, 0.55, -0.62, 0.72], [-0.12, 0.6, 0.62, 0.72], [0.05, 1.1, 0.05, 0.7], [0.45, 0.35, -0.4, 0.6], [-0.45, 0.35, 0.4, 0.6]], ATLAS.oak, 40, 0.95, [0, 0.35, 0], [0.62, 0.78, 0.55]);
+  for (let i = 0; i < 8; i++) { mb.flex = 0.6; mb.card(M((r() - 0.5) * 1.0, 0, (r() - 0.5) * 1.0, r() * 6.28, 1, (r() - 0.5) * 0.5), 1.2, 1.0, ATLAS.fern, W, () => [0, 1, 0]); }
+  return mb.build(); }
 export function bushMesh(berries, seed = 5) {
   const mb = vb(); const r = rng(seed);
   canopy(mb, r, [[0, 0.55, 0, 0.75], [0.5, 0.45, 0.2, 0.6], [-0.45, 0.45, -0.1, 0.6], [0.1, 0.4, -0.5, 0.55], [-0.1, 0.45, 0.5, 0.55]], ATLAS.oak, 30, 0.9, [0, 0.3, 0], [0.9, 0.95, 0.85]);
