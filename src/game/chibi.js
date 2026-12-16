@@ -8,6 +8,7 @@ import { facetize } from './fauna.js';
 import { parseGLB, readAccessor } from '../engine/gltf.js';
 import { FEM_GLB } from './fem_glb.js';
 import { TOM_GLB } from './tom_glb.js';
+import { FEM2_GLB } from './fem2_glb.js';
 
 // ---------- personagem feminina (modelo GLB low-poly em pose T, Y para cima, olhando para +Z) ----------
 // Cada peça é encaixada no esqueleto do jogo (mesmos ossos e animações do masculino): o tronco e as pernas por uma
@@ -95,6 +96,39 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
       for (const sd of [-1, 1]) spike([sd * 0.11, hy + 0.05, 0.03], [sd * 0.25, -1, 0.1], 0.13, 0.028, hair); } }
   return true; }
 
+// ---------- personagem feminina (GLB modular já posado e com pesos nos ossos do jogo) ----------
+let FEM2 = null;
+function fem2Data() { if (FEM2 !== null) return FEM2; try { const D = FEM2_GLB, b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    FEM2 = { n: D.n, t: D.t, bones: D.bones, P: new Int16Array(b(D.pos).buffer), X: new Uint16Array(b(D.idx).buffer), J: b(D.j), W: b(D.w), PT: b(D.part), C: b(D.col), F: b(D.fl), TB: b(D.tb) }; } catch (e) { console.warn('Fem GLB:', e.message); FEM2 = false; } return FEM2; }
+function fem2Body(mb, I, L, r, spike) { const T = fem2Data(); if (!T) return false; const S = (c, f) => mb.setColor(c, f);
+  const BI = T.bones.map((n) => I[n] ?? 0), BN = T.bones;
+  const skin = hex(L.skin ?? 0xd27e46), hair = hex(L.hair), hairD = shade(hair, 0.6), clothed = !L.bareTop, topC = hex(clothed ? (L.jacket || L.shirt) : L.shirt), pants = hex(L.pants), shoe = hex(L.shoes);
+  const st = L.hairStyle || 'espetado', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot';
+  const fullHair = st === 'espetado' || st === 'rabo', noHair = st === 'careca' || st === 'moicano' || st === 'raspado';
+  // cor base de cada parte no modelo original: a cor nova segue a variação de tom de cada triângulo
+  const BASE = [[33, 36, 40], [44, 49, 54], null, [48, 76, 98], [34, 38, 42], [233, 185, 148], [210, 220, 221], null];
+  const tint = (c, k, t) => { const B = BASE[k]; return [Math.min(1, c[0] * T.C[t * 3] / B[0]), Math.min(1, c[1] * T.C[t * 3 + 1] / B[1]), Math.min(1, c[2] * T.C[t * 3 + 2] / B[2])]; };
+  const P = T.P, X = T.X, V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
+  const wf = (k) => ({ j: [BI[T.J[k * 4]], BI[T.J[k * 4 + 1]], BI[T.J[k * 4 + 2]], BI[T.J[k * 4 + 3]]], w: [T.W[k * 4] / 255, T.W[k * 4 + 1] / 255, T.W[k * 4 + 2] / 255, T.W[k * 4 + 3] / 255] });
+  for (let t = 0; t < T.t; t++) { const a = X[t * 3], b = X[t * 3 + 1], c = X[t * 3 + 2], k = T.PT[t], fl = T.F[t]; const pa = V(a), pb = V(b), pc = V(c), cy = (pa[1] + pb[1] + pc[1]) / 3;
+    let col, f = SKIN;
+    if (k === 0) col = tint(hairD, 0, t);
+    else if (k === 1 || k === 2) { if (noHair || capped && cy > 1.66) continue; if ((fl & 16) && !fullHair) continue; col = k === 2 ? [T.C[t * 3] / 255, T.C[t * 3 + 1] / 255, T.C[t * 3 + 2] / 255] : tint(hair, 1, t); f = FAB; }
+    else if (k === 3) { col = tint(pants, 3, t); f = FAB; }
+    else if (k === 4) { if (L.barefoot) continue; col = tint(shoe, 4, t); f = RUB; }
+    else if (k === 6) { col = tint(topC, 6, t); f = FAB; }
+    else if (k === 7) col = [T.C[t * 3] / 255, T.C[t * 3 + 1] / 255, T.C[t * 3 + 2] / 255];
+    else { if ((fl & 1) && !L.barefoot) continue; col = tint(skin, 5, t);
+      if (clothed && (fl & 2)) { col = tint(topC, 5, t); f = FAB; } else if (!L.shorts && (fl & 4) && cy > 0.1) { col = tint(pants, 5, t); f = FAB; }
+      else if (st === 'raspado' && BN[T.TB[t]] === 'head' && cy > 1.7) col = [skin[0] * 0.5 + hair[0] * 0.5, skin[1] * 0.5 + hair[1] * 0.5, skin[2] * 0.5 + hair[2] * 0.5]; }
+    mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(pa, pb, pc, col); }
+  mb.weightFn = null;
+  mb.setBone(I.head); const hy = 1.66;
+  if (!capped) { if (st === 'afro' || st === 'coque' || st === 'trancas') newHair(mb, S, st, hy, hair, hairD, spike);
+    if (st === 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.1, -0.02), 0.06, 0.07, 0.22, hair, 0.03, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.12 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.07, 0.028, hair); } }
+    if (st === 'longo') for (let i = 0; i < 10; i++) { const x = -0.1 + i * 0.022; spike([x, hy + 0.08, -0.07 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.2], 0.26 + r() * 0.04, 0.034, i % 3 ? hair : hairD); } }
+  return true; }
+
 export const LOOK_DEFAULT = { name: 'Sobrevivente', sex: 'm', hair: 0x3b2417, hairStyle: 'espetado', jacket: 0x34353b, shirt: 0xb4b4b8, pants: 0x29292e, shoes: 0x2a2a2e };
 export const HAIR_STYLES = { espetado: 'Espetado', curto: 'Curto', longo: 'Longo', moicano: 'Moicano', rabo: 'Rabo de cavalo', raspado: 'Raspado', careca: 'Careca', afro: 'Black power', coque: 'Coque', trancas: 'Tranças' };
 const NEWH = new Set(['raspado', 'careca', 'afro', 'coque', 'trancas']);
@@ -142,7 +176,7 @@ export function buildChibiMesh(skel, look = {}) {
     S(dk, FAB); mb.box(M(-0.15, hy2 - 0.055, 0.07, -0.45, 1, 0.35), 0.016, 0.016, 0.15, dk); S(hex(0x0a0a0a), FAB); mb.sphere(M(-0.11, hy2 - 0.1, 0.14), 0.022, 8, 6, hex(0x0a0a0a)); }
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
-  if (L.sex === 'f') { femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
+  if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) return finish(mb, I, 'G'); femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
   if (tomBody(mb, I, L, r, spike)) return finish(mb, I, 'T');
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);
@@ -322,7 +356,7 @@ function femShape(d, I) { const up = new Set([I.chest, I.shoulderL, I.shoulderR,
     if (up.has(j)) { kx = j === I.chest ? 0.9 : 0.93; kz = j === I.chest ? 1 : 0.92; } else if (j === I.spine) { kx = 0.86; kz = 0.9; } else if (low.has(j) && y > 0.75) kx = 1.07; else if (j === I.head && y < 1.65) kx = 0.9;
     d.pos[v * 3] *= kx; d.pos[v * 3 + 2] *= kz; } }
 function finish(mb, I, sex) { const d = mb.build(); const piv = [0, 1.56, 0], K = 1.1;
-  if (sex === 'f') femShape(d, I); const KH = sex === 'F' ? 1.17 : sex === 'T' ? 1 : K; // cabeça um pouco marcada, como na arte, sem ficar infantil (a mulher com a cabeça um pouco maior, como na referência)
+  if (sex === 'f') femShape(d, I); const KH = sex === 'F' ? 1.17 : sex === 'T' || sex === 'G' ? 1 : K; // cabeça um pouco marcada, como na arte, sem ficar infantil (a mulher com a cabeça um pouco maior, como na referência)
   for (let v = 0; v < d.pos.length / 3; v++) if (d.joints[v * 4] === I.head) for (let c = 0; c < 3; c++) d.pos[v * 3 + c] = piv[c] + (d.pos[v * 3 + c] - piv[c]) * KH;
   return facetize(d, 3, 0.05); }
 // símbolo de risco biológico (três crescentes + anel) num plano voltado para a normal dada
