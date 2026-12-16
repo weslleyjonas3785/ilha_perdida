@@ -1720,6 +1720,12 @@ export class Game {
     if (miss) { const sx = -d[2] / l, sz = d[0] / l, side = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.9); to = [to[0] + sx * side, to[1] + (Math.random() - 0.35) * 0.9, to[2] + sz * side]; d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]; l = Math.hypot(...d) || 1; }
     this.projectiles.push({ p: from.slice(), v: d.map((x) => (x / l) * speed), dmg, src, life: 2.2, small, miss });
   }
+  // morteiro da sentinela (mecha): sobe e cai no lugar onde o alvo estava quando ela foi atingida de longe (balístico, não persegue)
+  spawnMortar(from, to, src, vis) { const dx = to[0] - from[0], dz = to[2] - from[2], dh = Math.hypot(dx, dz), tf = Math.min(7, 2.6 + dh / 45), G = 9.8;
+    const v = [dx / tf, (to[1] - from[1] + 0.5 * G * tf * tf) / tf, dz / tf]; this.projectiles.push({ p: from.slice(), v, dmg: 34, src, life: tf + 3, missile: true, mortar: true, vis: !!vis, age: 0 });
+    if (!vis && this.net && this.net.active && this.net.host) this.net.send({ to: 'all', t: 'mortar', f: from.map((q) => +q.toFixed(2)), p: to.map((q) => +q.toFixed(2)) });
+    // marca no chão onde vai cair (aviso de 1 s antes)
+    this._mortarMarks = (this._mortarMarks || []).filter((m) => m.t < m.T); this._mortarMarks.push({ p: to.slice(), t: 0, t0: this.env.elapsed, T: tf }); }
   // míssil teleguiado (rinoceronte): curva suave em direção ao jogador e explode com dano em área
   spawnMissile(from, to, src) {
     const d = [to[0] - from[0], to[1] - from[1] + 2, to[2] - from[2]]; const l = Math.hypot(...d) || 1;
@@ -1850,7 +1856,8 @@ export class Game {
     const P = this.player; const keep = [];
     for (const b of this.projectiles) {
       b.life -= dt; const steps = Math.max(3, Math.ceil(Math.hypot(...b.v) * dt / 0.1)); /* passos de 10 cm: a bala não atravessa parede fina */ let dead = b.life <= 0;
-      if (b.missile) {
+      if (b.mortar) { b.age += dt; b.v[1] -= 9.8 * dt; this.fx.parts.push({ p: b.p.slice(), v: [(Math.random() - 0.5) * 0.3, 0.4, (Math.random() - 0.5) * 0.3], life: 1.4, max: 1.4, col: [0.55, 0.55, 0.55], size: 0.26, grav: -0.3, smoke: true }); if (dead) { if (!b.vis) this.explode(b.p, b.src); continue; } }
+      else if (b.missile) {
         b.age += dt; const tgt = [P.pos[0], P.pos[1] + 1.0, P.pos[2]]; const sp = Math.hypot(...b.v); const want = [tgt[0] - b.p[0], tgt[1] - b.p[1], tgt[2] - b.p[2]]; const wl = Math.hypot(...want) || 1;
         const turn = Math.min(1, dt * (b.age > 0.35 ? 1.5 : 0.2)); for (let k = 0; k < 3; k++) b.v[k] += ((want[k] / wl) * sp - b.v[k]) * turn;
         const nl = Math.hypot(...b.v) || 1; for (let k = 0; k < 3; k++) b.v[k] = (b.v[k] / nl) * Math.min(22, sp + dt * 4);
@@ -1859,13 +1866,13 @@ export class Game {
       }
       for (let k = 0; k < steps && !dead; k++) {
         b.p[0] += b.v[0] * dt / steps; b.p[1] += b.v[1] * dt / steps; b.p[2] += b.v[2] * dt / steps;
-        if (b.p[1] < this.world.height(b.p[0], b.p[2])) { dead = true; if (b.missile) this.explode(b.p, b.src); break; }
+        if (b.p[1] < this.world.height(b.p[0], b.p[2])) { dead = true; if (b.missile && !b.vis) this.explode(b.p, b.src); break; }
         { let wall = null; for (const c of this.physics.query(b.p[0], b.p[2], 0.2)) { if (c.ghost || c.creature || c.player || c.camOnly || c.shotThru) continue; if (c.dyn && !(c.vehicle && c.vehicle !== this.vehicles.driving && !b.missile)) continue; if (b.p[1] < c.y0 || b.p[1] > c.y1 || !this.physics.insideXZ(c, b.p[0], b.p[2], 0)) continue; if (c.glass) { this.breakGlass(c.glass, b.p.slice()); continue; } wall = c; break; }
-          if (wall) { dead = true; if (b.missile) this.explode(b.p, b.src); else { this.fx.burst(b.p.slice(), 6, [1, 0.8, 0.4], 2.5, 0.25, 0.03); this._envHit(wall, b.p.slice(), b.dmg); } break; } }
-        if (this.physics.pointBlocked(b.p[0], b.p[1], b.p[2], 0.02, null)) { if (b.missile) this.explode(b.p, b.src); else this.fx.burst(b.p, 8, [1, 0.6, 0.25], 2.5, 0.25, 0.04); dead = true; } if (dead) break; /* parede/construção primeiro: quem está atrás dela não leva o tiro */
+          if (wall) { dead = true; if (b.missile) { if (!b.vis) this.explode(b.p, b.src); } else { this.fx.burst(b.p.slice(), 6, [1, 0.8, 0.4], 2.5, 0.25, 0.03); this._envHit(wall, b.p.slice(), b.dmg); } break; } }
+        if (this.physics.pointBlocked(b.p[0], b.p[1], b.p[2], 0.02, null)) { if (b.missile) { if (!b.vis) this.explode(b.p, b.src); } else this.fx.burst(b.p, 8, [1, 0.6, 0.25], 2.5, 0.25, 0.04); dead = true; } if (dead) break; /* parede/construção primeiro: quem está atrás dela não leva o tiro */
         if (this.net.host && this.net.peers.size) { let hitAv = null; for (const pr of this.net.peers.values()) { const c = pr.av; if (!c || c.dead) continue; const ay = Math.max(c.pos[1] + 0.2, Math.min(c.pos[1] + 1.7, b.p[1])); if (Math.hypot(b.p[0] - c.pos[0], b.p[1] - ay, b.p[2] - c.pos[2]) < (b.missile ? 0.8 : 0.45)) { hitAv = pr; break; } } if (hitAv) { if (b.missile) this.explode(b.p, b.src); else if (!b.web) this.net.sendHitTo(hitAv.id, b.dmg, { ranged: true, shot: true }, b.src); dead = true; break; } }
         const dy = Math.max(P.pos[1] + 0.2, Math.min(P.pos[1] + 1.7, b.p[1])); const dd = Math.hypot(b.p[0] - P.pos[0], b.p[1] - dy, b.p[2] - P.pos[2]);
-        if (!P.dead && !(b.miss && !b.missile) && dd < (b.missile ? 0.8 : 0.45)) { if (b.missile) this.explode(b.p, b.src); else if (b.web) { P.webbed = Math.max(P.webbed || 0, 4); this.damage(b.dmg, 'teia da aranha', true); this.audio.play('webHit'); if (!this._webT || this.env.elapsed - this._webT > 3) { this._webT = this.env.elapsed; this.ui.toast('🕸 Você foi atingido por teia! Está mais lento.', 'warn'); } } else { const head = b.p[1] - P.pos[1] > (P.crouch ? 1.05 : 1.5); const chest = !head && b.p[1] - P.pos[1] > (P.crouch ? 0.7 : 1.0); const hm = head ? (this.equip.hat === 'milhelmet' ? 2 : 5) : 1; if (head && this.equip.hat === 'milhelmet') this.wear('hat', 200); this.playerHit(b.dmg * hm, b.src, { ranged: true, chest, cal: b.dmg, sure: true }); if (head) this.ui.toast(this.equip.hat === 'milhelmet' ? '⛑️ O capacete segurou o tiro na cabeça!' : '💥 Tiro na cabeça!', 'warn'); } dead = true; break; }
+        if (!P.dead && !(b.miss && !b.missile) && dd < (b.missile ? 0.8 : 0.45)) { if (b.missile) { if (!b.vis) this.explode(b.p, b.src); } else if (b.web) { P.webbed = Math.max(P.webbed || 0, 4); this.damage(b.dmg, 'teia da aranha', true); this.audio.play('webHit'); if (!this._webT || this.env.elapsed - this._webT > 3) { this._webT = this.env.elapsed; this.ui.toast('🕸 Você foi atingido por teia! Está mais lento.', 'warn'); } } else { const head = b.p[1] - P.pos[1] > (P.crouch ? 1.05 : 1.5); const chest = !head && b.p[1] - P.pos[1] > (P.crouch ? 0.7 : 1.0); const hm = head ? (this.equip.hat === 'milhelmet' ? 2 : 5) : 1; if (head && this.equip.hat === 'milhelmet') this.wear('hat', 200); this.playerHit(b.dmg * hm, b.src, { ranged: true, chest, cal: b.dmg, sure: true }); if (head) this.ui.toast(this.equip.hat === 'milhelmet' ? '⛑️ O capacete segurou o tiro na cabeça!' : '💥 Tiro na cabeça!', 'warn'); } dead = true; break; }
       }
       if (!dead) keep.push(b);
     }
@@ -2260,6 +2267,7 @@ export class Game {
         for (let i = 0; i < 26; i++) { const h1 = Math.sin(i * 31.7 + f.id) * 9871.3, fr = h1 - Math.floor(h1); const ph = (t * 0.18 + fr) % 1; const a = fr * 6.283, rr = 1 + ph * 3.5;
           r.particle(f.x + f.ux * 3.4 + Math.cos(a) * rr, 0.4 + ph * 3.2, f.z + f.uz * 3.4 + Math.sin(a) * rr, 1.2 + ph * 2.2, 0.85 * k, 0.9 * k, 0.95 * k, 0.16 * (1 - ph)); } } }
     const bb = (x, y, z, sx, sy, sz, tint, em = 0) => { const yaw = Math.atan2(eye[0] - x, eye[2] - z); items.push({ mesh: X.box, model: mat4.compose([x, y, z], yaw, [sx, sy, sz]), tint, emissive: em, shadow: false, sphere: [x, y, z, 1] }); return yaw; };
+    if (this._mortarMarks) for (const m of this._mortarMarks) { m.t = this.env.elapsed - m.t0; if (m.t > m.T || m.T - m.t > 3.5) continue; const k = 0.5 + 0.5 * Math.sin(m.t * 14), R = 2.2; const y = this.world.height(m.p[0], m.p[2]) + 0.06; /* círculo vermelho piscando onde o morteiro vai cair */ for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; items.push({ mesh: X.box, model: mat4.compose([m.p[0] + Math.cos(a) * R, y, m.p[2] + Math.sin(a) * R], -a, [0.18, 0.03, 0.85]), tint: [2.5, 0.2, 0.1, 1], emissive: 0.6 + k, shadow: false, sphere: [m.p[0], y, m.p[2], 3] }); } }
     for (const p of this.build.pieces) {
       const dd = Math.hypot(p.x - eye[0], p.z - eye[2]); if (dd > 60) continue; const d = p.data || {};
       if (p.type === 'composter') { const y = p.y + 1.55; let f = -1, col;

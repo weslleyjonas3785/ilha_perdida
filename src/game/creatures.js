@@ -356,7 +356,7 @@ export class CreatureManager {
     if (def.ai === 'npc') { if (g.npcs) g.npcs.think(c, dt, dist); return; }
     if (def.ai === 'quest') { if (g.missions) g.missions.quest(c); return; }
     if (def.ai === 'shop') { if (g.merchants) g.merchants.idle(c); return; }
-    c.attackCd = Math.max(0, c.attackCd - dt); c.leapCd = (c.leapCd || 0) - dt; c.coverCd = (c.coverCd || 0) - dt; c.shootCd -= dt; c.missileCd -= dt; c.gunCd -= dt; c.chargeCd -= dt; c.diveCd -= dt; c.timer -= dt; c.soundT -= dt; c.alarmCd -= dt;
+    c.attackCd = Math.max(0, c.attackCd - dt); c.leapCd = (c.leapCd || 0) - dt; c.coverCd = (c.coverCd || 0) - dt; c.shootCd -= dt; c.missileCd -= dt; c.mortarCd = (c.mortarCd || 0) - dt; c.gunCd -= dt; c.chargeCd -= dt; c.diveCd -= dt; c.timer -= dt; c.soundT -= dt; c.alarmCd -= dt;
     c.alerted = Math.max(0, c.alerted - dt); c.angry = Math.max(0, c.angry - dt);
     const pp = P.pos; const toP = Math.atan2(pp[0] - c.pos[0], pp[2] - c.pos[2]);
     const night = g.env.isNight;
@@ -414,6 +414,13 @@ export class CreatureManager {
         if (c.fireT <= 0 && Math.abs(angleDiff(c.yaw, toP)) < 0.5) { c.fireT = 0.085; this._gunShot(c); }
         if (c.heat >= 1) { c.state = 'chase'; c.overheated = true; c.gunCd = 6; g.audio.play('steam', { at: c.pos, max: 120, vol: clamp(1.3 - dist / 40, 0.3, 1) }); g.fx.burst(this.gunMuzzle(c), 20, [0.75, 0.75, 0.78], 1.5, 1.2, 0.09, -1); }
         else if (c.losT > 1.2 || dist > (def.gunRange ? def.gunRange + 6 : 32) || P.dead) { c.state = 'chase'; c.gunCd = c.kind === 'mecha' ? 1.6 : 3; }
+        break; }
+      case 'mortar': { // sentinela: gira para quem atirou e dispara o morteiro para cima; cai onde o alvo ESTAVA
+        if (!c.mortarAt) c.mortarAt = [P.pos[0], P.pos[1], P.pos[2]]; const ty = Math.atan2(c.mortarAt[0] - c.pos[0], c.mortarAt[2] - c.pos[2]); faceYaw = ty; moveSpeed = 0;
+        if (c.timer <= 0 && Math.abs(angleDiff(c.yaw, ty)) < 0.35) { c.mortarPend = false; c.mortarCd = 8 + Math.random() * 4; const from = this._boneP(c, 'chest', [0, 1.1, -0.1]);
+          g.spawnMortar(from, [c.mortarAt[0], g.world.height(c.mortarAt[0], c.mortarAt[2]), c.mortarAt[2]], c); g.fx.burst(from, 26, [1, 0.6, 0.2], 4, 0.5, 0.07); g.fx.burst(from, 14, [0.5, 0.5, 0.5], 2, 1.2, 0.1); g.audio.play('missileLaunch', { at: from, max: 140 });
+          c.state = 'search'; c.lastSeen = [c.mortarAt[0], c.mortarAt[2]]; c.timer = 14; c.goal = null; c.mortarAt = null; }
+        else if (c.timer < -4) { c.mortarPend = false; c.state = 'search'; c.timer = 10; }
         break; }
       case 'guard': { // abelhas: patrulham em volta da colmeia
         const hv = c.hive; const a = g.env.elapsed * 0.9 + c.uid * 1.7; const rr = 1.6 + (c.uid % 3) * 0.8;
@@ -704,7 +711,7 @@ export class CreatureManager {
     if (c.def.heavyArmor) { // mecha: só C4 (3), foguete (2) ou granada de fragmentação (14) o derrubam
       const per = { c4: c.def.hp + 1, rocket: c.def.hp / 2 + 0.5, grenade: c.def.hp / 14 + 0.05 }[kind] || Math.min(dmg * 0.2, 10); /* sentinela: a mais resistente a bala; cai com 1 C4 */
       if (!per) { g.fx.burst([c.pos[0], c.pos[1] + 2.5, c.pos[2]], 6, [3, 2.2, 1], 4, 0.2, 0.03, 6); g.audio.play('metalHit', { at: c.pos, vol: 0.6 }); if (!this._armorTip || g.env.elapsed - this._armorTip > 8) { this._armorTip = g.env.elapsed; g.ui.toast('🛡 Blindagem pesada! Bala quase não faz dano: 1 C4, 2 foguetes ou 14 granadas derrubam a sentinela.', 'warn'); }
-        if (c.state === 'wander' || c.state === 'search' || c.state === 'return') { c.state = 'chase'; c.lastSeen = [g.player.pos[0], g.player.pos[2]]; } return; }
+        if (c.state === 'wander' || c.state === 'search' || c.state === 'return') { c.state = 'chase'; c.lastSeen = [g.player.pos[0], g.player.pos[2]]; } if (c.kind === 'mecha' && (c.mortarCd || 0) <= 0 && Math.hypot(g.player.pos[0] - c.pos[0], g.player.pos[2] - c.pos[2]) > 30) { c.mortarPend = true; c.state = 'mortar'; c.timer = 1.4; c.mortarAt = null; } return; }
       dmg = per; }
     // humano desmaiado levando mais dano: é finalizado (bruços, mexe os braços, poça de sangue)
     if (c.npc && c.fainted > 0) { c.hp = 0; c.fainted = 0; c.dead = true; c.anim.action = null; c.deathClip = c.clips.finish; c.anim.play(c.clips.finish, 0.05); c.deadTime = 0; c.vy = 0; g.audio.play('hit', { at: c.pos }); g.audio.play('enemyDie', { vol: 0.9 }); g.addBloodPool && g.addBloodPool(c.pos[0], c.pos[2], c.yaw); g.onCreatureKilled(c); return; }
@@ -719,12 +726,13 @@ export class CreatureManager {
     // levou tiro/golpe do jogador: perto (≤ 30 m) vem direto em você; longe fica alerta procurando em volta de onde veio
     if (c.hp > 0 && kind !== 'npc' && kind !== 'robot' && !c.mount && !(c.fainted > 0) && (c.def.hostile || c.def.robot || c.npc || c.def.retaliate) && !g.player.dead) { const P = g.player.pos, dP = Math.hypot(P[0] - c.pos[0], P[2] - c.pos[2]);
       if (dP <= 30) { c.lastSeen = [P[0], P[2]]; c.seenT = 0; if (c.npc) { c.target = 'player'; c.lostT = 0; } else if (c.def.ai !== 'sentinel' && c.state !== 'attack') { c.state = 'chase'; c.alertT = 0; } }
-      else { const e = Math.min(18, dP * 0.25), a = Math.random() * 6.283; c.lastSeen = [P[0] + Math.cos(a) * e, P[2] + Math.sin(a) * e]; if (c.npc) { c.target = null; c.lostT = 0; } c.state = 'search'; c.timer = 14 + Math.random() * 6; c.goal = null; } }
+      else { if (c.kind === 'mecha' && (c.mortarCd || 0) <= 0) c.mortarPend = true; /* sentinela atingida de longe: vira e manda o morteiro */ const e = Math.min(18, dP * 0.25), a = Math.random() * 6.283; c.lastSeen = [P[0] + Math.cos(a) * e, P[2] + Math.sin(a) * e]; if (c.npc) { c.target = null; c.lostT = 0; } c.state = 'search'; c.timer = 14 + Math.random() * 6; c.goal = null; } }
     c.alerted = 10; if (c.hive && c.hp > 0) c.hive.angry = Math.max(c.hive.angry || 0, 20); // abelha ferida: a colmeia toda revida
     if (c.hp <= 0) { c.dead = true; c.anim.action = null; c.anim.play(c.clips.die, 0.1); c.deadTime = 0; c.vy = 0; g.audio.play(c.def.robot ? 'robotDie' : 'enemyDie', { vol: 0.9 }); if (c.hive) { c.hive.killed = (c.hive.killed || 0) + 1; c.hive.angry = Math.max(c.hive.angry || 0, 15); } g.onCreatureKilled(c); return; }
     if (c.def.retaliate) { c.angry = 25; if (c.def.ai === 'flyer') for (const o of this.list) if (o !== c && o.kind === c.kind && !o.dead && Math.hypot(o.pos[0] - c.pos[0], o.pos[2] - c.pos[2]) < 45) o.angry = 20; } // o bando revida junto
     if (c.npc) { if (c.hp > 0 && (!c.anim.busy)) c.anim.playAction(c.clips.hit, { mask: c.clips.masks.upper, fadeIn: 0.04, fadeOut: 0.15 }); return; }
-    if (['charge', 'firing', 'spinup', 'roar', 'antBurrow'].includes(c.state)) return; // ações pesadas não são interrompidas (formiga fugindo pela terra também)
+    if (c.mortarPend && c.hp > 0 && c.state !== 'mortar') { c.state = 'mortar'; c.timer = 1.4; c.mortarAt = null; return; }
+    if (['charge', 'firing', 'spinup', 'roar', 'antBurrow', 'mortar'].includes(c.state)) return; // ações pesadas não são interrompidas (formiga fugindo pela terra também)
     if (!c.anim.busy || (c.anim.action && c.anim.action.clip === c.clips.aim)) c.anim.playAction(c.clips.hit, { mask: c.def.rig === 'human' ? c.clips.masks.upper : null, fadeIn: 0.04, fadeOut: 0.15 });
     if (c.state === 'dive') { c.state = 'climb'; c.timer = 1.2; c.diveCd = 3; }
     else if (c.def.ai === 'sentinel') c.state = 'alarm';
