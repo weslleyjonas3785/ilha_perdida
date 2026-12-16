@@ -11,6 +11,7 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, quat } from '../engine/math.js';
 import { PIECES, ITEMS } from './items.js';
 import { WOOD_GLB } from './wood_glb.js';
+import { stoneRect, stoneFlat } from './glbprops.js';
 // peças de madeira do pacote low poly (nível Madeira): parede, meia parede, parede com porta e piso de tábuas
 function woodPiece(mb, key, c, fx, fy, fz) { const dk = shade(c, 0.72); for (const r of WOOD_GLB[key].tris) { const col = r[0] ? dk : c; mb.setColor(col, 0.85); const v = [0, 1, 2].map((k) => [fx(r[1 + k * 3]), fy(r[2 + k * 3]), fz(r[3 + k * 3])]); mb.flatTri(v[0], v[1], v[2], col); } }
 const pw = (x, a, b) => { const s = Math.sign(x), ax = Math.abs(x); return s * (ax <= a[0] ? ax * b[0] / a[0] : b[0] + (ax - a[0]) * (b[1] - b[0]) / (a[1] - a[0])); };
@@ -171,6 +172,19 @@ export function structMesh(type, tier) { if (STYPES[type] && STYPES[type].metal)
     if (type === 's_doorway') { woodPiece(mb, 'door', c, (x) => pw(x, [0.52, 1.494], [0.6, 1.5]), (y) => wy(y, [2.02, 2.518], [2.2, 3]), (z) => z * 0.3 / W.door.size[2]); return mb.build(); }
     if (type === 's_found' || type === 's_roof') { S(dk); prism(mb, SQ_PTS, type === 's_found' ? -0.3 : -0.25, -0.12, dk); const k = 3 / W.planks.size[0]; woodPiece(mb, 'planks', c, (x) => x * k, (y) => y * (0.12 / W.planks.size[1]), (z) => z * k);
       if (type === 's_roof') { S(dk); for (const z of [-0.75, 0.75]) mb.box(M(0, -0.29, z), 2.9, 0.08, 0.12, dk); } return mb.build(); } }
+  if (tier === 2) { const R = (cx, w, y0, y1) => stoneRect(mb, cx, w, y0, y1, 0.3); // nível Pedra: tudo feito da parede de pedra do pacote
+    const HOLE = [[0, 1.05, 3, 0.9], [0, -1.05, 3, 0.9], [1.05, 0, 0.9, 1.2], [-1.05, 0, 0.9, 1.2]];
+    switch (type) {
+      case 's_wall': R(0, 3, 0, 3); return mb.build();
+      case 's_halfwall': R(0, 3, 0, 1.5); return mb.build();
+      case 's_window': R(-1.05, 0.9, 0, 3); R(1.05, 0.9, 0, 3); R(0, 1.2, 0, 1.0); R(0, 1.2, 2.1, 3); return mb.build();
+      case 's_doorway': R(-1.05, 0.9, 0, 3); R(1.05, 0.9, 0, 3); R(0, 1.2, 2.2, 3); return mb.build();
+      case 's_found': stoneFlat(mb, 0, 0, 3, 3, -0.3, 0); return mb.build();
+      case 's_roof': stoneFlat(mb, 0, 0, 3, 3, -0.25, 0); return mb.build();
+      case 's_fhatch': case 's_hatch': for (const [x, z, w, d] of HOLE) stoneFlat(mb, x, z, w, d, type === 's_hatch' ? -0.25 : -0.3, 0); return mb.build();
+      case 's_stairs': { for (let k = 0; k < 12; k++) { const top = (k + 1) * 0.25; stoneFlat(mb, 0, -1.5 + 0.125 + k * 0.25, 1.4, 0.25, 0, top); } return mb.build(); }
+      case 's_ramp': { const ang = Math.atan2(3, 3), len = Math.hypot(3, 3); stoneFlat(mb, 0, 0, 3, len, 1.5 - 0.2, 1.5, -ang, 1.5, 0); return mb.build(); }
+    } }
   switch (type) {
     case 's_found': S(c); prism(mb, SQ_PTS, -0.3, 0, c); floorTop(mb, tier, SQ_PTS, 0, c); break; // bloco maciço (sem vão embaixo); as 4 pernas são desenhadas à parte (cada uma até o chão)
     case 's_tfound': S(c); prism(mb, TRI_PTS, -0.3, 0, c); floorTop(mb, tier, TRI_PTS, 0, c); break;
@@ -420,7 +434,7 @@ export class StructSystem {
       const side = Math.sign((p0[0] - p.x) * Math.sin(p.rot) + (p0[2] - p.z) * Math.cos(p.rot)) || 1; this.blowDoor(p, side); hit = true; g.net && g.net.onBuild && g.net.onBuild('data', p); }
     // C4 leva junto tudo o que foi construído no raio (bancadas, baús, fogueiras, máquinas…)
     if (kind === 'c4') for (const q of [...g.build.pieces]) { if (STYPES[q.type] || ['flag', 'chest', 'chest_wi', 'chest_iron', 'cabinet'].includes(q.type) || Math.hypot(q.x - p0[0], q.z - p0[2]) > (q === target ? 99 : 4) || Math.abs(q.y - p0[1]) > 8) continue; /* só o que está colado na explosão */
-      if (['wall', 'wallgate', 'door'].includes(q.type)) { q.data = q.data || {}; q.data.c4 = (q.data.c4 || 0) + 1; if (q.data.c4 < 2) { g.fx.burst([q.x, q.y + 1.5, q.z], 14, [0.45, 0.35, 0.25], 3, 0.8, 0.08); hit = true; g.net && g.net.onBuild && g.net.onBuild('data', q); continue; } } /* muro de madeira aguenta 2 C4 */ g.build.remove(q, false); g.fx.burst([q.x, q.y + 0.6, q.z], 20, [0.45, 0.4, 0.32], 4, 1, 0.1); g.net && g.net.onBuild && g.net.onBuild('del', q); hit = true; }
+      if (['wall', 'wallgate', 'door'].includes(q.type)) { q.data = q.data || {}; q.data.c4 = (q.data.c4 || 0) + 1; if (q.data.c4 < (q.type === 'wall' ? 3 : 2)) { g.fx.burst([q.x, q.y + 1.5, q.z], 14, [0.45, 0.35, 0.25], 3, 0.8, 0.08); hit = true; g.net && g.net.onBuild && g.net.onBuild('data', q); continue; } } /* muro de madeira aguenta 2 C4 */ g.build.remove(q, false); g.fx.burst([q.x, q.y + 0.6, q.z], 20, [0.45, 0.4, 0.32], 4, 1, 0.1); g.net && g.net.onBuild && g.net.onBuild('del', q); hit = true; }
     if (hit) this.collapse(); }
   blowDoor(p, side) { const g = this.g, D = p.data; D.blown = side; delete D.lock; p.open = false; p._blowT = performance.now(); for (const c of p.colliders || []) if (c.leaf) c.ghost = true;
     const n = [Math.sin(p.rot) * -side, Math.cos(p.rot) * -side]; g.fx.burst([p.x + n[0] * 0.6, p.y + 1.1, p.z + n[1] * 0.6], 26, [0.35, 0.3, 0.26], 6, 1.2, 0.1); g.fx.burst([p.x, p.y + 1.2, p.z], 14, [1, 0.6, 0.25], 5, 0.4, 0.05); g.audio.play('ferro', { at: [p.x, p.y + 1, p.z], vol: 0.7 }); }

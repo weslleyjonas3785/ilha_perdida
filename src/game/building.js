@@ -9,6 +9,7 @@ import { structShapes, STYPES, FLAG_GAP, FLAG_SITE_GAP, FLAG_R } from './struct.
 import * as BM from './basemeshes.js';
 import { isContainer, CHESTS } from './territory.js';
 import { benchMesh, decoMesh } from './decomesh.js';
+import { fenceMesh, glbBenchMesh, GLB_BENCHES } from './glbprops.js';
 import { DECO } from './benches.js';
 const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh, charger: MX.chargerMesh, elamp: MX.elampMesh };
 
@@ -24,6 +25,7 @@ export class BuildSystem {
     for (const [t, fn] of Object.entries(MACHINE_MESH)) this.meshes[t] = game.renderer.createMesh(fn());
     for (const t of ['bench_tech', 'bench_med', 'bench_carp', 'bench_metal', 'bench_textil', 'bench_pilao']) this.meshes[t] = game.renderer.createMesh(benchMesh(t));
     for (const t of Object.keys(DECO)) this.meshes[t] = game.renderer.createMesh(decoMesh(t));
+    this.meshes.wall = game.renderer.createMesh(fenceMesh()); for (const t of GLB_BENCHES) this.meshes[t] = game.renderer.createMesh(glbBenchMesh(t)); // muro de tábuas e bancadas dos pacotes low poly
   }
   start(type, free = 0, cost = null) { if (!PIECES[type]) return; this.free = free; this.cost = cost; /* custo do projeto (muro/armadilhas) no lugar do kit */ if (!free && !cost && !(PIECES[type].kit) && !this.game.hasSkillFor(type)) { /* quem já tem o kit (armário, baú, cama…) coloca sem precisar da habilidade */ this.game.ui.toast(`🔒 Precisa da habilidade ${this.game.skillName(SKILL_OF[type])} — encontre e leia o livro`, 'warn'); return; } this.mode = type; this.rotStep = 0; this.baseRot = null; this.game.ui.setBuildMode(type); }
   // muro/portão encosta certinho na ponta de outro muro: em linha reta ou em ângulo de 90°
@@ -138,7 +140,7 @@ export class BuildSystem {
       case 'tent': return [box(0, 0, 0.95, 1.3, -0.1, 1.42, { noClimb: true })];
       case 'bed': return [box(0, 0.05, 0.86, 1.1, -0.1, 0.5), box(0, -1.08, 0.88, 0.07, 0.5, 1.28, { noClimb: true }), box(0, 1.08, 0.88, 0.07, 0.5, 0.76), box(1.24, -0.9, 0.25, 0.21, -0.1, 0.55)];
       case 'shelter': return [box(0, -1.45, 1.55, 0.18, -0.1, 2.6, { noClimb: true }), box(0, 0, 1.6, 1.65, 1.75, 2.9, { camOnly: true }), ...[[-1.4, 1.4], [1.4, 1.4]].map(([lx, lz]) => { const [px, pz] = L(lx, lz); return { type: 'cyl', x: px, z: pz, r: 0.13, y0: y, y1: y + 1.4 }; })];
-      case 'wall': return [box(0, 0, 1.5, 0.25, -0.05, 4.1, { noClimb: true })];
+      case 'wall': return [box(0, 0, 2, 0.18, -0.05, 5.0, { noClimb: true })]; // muro de tábuas: 4 m × 5 m
       case 'wallgate': return [box(-1.38, 0, 0.17, 0.27, -0.05, 4.3, { noClimb: true }), box(1.38, 0, 0.17, 0.27, -0.05, 4.3, { noClimb: true }), box(0, 0, 1.22, 0.12, 0, 3.4, { leaf: true, noClimb: true })];
       case 'floor': return [box(0, 0, 1.5, 1.5, -3, 0.2, { platform: true })];
       case 'door': return [box(-1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(1.05, 0, 0.45, 0.22, -0.05, 2.7, { noClimb: true }), box(0, 0, 0.65, 0.22, 2.3, 2.7), box(0, 0, 0.6, 0.1, 0, 2.25, { leaf: true, noClimb: true })];
