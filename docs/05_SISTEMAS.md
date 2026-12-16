@@ -56,6 +56,7 @@
 - Motosserra e broca (`powertools.js`): combustível, R reabastece do galão; som ouvido pelos outros.
 
 ## Veículos (`vehicles.js`, `g.vehicles`)
+- **Modelos dos carros**: `cars_glb.js` (gerado do pacote *Low Poly Cars*, Sketchfab CC-BY) guarda por tipo a geometria (Int16 em mm; +Z frente, +Y cima), as cores de cada variante, a máscara do capô e a roda. `glbCarMesh(tipo, cor, 'body'|'hood')`/`glbWheelMesh(tipo)`; `T.glb` marca o tipo e sobrescreve `wr/wf/wb/W/roof/hood/hoodY/seatDy` com as medidas do modelo. Sem porta/vidro/porta-malas separados nesses carros. `VCOLORS[i]` → variante mais parecida (`cmap`). Fiorino e furgão do pacote não foram usados.
 - Passageiro/piloto (avatar com `st.dr`/`st.rd`) não é atropelado pelo próprio carro. Som do motor: laço só no trecho constante da gravação (`ENG_LOOP`), sem a acelerada.
 - **Capô**: E na frente do carro abre um menu — Abrir o capô / Mexer no motor / **Fechar o capô** / Entrar no veículo (se já dá para dirigir). Depois de tirar o macaco dá para entrar direto pela frente.
 - **Moto com garupa**: com alguém pilotando, E na moto = "Subir na garupa" (`seatPosKey 'garupa'`, clip `rideBack`, mãos na cintura de quem pilota). Quem pilota é conhecido pelo `veh.d` mesmo parado (`_netDrv`).

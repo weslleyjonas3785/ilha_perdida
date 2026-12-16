@@ -15,7 +15,7 @@ import { mat4 } from '../engine/math.js';
 import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { ITEMS } from './items.js';
 import { WATER, ISL } from './world.js';
-import { carBodyMesh, VTYPES } from './vehicles.js';
+import { carBodyMesh, glbCarMesh, VTYPES } from './vehicles.js';
 
 const DROP_T = 900, SAT_EVERY = 10, SAT_DAYS = 3, SAT_FREE = 1200, CRATER_DAYS = 5; let PARTS = 26; /* = SAT_LAYOUT.length (cada pedaço espalhado é uma peça); conferido abaixo */
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -119,7 +119,7 @@ function factoryCols(f) { const W = 36, D = 26, H = 12, T = 0.5, c = Math.cos(f.
 export class WorldEvents {
   constructor(g) { this.g = g; this.key = 'events'; g.events = this; this.s = { drop: null, sat: null, nextDrop: null, lastSat: 0 }; this.yards = null; this.cols = []; this._hud = null;
     const r = g.renderer; this.M = { plane: r.createMesh(planeMesh()), box: r.createMesh(containerMesh()), cdoor: r.createMesh(cdoorMesh()), seg: r.createMesh(segMesh()), chute: r.createMesh(chuteMesh()), sat: r.createMesh(satMesh()), satP: satPieceMeshes().map((m) => r.createMesh(m)), truck: r.createMesh(truckMesh()), fire: r.createMesh(ballMesh(0xffa030)), sun: r.createMesh(ballMesh(0xfff2c0)), smoke: r.createMesh(ballMesh(0x5a5652)), bsmoke: r.createMesh(ballMesh(0x0c0b0a)), factory: r.createMesh(factoryMesh()), cars: {} };
-    for (const t of ['sedan', 'hatch', 'suv', 'pickup']) for (let ci = 0; ci < 4; ci++) try { this.M.cars[t + ci] = r.createMesh(carBodyMesh(t, ci)); } catch (e) { /* sem modelo */ }
+    for (const t of ['sedan', 'hatch', 'suv', 'pickup']) for (let ci = 0; ci < 4; ci++) try { this.M.cars[t + ci] = r.createMesh(VTYPES[t].glb ? glbCarMesh(t, ci) : carBodyMesh(t, ci)); } catch (e) { /* sem modelo */ }
     g.regSave('events', { save: () => this._save(), load: (d) => this._load(d) });
     g.regInteract((p) => this._targets(p)); }
   _save() { const s = this.s; const strip = (o) => o && JSON.parse(JSON.stringify(o, (k, v) => (k === 'guards' || k === 'scav' || k === 'voice' || k === 'tcol' || k === '_lay' ? undefined : v))); return { drop: strip(s.drop), sat: strip(s.sat), nextDrop: s.nextDrop, lastSat: s.lastSat, yards: this.yards ? this.yards.map((y) => ({ looted: y.cars.map((c) => c.looted || 0) })) : null }; }
