@@ -14,6 +14,7 @@ import { Grapple } from './grapple.js';
 import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
 import { glbPlantMesh, glbCount, variantOf } from './treesglb.js';
+import * as FARM from './farm.js';
 import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
 import { Trains } from './trains.js';
@@ -206,7 +207,7 @@ export class Game {
       const PL = mk('plant'); this.groups.plant = new InstGroup(this, PL[0], { wind: true, doubleSided: true, shadow: false, show: () => true, variants: PL, vOf: variantOf }); } // samambaias, flores, trevos e taboas no chão da mata
     this.groups.cactus = new InstGroup(this, r.createMesh(P.cactusMesh(3)), { show: (o) => !o.felled });
     this.groups.stump = new InstGroup(this, r.createMesh(P.stumpMesh()), { show: (o) => o.felled && !o.safeClear }); /* dentro da Safe (cidade) não fica toco */
-    const rockMeshes = [11, 23, 37].map((s) => r.createMesh(P.rockMesh(s))); const richMesh = r.createMesh(P.rockMesh(91, true));
+    const rockMeshes = Array.from({ length: FARM.ROCK_VARIANTS }, (_, i) => r.createMesh(FARM.farmGlbMesh('rocks', i, 0.93))); /* rochas grandes novas (rocks.glb) */ const richMesh = r.createMesh(P.rockMesh(91, true));
     this.groups.rock = rockMeshes.map((m) => new InstGroup(this, m, { show: (o) => !o.mined }));
     this.groups.rich = new InstGroup(this, richMesh, { show: (o) => !o.mined });
     this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(BM.oreMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.12 : k === 'silver' ? 0.06 : k === 'sulfur' ? 0.08 : 0 }));
@@ -214,7 +215,7 @@ export class Game {
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
     // (arbustos de esconder: agora são os do FilesPlants.blend, acima)
     this.groups.reed = new InstGroup(this, r.createMesh(P.reedMesh(13)), { wind: true, doubleSided: true, show: () => true }); // junco seco da beira d'água
-    for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal']) this.groups[k] = new InstGroup(this, r.createMesh(P.pickupMesh(k)), { show: (o) => !o.taken, wind: k === 'fiber', shadow: k === 'fiber' ? false : undefined, emissive: k === 'crystal' ? 0.35 : 0, doubleSided: k === 'fiber' });
+    for (const k of ['stick', 'stone', 'fiber', 'mushroom', 'crystal', 'seeds']) this.groups[k] = new InstGroup(this, r.createMesh(P.pickupMesh(k)), { show: (o) => !o.taken, wind: k === 'fiber' || k === 'seeds', shadow: k === 'fiber' ? false : undefined, emissive: k === 'crystal' ? 0.35 : 0, doubleSided: k === 'fiber' });
     this.groups.crate = new InstGroup(this, r.createMesh(P.crateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.55, 0.5, 0.45, 1] : null) });
     this.groups.milcrate = new InstGroup(this, r.createMesh(P.milCrateMesh()), { show: () => true, tint: (o) => (o.looted ? [0.6, 0.6, 0.55, 1] : null) });
     this.groups.ratfold = new InstGroup(this, r.createMesh(P.ratFoldedMesh()), { show: (o) => !o.taken });
@@ -1217,7 +1218,7 @@ export class Game {
     if (best) {
       const o = best.o; let t = '';
       switch (best.kind) {
-        case 'pickup': t = { stick: 'Coletar galho', stone: 'Pegar pedra', fiber: 'Colher fibra vegetal', mushroom: 'Colher cogumelo', crystal: 'Pegar cristal' }[o.kind]; break;
+        case 'pickup': t = o.kind === 'seeds' ? `Colher sementes de ${FARM.CROPS[o.seed].name.toLowerCase()}` : { stick: 'Coletar galho', stone: 'Pegar pedra', fiber: 'Colher fibra vegetal', mushroom: 'Colher cogumelo', crystal: 'Pegar cristal' }[o.kind]; break;
         case 'bush': t = o.berries ? 'Colher frutas e folhas' : (o.leafT > this.env.elapsed ? '' : 'Colher folhas'); break;
         case 'hive': t = 'Coletar mel'; parts.push(this.equip.hand === 'torch' ? '<span class="sub">🔥 abelhas calmas — mas vão atacar quando você pegar</span>' : '<span class="sub">⚠ as abelhas vão atacar · segure uma tocha para acalmá-las</span>'); break;
         case 'crate': t = o.furn ? FURN_NAMES[o.furn] || 'Revistar' : o.kind === 'milcrate' ? 'Abrir caixa militar' : o.kind === 'tentbox' ? FURN_NAMES.tentbox : 'Vasculhar caixa'; break; case 'special': t = 'Pegar Roupa R.A.T (dobrada)'; break; case 'ext': t = typeof o.label === 'function' ? o.label() : o.label; break; case 'book': t = `Pegar Livro de ${this.skillName(o.skill)}`; parts.push('<span class="sub">📖 livro raro</span>'); break; case 'car': t = 'Revistar carro'; break; case 'drop': { const pk = o.items.length === 1 && this.isPack(o.items[0][0]); t = o.death ? 'Recuperar mochila (túmulo)' : o.box ? 'Lootear caixa da aranha' : pk && !this.equip.back && !this.equip.suit ? `Vestir ${ITEMS[o.items[0][0]].name} nas costas` : o.items.length === 1 ? `Pegar ${ITEMS[o.items[0][0]].name}` : 'Pegar itens'; parts.push(`<span class="sub">segure E: pegar e ficar com ${pk ? 'ela' : 'ele'} na mão</span>`); if (this._ePend && this._ePend.o === o) parts.push(`<span class="sub">✋ ${Math.min(100, Math.round(this._ePend.t / 0.45 * 100))}%</span>`); break; } case 'log': t = 'Coletar tronco'; break; case 'arrow': t = 'Recolher flecha'; break;
@@ -1283,9 +1284,9 @@ export class Game {
     const pick = (fn, x, z) => { if (P.anim.busy || P.swimming) { if (P.swimming) fn(); return; } if (x !== undefined) face(x, z); P.doAction('pickup', (n) => { if (n === 'grab') fn(); }, { faceCam: false }); };
     const day = this.env.day;
     switch (t.kind) {
-      case 'pickup': pick(() => { if (o.taken) return; const map = { stick: ['stick', 1 + (Math.random() < 0.4)], stone: ['stone', 1], fiber: ['fiber', 3], mushroom: ['mushroom', 1], crystal: ['crystal', 1] }; const [id, n] = map[o.kind];
+      case 'pickup': pick(() => { if (o.taken) return; const map = { stick: ['stick', 1 + (Math.random() < 0.4)], stone: ['stone', 1], fiber: ['fiber', 3], mushroom: ['mushroom', 1], crystal: ['crystal', 1], seeds: ['seed_' + o.seed, 2 + Math.floor(Math.random() * 3)] }; const [id, n] = map[o.kind];
         if (this.inv.room(id) < 1) return this.ui.toast('Inventário cheio', 'warn'); this.give(id, n); if (o.kind === 'fiber' && Math.random() < 0.4) this.give('leaf', 1); if (o.kind === 'fiber') this._worm();
-        o.taken = true; o.regrowAt = day + (o.kind === 'crystal' ? 4 : 1); o._grp.dirty(o); this.audio.play('pickup'); }, o.x, o.z); break;
+        o.taken = true; o.regrowAt = day + (o.kind === 'crystal' ? 4 : o.kind === 'seeds' ? 2 : 1); o._grp.dirty(o); this.audio.play('pickup'); }, o.x, o.z); break;
       case 'bush': if (!o.berries && o.leafT > this.env.elapsed) return; pick(() => {
         if (o.berries) { this.give('berry', 2 + Math.floor(Math.random() * 3)); this.give('leaf', 2); o.berries = false; o.regrowAt = day + 1; o.leafT = this.env.elapsed + 90; this.groups.bushB.dirty(o); this.groups.bushE.dirty(o); }
         else { this.give('leaf', 2); this.give('fiber', 2); o.leafT = this.env.elapsed + 90; }
@@ -1622,16 +1623,29 @@ export class Game {
       this._kuruT = (this._kuruT ?? 2) - dt; if (this._kuruT <= 0) { this._kuruT = 1.5 + Math.random() * 3; if (gun) { this.cam.pitch = clamp(this.cam.pitch - (0.05 + Math.random() * 0.08), -1.15, 1.2); this.cam.yaw += (Math.random() - 0.5) * 0.12; this.guns.recoilV = Math.min(1.5, (this.guns.recoilV || 0) + 0.5); } } } }
   // ---------- canteiro, coletor de chuva e composteira ----------
   _hrs(dc) { const h = Math.max(0, dc) * 24; return h >= 1 ? `${Math.ceil(h)} h` : `${Math.max(1, Math.ceil(h * 60))} min`; }
-  _planterText(o, parts, k) { const d = o.data || (o.data = { grow: this._clock() + 0.25 }); const left = d.grow - this._clock();
-    if (left <= -2) return 'Canteiro apodrecido (limpar e plantar de novo)';
-    if (left <= 0) { if (d.fert) parts.push(`<span class="sub">🌿 adubado: colheita farta (${d.fert}×)</span>`); return 'Colher frutas'; }
-    if (!d.fert && this.inv.count('adubo') > 0) { parts.push(`<span class="sub">crescendo · faltam ~${this._hrs(left)} do jogo</span>`); return 'Adubar o canteiro (1 adubo)'; }
-    parts.push(`<span class="sub">${d.fert ? '🌿 adubado · ' : 'sem adubo · '}faltam ~${this._hrs(left)} do jogo</span>`); return 'Canteiro crescendo'; }
-  _usePlanter(p) { const d = p.data || (p.data = { grow: this._clock() + 0.25 }); const now = this._clock();
-    if (now >= d.grow + 2) { d.grow = now + 0.25; this.audio.play('cloth'); this.ui.toast('🥀 As frutas apodreceram no canteiro (ficaram mais de 2 dias sem colher). Plantou de novo.', 'warn'); return; }
-    if (now >= d.grow) { const n = d.fert ? 6 + Math.floor(Math.random() * 4) : 3 + Math.floor(Math.random() * 3); this.give('berry', n); if (Math.random() < (d.fert ? 0.6 : 0.35)) this.give('mushroom', 1); if (d.fert) d.fert--; d.grow = now + (d.fert ? 0.125 : 0.25); this.audio.play('pickup'); this.ui.toast(`🫐 Colheu ${n} frutas do canteiro${d.fert ? ` (adubo: mais ${d.fert} colheita${d.fert > 1 ? 's' : ''})` : ''}`, 'ok'); return; }
-    if (!d.fert && this.inv.count('adubo') > 0) { this.inv.remove('adubo', 1); d.fert = 3; d.grow = now + (d.grow - now) / 2; this.audio.play('pickup'); this.fx.burst([p.x, p.y + 0.5, p.z], 14, [0.35, 0.28, 0.16], 1.5, 0.6, 0.06); this.ui.toast('🌿 Canteiro adubado: cresce no dobro da velocidade e rende mais nas próximas 3 colheitas', 'ok'); return; }
-    this.ui.toast(`🌱 Ainda crescendo: faltam ~${this._hrs(d.grow - now)} do jogo${d.fert ? '' : ' · use adubo da composteira para acelerar'}`, 'info'); }
+  // canteiro de plantio (farm.js): semente → regar (ou chuva) → cresce só com a terra molhada → colher (frutos + sementes)
+  _planterText(o, parts) { const d = o.data || (o.data = {}), now = this._clock(), c = FARM.CROPS[d.crop], wet = FARM.isWet(d, now);
+    if (!c) { const n = FARM.CROP_IDS.filter((k) => this.inv.count('seed_' + k) > 0).length; parts.push(`<span class="sub">${wet ? '💧 terra molhada' : '🟫 terra seca'} · vazio</span>`); return n ? 'Plantar sementes' : 'Canteiro vazio (precisa de sementes)'; }
+    const f = FARM.growFrac(d, now); if (f >= 1) return `Colher ${c.name.toLowerCase()}`;
+    parts.push(`<span class="sub">${c.icon} ${c.name} · ${Math.floor(f * 100)}% · ${wet ? `💧 molhada (~${this._hrs(d.wet - now)})` : '🟫 seca: parou de crescer'}${d.fert ? ' · 🌿 adubado' : ''}</span>`);
+    if (!wet && (this.inv.count('water') || this.inv.count('dirtywater'))) return 'Regar (1 garrafa de água)';
+    if (!d.fert && this.inv.count('adubo') > 0) return 'Adubar (1 adubo)';
+    return wet ? `${c.name} crescendo` : 'Precisa regar (garrafa de água ou chuva)'; }
+  _usePlanter(p) { const d = p.data || (p.data = {}), now = this._clock(), c = FARM.CROPS[d.crop];
+    if (d.grow !== undefined && !d.crop) { delete d.grow; delete d.fert; } // canteiro antigo (frutas): vira canteiro vazio
+    if (!c) { const have = FARM.CROP_IDS.filter((k) => this.inv.count('seed_' + k) > 0); if (!have.length) return this.ui.toast('🌱 Precisa de sementes: procure em volta das vilas (zona rural) ou nas casas delas', 'info');
+      const plant = (k) => { if (!this.inv.count('seed_' + k)) return; this.inv.remove('seed_' + k, 1); Object.assign(d, { crop: k, prog: 0, lu: now, fert: 0 }); delete d.grow; this.audio.play('cloth'); this.fx.burst([p.x, p.y + 0.3, p.z], 10, [0.35, 0.25, 0.15], 1.2, 0.5, 0.05); this.ui.toast(`🌱 Plantou ${FARM.CROPS[k].name.toLowerCase()}. ${FARM.isWet(d, now) ? 'A terra já está molhada.' : 'Agora regue (garrafa de água) ou espere a chuva.'}`, 'ok'); };
+      if (have.length === 1) return plant(have[0]);
+      return this.ui.choose('🌱 Plantar o quê?', have.map((k) => [`<img class="iimg" src="assets/icons/seed_${k}.png" style="width:28px;height:28px;vertical-align:middle"> ${FARM.CROPS[k].name} (${this.inv.count('seed_' + k)})`, () => plant(k)])); }
+    if (FARM.growFrac(d, now) >= 1) { const [a, b] = c.yield; let n = a + Math.floor(Math.random() * (b - a + 1)); if (d.fert) n = Math.ceil(n * 1.5);
+      this.give('crop_' + d.crop, n); const sd = Math.random() < 0.75 ? 1 + Math.floor(Math.random() * 2) : 0; if (sd) this.give('seed_' + d.crop, sd);
+      this.audio.play('pickup'); this.fx.burst([p.x, p.y + 0.4, p.z], 12, [0.3, 0.55, 0.2], 1.2, 0.6, 0.05); this.ui.toast(`${c.icon} Colheu ${n} ${c.name.toLowerCase()}${sd ? ` e ${sd} semente${sd > 1 ? 's' : ''}` : ''}`, 'ok');
+      delete d.crop; delete d.prog; delete d.lu; d.fert = 0; return; }
+    if (!FARM.isWet(d, now)) { const w = this.inv.count('water') ? 'water' : this.inv.count('dirtywater') ? 'dirtywater' : null;
+      if (!w) return this.ui.toast('🟫 Terra seca: a planta só cresce molhada. Traga uma garrafa de água (ou água suja) ou espere a chuva', 'info');
+      FARM.rebase(d, now); d.wet = now + FARM.WET_DAYS; this.inv.remove(w, 1); this.give('bottle', 1); this.audio.play('drink', { vol: 0.4 }); this.fx.burst([p.x, p.y + 0.4, p.z], 16, [0.4, 0.6, 0.9], 1.4, 0.5, 0.04); this.ui.toast(`💧 Regou o canteiro: fica molhado ~${this._hrs(FARM.WET_DAYS)} do jogo`, 'ok'); return; }
+    if (!d.fert && this.inv.count('adubo') > 0) { FARM.rebase(d, now); d.fert = 1; this.inv.remove('adubo', 1); this.audio.play('pickup'); this.fx.burst([p.x, p.y + 0.5, p.z], 14, [0.35, 0.28, 0.16], 1.5, 0.6, 0.06); this.ui.toast('🌿 Canteiro adubado: cresce 50% mais rápido e a colheita rende mais', 'ok'); return; }
+    const left = (c.days - FARM.grown(d, now)) / (d.fert ? 1.5 : 1); this.ui.toast(`${c.icon} ${c.name} crescendo: faltam ~${this._hrs(left)} de terra molhada${d.fert ? '' : ' · adubo da composteira acelera'}`, 'info'); }
   _collectorText(o, parts) { const wv = (o.data && o.data.water) || 0; parts.push(`<span class="sub">💧 ${wv.toFixed(1)}/10 garrafas · ${this.env.cur.rain > 0.2 ? 'chovendo: enchendo' : 'enche quando chove'}</span>`); return wv >= 1 ? 'Pegar água da chuva (potável)' : 'Coletor de chuva'; }
   _useCollector(p) { const d = p.data || (p.data = { water: 0 }); const n = Math.min(Math.floor(d.water), this.inv.room('water')); if (n < 1) { this.ui.toast(d.water >= 1 ? 'Inventário cheio' : '🛢️ O coletor ainda está vazio — espere a chuva', 'info'); return; }
     d.water -= n; this.give('water', n); this.audio.play('drink', { vol: 0.5 }); this.ui.toast(`💧 Encheu ${n} garrafa${n > 1 ? 's' : ''} com água da chuva`, 'ok'); }
@@ -1645,7 +1659,9 @@ export class Game {
     const foods = Object.keys(ITEMS).filter((id) => ITEMS[id].type === 'food' && id !== 'canned'); for (const id of foods) { const n = Math.min(10 - d.food, inv.count(id)); if (n > 0) { inv.remove(id, n); d.food += n; put += n; } }
     if (!put) { this.ui.toast(`Precisa de terra (cave com a picareta) e comida: terra ${d.dirt}/10 · comida ${d.food}/10`, 'warn'); return; }
     this.audio.play('pickup'); if (d.dirt >= 10 && d.food >= 10) { d.start = this._clock(); this.ui.toast('♻️ Composteira cheia — a compostagem começou!', 'ok'); } else this.ui.toast(`♻️ Terra ${d.dirt}/10 · comida ${d.food}/10`, 'info'); }
-  _updateFarm(dt) { const rain = this.env.cur.rain || 0; if (rain < 0.2) return; for (const p of this.build.pieces) if (p.type === 'collector') { const d = p.data || (p.data = { water: 0 }); if (this.world.bldAt(p.x, p.z) || this.world.caveAt(p.x, p.z)) continue; d.water = Math.min(10, d.water + rain * 0.055 * dt); } }
+  _updateFarm(dt) { const rain = this.env.cur.rain || 0; if (rain < 0.2) return; const now = this._clock(), auth = !(this.net && this.net.active && !this.net.host);
+    for (const p of this.build.pieces) if (p.type === 'planter' && auth) { const d = p.data || (p.data = {}); if ((d.wet || 0) < now + 0.05 && !this.world.bldAt(p.x, p.z) && !this.world.caveAt(p.x, p.z)) { FARM.rebase(d, now); d.wet = now + FARM.WET_DAYS; } } /* chuva molha os canteiros (só o host decide; a peça sincroniza) */
+    for (const p of this.build.pieces) if (p.type === 'collector') { const d = p.data || (p.data = { water: 0 }); if (this.world.bldAt(p.x, p.z) || this.world.caveAt(p.x, p.z)) continue; d.water = Math.min(10, d.water + rain * 0.055 * dt); } }
   sleep(p) { this.rest.bedAct({ x: p.x, y: p.y, z: p.z, rot: p.rot || 0, piece: p }); }
   wake() { const P = this.player; P.resting = false; if (P.bed) { P.bed = null; if (this.net && this.net.active) { this.net.send({ to: 'all', t: 'sleep', on: 0 }); if (this.net.host) { this.rest.sleepers.delete('host'); this.rest._check(); } } this.rest._hideHud(); } P.sleeping = false; P.anim.play(P.clips.idle, 0.4); this.input.enabled = true; document.getElementById('fade').classList.remove('on'); }
   onNewDay() {

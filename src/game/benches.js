@@ -256,7 +256,7 @@ export const BENCH_RECIPES = {
     ['bait_lure', 1, '', 1], ['canteen', 1, 'leather:1 cord:1', 1], ['bucket', 1, 'plank:3 cord:1', 1], ['shovel', 1, 'stick:2 plank:2 stone:2', 0], ['pack_impro', 1, '', 0],
   ],
   bench_carp: [
-    ['wlampkit_wood', 1, 'wood:2 stick:2 fiber:2', 0],
+    ['wlampkit_wood', 1, 'wood:2 stick:2 fiber:2', 0], ['canteirokit', 1, 'plank:4 dirt:6', 0],
     /* só tábuas, pregos, chapas e coisas de madeira — fundação, parede, telhado etc. ficam no projeto */
     ['plank', 2, 'wood:1', 0], ['nail', 10, 'iron:1', 0], ['sheet_iron', 1, 'iron:2', 1], ['stick', 4, 'wood:1', 0], ['stake', 2, 'stick:3', 0],
     ['kit_s_door', 1, 'plank:6 nail:4', 1], ['kit_s_window', 1, 'plank:5 nail:4', 1], ['kit_s_window2', 1, 'plank:4 sheet_iron:1 nail:4', 2],

@@ -7,6 +7,7 @@ import { facadeExtras, ladderSpec, ladderMesh } from './town.js';
 
 import { ATLAS, UV_SOLID } from './textures.js';
 import { radSign } from './nuclear.js';
+import { farmGlbMesh } from './farm.js';
 const leafCol = (base) => (y, r) => shade(base, 0.8 + r() * 0.35 + y * 0.015);
 const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 // normal "esférica" da copa: ilumina a folhagem como um volume macio e não como planos soltos
@@ -123,7 +124,8 @@ export function bushMesh(berries, seed = 5) {
 export function pickupMesh(kind) {
   const mb = new MeshBuilder(); const r = rng(kind.length * 31);
   if (kind === 'stick') { mb.cylinder(M(-0.45, 0.05, 0, 0, 1, 0, -Math.PI / 2), 0.035, 0.025, 0.9, 5, hex(0x6b4f33)); mb.cylinder(M(0.1, 0.05, 0, 0.6, 1, 0, -Math.PI / 2), 0.02, 0.012, 0.3, 4, hex(0x6b4f33)); }
-  else if (kind === 'stone') { mb.flex = 0.93; mb.rockSmooth(M(0, 0.07, 0, 0, [1.2, 0.7, 1]), 0.14, 2, 0.4, hex(0x8a857c), r, null, 0.3); mb.rockSmooth(M(0.18, 0.04, 0.1), 0.08, 1, 0.4, hex(0x77726a), r, null, 0.3); }
+  else if (kind === 'stone') return farmGlbMesh('pebble', null, 0.93); // pedrinha coletável (rock.glb simplificada, ~24 cm)
+  else if (kind === 'seeds') { mb.flex = 1; const st = hex(0x6a8a3a), pod = hex(0x9a7a42); for (let i = 0; i < 7; i++) { const a = i * 0.9 + r(), h = 0.35 + r() * 0.25; mb.blade(M(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, a, 1, (r() - 0.5) * 0.5), 0.05, h, st, hex(0x8aa84a)); mb.sphere(M(Math.cos(a) * (0.05 + h * 0.2), h, Math.sin(a) * (0.05 + h * 0.2)), 0.035, 5, 4, pod, 1.4); } mb.sphere(M(0, 0.05, 0, 0, [1, 0.6, 1]), 0.11, 7, 5, hex(0x5a7a32)); } // planta-mãe com vagens: dá sementes
   else if (kind === 'fiber') { mb.flex = 1; for (let i = 0; i < 9; i++) { const a = r() * 6.28; mb.blade(M(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08, a, 1, (r() - 0.5) * 0.4), 0.08, 0.7 + r() * 0.5, hex(0x8a9a3e), hex(0xc8c070)); } }
   else if (kind === 'mushroom') { for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.12, s = 1 - i * 0.2; mb.cylinder(M(x, 0, i * 0.05), 0.025 * s, 0.02 * s, 0.14 * s, 6, hex(0xe8e0cc)); mb.sphere(M(x, 0.14 * s, i * 0.05), 0.07 * s, 8, 5, hex(0xb5452a), 0.55); } }
   else if (kind === 'crystal') { for (let i = 0; i < 5; i++) { const a = i * 1.3; mb.cylinder(M(Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, a, 1, Math.cos(a) * 0.4, Math.sin(a) * 0.4), 0.07, 0.0, 0.5 + r() * 0.3, 5, hex(0x7ad8ff)); } }
@@ -520,10 +522,7 @@ export function pieceMesh(type) {
   const mb = new MeshBuilder(); const r = rng(type.length * 17);
   const wood = hex(0x8a6a44), woodD = hex(0x6a4e30), leaf = hex(0x5a7a34), stone = hex(0x8a857c), cloth = hex(0x8a7a5a);
   switch (type) {
-    case 'campfire':
-      for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; mb.rock(M(Math.cos(a) * 0.6, 0.08, Math.sin(a) * 0.6, 0, [1, 0.7, 1]), 0.17, 0, 0.4, stone, r); }
-      for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4; mb.cylinder(M(Math.cos(a) * 0.48, 0.02, Math.sin(a) * 0.48, -a, 1, 0, 1.0), 0.06, 0.04, 0.62, 6, woodD); }
-      mb.cylinder(M(0, 0.01, 0), 0.42, 0.42, 0.02, 10, hex(0x2a2522), false); break;
+    case 'campfire': return farmGlbMesh('fire', null, 0.5); // fogueira nova (bonfire.glb): pedras em volta e lenha em pé
     case 'tent':
       for (const s of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(s * 0.55, 0.68, 0), M(0, 0, 0, 0, 1, 0, s * 0.68)), 0.06, 1.75, 2.4, cloth);
       mb.box(M(0, 1.38, 0), 0.08, 0.08, 2.6, woodD);

@@ -555,6 +555,11 @@ export class World {
     { const r2 = rng((k * 7919 + this.seed * 31 + 1234567) >>> 0); for (let q = 0; q < 240; q++) { const x = x0 + r2() * TILE, z = z0 + r2() * TILE, t = r2(), ro = r2() * 6.28; const h = ok(x, z, 2.0); if (h === null || h > 90 || this.onRoad(x, z, 1.5)) continue;
       const bio = this.biome(x, z); let kind; if (this.inRuins(x, z)) { if (t < 0.12) kind = 'stone'; else continue; } else if (bio === 'desert') kind = t < 0.55 ? 'stone' : t < 0.65 ? 'stick' : null; else if (bio === 'snow') kind = t < 0.45 ? 'stone' : t < 0.75 ? 'stick' : 'fiber'; else kind = t < 0.36 ? 'stick' : t < 0.68 ? 'stone' : 'fiber';
       if (kind) pickups.push({ kind, x, y: h, z, rot: ro, id: id(np++) }); } }
+    // sementes silvestres na zona rural: em volta das vilas (fora das casas e da rua), sorteio próprio
+    { const CR = ['tomate', 'alface', 'abobora', 'melancia', 'uva', 'morango', 'cenoura', 'milho', 'batata'], r4 = rng((k * 104729 + this.seed * 13 + 777001) >>> 0);
+      for (const st of this.sites) { if (st.kind !== 'village' || Math.abs(st.x - (x0 + TILE / 2)) > TILE / 2 + st.r + 90 || Math.abs(st.z - (z0 + TILE / 2)) > TILE / 2 + st.r + 90) continue;
+        for (let q = 0; q < 26; q++) { const a = r4() * 6.283, d = st.r + 6 + r4() * 80, x = st.x + Math.cos(a) * d, z = st.z + Math.sin(a) * d, c = r4(), ro = r4() * 6.28; if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
+          const h = ok(x, z, 1.5); if (h === null || this.onRoad(x, z, 2) || this.bldAt(x, z)) continue; pickups.push({ kind: 'seeds', seed: CR[Math.floor(c * CR.length)], x, y: h, z, rot: ro, id: id(np++) }); } } }
     // arbustos densos para se esconder (sorteio próprio: não muda o resto do mundo); em moitas de 3–6; nunca no deserto, na neve, na praia ou na estrada
     const shrubs = []; { const r3 = rng((k * 15485863 + this.seed * 97 + 424242) >>> 0); for (let q = 0; q < 26; q++) { const cx = x0 + r3() * TILE, cz = z0 + r3() * TILE, n = 3 + Math.floor(r3() * 4), keep = r3();
       const b0 = this.biome(cx, cz); if (b0 === 'desert' || b0 === 'snow') continue; if (keep > 0.55 + Math.max(0, this.forestDensity(cx, cz)) * 0.8) continue;

@@ -1,3 +1,4 @@
+import { cropItems } from './farm.js';
 import { BENCHES, BENCH_COST, NEW_ITEMS, DECO, BENCH_RECIPES } from './benches.js';
 // Itens, receitas de fabricação/construção e inventário com capacidade limitada.
 // radiação de cada item em % (1–100). Salvamentos antigos tinham só 'true'/1: vira 30%.
@@ -14,6 +15,7 @@ export const ITEMS = {
   circuit: { img: 'circuit', name: 'Circuito', icon: '🔌', stack: 30, type: 'resource', desc: 'Placa recuperada de androides destruídos.' },
   core: { img: 'core', name: 'Núcleo de energia', icon: '🔋', stack: 10, type: 'resource', desc: 'Fonte de energia dos androides grandes.' },
   crystal: { img: 'crystal', name: 'Cristal', icon: '💎', stack: 20, type: 'resource', desc: 'Cristal luminoso das cavernas.' },
+  canteirokit: { img: 'canteiro', name: 'Canteiro de plantio', icon: '🌱', stack: 6, type: 'machine', kg: 8, place: 'planter', desc: 'Feito na bancada de carpintaria. Coloque no chão (botão direito → Posicionar) e plante sementes nele (tomate, alface, abóbora, melancia, uva, morango, cenoura, milho, batata).' },
   berry: { img: 'berry', name: 'Frutas', icon: '🫐', stack: 20, type: 'food', food: 12, water: 4, desc: 'Frutas silvestres. +12 fome, +4 sede.' },
   mushroom: { img: 'mushroom', name: 'Cogumelo', icon: '🍄', stack: 20, type: 'food', food: 8, desc: 'Comestível cru. Melhor assado.' },
   meat: { img: 'meat_cow', name: 'Carne crua', icon: '🥩', stack: 10, type: 'food', food: 14, risk: 0.45, desc: 'Comer crua pode intoxicar. Asse na fogueira.' },
@@ -248,6 +250,7 @@ for (const [k, it] of Object.entries(ITEMS)) if (!it.img && it.type === 'tool') 
 
 // Fabricação (combinação de materiais). station: null | 'bench' | 'fire'
 // itens novos das bancadas
+Object.assign(ITEMS, cropItems()); // sementes e frutos da plantação (farm.js)
 for (const [id, [name, icon, type, ex, desc]] of Object.entries(NEW_ITEMS)) if (!ITEMS[id]) ITEMS[id] = { name, icon, stack: 1, type, ...ex, desc };
 export const RECIPES = [
   { id: 'blueprint', out: 'blueprint', n: 1, cost: { leaf: 3, fiber: 2 }, station: null },
@@ -437,7 +440,7 @@ export const PIECES = {
   battery: { name: 'Bateria de energia', icon: '🔋', cost: { battery: 1 }, desc: 'Guarda até 100 Wh. Polo vermelho = ENTRADA (até 3 fontes), polo verde = SAÍDA (1 painel elétrico ou 1 aparelho).', shape: { type: 'box', hx: 0.3, hz: 0.22, h: 0.6 }, snap: false, power: 'store', kit: true },
   charger: { name: 'Carregador de baterias', icon: '🔌', cost: { chargerkit: 1 }, desc: 'Aparelho (40 W): carrega até 4 baterias (de carro e pequenas). E coloca as descarregadas e tira as carregadas.', shape: { type: 'box', hx: 0.45, hz: 0.3, h: 0.6 }, snap: false, power: 'use', kit: true },
   elamp: { name: 'Lâmpada elétrica', icon: '💡', cost: { elampkit: 1 }, desc: 'Aparelho (12 W): ilumina em volta quando tem energia.', shape: { type: 'cyl', r: 0.22, h: 2.6 }, snap: false, power: 'use', kit: true },
-  planter: { name: 'Canteiro elevado', icon: '🌱', cost: { wood: 4, dirt: 6, berry: 2 }, desc: 'Plante frutas: depois de algumas horas do dia dá para colher (E). Com adubo cresce no dobro da velocidade e rende mais.', shape: { type: 'box', hx: 0.95, hz: 0.6, h: 0.45 }, snap: false },
+  planter: { name: 'Canteiro de plantio', icon: '🌱', img: 'canteiro', cost: { canteirokit: 1 }, desc: 'Canteiro de terra (1,3 m). E com sementes na mochila: planta. Regue com garrafa de água (ou deixe a chuva molhar): só cresce com a terra molhada. Adubo acelera e rende mais.', shape: { type: 'box', hx: 0.65, hz: 0.65, h: 0.24 }, snap: false },
   collector: { name: 'Coletor de chuva', icon: '🛢️', cost: { wood: 4, cloth: 3, scrap: 2 }, desc: 'Barril com funil de lona: junta a água da chuva, que é potável (até 10 garrafas). E para encher garrafas.', shape: { type: 'box', hx: 0.95, hz: 0.65, h: 2.2 }, snap: false },
   composter: { name: 'Composteira', icon: '♻️', cost: { wood: 6, stick: 4 }, desc: 'Coloque 10 terras e 10 comidas (E). Cheia, a barra de compostagem começa a carregar; quando aparecer o ✔ verde em cima, pegue o adubo para os canteiros.', shape: { type: 'box', hx: 0.75, hz: 0.55, h: 1.0 }, snap: false },
   // peças do Projeto (não aparecem no menu B — construídas com o projeto na mão)
@@ -453,7 +456,7 @@ for (const [k, b] of Object.entries(BENCHES)) PIECES[k] = { ...(PIECES[k] || {})
 if (PIECES.bench_pilao) PIECES.bench_pilao.shape = { type: 'cyl', r: 0.36, h: 0.75 }; /* pilão: pequeno, no chão */
 for (const [k, d] of Object.entries(DECO)) PIECES[k] = { name: d.name, icon: d.icon, cost: { [d.kit]: 1 }, desc: (ITEMS[d.kit] && ITEMS[d.kit].desc) || '', shape: d.shape, snap: false, kit: true, deco: d, power: d.power };
 // o que agora sai da bancada como kit (para colocar no chão)
-for (const [k, kit] of [['campfire', 'campfirekit'], ['chest', 'chestkit'], ['bed', 'bedkit'], ['tent', 'bedrollkit'], ['cabinet', 'cabinetkit'], ['chest_wi', 'reinfboxkit'], ['chest_iron', 'safekit'], ['rod', 'rodkit']]) if (PIECES[k]) { PIECES[k].cost = { [kit]: 1 }; PIECES[k].kit = true; }
+for (const [k, kit] of [['campfire', 'campfirekit'], ['chest', 'chestkit'], ['bed', 'bedkit'], ['tent', 'bedrollkit'], ['cabinet', 'cabinetkit'], ['chest_wi', 'reinfboxkit'], ['chest_iron', 'safekit'], ['rod', 'rodkit'], ['planter', 'canteirokit']]) if (PIECES[k]) { PIECES[k].cost = { [kit]: 1 }; PIECES[k].kit = true; }
 for (const [id, it] of Object.entries(ITEMS)) if (it.kit && it.kit.type && !it.place) it.kitPiece = it.kit.type;
 
 

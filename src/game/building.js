@@ -11,6 +11,7 @@ import { isContainer, CHESTS } from './territory.js';
 import { benchMesh, decoMesh } from './decomesh.js';
 import { fenceMesh, glbBenchMesh, GLB_BENCHES } from './glbprops.js';
 import { DECO } from './benches.js';
+import { farmGlbMesh, cropMesh, isWet, stageOf } from './farm.js';
 const MACHINE_MESH = { printer: MX.printerMesh, panel: MX.panelMesh, solar: MX.solarMesh, wind: MX.windTowerMesh, waterwheel: MX.wheelFrameMesh, battery: MX.batteryMesh, rod: MX.rodMesh, charger: MX.chargerMesh, elamp: MX.elampMesh };
 
 const G = 3;
@@ -19,6 +20,7 @@ export class BuildSystem {
   constructor(game) {
     this.game = game; this.pieces = []; this.meshes = {}; this.mode = null; this.rotStep = 0; this.ghost = null;
     for (const t of ['campfire', 'tent', 'shelter', 'wall', 'wallgate', 'floor', 'bench', 'door', 'planter', 'collector', 'composter', 'gtrap']) this.meshes[t] = game.renderer.createMesh(pieceMesh(t === 'door' ? 'doorframe' : t));
+    this.meshes.planter = game.renderer.createMesh(farmGlbMesh('soil')); this.soilWet = game.renderer.createMesh(farmGlbMesh('soilw')); // canteiro seco / molhado (Prop_Soil_Tile)
     // baús, armário e Territoritek: o desenho fica no sistema de território (aqui só para a prévia)
     for (const [t, k] of Object.entries(CHESTS)) this.meshes[t] = game.renderer.createMesh(BM.chestMesh(k.kind)); this.meshes.cabinet = game.renderer.createMesh(BM.cabinetMesh()); this.meshes.flag = game.renderer.createMesh(BM.tkBaseMesh()); this.meshes.bed = game.renderer.createMesh(BM.bedMesh()); this.meshes.bench = game.renderer.createMesh(BM.benchCommonMesh()); this.meshes.bench_mech = game.renderer.createMesh(BM.benchMechMesh()); this.meshes.bench_guns = game.renderer.createMesh(BM.benchGunsMesh()); this.meshes.furnace = game.renderer.createMesh(BM.furnaceMesh());
     this.doorLeaf = game.renderer.createMesh(pieceMesh('door'));
@@ -125,7 +127,7 @@ export class BuildSystem {
     const gh = this.ghost, g = this.game; if (!gh) return;
     if (!gh.valid) { g.ui.toast(gh.reason, 'warn'); g.audio.play('error'); return; }
     const def = PIECES[gh.type]; const free = this.free > 0; if (free) this.free--; else if (!g.inv.pay(this.cost || def.cost)) { g.ui.toast('Recursos insuficientes', 'warn'); return; } if (free && this.free <= 0 && this.adminPlace) this.adminDone = true;
-    const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? { grow: g._clock() + 0.25 } : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } /* árvore cortada aqui não renasce */ if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
+    const np = this.add({ type: gh.type, x: gh.x, y: gh.y, z: gh.z, rot: gh.rot, data: gh.type === 'flag' ? { owner: g.struct ? g.struct.myId() : 'me' } : gh.type === 'planter' ? {} : gh.type === 'collector' ? { water: 0 } : gh.type === 'composter' ? { dirt: 0, food: 0 } : undefined }); if (g.territory) g.territory.onPlaced(np); { const R = 2.4; for (const t of g.world.trees) if (t.felled && Math.hypot(t.x - gh.x, t.z - gh.z) < R) g.blockedTrees.add(t.id); } /* árvore cortada aqui não renasce */ if (np.data && gh.type === 'waterwheel') np.data.water = gh.water;
     if (def.power) g.ui.toast(def.power === 'hub' ? 'Ligue aparelhos e fontes ao painel com fio de cobre (E no aparelho → Puxar fio)' : 'Ligue com fio de cobre a um painel elétrico (E no aparelho → Puxar fio)', 'info');
     g.audio.play('build'); g.fx.burst([gh.x, gh.y + 0.3, gh.z], 18, [0.55, 0.42, 0.28], 2.5, 0.7, 0.07);
     g.ui.toast(`${def.icon} ${def.name} construído`, 'ok'); g.stats.built++;
@@ -149,7 +151,7 @@ export class BuildSystem {
       case 'gtrap': return [box(0, 0, 1.2, 0.1, -0.05, 0.3, { ghost: true, noClimb: true })];
       case 'bench': case 'bench_mech': case 'bench_guns': return [box(0, 0, 0.95, 0.48, -0.05, 1.0)];
       case 'furnace': return [{ type: 'cyl', x, z, r: 0.85, y0: y - 0.1, y1: y + 1.9 }, box(0.95, 0.15, 0.24, 0.24, -0.1, 0.55)];
-      case 'planter': return [box(0, 0, 0.95, 0.6, -0.05, 0.45)];
+      case 'planter': return [box(0, 0, 0.65, 0.65, -0.05, 0.2)];
       case 'collector': return [box(-0.02, 0.06, 0.62, 0.42, -0.1, 1.24)];
       case 'composter': return [box(0, 0, 0.77, 0.57, -0.05, 1.0)];
       case 'printer': return [box(0, 0, 0.48, 0.38, -0.05, 1.05)];
@@ -198,7 +200,9 @@ export class BuildSystem {
     const g = this.game, r = g.renderer;
     for (const p of this.pieces) {
       if (!r.visible(p.x, p.y + 1, p.z, 4) && g.renderer.shadowsEnabled === false) continue;
-      if (!this.meshes[p.type] || isContainer(p.type) || p.type === 'flag') continue; items.push({ mesh: this.meshes[p.type], model: p.model, sphere: [p.x, p.y + 1, p.z, 4] });
+      if (!this.meshes[p.type] || isContainer(p.type) || p.type === 'flag') continue;
+      if (p.type === 'planter') { const now = g._clock(), d = p.data || {}; items.push({ mesh: isWet(d, now) ? this.soilWet : this.meshes.planter, model: p.model, sphere: [p.x, p.y + 0.3, p.z, 1.2] }); const st = stageOf(d, now); if (st >= 0) items.push({ mesh: cropMesh(r, d.crop, st), model: p.model, sphere: [p.x, p.y + 0.6, p.z, 1.3], wind: true }); continue; }
+      items.push({ mesh: this.meshes[p.type], model: p.model, sphere: [p.x, p.y + 1, p.z, 4] });
       if (p.type === 'wallgate') { const m = mat4.mul(mat4.create(), p.model, mat4.fromTRS(mat4.create(), [-1.22, 0, 0], quat.fromEuler(0, -(p.openAng || 0), 0), [1, 1, 1])); mat4.mul(m, m, mat4.fromTRS(mat4.create(), [1.22, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: this.gateLeaf || (this.gateLeaf = g.renderer.createMesh(gateLeafMesh())), model: m, sphere: [p.x, p.y + 1.7, p.z, 3] }); }
       if (p.type === 'door') { const m = mat4.mul(mat4.create(), p.model, mat4.fromTRS(mat4.create(), [-0.52, 0, 0], quat.fromEuler(0, -p.openAng, 0), [1, 1, 1])); mat4.mul(m, m, mat4.fromTRS(mat4.create(), [0.52, 0, 0], [0, 0, 0, 1], [1, 1, 1])); items.push({ mesh: this.doorLeaf, model: m, sphere: [p.x, p.y + 1, p.z, 3] }); }
     }
