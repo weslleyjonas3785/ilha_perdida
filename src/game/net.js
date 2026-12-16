@@ -71,11 +71,11 @@ export class Net {
     const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
-        const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); this.status(`🌐 ${p.name} entrou na partida`, 'ok'); g.ui.mpEvent(`${p.name} entrou na partida`); this._badge(); break; }
+        const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} entrou na partida`, 'ok'); g.ui.mpEvent(`${nm} entrou na partida`); } this._badge(); break; }
       case 'snap': this._applySnap(o); break;
-      case 'leave': { const p = this.peers.get(o.from); if (p) { this.status(`🌐 ${p.name} saiu da partida`, 'info'); g.ui.mpEvent(`${p.name} saiu da partida`); this._removeAvatar(p); this.peers.delete(o.from); } this._badge(); break; }
+      case 'leave': { const p = this.peers.get(o.from); if (p) { { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} saiu da partida`, 'info'); g.ui.mpEvent(`${nm} saiu da partida`); } this._removeAvatar(p); this.peers.delete(o.from); } this._badge(); break; }
       case 'hostgone': this._closed(); break;
-      case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${p.name} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
+      case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
       case 'cs': if (this.client) this._applyCS(o); break;
       case 'cargo': if (g.torch) g.torch.setCargo(o.cid, o.st, true); break;
       case 'tch': if (g.torch) g.torch.remoteTip(o); break;
@@ -150,7 +150,7 @@ export class Net {
     const r = this.g.renderer, VP = r.viewProj, cv = r.canvas; const W = cv.clientWidth, H = cv.clientHeight;
     for (const p of this.peers.values()) { const c = p.av; let el = document.getElementById('tag' + p.id); if (!c) { if (el) el.remove(); continue; } if (!el) { el = document.createElement('div'); el.id = 'tag' + p.id; el.className = 'ntag'; box.appendChild(el); }
       const x = c.pos[0], y = c.pos[1] + 2.25, z = c.pos[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], cw = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
-      const d = Math.hypot(x - this.g.player.pos[0], z - this.g.player.pos[2]); if (cw <= 0.1 || d > 160 || c.hidden || c.invis) { el.style.display = 'none'; continue; } el.style.display = '';
+      const d = Math.hypot(x - this.g.player.pos[0], z - this.g.player.pos[2]); if (cw <= 0.1 || d > 160 || c.hidden || c.invis || !(this.g.players && this.g.players.known(p.pid))) { /* nome só de amigo / mesma equipe */ el.style.display = 'none'; continue; } el.style.display = '';
       el.style.left = ((cx / cw) * 0.5 + 0.5) * W + 'px'; el.style.top = (1 - ((cy / cw) * 0.5 + 0.5)) * H + 'px'; el.textContent = (c.dead ? '☠ ' : '') + p.name; el.style.opacity = d > 60 ? 0.6 : 1; }
   }
   // dano que eu recebi de outro jogador (ou de uma criatura do mundo do dono)

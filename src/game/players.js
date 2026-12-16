@@ -6,8 +6,11 @@ export class PlayerList {
     try { this.friends = new Set(JSON.parse(localStorage.getItem(LS) || '[]')); } catch (e) { this.friends = new Set(); } }
   _save() { try { localStorage.setItem(LS, JSON.stringify([...this.friends])); } catch (e) { /* sem armazenamento */ } }
   isFriend(pid) { return !!pid && this.friends.has(pid); }
+  // nome dos outros só aparece para amigos e para quem é da mesma equipe/clã (bandeira Teamtek); o resto é "Desconhecido"
+  known(pid) { if (!pid) return false; if (this.isFriend(pid)) return true; const g = this.g, now = performance.now(); if (!this._tm || now - this._tmAt > 1000) { this._tmAt = now; try { this._tm = g.teamtek && g.net ? g.teamtek.teamOf(g.net.pid()) : new Set(); } catch (e) { this._tm = new Set(); } } return this._tm.has(pid); }
+  nameOf(p) { return p && this.known(p.pid) ? (p.name || 'Jogador') : 'Desconhecido'; }
   list() { const g = this.g, N = g.net, P = g.player.pos, out = [{ me: true, name: (g.look && g.look.name) || 'Você', pid: N && N.pid ? N.pid() : '', pos: P }];
-    if (N && N.active) for (const p of N.peers.values()) { const pos = p.av ? p.av.pos : p.st && p.st.p; out.push({ id: p.id, name: p.name || 'Jogador', pid: p.pid || '', pos, host: p.id === 1 }); } return out; }
+    if (N && N.active) for (const p of N.peers.values()) { const pos = p.av ? p.av.pos : p.st && p.st.p; out.push({ id: p.id, name: this.nameOf(p), pid: p.pid || '', pos, host: p.id === 1 }); } return out; }
   toggle() { if (this.open) this.close(); else this.show(); }
   close() { const el = document.getElementById('plList'); if (el) el.remove(); this.open = false; if (this._kd) { window.removeEventListener('keydown', this._kd, true); this._kd = null; } this.g.input.wantLock = true; }
   show() { this.open = true; this.g.input.wantLock = false; if (document.pointerLockElement) document.exitPointerLock(); this._draw();
@@ -28,7 +31,7 @@ export class PlayerList {
   // mensagens da rede
   onNet(o) { const g = this.g, N = g.net;
     if (o.t === 'friendReq') { if (this.isFriend(o.pid)) { N.send({ to: o.from, t: 'friendOk', name: (g.look && g.look.name) || 'Jogador', pid: N.pid() }); return true; }
-      g.audio.play('ping'); g.ui.choose(`🤝 <b>${esc(o.name || 'Jogador')}</b> quer ser seu amigo`, [['✔ Aceitar', () => { this.friends.add(o.pid); this._save(); N.send({ to: o.from, t: 'friendOk', name: (g.look && g.look.name) || 'Jogador', pid: N.pid() }); g.ui.toast(`🤝 Agora você e ${o.name} são amigos`, 'ok'); if (this.open) this._draw(); }], ['✕ Recusar', () => N.send({ to: o.from, t: 'friendNo', name: (g.look && g.look.name) || 'Jogador', pid: N.pid() })]]); return true; }
+      g.audio.play('ping'); g.ui.choose(`🤝 Um jogador (código <b>${esc(String(o.pid || '—').replace(/^p/, '').toUpperCase())}</b>) quer ser seu amigo`, [['✔ Aceitar', () => { this.friends.add(o.pid); this._save(); N.send({ to: o.from, t: 'friendOk', name: (g.look && g.look.name) || 'Jogador', pid: N.pid() }); g.ui.toast(`🤝 Agora você e ${o.name} são amigos`, 'ok'); if (this.open) this._draw(); }], ['✕ Recusar', () => N.send({ to: o.from, t: 'friendNo', name: (g.look && g.look.name) || 'Jogador', pid: N.pid() })]]); return true; }
     if (o.t === 'friendOk') { this.friends.add(o.pid); this.sent.delete(o.pid); this._save(); g.ui.toast(`🤝 ${o.name} aceitou: agora vocês são amigos (aparecem no mapa)`, 'ok'); if (this.open) this._draw(); return true; }
     if (o.t === 'friendNo') { this.sent.delete(o.pid); g.ui.toast(`${o.name} recusou o pedido de amizade`, 'info'); if (this.open) this._draw(); return true; }
     return false; }

@@ -46,6 +46,7 @@ export class Chat {
   recv(o) { const g = this.g; if (!o || typeof o.txt !== 'string') return; const me = g.net ? g.net.pid() : 'pme'; if (o.pid === me) return; const P = g.player.pos;
     if (o.ch === 'proximo' && Array.isArray(o.p) && Math.hypot(o.p[0] - P[0], o.p[1] - P[2]) > NEAR_R) return;
     if (o.ch === 'equipe' && !(g.teamtek && g.teamtek.teamOf(me).has(o.pid))) return;
+    if (!(g.players && g.players.known(o.pid))) o = { ...o, name: 'Desconhecido' }; // nome só para amigos / mesma equipe
     this.add(o, false); if (g.audio && !this.open) g.audio.play('click', { vol: 0.25 }); }
   system(txt) { this.add({ ch: 'sys', txt, name: '' }, true); }
   add(o, mine) { this.msgs.push({ id: (this._id = (this._id || 0) + 1), ch: o.ch, txt: String(o.txt).slice(0, 160), name: String(o.name || '').slice(0, 24), mine, at: performance.now() }); if (this.msgs.length > MAX) this.msgs.shift(); this._render(); }

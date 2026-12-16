@@ -29,6 +29,10 @@
 
 Ações de amigo: `g.net.mirror.act({a:'…', …})` → host aplica em `_hostAct` e manda para todos.
 
+## Nomes dos outros jogadores
+- O nome de outro jogador só aparece se ele for **amigo** (lista P) ou da **mesma equipe/clã** (bandeira Teamtek): `players.known(pid)` / `players.nameOf(p)`.
+- Estranho: sem etiqueta em cima da cabeça, "Um sobrevivente entrou/saiu da partida", "Desconhecido" na lista P e no chat, pedido de amizade e transferência bancária mostram só o código.
+
 ## Checklist obrigatório para toda função nova
 1. Estado no mundo (aberto/fechado, posição, estoque)? → o host é a verdade; mandar para os amigos (`mw`/`me` ou mensagem nova em `netmirror.js`).
 2. O amigo pode mudar esse estado? → ação `mirror.act` + `_hostAct`; marcar local como pendente para não piscar.
