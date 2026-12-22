@@ -1774,7 +1774,7 @@ export class Game {
     for (let i = n; i < this._lmEls.length; i++) this._lmEls[i].style.display = 'none';
   }
   // loot no chão perto do jogador (para a área "Próximo" do inventário)
-  nearLoot(R = 3.2) { const P = this.player.pos, out = []; const PICK = { stick: 'stick', stone: 'stone', fiber: 'fiber', mushroom: 'mushroom', crystal: 'crystal' }, PN = { fiber: 3 };
+  nearLoot(R = 3.2) { const P = this.player.pos, out = []; const PICK = { stick: 'stick', stone: 'stone', mushroom: 'mushroom', crystal: 'crystal' }, PN = {}; /* capim de fibra do chão não entra na lista "Próximo": só se colhe com E (antes um clique sem querer colhia e, com a mochila cheia, caía um pacote de fibra no chão) */
     for (const d of this.drops) { if (Math.hypot(d.x - P[0], d.z - P[2]) > R || Math.abs((d.y ?? P[1]) - P[1]) > 2.5) continue; d.items.forEach((it, i) => { if (ITEMS[it[0]]) out.push({ src: 'drop', d, id: it[0], n: it[1], rad: !!it[2], ref: it }); }); }
     for (const o of this.world.pickups) { if (o.taken || Math.abs(o.x - P[0]) > R || Math.abs(o.z - P[2]) > R || Math.hypot(o.x - P[0], o.z - P[2]) > R) continue; const id = PICK[o.kind]; if (id) out.push({ src: 'pick', o, id, n: PN[o.kind] || 1, rad: false }); }
     for (const a of this.arrows) if (a.stuck && Math.hypot(a.p[0] - P[0], a.p[2] - P[2]) < R) out.push({ src: 'arrow', a, id: 'arrow', n: 1, rad: false });

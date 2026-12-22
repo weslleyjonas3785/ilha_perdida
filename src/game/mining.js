@@ -125,14 +125,14 @@ export class Mining {
       items.push({ mesh: M.head, model: mat4.mul(mat4.create(), p.model, mat4.compose([0, lift, 0], 0)), sphere: sph });
       items.push({ mesh: M.bit, model: mat4.mul(mat4.create(), p.model, mat4.compose([0, lift - 0.75, 0], p._spin || 0)), sphere: sph }); }
     // brocas das patas da frente das formigas (giram quando perfuram, brigam ou cavam)
-    if (g.creatures) for (const c of g.creatures.list) { if (c.kind !== 'ant' || !c.anim || !c.skel || c.gone) continue; if (Math.abs(c.pos[0] - eye[0]) > 70 || Math.abs(c.pos[2] - eye[2]) > 70) continue;
+    if (g.creatures) for (const c of g.creatures.list) { if (c.kind !== 'ant' || !c.anim || !c.skel || c.gone) continue; if (Math.abs(c.pos[0] - eye[0]) > 170 || Math.abs(c.pos[2] - eye[2]) > 170) continue; /* brocas visíveis de longe também (antes sumiam a 70 m e a formiga parecia sem broca) */
       const sk = c.skel, p = sk.bug; if (!p) continue; const I = sk.index, n = p.legs / 2, front = (n - 1) / 2;
       const spin = c.dead ? 0 : c.drilling ? 34 : (c.state === 'chase' || c.state === 'attack') ? 14 : 0; c._dA = ((c._dA || 0) + (this._dt || 0.016) * spin) % 6.2832;
       for (const s of [1, -1]) { const S = s > 0 ? 'L' : 'R'; const bi = I[`${S}0b`]; if (bi === undefined) continue;
         const knee = [s * p.side + s * p.l1 * 0.8, p.h + p.l1 * 0.6, p.len * 0.3]; const foot = [knee[0] + s * p.l2 * 0.45, 0.0, knee[2] + front * p.l2 * 0.18]; const mid = [(knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2, (knee[2] + foot[2]) / 2];
         const dir = [foot[0] - mid[0], foot[1] - mid[1], foot[2] - mid[2]]; const L = Math.hypot(...dir); const base = [mid[0] + dir[0] / L * 0.02, mid[1] + dir[1] / L * 0.02, mid[2] + dir[2] / L * 0.02]; const tip = [base[0] + dir[0], base[1] + dir[1], base[2] + dir[2]];
         const bm = beamMat(base, tip).m; const skin = c.anim.boneMats.subarray(bi * 16, bi * 16 + 16);
-        const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, skin), mat4.mul(mat4.create(), bm, mat4.compose([0, 0, 0], c._dA * s, 1.15)));
+        const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, skin), mat4.mul(mat4.create(), bm, mat4.compose([0, 0, 0], c._dA * s, 1.3)));
         items.push({ mesh: M.adrill, model: m, sphere: [c.pos[0], c.pos[1] + 0.4, c.pos[2], 1.5] }); } }
   }
   // patas da frente: levantadas para frente perfurando a pedra, apontadas para o chão cavando

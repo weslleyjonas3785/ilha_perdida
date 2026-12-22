@@ -772,10 +772,11 @@ body.touch #fsBtn{opacity:.85;pointer-events:auto;transform:scale(.8);top:2px;ri
 #needs{display:flex;flex-direction:column;gap:6px;padding:14px 16px 14px 12px;background:rgba(18,20,24,.78);border-radius:60px 60px 60px 60px;min-width:96px}
 #needs .need{display:flex;align-items:center;gap:8px}#needs svg{width:30px;height:30px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}#needs b{font-size:15px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000;min-width:40px}
 #needs .need.low b{color:#ff7a5a}#needs .need.low svg{animation:needPulse 1s infinite}@keyframes needPulse{50%{transform:scale(1.12)}}
-#vitals{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
-#vitals .bar.vit{grid-template-columns:30px 300px 0;gap:4px}#vitals .bar.vit i{font-size:24px;filter:drop-shadow(0 1px 2px #000)}#vitals .bar.vit b{display:none}
-#vitals .track{height:14px;border-radius:8px;background:rgba(30,32,36,.75);border:2px solid rgba(0,0,0,.55);overflow:hidden}#vitals .bar[data-k=hp] .fill{background:linear-gradient(#ff4a3a,#c8201a)}#vitals .bar[data-k=stamina] .fill{background:linear-gradient(#ffd23a,#d89a10)}
-#vitals .bar[data-k=stamina]{opacity:0;transition:opacity .25s}#vitals.run .bar[data-k=stamina]{opacity:1}
+#vitals{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);display:flex;flex-direction:column;gap:3px;align-items:center;pointer-events:none;transition:opacity .4s}
+#vitals .bar.vit{grid-template-columns:14px 170px 0;gap:4px;align-items:center}#vitals .bar.vit i{font-size:11px;font-style:normal;opacity:.85;filter:drop-shadow(0 1px 1px #000)}#vitals .bar.vit b{display:none}
+#vitals .track{height:5px;border-radius:3px;background:rgba(20,22,26,.45);border:1px solid rgba(0,0,0,.35);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}#vitals .bar[data-k=hp] .fill{background:linear-gradient(90deg,#d8392c,#ff5a48)}#vitals .bar[data-k=stamina] .fill{background:linear-gradient(90deg,#d89a10,#ffd23a)}
+#vitals .bar[data-k=stamina]{opacity:0;transition:opacity .25s}#vitals.run .bar[data-k=stamina]{opacity:.9}
+#vitals.calm .bar[data-k=hp]{opacity:.4}/* vida cheia: quase some (discreto) */
 body.touch #vitals{bottom:120px;transform:translateX(-50%) scale(.8)}body.mobile #vitals{bottom:110px;transform:translateX(-50%) scale(.7)}
 /* inventário: sem o painel do lado — as opções aparecem no próprio item clicado */
 #invDetail{display:none!important}.invwrap3{grid-template-columns:228px auto}

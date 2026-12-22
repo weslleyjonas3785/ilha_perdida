@@ -46,13 +46,12 @@ export class Storms {
       const cand = g.world.trees.filter((t) => !t.felled && t.collider && t.type !== 'cactus' && Math.abs(t.x - P.pos[0]) < 70 && Math.abs(t.z - P.pos[2]) < 70 && Math.hypot(t.x - P.pos[0], t.z - P.pos[2]) > 6);
       if (cand.length) g.audio.play('wind', { vol: 1 }); /* o vento não derruba mais árvore: só o raio derruba */ } } else this.windDir = null;
     // raios
-    if (W === 'raios' && env.cur.rain > 0.5) { this.boltT -= dt; if (this.boltT <= 0) { this.boltT = 3 + Math.random() * 7; this._strikeRandom(); } }
+    if (W === 'raios' && env.cur.rain > 0.5) { this.boltT -= dt; if (this.boltT <= 0) { const des = (g._desK || 0) > 0.5; this.boltT = (3 + Math.random() * 7) * (des ? 4 : 1); this._strikeRandom(); } } /* no deserto (seco) os raios são bem mais raros */
     // vulcão
     this._volcano(dt); this._lavaTick(dt); if (this.feat) this.feat.tick(dt); this._fx(dt); }
   _strikeRandom() { const g = this.g, P = g.player; let at;
-    // quem está com ferro na mão atrai: às vezes o raio cai nele ou bem perto
-    if (!P.dead && !P.inCave && !g.sheltered(P.pos) && this.ironInHand() && Math.random() < 0.35) { const a = Math.random() * 6.283, d = Math.random() < 0.5 ? 0 : 1 + Math.random() * 2.5; at = [P.pos[0] + Math.cos(a) * d, 0, P.pos[2] + Math.sin(a) * d]; }
-    else { const a = Math.random() * 6.283, d = 20 + Math.random() * 160; at = [P.pos[0] + Math.cos(a) * d, 0, P.pos[2] + Math.sin(a) * d]; }
+    // raio cai em lugar aleatório (metal na mão não atrai mais o raio)
+    { const a = Math.random() * 6.283, d = 20 + Math.random() * 160; at = [P.pos[0] + Math.cos(a) * d, 0, P.pos[2] + Math.sin(a) * d]; }
     this.strike(at); }
   strike(at) { const g = this.g, P = g.player, w = g.world; at[1] = w.height(at[0], at[2]);
     // para-raios por perto: o raio vai nele e carrega as baterias
