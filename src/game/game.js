@@ -15,6 +15,7 @@ import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
 import { glbPlantMesh, glbCount, variantOf } from './treesglb.js';
 import * as FARM from './farm.js';
+import { HeroModels, HERO_COUNT, HERO_NAMES } from './hero.js';
 import { iconSrc as FARM_ICON } from './farm_icons.js';
 import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
@@ -136,7 +137,7 @@ const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, sw
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
 export const HAND_PIECES = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
 export class Game {
-  static HAIR_STYLES = HAIR_STYLES; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
+  static HERO_COUNT = HERO_COUNT; static HERO_NAMES = HERO_NAMES; static HAIR_STYLES = HAIR_STYLES; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -173,6 +174,7 @@ export class Game {
     await step(0.4, 'Modelando personagem e animações…');
     const skel = makeChibiSkeleton(); const clips = buildHumanClips(skel, 'player');
     this.look = { ...LOOK_DEFAULT, ...(this._loadJSON(SAVE_KEY)?.look || {}) };
+    this.hero = new HeroModels(this); /* personagem = GLB original */
     this.playerAssets = { skel, clips, mesh: r.createMesh(buildPlayerMesh(skel, this.look)) };
     await loadModelOverride(this, 'assets/models/models.json').catch(() => null);
     this.creatureAssets = buildCreatureAssets(r);
@@ -440,11 +442,12 @@ export class Game {
     const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } return o; }
   // aparência completa (corpo + roupa + traje + mochila nas costas): a mesma para o próprio boneco e para o que os outros jogadores veem
   fullLook() { return { ...this.look, ...this.clothLook(), suit: (this.equip && this.equip.suit) || null, pack: this.equip && !this.equip.suit && !this.packOnGround ? this.equip.back || null : null }; }
-  applyLook(now) { if (this.look && this.look.sex === 'f') { this.look.sex = 'm'; this.look.voice = null; if (this.look.hairStyle === 'rabo') this.look.hairStyle = 'curto'; } /* personagem feminina removida: só o homem */ const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return;
+  applyLook(now) { if (this.look && this.look.hero == null) this.look.hero = 11; /* personagem do GLB original (padrão: short e tênis) */ if (this.look && this.look.sex === 'f') { this.look.sex = 'm'; this.look.voice = null; if (this.look.hairStyle === 'rabo') this.look.hairStyle = 'curto'; } /* personagem feminina removida: só o homem */ const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return;
     // trocou de roupa jogando: anima "vestindo" (bate nos braços) e a peça aparece no meio da animação
     const P = this.player, ck = JSON.stringify([this.clothLook(), L.suit]); if (!now && old && this._clothKey && ck !== this._clothKey && this.state === 'playing' && P && !P.dead && !P.sleeping && !P.seat) { if (this._dressing) return; this._dressing = true;
       const fin = () => { if (!this._dressing) return; this._dressing = false; this.applyLook(true); }; if (P.doAction('dress', (n) => { if (n === 'wear') fin(); }, { onEnd: fin })) { this.audio.play('cloth'); return; } this._dressing = false; }
-    this._clothKey = ck; this._lookKey = key; this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, L)); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
+    this._clothKey = ck; this._lookKey = key; const useHero = this.heroOn(L); if (useHero) { const f = L.hero; this.hero.load(f).then((parts) => { if (this.look && this.look.hero === f) this.playerAssets.hero = parts; }); } else this.playerAssets.hero = null;
+    this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, useHero && this.hero.cache.has(L.hero) ? { ...L, noBody: true } : L)); if (useHero && !this.hero.cache.has(L.hero)) this.hero.load(L.hero).then(() => { this._lookKey = null; this.applyLook(true); }); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
   isGun(id) { return !!GUNS[id]; }
   _createCamera(dt) {
     const P = this.player, inp = this.input; if (inp.mouse.left || inp.touchActive) this.creatorYaw += inp.mouse.dx * 0.01; /* parado: só gira clicando e arrastando */
@@ -1832,7 +1835,8 @@ export class Game {
     for (const o of w.rocks) { if (o.mined || Math.abs(o.x - p[0]) > R || Math.abs(o.z - p[2]) > R || Math.hypot(o.x - p[0], o.z - p[2]) > R * 0.8) continue; o.mined = true; o.regrowAt = this.env.day + 3; if (o.collider) o.collider.ghost = true; if (o._grp) o._grp.dirty(o); this.fx.burst([o.x, o.y + 0.5, o.z], 20, [0.55, 0.53, 0.5], 6, 1.0, 0.1); r++; }
     if (t + r) this.audio.play('rockbreak', { at: p, vol: 0.9 }); }
   structCost(type) { return STR.costOf(type, STR.placeTier(type)); }
-  buildAvatarMesh(look) { return buildPlayerMesh(this.playerAssets.skel, { ...LOOK_DEFAULT, ...look }); }
+  heroOn(L) { return !!L && L.hero != null && !L.suit && !L.sex2; } // personagem do GLB original (sem traje especial)
+  buildAvatarMesh(look) { const L = { ...LOOK_DEFAULT, ...look }; return buildPlayerMesh(this.playerAssets.skel, this.heroOn(L) ? { ...L, noBody: true } : L); }
   // multiplayer: entrar no mundo do dono (fotografia do mundo) — o personagem de cada um fica salvo no próprio navegador
   _mpKey() { return this.sharedCode ? 'ilhaperdida_mp_c_' + this.sharedCode : 'ilhaperdida_mp_' + (this.net.worldName || 'mundo').replace(/[^a-z0-9]/gi, '_').slice(0, 30); }
   _mpEnterClient(s) {
@@ -2181,7 +2185,7 @@ export class Game {
       const now = this.env.elapsed || 0; for (const c of this.creatures.list) { if (!c.holes || !c.holes.length || !c.anim || !c.anim.world || c.gone) continue; if (Math.abs(c.pos[0] - eye[0]) > 60 || Math.abs(c.pos[2] - eye[2]) > 60) continue;
         for (const h of c.holes) { const W = c.anim.world[h.bi]; if (!W) continue; const m = mat4.mul(mat4.create(), mat4.mul(mat4.create(), c.model, W), mat4.compose(h.l, 0, 0.046)); items.push({ mesh: this._holeRM, model: m, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false });
           const age = now - h.t; if (age < 6) items.push({ mesh: this._holeGM, model: mat4.mul(mat4.create(), m, mat4.compose([0, 0, 0], 0, 1.35)), emissive: 3 * (1 - age / 6), alpha: 0.6 * (1 - age / 6), sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 3], shadow: false }); } } }
-    for (const c of this.creatures.list) { const d = Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]); if (d > 130 || (c.avatar && c.invis) || c.inVeh) continue; if (c.lostBones && this.gore) this.gore.fix(c); items.push({ mesh: c.mesh, model: c.model, bones: c.anim.boneMats, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2 * c.def.scale], rim: 0.3 });
+    for (const c of this.creatures.list) { const d = Math.hypot(c.pos[0] - eye[0], c.pos[2] - eye[2]); if (d > 130 || (c.avatar && c.invis) || c.inVeh) continue; if (c.lostBones && this.gore) this.gore.fix(c); items.push({ mesh: c.mesh, model: c.model, bones: c.anim.boneMats, sphere: [c.pos[0], c.pos[1] + 1, c.pos[2], 2 * c.def.scale], rim: 0.3 }); if (c.heroParts) this.hero.push(items, c.heroParts, c.model, c.anim.boneMats, [c.pos[0], c.pos[1] + 1, c.pos[2], 2]); /* outro jogador com o personagem GLB */
       if (c.kind === 'mecha') { if (!this.mechaGun) { this.mechaGun = r.createMesh(MECHA.mechaGunMesh()); this.mechaLampM = r.createMesh(MECHA.mechaLampMesh()); } const h = c.heat;
         /* as metralhadoras já fazem parte do modelo novo */
         if (!c.dead) { const lm = this.creatures.mechaLamp(c); const red = c.engaged; items.push({ mesh: this.mechaLampM, model: lm, sphere: [c.pos[0], c.pos[1] + 3, c.pos[2], 1], tint: red ? [1, 0.12, 0.08, 1] : [1, 0.85, 0.55, 1], emissive: 1 });
@@ -2198,7 +2202,7 @@ export class Game {
     if (!this.menuMode) {
       const a = this.admin && this.admin.on.invis ? Math.min(P.alpha, 0.28) : P.alpha; /* invisível: para você fica um vulto transparente */
       P.drawDust(r, dt); this.furnace.particles(r, this.env.elapsed);
-      if (!(P.seat && P.seat.hidden)) items.push({ mesh: this.playerAssets.mesh, model: P.model, bones: P.anim.boneMats, alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2], tex: this.playerAssets.tex, rim: 0.35 });
+      if (!(P.seat && P.seat.hidden)) { items.push({ mesh: this.playerAssets.mesh, model: P.model, bones: P.anim.boneMats, alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2], tex: this.playerAssets.tex, rim: 0.35 }); if (this.playerAssets.hero && this.heroOn(this.fullLook())) this.hero.push(items, this.playerAssets.hero, P.model, P.anim.boneMats, [P.pos[0], P.pos[1] + 1, P.pos[2], 2], a < 0.99 ? a : undefined); }
       if (this.carryBox && this.build.meshes[this.carryBox.type]) items.push({ mesh: this.build.meshes[this.carryBox.type], model: mat4.mul(mat4.create(), P.model, BOX_HOLD), alpha: a < 0.99 ? a : undefined, sphere: [P.pos[0], P.pos[1] + 1, P.pos[2], 2] }); // baú nas mãos
       // armas nas costas (2 espaços, uma de cada lado, na diagonal)
       if (!P.sleeping && P.anim.world && this.playerAssets.skel.index.chest !== undefined) { const I = this.playerAssets.skel.index; const CW = mat4.mul(mat4.create(), P.model, P.anim.world[I.chest]); let skip = this.equip.hand;

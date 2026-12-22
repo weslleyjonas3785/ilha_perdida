@@ -121,7 +121,7 @@ export class Net {
     const g = this.g, CM = g.creatures; const A = CM.assets; if (!A.rigs.avatar) { A.rigs.avatar = { skel: g.playerAssets.skel, clips: g.playerAssets.clips }; A.meshes.avatar = g.playerAssets.mesh; }
     const s = p.st; const pos = s ? s.p : g.player.pos; const c = CM.addNet('avatar', pos[0], pos[1], pos[2]); c.avatar = true; c.peer = p.id; c.net = true; c.hp = 100; p.av = c; this._lookAvatar(p); return c;
   }
-  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look); if (p.lookKey === key) return; p.lookKey = key; try { c.mesh = g.renderer.createMesh(g.buildAvatarMesh(p.look)); } catch (e) { console.warn(e); } }
+  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look); if (p.lookKey === key) return; p.lookKey = key; try { c.mesh = g.renderer.createMesh(g.buildAvatarMesh(p.look)); } catch (e) { console.warn(e); } const L = { ...p.look }; if (g.heroOn(L)) { const f = L.hero; g.hero.load(f).then((parts) => { if (p.av === c && p.look && p.look.hero === f) c.heroParts = parts; }); } else c.heroParts = null; } /* o outro jogador aparece com o personagem GLB que escolheu */
   _removeAvatar(p) { if (p.av) { this.g.creatures.remove(p.av); p.av = null; } const t = document.getElementById('tag' + p.id); if (t) t.remove(); }
   _stepAvatar(p, dt) {
     const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); const C = c.clips;

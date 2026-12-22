@@ -116,33 +116,34 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
 // As cores dos itens tingem a roupa (mantendo as dobras da textura); a pele segue o tom escolhido e o couro cabeludo a cor do cabelo.
 let MAN = null;
 function manData() { if (MAN !== null) return MAN; try { const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-    const un = (o) => ({ n: o.n, t: o.t, P: new Int16Array(b(o.pos).buffer), X: new Uint16Array(b(o.idx).buffer), J: b(o.j), W: b(o.w), C: b(o.col), R: o.reg ? b(o.reg) : null, H: o.hide ? new Uint16Array(b(o.hide).buffer) : null });
+    const un = (o) => { const G = { n: o.n, t: o.t, P: new Int16Array(b(o.pos).buffer), X: new Uint16Array(b(o.idx).buffer), J: b(o.j), W: b(o.w), C: b(o.vcol), R: o.vreg ? b(o.vreg) : null, H: o.hide ? new Uint16Array(b(o.hide).buffer) : null };
+      // normais suaves por vértice (média das faces): pele e tecido lisos, sem aspecto facetado/borrado
+      const N = new Float32Array(G.n * 3), P = G.P, X = G.X; for (let t = 0; t < G.t; t++) { const a = X[t * 3], c1 = X[t * 3 + 1], c2 = X[t * 3 + 2]; const ux = P[c1 * 3] - P[a * 3], uy = P[c1 * 3 + 1] - P[a * 3 + 1], uz = P[c1 * 3 + 2] - P[a * 3 + 2], vx = P[c2 * 3] - P[a * 3], vy = P[c2 * 3 + 1] - P[a * 3 + 1], vz = P[c2 * 3 + 2] - P[a * 3 + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const v of [a, c1, c2]) { N[v * 3] += nx; N[v * 3 + 1] += ny; N[v * 3 + 2] += nz; } }
+      for (let v = 0; v < G.n; v++) { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; N[v * 3] /= l; N[v * 3 + 1] /= l; N[v * 3 + 2] /= l; } G.N = N; return G; };
     MAN = { bones: MAN_GLB.bones, body: un(MAN_GLB.body), gar: {} }; for (const k in MAN_GLB.gar) MAN.gar[k] = un(MAN_GLB.gar[k]);
-    // tom de pele médio do modelo (para trocar a cor da pele mantendo a textura)
-    { const B = MAN.body; let r = 0, g = 0, bl = 0, n = 0; for (let t = 0; t < B.t; t++) if (!B.R[t]) { r += B.C[t * 3]; g += B.C[t * 3 + 1]; bl += B.C[t * 3 + 2]; n++; } MAN.skin = [r / n / 255, g / n / 255, bl / n / 255]; }
-    for (const k in MAN.gar) { const G = MAN.gar[k]; let l = 0; for (let t = 0; t < G.t; t++) l += (G.C[t * 3] + G.C[t * 3 + 1] + G.C[t * 3 + 2]) / 765; G.lum = Math.max(0.05, l / G.t); }
+    { const B = MAN.body; let r = 0, g = 0, bl = 0, n = 0; for (let v = 0; v < B.n; v++) if (!B.R[v] && B.P[v * 3 + 1] > 900 && B.P[v * 3 + 1] < 1450) { r += B.C[v * 3]; g += B.C[v * 3 + 1]; bl += B.C[v * 3 + 2]; n++; } MAN.skin = [r / n / 255, g / n / 255, bl / n / 255]; } // tom de pele médio do modelo
+    { const B = MAN.body, sl = (MAN.skin[0] + MAN.skin[1] + MAN.skin[2]) / 3; for (let v = 0; v < B.n; v++) { if (B.R[v]) continue; const x = B.P[v * 3] / 1000, y = B.P[v * 3 + 1] / 1000, z = B.P[v * 3 + 2] / 1000, l = (B.C[v * 3] + B.C[v * 3 + 1] + B.C[v * 3 + 2]) / 765;
+        if (y > 1.585 && l < sl * 0.8 && (z < 0.035 || (y > 1.70 && z < 0.09)) && !(Math.abs(x) > 0.072 && y < 1.69 && z > -0.03)) B.R[v] = 1; } } /* sombra de cabelo da textura (nuca e laterais) também vira couro cabeludo: careca fica careca de verdade */
+    for (const k in MAN.gar) { const G = MAN.gar[k]; let l = 0; for (let v = 0; v < G.n; v++) l += (G.C[v * 3] + G.C[v * 3 + 1] + G.C[v * 3 + 2]) / 765; G.lum = Math.max(0.05, l / G.n); }
   } catch (e) { console.warn('Homem GLB:', e.message); MAN = false; } return MAN; }
 export function manOutfit(L) { const top = L.bareTop ? [] : L.topKind === 'jacket' ? ['longshirt', 'jacket'] : L.topKind === 'longshirt' ? ['longshirt'] : ['tshirt'];
   const bottom = L.shorts ? ['shorts'] : ['pants', 'belt']; const feet = L.barefoot ? [] : [L.shoeKind === 'boots' ? 'boots' : 'sneakers']; return [...bottom, ...feet, ...top]; }
 function manBody(mb, I, L, r, spike) { const D = manData(); if (!D) return false; const S = (c, f) => mb.setColor(c, f); const BI = D.bones.map((n) => I[n] ?? 0);
-  const skin = hex(L.skin ?? 0xe2ae88), hair = hex(L.hair), hairD = shade(hair, 0.72), st = L.hairStyle || 'curto', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot', robot = !L.humanArms;
-  const sk = [skin[0] / D.skin[0], skin[1] / D.skin[1], skin[2] / D.skin[2]], metal = hex(0x4a4d55), metalD = hex(0x2e3036), blue = hex(0x2aa8ff), blueD = hex(0x1d4a6e);
-  const tint = { tshirt: L.shirt, longshirt: L.shirt, jacket: L.jacket, pants: L.pants, shoes: L.shoes, sneakers: L.shoes, boots: L.shoes, shorts: L.shortCol };
+  const skin = hex(L.skin ?? 0xe2ae88), hair = hex(L.hair), hairD = shade(hair, 0.72), st = L.hairStyle || 'curto', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot';
+  const sk = [skin[0] / D.skin[0], skin[1] / D.skin[1], skin[2] / D.skin[2]], cl = (c) => [Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2])];
+  const tint = { tshirt: L.shirt, longshirt: L.shirt, jacket: L.jacket, pants: L.pants, sneakers: L.shoes, boots: L.shoes, shorts: L.shortCol };
   const wear = manOutfit(L), hidden = new Set(); for (const k of wear) { const G = D.gar[k]; if (G) for (const t of G.H) hidden.add(t); }
-  const emit = (G, colFn) => { const P = G.P, X = G.X, V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
-    const wf = (k) => ({ j: [BI[G.J[k * 4]], BI[G.J[k * 4 + 1]], BI[G.J[k * 4 + 2]], BI[G.J[k * 4 + 3]]], w: [G.W[k * 4] / 255, G.W[k * 4 + 1] / 255, G.W[k * 4 + 2] / 255, G.W[k * 4 + 3] / 255] });
-    for (let t = 0; t < G.t; t++) { const a = X[t * 3], b = X[t * 3 + 1], c = X[t * 3 + 2]; const r0 = colFn(t, a); if (!r0) continue; const [col, f] = r0; mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(V(a), V(b), V(c), col); } };
-  const B = D.body, bn = (k) => D.bones[B.J[k * 4]];
-  emit(B, (t, a) => { if (hidden.has(t)) return null; const c0 = [B.C[t * 3] / 255, B.C[t * 3 + 1] / 255, B.C[t * 3 + 2] / 255];
-    if (B.R[t] === 1) { if (capped) return [[c0[0] * sk[0], c0[1] * sk[1], c0[2] * sk[2]], SKIN]; if (st === 'careca' || st === 'moicano') return [[Math.min(1, c0[0] * sk[0]), Math.min(1, c0[1] * sk[1]), Math.min(1, c0[2] * sk[2])], SKIN];
-      const k = st === 'raspado' ? 0.55 : 0.9; return [[skin[0] * (1 - k) + hair[0] * k, skin[1] * (1 - k) + hair[1] * k, skin[2] * (1 - k) + hair[2] * k], FAB]; }
-    const b0 = bn(a); if (robot && (b0.startsWith('foreArm') || b0.startsWith('hand'))) return [((t * 13) % 4 === 0 || b0.startsWith('hand')) ? metalD : metal, MET];
-    return [[Math.min(1, c0[0] * sk[0]), Math.min(1, c0[1] * sk[1]), Math.min(1, c0[2] * sk[2])], SKIN]; });
-  for (const k of wear) { const G = D.gar[k]; if (!G) continue; const tc = tint[k] != null ? hex(tint[k]) : null, f = k === 'sneakers' || k === 'boots' ? RUB : k === 'belt' ? RUB : FAB;
-    emit(G, (t) => { const c0 = [G.C[t * 3] / 255, G.C[t * 3 + 1] / 255, G.C[t * 3 + 2] / 255]; if (!tc) return [c0, f]; const l = Math.min(1.25, ((c0[0] + c0[1] + c0[2]) / 3) / G.lum); return [[Math.min(1, tc[0] * l), Math.min(1, tc[1] * l), Math.min(1, tc[2] * l)], f]; }); }
-  mb.weightFn = null;
-  if (robot) for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1; // luzes azuis dos braços robóticos
-    mb.setBone(I['foreArm' + sd]); S(blueD, MET); mb.box(M(x + o * 0.045, 1.05, 0.005), 0.006, 0.14, 0.022, blueD); S(blue, GLOW); mb.box(M(x + o * 0.048, 1.05, 0.005), 0.004, 0.1, 0.008, blue); }
+  // malha indexada com cor e normal por vértice (suave) e os 4 ossos de cada vértice
+  const emit = (G, colV, mat, skip) => { const base = mb.pos.length / 3, P = G.P; mb.flex = mat;
+    for (let v = 0; v < G.n; v++) { const k = v; mb.weightFn = () => ({ j: [BI[G.J[k * 4]], BI[G.J[k * 4 + 1]], BI[G.J[k * 4 + 2]], BI[G.J[k * 4 + 3]]], w: [G.W[k * 4] / 255, G.W[k * 4 + 1] / 255, G.W[k * 4 + 2] / 255, G.W[k * 4 + 3] / 255] });
+      mb.vert([P[v * 3] / 1000, P[v * 3 + 1] / 1000, P[v * 3 + 2] / 1000], [G.N[v * 3], G.N[v * 3 + 1], G.N[v * 3 + 2]], colV(v)); }
+    for (let t = 0; t < G.t; t++) { if (skip && skip.has(t)) continue; mb.tri(base + G.X[t * 3], base + G.X[t * 3 + 1], base + G.X[t * 3 + 2]); } mb.weightFn = null; };
+  const B = D.body, hairK = capped ? 0 : st === 'careca' || st === 'moicano' ? 0 : st === 'raspado' ? 0.5 : 0.92;
+  const skinOf = (v) => [B.C[v * 3] / 255 * sk[0], B.C[v * 3 + 1] / 255 * sk[1], B.C[v * 3 + 2] / 255 * sk[2]];
+  emit(B, (v) => { if (B.R[v] === 1) { /* couro cabeludo: careca = pele lisa (sem a sombra de cabelo da textura); curto/raspado = cor do cabelo */ const base = [skin[0] * 0.95, skin[1] * 0.93, skin[2] * 0.92]; return cl([base[0] * (1 - hairK) + hair[0] * hairK, base[1] * (1 - hairK) + hair[1] * hairK, base[2] * (1 - hairK) + hair[2] * hairK]); } return cl(skinOf(v)); }, SKIN, hidden);
+  for (const k of wear) { const G = D.gar[k]; if (!G) continue; const tc = tint[k] != null ? hex(tint[k]) : null, f = k === 'sneakers' || k === 'boots' || k === 'belt' ? RUB : FAB;
+    emit(G, (v) => { const c0 = [G.C[v * 3] / 255, G.C[v * 3 + 1] / 255, G.C[v * 3 + 2] / 255]; if (!tc) return c0; const l = Math.min(1.25, ((c0[0] + c0[1] + c0[2]) / 3) / G.lum); return cl([tc[0] * l, tc[1] * l, tc[2] * l]); }, f); }
   // penteados por cima da cabeça (careca/curto/raspado usam só o couro cabeludo)
   mb.setBone(I.head); const hy = 1.69;
   if (!capped) { if (st === 'afro' || st === 'coque' || st === 'trancas') newHair(mb, S, st, hy, hair, hairD, spike);
@@ -239,6 +240,7 @@ export function buildChibiMesh(skel, look = {}) {
     S(dk, FAB); mb.box(M(-0.15, hy2 - 0.055, 0.07, -0.45, 1, 0.35), 0.016, 0.016, 0.15, dk); S(hex(0x0a0a0a), FAB); mb.sphere(M(-0.11, hy2 - 0.1, 0.14), 0.022, 8, 6, hex(0x0a0a0a)); }
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
+  if (L.noBody) return finish(mb, I, 'H'); // corpo vem do modelo GLB original (hero.js): aqui só os acessórios (mochila, colete, chapéu…)
   const skinC = hex(L.skin ?? 0xe2ae88);
   if (L.sex === 'f' && !L.allowFem) { /* mulher removida: só o homem */ } else if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) { const d = finish(mb, I, 'G'); d.eyes = { p: [FEM_EYE[0], FEM_EYE[1], FEM_EYE[2] + 0.0035], s: [0.038, 0.033, 0.0125], skin: skinC, k: 0.7 }; return d; } femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
   if (manBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'H'); d.eyes = { p: [0.035, 1.65, 0.1035], s: [0.034, 0.032, 0.011], skin: skinC }; return d; } /* homem novo (GLB modular) */
@@ -420,7 +422,7 @@ function femShape(d, I) { const up = new Set([I.chest, I.shoulderL, I.shoulderR,
   for (let v = 0; v < d.pos.length / 3; v++) { const j = d.joints[v * 4], y = d.pos[v * 3 + 1]; let kx = 1, kz = 1;
     if (up.has(j)) { kx = j === I.chest ? 0.9 : 0.93; kz = j === I.chest ? 1 : 0.92; } else if (j === I.spine) { kx = 0.86; kz = 0.9; } else if (low.has(j) && y > 0.75) kx = 1.07; else if (j === I.head && y < 1.65) kx = 0.9;
     d.pos[v * 3] *= kx; d.pos[v * 3 + 2] *= kz; } }
-function finish(mb, I, sex) { const d = mb.build(); const piv = [0, 1.56, 0], K = 1.1;
+function finish(mb, I, sex) { const d = mb.build(); if (sex === 'H') return d; /* homem novo: liso, sem facetar */ const piv = [0, 1.56, 0], K = 1.1;
   if (sex === 'f') femShape(d, I); const KH = sex === 'F' ? 1.17 : sex === 'T' || sex === 'G' || sex === 'H' ? 1 : K; // cabeça um pouco marcada, como na arte, sem ficar infantil (a mulher com a cabeça um pouco maior, como na referência)
   for (let v = 0; v < d.pos.length / 3; v++) if (d.joints[v * 4] === I.head) for (let c = 0; c < 3; c++) d.pos[v * 3 + c] = piv[c] + (d.pos[v * 3 + c] - piv[c]) * KH;
   return facetize(d, 3, 0.05); }

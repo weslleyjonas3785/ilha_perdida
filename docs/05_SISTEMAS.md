@@ -148,3 +148,9 @@ Missões; hoje também compra maletas seladas e lavadas.
 - **MP avatares**: `p.lastPs`; update remove avatar parado > 8 s; `_dedupe(p)` por pid no 'join' e no 'ps'.
 - **Homem modular** (`chibi.js` `manData/manBody/manOutfit`, dados `man_glb.js`): corpo (5,4k tri) com `reg` 1 = couro cabeludo; roupas em `gar` com `hide` (triângulos do corpo cobertos). `manOutfit(L)`: top por `L.topKind` (tshirt/longshirt/jacket=longshirt+jacket; `bareTop` = nada), baixo `shorts` ou pants+belt, pés `shoeKind` boots/sneakers (`barefoot` = nada). Tinta = luminância da textura ÷ média × cor do item (`L.shirt/jacket/pants/shoes/shortCol`). Pesos copiados do Tom (vértice mais perto, pose do esqueleto). `finish(..., 'H')` sem aumentar a cabeça; olhos para piscar em [±0.035, 1.65, 0.1035]. Gerado de modular_character_male_integrated_to_ue4_als.glb: figura 0, escala 1.77/1.9086, giro rosto +x→+z, braços/pernas reposados por articulações medidas.
 - Jogador sempre homem: `applyLook` troca sex 'f'→'m'; `buildChibiMesh` ignora 'f' sem `allowFem` (NPCs passam `allowFem: true`).
+
+## Personagem original (hero.js)
+- `HeroModels.load(f)` baixa `assets/models/heroi/h{f}.bin` com barra de progresso (`#heroLoad`). Formato: `[u32 tamanho][JSON {nv, ni, i32, mats}]` + pos f32×3, nrm i8×3, tan i8×4, uv f32×2, joints u8×4, weights u8×4, idx.
+- Uma malha por material; textura `tN.jpg` (cor) e `tN.webp` (normal). Shader: defines `ORIG` (PBR com rough/metal do material, sem detalhe procedural) e `NRM` (TBN com `a_tan`, location 11).
+- `look.hero` (0–15, padrão 11). `heroOn(L)`: sem traje especial. A malha procedural fica só com acessórios (`noBody`).
+- Se o carregamento falhar, volta para o modelo simples com aviso.

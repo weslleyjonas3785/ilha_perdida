@@ -58,3 +58,11 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - 15/12: docs organizados; sons do molotov guardados em `assets/audio`; publicadas as melhorias de multiplayer de outra sessão (helicóptero persegue o mais perto, sons do mundo do dono, granadas de luz/fumaça para todos, sem dano na área do mercador).
 - 10/12: satélite com física, zumbido da granada de luz, menu Pegar/Equipar/Segurar, peso só acima de 45 kg.
 - 09/12: multiplayer compartilhado (helicóptero, drop, satélite, usina, mercadores, mão), usina nuclear, maleta/urânio, mercadores, galpões, enxofre/pólvora/pilão, mina nova, sentinela, áudio posicional.
+
+## 22/12 14:17 — GLB original do personagem (sem remodelar)
+- Pedido: usar o `modular_character_male_integrated_to_ue4_als.glb` original, com qualidade preservada (texturas nítidas, PBR, anisotrópico), carregamento assíncrono com indicador, e integrar todo arquivo enviado "do jeito que é".
+- Feito: as 16 figuras do GLB viraram 16 opções em "Personagem" na criação (`src/game/hero.js`, `assets/models/heroi/h0..h15.bin`). Malha original (35k–58k triângulos, sem decimar), UVs, cores e materiais originais; texturas base em JPG 4K e normal maps em WebP 4K (mesma resolução).
+- Animação: a malha só ganhou pesos de osso (esqueleto do jogo). Braço pega peso só de osso de braço; perna/short nunca pega peso da mão.
+- Ícones: os 262 PNGs viraram `src/game/icons_bundle.js` (limite de 512 arquivos do artifact).
+- HTML único: embute .bin e as texturas de cor; os normal maps 4K ficam só na versão online (limite de 100 MB do GitHub).
+- Multiplayer: o `look.hero` vai no look e os avatares remotos carregam o mesmo personagem.

@@ -60,3 +60,8 @@
 - 16/12 — **Artifact no limite de 512 arquivos** (publish_files HTTP 422 "manifest exceeds 512 entries"). Agora está com 512 exatos. Ícones novos NÃO podem ser arquivos soltos: embutir em JS como `farm_icons.js` (data URI webp 112 px) e usar `iconSrc(nome)` (ui.js, merchants.js, firearms.js, groundloot.js e game.js já usam). Tirados do artifact: README.md e `ratpack.png` (sem uso). Para liberar mais vagas: juntar ícones antigos no mesmo esquema.
 - 22/12 — **Container trocado**: `/home/claude/survival3d` (fonte) e o `sync_github.sh` sumiram; o clone `/home/claude/ilha_perdida` ficou e virou a fonte de trabalho (editar direto nele). `sync_github.sh` recriado: `node tools/build_single.mjs ilha_perdida.html` + `git add -A` + commit + push. Os testes `tests/play*.py` não estão no repositório (não eram copiados) — testes agora são scripts Playwright avulsos em /tmp/mt (base.py com `start()` e `CAM()`). Servidor: `python3 -m http.server 8765` no repositório.
 - 22/12 — O pedido de 16/12 (deserto, estradas, pneu, som do motor, drop, áudio da moto) tinha sido feito mas não sincronizado antes da troca do container: refeito e entregue junto com os frutos.
+
+## 22/12 — Personagem original
+- Peças de vitrine do GLB entravam nas figuras 1, 2, 10 e 11 → corte por distância de 0,6 m da cabeça.
+- Short/calça esticava com as mãos (pesos copiados de vértice de mão do Tom) → vértice de braço só copia de braço, o resto nunca de braço.
+- Artifact no limite de 512 arquivos → ícones empacotados num único JS.

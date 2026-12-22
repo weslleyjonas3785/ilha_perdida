@@ -1,3 +1,4 @@
+import { iconSrc } from './farm_icons.js';
 // Mapa do mundo (tecla M): relevo, rios, estradas, cidades e sítios; zoom e arraste; clique marca um ponto.
 // As marcações aparecem no jogo (rótulo com distância na tela e na bússola) e são salvas.
 import { fmtGeo, geo, fmtLat, fmtLon } from './geo.js';
@@ -133,7 +134,7 @@ export class WorldMap {
     { const E = g.events, S = E && E.s.sat; if (S && (S.phase === 'sky' || S.phase === 'fall') && E.satGuess) { const q = E.satGuess(S), [a, b] = this.toScreen(q.x, q.z), [a2] = this.toScreen(q.x + q.r, q.z); c.setLineDash([6, 5]); c.strokeStyle = '#ff7a3a'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, Math.max(8, a2 - a), 0, 6.29); c.stroke(); c.setLineDash([]); c.font = '16px sans-serif'; c.textAlign = 'center'; c.fillText('🛰️', a, b + 6); } }
     // veios de minério que você já achou (ícone do veio)
     { const Mi = g.mining; if (Mi && Mi.veins && Mi.seen.size) { const IM = this._veinImg || (this._veinImg = {}); for (const v of Mi.veins) { if (!Mi.seen.has(v.id)) continue; const [a, b] = this.toScreen(v.x, v.z); if (a < -20 || b < -20 || a > this.W + 20 || b > this.H + 20) continue;
-        let im = IM[v.type]; if (!im) { im = IM[v.type] = new Image(); im.onload = () => { if (g.ui.open === 'map') this.draw(); }; im.src = `assets/icons/vein_${v.type}.png`; } const sz = 26; if (im.complete && im.naturalWidth) c.drawImage(im, a - sz / 2, b - sz / 2, sz, sz); else { c.fillStyle = '#c8a040'; c.fillRect(a - 3, b - 3, 6, 6); } } } }
+        let im = IM[v.type]; if (!im) { im = IM[v.type] = new Image(); im.onload = () => { if (g.ui.open === 'map') this.draw(); }; im.src = iconSrc('vein_' + v.type); } const sz = 26; if (im.complete && im.naturalWidth) c.drawImage(im, a - sz / 2, b - sz / 2, sz, sz); else { c.fillStyle = '#c8a040'; c.fillRect(a - 3, b - 3, 6, 6); } } } }
     // cursor: linha de latitude (horizontal) e de longitude (vertical) cruzando, com as coordenadas
     if (this.hover && !(this.drag && this.drag.moved)) { const [sx, sy] = this.hover, [hx, hz] = this.toWorld(sx, sy), q = geo(hx, hz);
       c.strokeStyle = 'rgba(255,230,120,0.75)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, sy + 0.5); c.lineTo(this.W, sy + 0.5); c.moveTo(sx + 0.5, 0); c.lineTo(sx + 0.5, this.H); c.stroke();

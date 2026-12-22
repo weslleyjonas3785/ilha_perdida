@@ -57,13 +57,14 @@ export class Renderer {
     const bufs = [buf(d.pos, 0, 3), buf(d.nrm, 1, 3), buf(d.col, 2, 4)];
     if (d.joints) bufs.push(buf(d.joints, 3, 4), buf(d.weights, 4, 4));
     if (d.uv) bufs.push(buf(d.uv, 10, 2));
+    if (d.tan) bufs.push(buf(d.tan, 11, 4)); /* tangentes (mapa de normais do modelo original) */
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     const idx = d.idx.length > 65535 || d.pos.length / 3 > 65535 ? new Uint32Array(d.idx) : new Uint16Array(d.idx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     let minY = Infinity, maxY = -Infinity, r = 0;
     for (let i = 0; i < d.pos.length; i += 3) { const y = d.pos[i + 1]; if (y < minY) minY = y; if (y > maxY) maxY = y; r = Math.max(r, Math.hypot(d.pos[i], d.pos[i + 1], d.pos[i + 2])); }
-    return { vao, count: idx.length, idxType: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bufs, ib, radius: r, minY, maxY, skinned: !!d.joints, uv: !!d.uv, data: d };
+    return { vao, count: idx.length, idxType: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bufs, ib, radius: r, minY, maxY, skinned: !!d.joints, uv: !!d.uv, tan: !!d.tan, data: d.keepData === false ? null : d };
   }
   createInstanced(mesh, matrices, colors) {
     const gl = this.gl; const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -107,7 +108,7 @@ export class Renderer {
     const gl = this.gl; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t;
+    const af = gl.getExtension('EXT_texture_filter_anisotropic'); if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 8)); return t; /* filtro anisotrópico no máximo da placa (até 16x) */
   }
 
   _initShadow() {
@@ -339,6 +340,7 @@ export class Renderer {
     if (it.terrain && !depth) defs.push('TERRAIN');
     if (it.tex && mesh.uv && (!depth || it.alphaTest)) defs.push('TEX');
     if (it.alphaTest && it.tex && mesh.uv) defs.push('ALPHA');
+    if (!depth && it.orig) defs.push('ORIG'); if (!depth && it.nrmTex && mesh.tan && mesh.uv && it.tex) defs.push('NRM');
     if (depth) defs.push('DEPTH');
     const p = this.program(defs);
     if (this._lastProg !== p || this._lastDepth !== depth) { gl.useProgram(p.prog); this._setCommon(p, depth); this._lastProg = p; this._lastDepth = depth; }
@@ -351,6 +353,8 @@ export class Renderer {
       if (it.doubleSided) gl.disable(gl.CULL_FACE);
     }
     if (it.tex && u.u_tex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.uniform1i(u.u_tex, 2); }
+    if (it.nrmTex && u.u_nrmTex) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, it.nrmTex); gl.uniform1i(u.u_nrmTex, 3); }
+    if (u.u_rough && it.orig) { gl.uniform1f(u.u_rough, it.rough ?? 0.7); gl.uniform1f(u.u_metal, it.metal ?? 0); }
     gl.bindVertexArray(it.batch ? it.batch.vao : mesh.vao);
     if (it.batch) gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.idxType, 0, it.batch.instCount);
     else gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);

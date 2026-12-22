@@ -33,6 +33,10 @@ layout(location=9) in vec4 a_icol;
 layout(location=10) in vec2 a_uv;
 out vec2 v_uv;
 #endif
+#ifdef NRM
+layout(location=11) in vec4 a_tan;
+out vec4 v_tan;
+#endif
 uniform mat4 u_model, u_viewProj, u_lightVP;
 uniform float u_time, u_wind;
 out vec3 v_wpos; out vec3 v_nrm; out vec4 v_col; out vec4 v_lpos; out vec3 v_opos;
@@ -42,6 +46,12 @@ void main(){
   mat4 sk = u_bones[int(a_joints.x)]*a_weights.x + u_bones[int(a_joints.y)]*a_weights.y
           + u_bones[int(a_joints.z)]*a_weights.z + u_bones[int(a_joints.w)]*a_weights.w;
   p = sk*p; n = mat3(sk)*n;
+#endif
+#ifdef NRM
+  vec3 tg = a_tan.xyz;
+#ifdef SKINNED
+  tg = mat3(sk)*tg;
+#endif
 #endif
   mat4 M = u_model;
   vec4 col = a_col;
@@ -62,6 +72,9 @@ void main(){
   v_wpos = w.xyz; v_nrm = mat3(M)*n; v_col = col; v_opos = a_pos;
 #ifdef TEX
   v_uv = a_uv;
+#endif
+#ifdef NRM
+  v_tan = vec4(mat3(M)*tg, a_tan.w);
 #endif
   v_lpos = u_lightVP * w;
   gl_Position = u_viewProj * w;
@@ -86,6 +99,10 @@ in vec3 v_wpos; in vec3 v_nrm; in vec4 v_col; in vec4 v_lpos; in vec3 v_opos;
 #ifdef TEX
 in vec2 v_uv; uniform sampler2D u_tex;
 #endif
+#ifdef NRM
+in vec4 v_tan; uniform sampler2D u_nrmTex;
+#endif
+uniform float u_rough, u_metal;
 uniform sampler2DShadow u_shadow;
 uniform vec3 u_sunDir, u_sunCol, u_ambSky, u_ambGround, u_fogCol, u_camPos, u_scatterCol;
 uniform float u_fogMul;
@@ -140,6 +157,9 @@ void main(){
   base *= u_tint.rgb;
   vec3 N = v_nrm; { float nl0 = length(N); N = nl0 > 1e-6 ? N / nl0 : vec3(0.0, 1.0, 0.0); }
   if(!gl_FrontFacing) N = -N;
+#ifdef NRM
+  { vec3 T = v_tan.xyz - N*dot(N, v_tan.xyz); float tl = length(T); if (tl > 1e-5) { T /= tl; vec3 Bt = cross(N, T) * (v_tan.w < 0.0 ? -1.0 : 1.0); vec3 tn = texture(u_nrmTex, v_uv).xyz*2.0 - 1.0; N = normalize(T*tn.x + Bt*tn.y + N*tn.z); } } /* mapa de normais original do modelo */
+#endif
   // ---- material (codificado no alfa da cor do vértice) ----
   float specK = 1.0; float a = v_col.a; float rough = 0.78, metal = 0.0, glow = 0.0, sheen = 0.0, trans = 0.0, wrap = 0.0;
   vec3 P = v_opos; float dist = length(v_wpos - u_camPos); float det = u_detail * clamp(1.6 - dist/45.0, 0.0, 1.0);
@@ -165,6 +185,8 @@ void main(){
     N = bump(N, h, 0.9 * det + 0.25);
     rough = mix(0.92, 0.75, rk);
   }
+#elif defined(ORIG)
+  { rough = u_rough; metal = u_metal; if (a > 0.73 && a < 0.79) wrap = 0.35; } // modelo original (GLB): cor e relevo só das texturas, sem detalhe procedural
 #else
   if (a < 0.05) { glow = 1.0; rough = 0.5; }
   else if (a > 0.45 && a < 0.55) { // metal: escovado, riscos, desgaste nas arestas, manchas
