@@ -4,9 +4,9 @@ import { SEASON } from './farm.js';
 // 4 estações, cada uma dura 20 dias de jogo (dia/noite, chuva, temperatura, sede, plantações e as árvores mudam)
 export const SEASONS = [
   { id: 'primavera', name: 'Primavera', icon: '🌸', rain: 0.2, temp: 1, day: [5000, 1700], thirst: 1, grow: 1.15 },
-  { id: 'verao', name: 'Verão', icon: '☀️', rain: 0.07, temp: 7, day: [5600, 1400], thirst: 1.25, grow: 1 },
+  { id: 'verao', name: 'Verão', icon: '☀️', rain: 0, temp: 10, day: [5600, 1400], thirst: 1.3, grow: 1 }, /* verão: sem chuva e bem quente */
   { id: 'outono', name: 'Outono', icon: '🍂', rain: 0.16, temp: -2, day: [4600, 1900], thirst: 1, grow: 1.45 },
-  { id: 'inverno', name: 'Inverno', icon: '❄️', rain: 0.36, temp: -8, day: [3900, 2400], thirst: 0.85, grow: 0.7 },
+  { id: 'inverno', name: 'Inverno', icon: '❄️', rain: 0.45, temp: -8, day: [3900, 2400], thirst: 0.85, grow: 0.7 },
 ];
 export const SEASON_DAYS = 20;
 
@@ -49,6 +49,10 @@ export class Environment {
       this.weather = this.next; this.next = opts; this.blend = 0; this.weatherT = wet ? 300 + Math.random() * 480 : 1200 + Math.random() * 1500; /* chuva dura 5–13 min; tempo seco 20–45 min (antes trocava a cada ~3 min) */
     }
     this.blend = Math.min(1, this.blend + dt / 25); SEASON.grow = this.season.grow;
+    if (this.season.id === 'verao' && WEATHERS[this.next].rain > 0) { this.next = 'limpo'; this.weatherT = Math.min(this.weatherT, 600); } /* verão não chove (mundos salvos chovendo viram céu limpo) */
+    // outono: folhas caindo das árvores perto do jogador
+    if (this._leaf().autumn > 0.15 && this.game.fx && this.game.world) { this._lfT = (this._lfT || 0) - dt; if (this._lfT <= 0) { this._lfT = 0.12; const g = this.game, P = g.player && g.player.pos; const T = g.world.trees; if (P && T && T.length) for (let k = 0; k < 3; k++) { const t = T[Math.floor(Math.random() * T.length)]; if (!t || t.felled || Math.abs(t.x - P[0]) > 30 || Math.abs(t.z - P[2]) > 30) continue; const h = (t.s || 1) * 5; const c = [[0.85, 0.45, 0.12], [0.72, 0.32, 0.1], [0.9, 0.65, 0.2], [0.55, 0.3, 0.12]][Math.floor(Math.random() * 4)]; const w = this.cur.wind || 0.6;
+      g.fx.parts.push({ p: [t.x + (Math.random() - 0.5) * 4, t.y + h * (0.6 + Math.random() * 0.4), t.z + (Math.random() - 0.5) * 4], v: [(Math.random() - 0.3) * w, -0.5 - Math.random() * 0.4, (Math.random() - 0.5) * w], life: 7, max: 7, col: c, size: 0.06, grav: 0.02 }); } } }
     const T = WEATHERS[this.next]; for (const k of ['cloud', 'fog', 'rain', 'wind']) this.cur[k] = lerp(this.cur[k], T[k], 1 - Math.exp(-dt / 8));
     this.wet = clamp(this.wet + (this.cur.rain > 0.2 ? dt / 30 : -dt / 90), 0, 1);
     if ((this.next === 'tempestade' || this.next === 'vendaval') && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }

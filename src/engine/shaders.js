@@ -102,7 +102,7 @@ in vec2 v_uv; uniform sampler2D u_tex;
 #ifdef NRM
 in vec4 v_tan; uniform sampler2D u_nrmTex;
 #endif
-uniform float u_rough, u_metal;
+uniform float u_rough, u_metal; uniform vec4 u_recol; uniform float u_recolLum;
 uniform sampler2DShadow u_shadow;
 uniform vec3 u_sunDir, u_sunCol, u_ambSky, u_ambGround, u_fogCol, u_camPos, u_scatterCol;
 uniform float u_fogMul;
@@ -177,7 +177,7 @@ void main(){
 #endif
       base = mix(base, aut * (0.55 + 0.6*fv), ak);
 #ifndef TEX
-      if (vnoise3(v_wpos*0.5) < u_autumn * 0.62) discard; /* outono: árvores perdendo as folhas (partes só com galhos) */
+      { float tn = vnoise3(v_wpos*0.05); if (vnoise3(v_wpos*0.5) < u_autumn * (0.2 + 0.85*tn)) discard; } /* outono: árvores perdendo as folhas (algumas ficam só nos galhos) */
 #endif
     }
     if (u_bloom > 0.0) { float bn = vnoise3(v_wpos*2.3); base = mix(base, mix(vec3(1.0, 0.75, 0.85), vec3(1.0, 0.95, 0.9), bn), u_bloom * step(0.82, bn)); } /* primavera: floração */
@@ -198,7 +198,7 @@ void main(){
     rough = mix(0.92, 0.75, rk);
   }
 #elif defined(ORIG)
-  { rough = u_rough; metal = u_metal; if (a > 0.73 && a < 0.79) wrap = 0.35; } // modelo original (GLB): cor e relevo só das texturas, sem detalhe procedural
+  { rough = u_rough; metal = u_metal; if (a > 0.73 && a < 0.79) wrap = 0.35; if (u_recol.a > 0.0) { float l = dot(base, vec3(0.299, 0.587, 0.114)); base = mix(base, u_recol.rgb * clamp(l / max(u_recolLum, 0.04), 0.0, 2.2), u_recol.a); } } // troca de cor (pele/roupa) preservando o detalhe da textura // modelo original (GLB): cor e relevo só das texturas, sem detalhe procedural
 #else
   if (a < 0.05) { glow = 1.0; rough = 0.5; }
   else if (a > 0.45 && a < 0.55) { // metal: escovado, riscos, desgaste nas arestas, manchas

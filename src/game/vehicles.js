@@ -88,7 +88,11 @@ class GlassSplit extends MeshBuilder { constructor(keepGlass) { super(); this.kg
 function boxB(mb, x, y0, z, sx, sy, sz, c, f = PL) { mb.setColor(c, f); mb.box(M(x, y0 + sy / 2, z), sx, sy, sz, c); }
 // carroceria sem capô (o capô é desenhado à parte: só aparece com o motor instalado)
 // portas de cada carro (z local de cada vão): hatch só tem as 2 da frente; sedã, SUV e picape cabine dupla têm 4
-export function doorSpans(type) { const T = VTYPES[type]; if (!T || T.moto) return []; const cab = T.cab; const d = type === 'pickup' ? [cab[0] + 0.05, (cab[0] + cab[1]) / 2, cab[1] + 0.1] : [cab[0] + (type === 'hatch' ? 0.55 : 0.2), (cab[0] + cab[1]) / 2 - 0.1, cab[1] + 0.12];
+export function doorSpans(type) { const T = VTYPES[type]; if (!T || T.moto) return [];
+  if (T.glb) { /* modelos novos: portas medidas pelas rodas e pelo para-brisa (hatch tem só 2 portas) */ const z1 = Math.min(T.wf - T.wr - 0.08, T.cab[1] + 0.25), two = type === 'hatch', z0 = z1 - (two ? 1.3 : 1.02), zr = Math.max(T.wb + T.wr * 0.3, z0 - 0.9);
+    if (two) return [{ key: 'doorR', side: 1, z0, z1, driver: true }, { key: 'doorL', side: -1, z0, z1 }];
+    return [{ key: 'doorR', side: 1, z0, z1, driver: true }, { key: 'doorL', side: -1, z0, z1 }, { key: 'doorRR', side: 1, z0: zr, z1: z0 }, { key: 'doorRL', side: -1, z0: zr, z1: z0 }]; }
+  const cab = T.cab; const d = type === 'pickup' ? [cab[0] + 0.05, (cab[0] + cab[1]) / 2, cab[1] + 0.1] : [cab[0] + (type === 'hatch' ? 0.55 : 0.2), (cab[0] + cab[1]) / 2 - 0.1, cab[1] + 0.12];
   if (type === 'hatch') return [{ key: 'doorR', side: 1, z0: d[0], z1: d[2], driver: true }, { key: 'doorL', side: -1, z0: d[0], z1: d[2] }];
   return [{ key: 'doorR', side: 1, z0: d[1], z1: d[2], driver: true }, { key: 'doorL', side: -1, z0: d[1], z1: d[2] }, { key: 'doorRR', side: 1, z0: d[0], z1: d[1] }, { key: 'doorRL', side: -1, z0: d[0], z1: d[1] }]; }
 const cut = (a, b, holes) => { let segs = [[a, b]]; for (const [h0, h1] of holes) { const out = []; for (const [x, y] of segs) { if (h1 <= x || h0 >= y) { out.push([x, y]); continue; } if (h0 > x) out.push([x, h0]); if (h1 < y) out.push([h1, y]); } segs = out; } return segs.filter(([x, y]) => y - x > 0.02); };

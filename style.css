@@ -980,3 +980,6 @@ body.invFull #saldoHud,body.invFull #pname{visibility:hidden!important}
 .rodSlots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
 .rodS{border:1px dashed #555;border-radius:4px;padding:8px 4px;text-align:center;cursor:pointer;background:rgba(0,0,0,.3)}.rodS.on{border:1px solid #e07a2a;background:rgba(224,122,42,.12)}
 .rodS .ri{height:52px;display:grid;place-items:center;font-size:30px}.rodS .ri .iimg{max-width:52px;max-height:52px}.rodS .ghost{opacity:.3;font-size:28px}.rodS small{display:block;font-size:12px;color:#ddd}.rodS em{font-style:normal;font-size:11px;color:#999}
+body.invFull #godBadge,body.invFull #mpBadge{display:none!important}
+#invPanel .phead{padding-top:18px}
+#invPanel .inv3>section{padding-top:20px}

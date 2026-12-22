@@ -4,9 +4,10 @@ import { DB, LOBBY_TTL, normCode, showCode } from './rtc.js';
 import { BATT, RADV, CARRY_KG } from './items.js';
 // Interface: HUD, inventário, fabricação, equipamento, construção, baú, menus e configurações.
 import * as VEHMOD from './vehicles.js';
+import { HAND_LABEL, HAND_CATS } from './items.js';
 import { ITEMS, RECIPES, PIECES, costText, Inventory, itemSize, itemKg, CLOTH_SLOTS, LARGE, SKILLS, SKILL_OF, BENCH_TIER, SLOT_NAMES as SLOT_LABEL } from './items.js';
 const HAND_COST = { campfire: { stone: 5, stick: 4 } }; /* fogueira: monta em qualquer lugar, direto com pedras e galhos */
-const HAND_PIECES_UI = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag']; // estações que se constroem sem bancada
+const HAND_PIECES_UI = ['bench', 'bench_guns', 'bench_carp', 'bench_metal', 'bench_med', 'bench_tech', 'bench_textil', 'campfire', 'furnace', 'bench_pilao', 'flag', 'bench_mech']; // estações que se constroem sem bancada
 import { PRINTS, WIRE_MAX, WIRE_PER, BATT_CAP, USE_W, CHARGE_T } from './power.js';
 import { TANK_CAP, PUMP_W } from './pipes.js';
 import * as FIRE from './campfire.js';
@@ -59,7 +60,7 @@ export class UI {
     this._bindSettings(); this._bindEscTab();
   }
   _bindCreator() {
-    const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22], shortCol: [0x1c1c1e, 0x3a3c42, 0x2a3a5a, 0x1e4a8a, 0x3a5a2a, 0x6a4a2a, 0x8a1e1e, 0xc8a020, 0xd8d8d8, 0x6a2a8a] }; /* cor do short (a roupa do começo) */ /* sem roupa na criação: pele, cabelo e cor do cabelo */
+    const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22], shortCol: [0x1c1c1e, 0x3a3c42, 0x2a3a5a, 0x1e4a8a, 0x3a5a2a, 0x6a4a2a, 0x8a1e1e, 0xc8a020, 0xd8d8d8, 0x6a2a8a], shirtCol: [0xe8e8e8, 0x1c1c1e, 0x8a1e1e, 0x1e4a8a, 0x2a7a3a, 0xc8a020, 0xe07a2a, 0x6a2a8a, 0x5a6a7a, 0xd94a8a], shoeCol: [0xe8e8e8, 0x1c1c1e, 0x8a1e1e, 0x1e4a8a, 0x3a5a2a, 0x6a4a2a, 0xc8a020, 0x9aa0a8] }; this._lookDefaults = () => { const L = g.look; if (!L) return; if (L.shirtCol == null) L.shirtCol = 0xe8e8e8; if (L.shortCol == null) L.shortCol = 0x2a3a5a; if (L.shoeCol == null) L.shoeCol = 0xe8e8e8; if (L.skin == null) L.skin = 0xa86e45; }; /* cor do short (a roupa do começo) */ /* sem roupa na criação: pele, cabelo e cor do cabelo */
     const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
     for (const [k, list] of Object.entries(P)) { const box = $('cc' + k[0].toUpperCase() + k.slice(1)); for (const c of list) { const b = document.createElement('button'); b.style.background = hexs(c); b.dataset.v = c; b.title = hexs(c); b.onclick = () => { g.look[k] = c; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } }
     { const box = $('ccHero'); if (box) for (let i = 0; i < (g.constructor.HERO_COUNT || 0); i++) { const b = document.createElement('button'); b.textContent = (i + 1) + ' · ' + g.constructor.HERO_NAMES[i]; b.dataset.v = i; b.onclick = () => { g.look.hero = i; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } } /* 16 personagens do modelo original */
@@ -71,7 +72,7 @@ export class UI {
     $('btnCreateStart').onclick = () => { this.click(); g.look.name = $('ccName').value.trim() || 'Sobrevivente'; $('createPanel').classList.add('hidden'); g.newGame(); };
     $('btnCreateBack').onclick = () => { this.click(); $('createPanel').classList.add('hidden'); g.toMenu(); };
   }
-  syncCreator() { const L = this.game.look; { const box = $('ccHero'); if (box) for (const b of box.children) b.classList.toggle('on', +b.dataset.v === L.hero); for (const r of document.querySelectorAll('.ccOld')) r.style.display = L.hero != null ? 'none' : ''; } for (const k of ['hair', 'skin', 'shortCol']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
+  syncCreator() { this._lookDefaults && this._lookDefaults(); const L = this.game.look; { const box = $('ccHero'); if (box) for (const b of box.children) b.classList.toggle('on', +b.dataset.v === L.hero); for (const r of document.querySelectorAll('.ccOld')) r.style.display = ''; } for (const k of ['hair', 'skin', 'shortCol', 'shirtCol', 'shoeCol']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
     for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); for (const b of $('ccFace').children) b.classList.toggle('on', +b.dataset.v === (L.face || 0)); $('ccFaceRow').style.display = 'none'; $('ccName').value = L.name; }
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }
@@ -491,16 +492,17 @@ export class UI {
   _craftEntries() { const g = this.game; const near = this.craftAt ? g.nearBench(this.craftAt) : null; const st = near ? near.type : null; const out = [];
     const catOf = (id) => { const it = ITEMS[id] || {}; const t = it.type; if (it.gun || /^gun_|rifle|pistol|sniper|shotgun|barrett|bow|crossbow|harpoon|rpg|gl$/.test(id) && t === 'tool' && it.dmg === undefined) return 'armas';
       return { tool: it.gun ? 'armas' : 'ferr', ammo: 'muni', attachment: 'acess', medical: 'med', clothing: 'roupas', backpack: 'roupas', armor: 'roupas', food: 'comida', drink: 'comida', machine: 'constr', kit: 'constr', part: 'pecas', resource: 'mat', grenade: 'armas' }[t] || 'outros'; };
-    for (const r of RECIPES) { if ((r.station || null) !== st) continue; if (st === null && r.station) continue; out.push({ kind: 'r', r, id: r.out, cat: catOf(r.out) }); }
-    if (!st) for (const type of HAND_PIECES_UI) if (PIECES[type]) out.push({ kind: 'p', type, id: type, cat: 'estacoes' });
+    const handCat = (id) => Object.keys(HAND_CATS).find((k) => HAND_CATS[k].includes(id));
+    for (const r of RECIPES) { if ((r.station || null) !== st) continue; if (st === null && r.station) continue; if (!st) { const c = handCat(r.id); if (!c) continue; out.push({ kind: 'r', r, id: r.out, cat: c }); continue; } out.push({ kind: 'r', r, id: r.out, cat: catOf(r.out) }); }
+    if (!st) for (const type of HAND_PIECES_UI) if (PIECES[type]) out.push({ kind: 'p', type, id: type, cat: 'estacoes' }); /* na mão: Ferramentas, Armas, Bancadas, Materiais e Medicina */
     return { st, near, out }; }
   _craftCan(e) { const g = this.game; if (e.kind === 'p') { const pc = PIECES[e.type], hc = HAND_COST[e.type]; return (hc ? true : g.hasSkillFor(e.type)) && g.inv.has(hc || pc.cost); } return g.hasSkillFor(e.r.id) && g.inv.has(e.r.cost) && this._craftTierOk(e.r); }
   _craftTierOk(r) { const g = this.game; const lv = (BENCH_TIER[r.id] || [0, 0])[1]; if (!lv) return true; const sk = (Object.values(BENCH_TIER).find((v) => v[0] === r.station) || [])[2]; if (!sk) return true; const have = g.skills.has(sk + '3') ? 3 : g.skills.has(sk + '2') ? 2 : g.skills.has(sk) ? 1 : 0; return have >= lv; }
   _craftMax(e) { const g = this.game; if (e.kind === 'p') return this._craftCan(e) ? 1 : 0; let n = 0; const cost = e.r.cost; let lim = 999; for (const [k, v] of Object.entries(cost)) lim = Math.min(lim, Math.floor(g.inv.count(k) / v)); n = lim; return this._craftCan(e) ? Math.max(0, n) : 0; }
   renderCraft() {
-    const g = this.game; const CATS = [['ferr', 'Ferramentas'], ['armas', 'Armas'], ['muni', 'Munição'], ['acess', 'Acessórios'], ['med', 'Médico'], ['roupas', 'Roupas'], ['comida', 'Comida'], ['constr', 'Construção'], ['estacoes', 'Estações'], ['pecas', 'Peças'], ['mat', 'Materiais'], ['outros', 'Outros']];
+    const g = this.game; const CATS = this.craftAt ? [['ferr', 'Ferramentas'], ['armas', 'Armas'], ['muni', 'Munição'], ['acess', 'Acessórios'], ['med', 'Medicina'], ['roupas', 'Roupas'], ['comida', 'Comida'], ['constr', 'Construção'], ['estacoes', 'Bancadas'], ['pecas', 'Peças'], ['mat', 'Materiais'], ['outros', 'Outros']] : [['ferr', 'Ferramentas'], ['armas', 'Armas'], ['estacoes', 'Bancadas'], ['mat', 'Materiais'], ['med', 'Medicina']];
     const { st, out } = this._craftEntries(); const BD = st ? PIECES[st] : null; const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const q0 = norm(this._craftQ || '');
-    const nameOf = (e) => e.kind === 'p' ? PIECES[e.type].name : ITEMS[e.id].name; const vis = out.filter((e) => (!q0 || norm(nameOf(e)).includes(q0)) && (!this._craftOnly || this._craftCan(e)));
+    const nameOf = (e) => e.kind === 'p' ? PIECES[e.type].name : (HAND_LABEL[e.r.id] || ITEMS[e.id].name); const vis = out.filter((e) => (!q0 || norm(nameOf(e)).includes(q0)) && (!this._craftOnly || this._craftCan(e)));
     const cats = CATS.filter(([k]) => out.some((e) => e.cat === k)); if (!cats.some(([k]) => k === this._craftCat)) this._craftCat = (cats.find(([k]) => vis.some((e) => e.cat === k && this._craftCan(e))) || cats[0] || [null])[0];
     const sk = BD ? (Object.values(BENCH_TIER).find((v) => v[0] === st) || [])[2] : null; const lvOf = (k) => (g.skills.has(k + '3') ? 3 : g.skills.has(k + '2') ? 2 : g.skills.has(k) ? 1 : 0);
     // coluna da esquerda
@@ -512,7 +514,7 @@ export class UI {
     for (const b of L.querySelectorAll('.crCat')) b.onclick = () => { this._craftCat = b.dataset.cat; this._craftSel = null; this.click && this.click(); this.renderCraft(); };
     $('craftOnly').onchange = (ev) => { this._craftOnly = ev.target.checked; this.renderCraft(); };
     // cards do meio
-    const list = (q0 ? vis : vis.filter((e) => e.cat === this._craftCat)).sort((a, b) => (this._craftCan(b) - this._craftCan(a)) || nameOf(a).localeCompare(nameOf(b), 'pt'));
+    const ord = (e) => e.kind === 'p' ? HAND_PIECES_UI.indexOf(e.type) : Math.max(0, (HAND_CATS[e.cat] || []).indexOf(e.r.id)); const list = (q0 ? vis : vis.filter((e) => e.cat === this._craftCat)).sort((a, b) => !st ? ord(a) - ord(b) : (this._craftCan(b) - this._craftCan(a)) || nameOf(a).localeCompare(nameOf(b), 'pt')); /* na mão: na ordem da lista */
     const key = (e) => e.kind + ':' + (e.r ? e.r.id : e.type); if (!list.some((e) => key(e) === this._craftSel)) { this._craftSel = list[0] ? key(list[0]) : null; this._craftN = 1; }
     const G = $('craftGrid'); G.innerHTML = list.map((e) => { const can = this._craftCan(e); const lock = e.kind === 'r' && (!g.hasSkillFor(e.r.id) || !this._craftTierOk(e.r)); const pc = e.kind === 'p' ? PIECES[e.type] : null;
       const ic = pc ? (pc.img ? `<img class="iimg" src="${iconSrc(pc.img)}" alt="">` : `<span class="iemo">${pc.icon}</span>`) : this._icon(e.id); const tag = e.kind === 'p' ? 'ESTAÇÃO' : e.r.n > 1 ? `×${e.r.n}` : '';
@@ -526,7 +528,7 @@ export class UI {
     if (pc && !HAND_COST[e.type] && SKILL_OF[e.type]) req.push([g.hasSkillFor(e.type), `Habilidade: ${g.skillName(SKILL_OF[e.type])}`]);
     const mats = Object.entries(cost).map(([k, v]) => { const have = g.inv.count(k), need = v * n, ok = have >= need; return `<div class="crMat ${ok ? 'ok' : ''}"><div class="mi">${ITEMS[k] ? this._icon(k) : ''}</div><div class="mn">${ITEMS[k] ? ITEMS[k].name : k}${ok ? '' : `<small>Faltam ${need - have}</small>`}</div><b>${have}/${need}</b></div>`; }).join('');
     const bigIc = pc ? (pc.img ? `<img class="iimg" src="${iconSrc(pc.img)}" alt="">` : `<span class="iemo">${pc.icon}</span>`) : this._icon(e.id);
-    D.innerHTML = `<div class="crBig">${bigIc}</div><h2 class="crTitle">${it.name}${e.r && e.r.n > 1 ? ` <small>×${e.r.n}</small>` : ''}</h2><p class="crDesc">${it.desc || ''}</p>${pc ? '' : `<div class="crMeta">${kg.toFixed(2)} kg · ${sz[0]}×${sz[1]} slots</div>`}
+    D.innerHTML = `<div class="crBig">${bigIc}</div><h2 class="crTitle">${pc ? it.name : (HAND_LABEL[e.r.id] || it.name)}${e.r && e.r.n > 1 ? ` <small>×${e.r.n}</small>` : ''}</h2><p class="crDesc">${it.desc || ''}</p>${pc ? '' : `<div class="crMeta">${kg.toFixed(2)} kg · ${sz[0]}×${sz[1]} slots</div>`}
       <div class="crSub">REQUISITOS</div>${req.map(([ok, t]) => `<div class="crReq ${ok ? 'ok' : ''}"><i></i>${t}</div>`).join('')}
       <div class="crSub">MATERIAIS NECESSÁRIOS</div>${mats || '<div class="muted">Nenhum</div>'}
       ${pc ? '' : `<div class="crQty"><button data-q="-5">-5</button><button data-q="-1">–</button><b>${n}</b><button data-q="1">+</button><button data-q="5">+5</button><button data-q="max">MÁX</button><small>pode criar ${max}</small></div>`}

@@ -121,9 +121,9 @@ export class Net {
     const g = this.g, CM = g.creatures; const A = CM.assets; if (!A.rigs.avatar) { A.rigs.avatar = { skel: g.playerAssets.skel, clips: g.playerAssets.clips }; A.meshes.avatar = g.playerAssets.mesh; }
     const s = p.st; const pos = s ? s.p : g.player.pos; const c = CM.addNet('avatar', pos[0], pos[1], pos[2]); c.avatar = true; c.peer = p.id; c.net = true; c.hp = 100; p.av = c; this._lookAvatar(p); return c;
   }
-  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look); if (p.lookKey === key && c._lookKey === key) return; p.lookKey = key; c._lookKey = key; const L = { ...p.look }; const hero = g.heroOn(L), ready = hero && g.hero.cache.get(L.hero);
-    try { c.mesh = g.renderer.createMesh(ready ? g.buildAvatarMesh(p.look) : g.buildAvatarMesh({ ...p.look, hero: null })); } catch (e) { console.warn(e); } /* enquanto o personagem GLB não carregou, aparece o boneco normal (nunca fica invisível) */
-    c.heroParts = ready || null; if (hero && !ready) { const f = L.hero; g.hero.load(f).then((parts) => { if (parts && p.av === c && p.look && p.look.hero === f) { c.heroParts = parts; try { c.mesh = g.renderer.createMesh(g.buildAvatarMesh(p.look)); } catch (e) { /* */ } } }); } } /* o outro jogador aparece com o personagem GLB que escolheu */
+  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look) + (g.hero.lib ? 1 : 0); if (p.lookKey === key && c._lookKey === key) return; p.lookKey = key; c._lookKey = key; const L = { ...p.look }; const parts = g.heroParts(L);
+    try { c.mesh = g.renderer.createMesh(parts ? g.buildAvatarMesh(p.look) : g.buildAvatarMesh({ ...p.look, hero: null })); } catch (e) { console.warn(e); } /* enquanto o personagem não carregou, aparece o boneco normal (nunca fica invisível) */
+    c.heroParts = parts || null; if (g.heroOn(L) && !parts) g.hero.loadLib().then((lib) => { if (lib && p.av === c) { p.lookKey = null; c._lookKey = null; } }); }
   _removeAvatar(p) { p.lookKey = null; if (p.av) { this.g.creatures.remove(p.av); p.av = null; } const t = document.getElementById('tag' + p.id); if (t) t.remove(); }
   _stepAvatar(p, dt) {
     const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); if (c.collider) c.collider.ghost = !!(s.dr || s.rd || s.d); /* dentro do carro/moto (ou morto): o boneco do amigo não empurra o veículo */ const C = c.clips;

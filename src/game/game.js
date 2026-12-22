@@ -15,7 +15,7 @@ import { FishLife, flashlightMesh } from './fishlife.js';
 import { itemGlbMesh } from './glbitems.js';
 import { glbPlantMesh, glbCount, variantOf } from './treesglb.js';
 import * as FARM from './farm.js';
-import { HeroModels, HERO_COUNT, HERO_NAMES } from './hero.js';
+import { HeroModels, HERO_COUNT, HERO_NAMES, HERO_HAIR } from './hero.js';
 import { iconSrc as FARM_ICON } from './farm_icons.js';
 import { Gore, partOf, PART_BIT, severChance, canSever } from './gore.js';
 import { Survivors } from './survivors.js';
@@ -137,7 +137,7 @@ const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, sw
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
 export const HAND_PIECES = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
 export class Game {
-  static HERO_COUNT = HERO_COUNT; static HERO_NAMES = HERO_NAMES; static HAIR_STYLES = HAIR_STYLES; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
+  static HERO_COUNT = HERO_COUNT; static HERO_NAMES = HERO_NAMES; static HAIR_STYLES = HERO_HAIR; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
     this.canvas = canvas; this.state = 'loading'; this.storageOk = true;
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -440,15 +440,15 @@ export class Game {
   // aparência das roupas vestidas (cores, chapéu/capacete, colete, descalço)
   clothLook() { const e = this.equip || {}, o = {}; /* começo do jogo: homem de short (sem camisa), mulher de top e short — o resto tem que achar ou fazer */ if (!e.shirt || e.shirt === 'top_f') o.bareTop = true; if (!e.pants || e.pants === 'sunga' || e.pants === 'short_f') o.shorts = true; const C = { shirt: [0xb89a6a, 0x6e5a3a], parka: [0x3a5a3a, 0x5a6a4a], milshirt: [0x4e5a36, 0x5e6a42], fur_coat: [0x8a6a48, 0x6a4a30], desert_robe: [0xe2d2a6, 0xcbb888], heat_coat: [0xb4b8bc, 0x8a8e94] }; if (C[e.shirt]) { o.shirt = C[e.shirt][0]; o.jacket = C[e.shirt][1]; } o.topKind = ['parka', 'fur_coat', 'heat_coat'].includes(e.shirt) ? 'jacket' : ['milshirt', 'desert_robe'].includes(e.shirt) ? 'longshirt' : 'tshirt'; /* modelo do homem: qual peça de roupa vestir */
     const PC = { pants: 0x5a4632, milpants: 0x4a5634, fur_pants: 0x6a4a30, desert_pants: 0xd8c8a0, heat_pants: 0xa4a8ac }; if (PC[e.pants]) o.pants = PC[e.pants]; const SC = { rags_shoes: 0x4a3a2e, fibershoes: 0xa89060, leatherboots: 0x5a3a22, milboots: 0x24221e }; if (!e.shoes) o.barefoot = true; else if (SC[e.shoes]) o.shoes = SC[e.shoes]; o.shoeKind = ['leatherboots', 'milboots'].includes(e.shoes) ? 'boots' : 'sneakers';
-    const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } return o; }
+    const VC = { barkarmor: [0x6a4a2c, 0], scraparmor: [0x7a7e84, 1], vest: [0x3e4a2e, 0], clothvest: [0x9a8460, 0] }; if (VC[e.vest]) { o.vestCol = VC[e.vest][0]; o.vestMetal = !!VC[e.vest][1]; } if (e.hat) o.hatKind = e.hat === 'milhelmet' ? 'helmet' : e.hat === 'nvg' ? 'nvg' : 'straw'; if (e.hat === 'nvg') { o.nvgLit = !!this.nvgOn; o.nvgCell = (e.nvgCell || 0) > 0; } o.heq = { shirt: e.shirt || null, pants: e.pants || null, shoes: e.shoes || null }; /* roupa do personagem modular (todos veem igual) */ return o; }
   // aparência completa (corpo + roupa + traje + mochila nas costas): a mesma para o próprio boneco e para o que os outros jogadores veem
   fullLook() { return { ...this.look, ...this.clothLook(), suit: (this.equip && this.equip.suit) || null, pack: this.equip && !this.equip.suit && !this.packOnGround ? this.equip.back || null : null }; }
-  applyLook(now) { if (this.look && this.look.hero == null) this.look.hero = 11; /* personagem do GLB original (padrão: short e tênis) */ if (this.look && this.look.sex === 'f') { this.look.sex = 'm'; this.look.voice = null; if (this.look.hairStyle === 'rabo') this.look.hairStyle = 'curto'; } /* personagem feminina removida: só o homem */ const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return;
+  applyLook(now) { if (this.look) { this.look.hero = 0; if (!['social', 'moicano', 'rabo', 'careca'].includes(this.look.hairStyle)) this.look.hairStyle = ['longo', 'coque', 'trancas'].includes(this.look.hairStyle) ? 'rabo' : this.look.hairStyle === 'raspado' ? 'careca' : 'social'; } /* personagem modular do GLB original */ if (this.look && this.look.sex === 'f') { this.look.sex = 'm'; this.look.voice = null; if (this.look.hairStyle === 'rabo') this.look.hairStyle = 'curto'; } /* personagem feminina removida: só o homem */ const r = this.renderer, old = this.playerAssets.mesh; const L = this.fullLook(); const key = JSON.stringify(L); if (key === this._lookKey && old) return;
     // trocou de roupa jogando: anima "vestindo" (bate nos braços) e a peça aparece no meio da animação
     const P = this.player, ck = JSON.stringify([this.clothLook(), L.suit]); if (!now && old && this._clothKey && ck !== this._clothKey && this.state === 'playing' && P && !P.dead && !P.sleeping && !P.seat) { if (this._dressing) return; this._dressing = true;
       const fin = () => { if (!this._dressing) return; this._dressing = false; this.applyLook(true); }; if (P.doAction('dress', (n) => { if (n === 'wear') fin(); }, { onEnd: fin })) { this.audio.play('cloth'); return; } this._dressing = false; }
-    this._clothKey = ck; this._lookKey = key; const useHero = this.heroOn(L); if (useHero) { const f = L.hero; this.hero.load(f).then((parts) => { if (this.look && this.look.hero === f) this.playerAssets.hero = parts; }); } else this.playerAssets.hero = null;
-    this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, useHero && this.hero.cache.has(L.hero) ? { ...L, noBody: true } : L)); if (useHero && !this.hero.cache.has(L.hero)) this.hero.load(L.hero).then(() => { this._lookKey = null; this.applyLook(true); }); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
+    this._clothKey = ck; this._lookKey = key; const useHero = this.heroOn(L); const parts = useHero ? this.hero.outfit(L) : null; this.playerAssets.hero = parts; /* personagem modular: corpo + roupas equipadas + cabelo */
+    this.playerAssets.mesh = r.createMesh(buildPlayerMesh(this.playerAssets.skel, parts ? { ...L, noBody: true } : L)); if (useHero && !parts) this.hero.loadLib().then((lib) => { if (lib) { this._lookKey = null; this.applyLook(true); } }); if (old && old !== this.playerAssets.mesh) r.disposeMesh(old); }
   isGun(id) { return !!GUNS[id]; }
   _createCamera(dt) {
     const P = this.player, inp = this.input; if (inp.mouse.left || inp.touchActive) this.creatorYaw += inp.mouse.dx * 0.01; /* parado: só gira clicando e arrastando */
@@ -867,7 +867,7 @@ export class Game {
   applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
   // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
   simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
-  freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: fem ? 'top_f' : null, vest: null, gloves: null, pants: fem ? 'short_f' : 'sunga', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
+  freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: 'camiseta', vest: null, gloves: null, pants: 'shorts', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
   // quantidade de um item contando as armas nas costas
   countAll(id) { return this.inv.count(id) + (this.equip.handX && this.equip.handX.id === id ? this.equip.handX.n : 0) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
   // armas grandes (arco, fuzis, escopeta, sniper, machado, picareta, lança) vão direto para os 2 espaços das costas
@@ -1838,8 +1838,8 @@ export class Game {
     for (const o of w.rocks) { if (o.mined || Math.abs(o.x - p[0]) > R || Math.abs(o.z - p[2]) > R || Math.hypot(o.x - p[0], o.z - p[2]) > R * 0.8) continue; o.mined = true; o.regrowAt = this.env.day + 3; if (o.collider) o.collider.ghost = true; if (o._grp) o._grp.dirty(o); this.fx.burst([o.x, o.y + 0.5, o.z], 20, [0.55, 0.53, 0.5], 6, 1.0, 0.1); r++; }
     if (t + r) this.audio.play('rockbreak', { at: p, vol: 0.9 }); }
   structCost(type) { return STR.costOf(type, STR.placeTier(type)); }
-  heroOn(L) { return !!L && L.hero != null && !L.suit && !L.sex2; } // personagem do GLB original (sem traje especial)
-  buildAvatarMesh(look) { const L = { ...LOOK_DEFAULT, ...look }; return buildPlayerMesh(this.playerAssets.skel, this.heroOn(L) ? { ...L, noBody: true } : L); }
+  heroOn(L) { return !!L && L.hero != null && !L.suit && !L.sex2; } heroParts(L) { return this.heroOn(L) ? this.hero.outfit(L) : null; } // personagem do GLB original (sem traje especial)
+  buildAvatarMesh(look) { const L = { ...LOOK_DEFAULT, ...look }; return buildPlayerMesh(this.playerAssets.skel, this.heroOn(L) && this.hero.lib ? { ...L, noBody: true } : L); }
   // multiplayer: entrar no mundo do dono (fotografia do mundo) — o personagem de cada um fica salvo no próprio navegador
   _mpKey() { return this.sharedCode ? 'ilhaperdida_mp_c_' + this.sharedCode : 'ilhaperdida_mp_' + (this.net.worldName || 'mundo').replace(/[^a-z0-9]/gi, '_').slice(0, 30); }
   _mpEnterClient(s) {
@@ -2112,7 +2112,7 @@ export class Game {
     const r = this.renderer, P = this.player, cam = this.cam, items = [];
     r.beginFrame();
     if (this.gore && this.gore.kc) this.gore.camera(cam); // câmera lenta seguindo a bala
-    else if (this.ui.open === 'inv' && this.ui.curTab === 'inv' && !this.menuMode && !P.dead && !(P.seat && P.seat.hidden)) { /* inventário: câmera de frente para o personagem (aparece no meio da tela, vestido e com a arma) */ const fw = [Math.sin(P.yaw), Math.cos(P.yaw)], D = 4.7, cy = P.pos[1] + (P.crouch ? 0.6 : 0.92); cam.eye = [P.pos[0] + fw[0] * D, cy + 0.25, P.pos[2] + fw[1] * D]; cam.target = [P.pos[0], cy - 0.42, P.pos[2]]; cam.fov = 0.6; cam.fpOn = false; P.alpha = 1; }
+    else if (this.ui.open === 'inv' && this.ui.curTab === 'inv' && !this.menuMode && !P.dead && !(P.seat && P.seat.hidden)) { /* inventário: câmera de frente para o personagem (aparece no meio da tela, vestido e com a arma) */ const fw = [Math.sin(P.yaw), Math.cos(P.yaw)], asp = Math.max(1, innerWidth / Math.max(1, innerHeight)), D = 5.6 + (asp - 1.6) * 0.8, cy = P.pos[1] + (P.crouch ? 0.6 : 0.92); cam.eye = [P.pos[0] + fw[0] * D, cy + 0.2, P.pos[2] + fw[1] * D]; cam.target = [P.pos[0], cy - 0.38, P.pos[2]]; cam.fov = 0.6; /* corpo inteiro visível, um pouco mais baixo (cabeça não sai da tela) */ cam.fpOn = false; P.alpha = 1; }
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;
     this.env.apply(r, P.pos, inCave);
     r.setCamera(eye, cam.target, cam.fov, cam.fpOn ? 0.03 : 0.1, 1800); /* primeira pessoa: plano perto menor (mãos e corpo não cortam) */

@@ -355,7 +355,7 @@ export class Renderer {
     }
     if (it.tex && u.u_tex) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.uniform1i(u.u_tex, 2); }
     if (it.nrmTex && u.u_nrmTex) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, it.nrmTex); gl.uniform1i(u.u_nrmTex, 3); }
-    if (u.u_rough && it.orig) { gl.uniform1f(u.u_rough, it.rough ?? 0.7); gl.uniform1f(u.u_metal, it.metal ?? 0); }
+    if (u.u_rough && it.orig) { gl.uniform1f(u.u_rough, it.rough ?? 0.7); gl.uniform1f(u.u_metal, it.metal ?? 0); if (u.u_recol) { const rc = it.recol; if (rc) { gl.uniform4f(u.u_recol, Math.pow(rc[0], 2.2), Math.pow(rc[1], 2.2), Math.pow(rc[2], 2.2), rc[3]); gl.uniform1f(u.u_recolLum, Math.pow(it.recolLum || 0.5, 2.2)); } else gl.uniform4f(u.u_recol, 0, 0, 0, 0); } }
     gl.bindVertexArray(it.batch ? it.batch.vao : mesh.vao);
     if (it.batch) gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.idxType, 0, it.batch.instCount);
     else gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);

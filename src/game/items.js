@@ -210,6 +210,23 @@ export const ITEMS = {
   short_f: { name: 'Short curto', icon: '🩳', stack: 1, type: 'clothing', slot: 'pants', warm: 0.1, dur: 20000, life: 20000, desc: 'O short com que você acordou. Não esquenta nada — ache ou faça roupas de verdade.' },
   rags_shirt: { img: 'rags_shirt', name: 'Camiseta velha', icon: '👕', stack: 1, type: 'clothing', slot: 'shirt', warm: 0.5, dur: 5400, life: 5400, desc: 'A roupa com que você acordou. Sem bolsos e vai se desgastando com o tempo — faça roupas novas.' },
   rags_pants: { img: 'rags_pants', name: 'Calça velha', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 0.5, dur: 5400, life: 5400, desc: 'A calça com que você acordou. Sem bolsos e vai se desgastando com o tempo — faça roupas novas.' },
+  // roupas do personagem (encontradas no mapa: guarda-roupas)
+  camiseta: { name: 'Camiseta', icon: '👕', stack: 1, type: 'clothing', slot: 'shirt', warm: 0.6, pockets: [2, 1], dur: 900, desc: 'A camiseta com que você acordou (a cor é a que você escolheu).' },
+  camisa_botao: { name: 'Camisa de botão', icon: '👔', stack: 1, type: 'clothing', slot: 'shirt', warm: 1.2, pockets: [3, 1], dur: 1200, desc: 'Camisa de manga comprida: 3 bolsos.' },
+  camisa_social: { name: 'Camisa social', icon: '👔', stack: 1, type: 'clothing', slot: 'shirt', warm: 1.1, pockets: [3, 1], dur: 1100, desc: 'Camisa social: 3 bolsos.' },
+  camisa_xadrez: { name: 'Camisa xadrez', icon: '👔', stack: 1, type: 'clothing', slot: 'shirt', warm: 1.6, pockets: [4, 1], dur: 1400, desc: 'Flanela quentinha: 4 bolsos.' },
+  camisa_estampada: { name: 'Camisa estampada', icon: '👕', stack: 1, type: 'clothing', slot: 'shirt', warm: 0.8, pockets: [3, 1], dur: 1000, desc: 'Camisa florida: 3 bolsos.' },
+  jaqueta: { name: 'Jaqueta', icon: '🧥', stack: 1, type: 'clothing', slot: 'shirt', warm: 3, pockets: [4, 2], dur: 2600, desc: 'Jaqueta com camiseta por baixo: quente e com 8 bolsos.' },
+  blazer: { name: 'Blazer', icon: '🧥', stack: 1, type: 'clothing', slot: 'shirt', warm: 2.4, pockets: [4, 2], dur: 2000, desc: 'Paletó com camisa: 8 bolsos.' },
+  bermuda_clara: { name: 'Bermuda clara', icon: '🩳', stack: 1, type: 'clothing', slot: 'pants', warm: 0.3, pockets: [4, 1], dur: 700, desc: 'Bermuda leve: 4 bolsos.' },
+  calca_jeans: { name: 'Calça jeans', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 1.4, pockets: [5, 1], dur: 2200, desc: 'Jeans com cinto: resistente, 5 bolsos.' },
+  calca_social: { name: 'Calça social', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 1.1, pockets: [4, 1], dur: 1400, desc: 'Calça social com cinto: 4 bolsos.' },
+  calca_cargo: { name: 'Calça cargo', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 1.5, pockets: [4, 2], dur: 2400, desc: 'Calça cheia de bolsos: 8 bolsos.' },
+  calca_sarja: { name: 'Calça de sarja', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 1.2, pockets: [5, 1], dur: 1800, desc: 'Calça de sarja com cinto: 5 bolsos.' },
+  sapato: { name: 'Bota vermelha', icon: '🥾', stack: 1, type: 'clothing', slot: 'shoes', warm: 0.6, dur: 20000, desc: 'Bota de couro de cano alto.' },
+  sapato_marrom: { name: 'Bota marrom', icon: '🥾', stack: 1, type: 'clothing', slot: 'shoes', warm: 0.6, dur: 20000, desc: 'Bota de trabalho marrom.' },
+  bota: { name: 'Tênis preto', icon: '👟', stack: 1, type: 'clothing', slot: 'shoes', warm: 0.25, dur: 16000, desc: 'Tênis escuro, firme.' },
+  tenis_esportivo: { name: 'Tênis esportivo', icon: '👟', stack: 1, type: 'clothing', slot: 'shoes', warm: 0.2, dur: 16000, desc: 'Tênis de corrida.' },
   shirt: { img: 'shirt', name: 'Blusa de pano', icon: '👕', stack: 1, type: 'clothing', slot: 'shirt', warm: 1.5, pockets: [5, 1], dur: 700, desc: 'Costurada à mão: 5 bolsos.' },
   pants: { img: 'pants', name: 'Calça de pano', icon: '👖', stack: 1, type: 'clothing', slot: 'pants', warm: 1, pockets: [5, 1], dur: 700, desc: 'Costurada à mão: 5 bolsos.' },
   clothvest: { img: 'clothvest', name: 'Colete de pano', icon: '🦺', stack: 1, type: 'clothing', slot: 'vest', armor: 0.06, warm: 1, pockets: [5, 1], dur: 600, desc: 'Colete simples: 5 bolsos.' },
@@ -362,7 +379,9 @@ export const RECIPES = [
 
 // ---------- fabricação na mão (sem bancada) ----------
 export const HAND_RECIPES = [['arrow', 5, { stick: 2, stone: 1, feather: 1 }, 'h_arrow_pena'], ['pickaxe', 1, { stick: 2, stone: 4, fiber: 2 }], ['axe', 1, { stick: 2, stone: 3, fiber: 2 }], ['spear', 1, { stick: 3, stone: 1, fiber: 2 }], ['bow', 1, { stick: 2, cord: 2 }], ['arrow', 3, { stick: 1, stone: 1, fiber: 1 }],
-  ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }], ['molotov', 1, { bottle_fuel: 1, cloth: 1 }]];
+  ['fishing_rod', 1, { stick: 3, cord: 2 }], ['hook', 2, { bone: 1 }], ['knife', 1, { stone: 2, stick: 1, fiber: 1 }], ['cord', 1, { fiber: 3 }], ['bandage_impro', 1, { fiber: 3, leaf: 2 }], ['molotov', 1, { bottle_fuel: 1, cloth: 1 }], ['hammer', 1, { stick: 2, stone: 2, fiber: 2 }], ['blueprint', 1, { leaf: 3, fiber: 2 }], ['impro_fabric', 1, { fiber: 5 }], ['fishline', 1, { fiber: 3 }], ['bobber', 1, { stick: 1, leaf: 1 }]]; // na mão (lista do menu de criação)
+export const HAND_LABEL = { h_hook: 'Anzol improvisado', h_impro_fabric: 'Tecido de fibra', h_bobber: 'Boia de pesca', h_arrow_pena: 'Flecha com pena' };
+export const HAND_CATS = { ferr: ['h_axe', 'h_pickaxe', 'h_knife', 'h_hammer', 'h_fishing_rod', 'h_hook', 'h_blueprint'], armas: ['h_bow', 'h_arrow', 'h_arrow_pena', 'h_spear', 'h_molotov'], mat: ['h_cord', 'h_impro_fabric', 'h_fishline', 'h_bobber'], med: ['h_bandage_impro'] };
 // bala reforçada de titânio: junta uma caixa (30 balas) da munição normal com 1 lingote de titânio — dá mais dano e
 // atravessa melhor a blindagem; a arma escolhe qual usar segurando R
 export const TI_AMMO = ['ammo35', 'ammo42', 'ammo65', 'ammo540', 'ammo555', 'ammo577', 'ammo745', 'ammo769', 'ammo790', 'shells'], TI_DMG = 1.4;
