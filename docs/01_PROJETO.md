@@ -25,7 +25,7 @@
 3. Atualizar a linha "Versão publicada" abaixo com o `version` devolvido.
 4. `SendUserFile /home/claude/ilha_perdida/ilha_perdida.html` e mensagem em português.
 
-**Versão publicada (base_version):** `1797973967-ccf4`
+**Versão publicada (base_version):** `1797982675-4b96`
 
 ## Servidor local
 `(curl -s -o /dev/null localhost:8765 || (cd /home/claude/survival3d && setsid nohup python3 -m http.server 8765 >/dev/null 2>&1 < /dev/null &))`
