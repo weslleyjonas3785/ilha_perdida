@@ -103,3 +103,11 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Pesca: Examinar a vara mostra os encaixes (linha, boia, anzol, isca); livros de Pesca Nv. 1–3 (mordida mais rápida, faixa verde maior e mais lenta, linha estica menos); o peixe aparece rondando e chegando na isca, morde, se debate e é tirado da água e vai para o inventário; amigos perto veem a boia, o peixe e a fisgada; peixe no chão + faca na mão → E estripa e saem os filés.
 - Rinoceronte e aranha-tanque (aranha gigante) não nascem mais; clãs de Andarilhos 7 → 4.
 - Pendente (precisa da decisão do usuário): mapa +20 km e mais cidades pequenas — muda o terreno dos mundos salvos e aumenta muito o tempo de carregamento.
+
+## 22/12 15:58 — Personagem modular, roupas no mapa, criação na mão, portas, estações
+- Personagem agora é modular (um arquivo `assets/models/heroi/hero.bin`): corpo da figura 0 + cada roupa do GLB como peça separada + cabelos (social, moicano, rabo de cavalo, careca). Começa de camiseta, bermuda e tênis; as outras roupas (camisas, jaqueta, blazer, calças, botas, tênis) estão nos guarda-roupas do mapa. Na criação: cor da pele, do cabelo, da camiseta, da bermuda e do tênis (troca de cor preservando a textura).
+- Pesos dos ossos suavizados (média de vizinhos; ombro/axila mistura tronco e braço; barra da jaqueta não segue mais a mão) — o corpo não estica mais andando (no balanço máximo do braço a manga ainda deforma um pouco).
+- Inventário: sem o aviso do modo deus e de jogadores online em cima; personagem menor e mais baixo (cabeça não sai); menus um pouco mais para baixo.
+- Criação na mão: Ferramentas (machado, picareta e faca de pedra, martelo, vara de pesca, anzol improvisado, projeto), Armas (arco, flecha, flecha com pena, lança, molotov), Bancadas (as 12, na ordem pedida), Materiais (corda de fibra, tecido de fibra, linha de pesca, boia de pesca), Medicina (bandagem improvisada).
+- Carros novos: portas medidas pelas rodas e pelo para-brisa (sedan, SUV e picape com 4 portas; hatch com 2).
+- Estações: verão sem chuva e mais quente (+10 °C); inverno chove mais; outono com folhas caindo das árvores e algumas árvores só nos galhos.
