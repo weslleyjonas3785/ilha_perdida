@@ -43,7 +43,8 @@ export function cropItems() { const out = {};
 
 // ---- crescimento ----
 export const WET_DAYS = 0.5; // uma rega deixa a terra molhada por ~12 h do jogo
-export function grown(d, now) { if (!d || !d.crop) return 0; const lu = d.lu || now; const w = Math.max(0, Math.min(now, d.wet || 0) - lu); return (d.prog || 0) + w * (d.fert ? 1.5 : 1); }
+export const SEASON = { grow: 1 }; // estação do ano: no outono as plantações rendem mais, no inverno crescem devagar
+export function grown(d, now) { if (!d || !d.crop) return 0; const lu = d.lu || now; const w = Math.max(0, Math.min(now, d.wet || 0) - lu); return (d.prog || 0) + w * (d.fert ? 1.5 : 1) * SEASON.grow; }
 export function growFrac(d, now) { const c = d && CROPS[d.crop]; return c ? Math.min(1, grown(d, now) / c.days) : 0; }
 export function isWet(d, now) { return !!d && (d.wet || 0) > now; }
 export function rebase(d, now) { d.prog = grown(d, now); d.lu = now; }

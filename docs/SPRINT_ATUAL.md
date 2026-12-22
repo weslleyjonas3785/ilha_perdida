@@ -84,3 +84,22 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Armas nas costas afastadas do corpo (e mais ainda com mochila) para não atravessar o personagem — local e avatares remotos (`pk`).
 - Painel: título "ADM / MODO DEUS"; abas em outra ordem (Modo Deus, Jogadores, Itens, Eventos, Teleporte, Console, Veículos, Diagnóstico, Clima e hora).
 - Ícones: cada item tem um desenho diferente (antes alguns repetiam, ex.: calças, canos, barras, chapas, comprimidos).
+
+## 22/12 15:16 — Lista grande (multiplayer, bases, satélite, estações, pesca, ADM)
+- Multiplayer: boneco do amigo nunca mais fica invisível ao reentrar (avatar recriado refazia o visual; antes ficava sem corpo enquanto o personagem GLB não carregava); amigo dentro do carro/moto não empurra o veículo e com alguém dirigindo você só entra como passageiro; voz: portão do microfone mais baixo (transmitia nada com supressão de ruído), retoma o áudio parado, alcance 60 m; cratera do satélite, colisão do satélite e do caminhão também nos outros jogadores; mochila do morto aparece como mochila para todos; gemido de dor só enquanto tiver dor (antes gemia com qualquer dano contínuo).
+- Territoritek: leva dano de tiro (60%), granada (2%), foguete (8%) e C4 (3 grudados ou 4 do lado destroem); ao zerar a base vira órfã (como já era).
+- Som de tiro: Barrett/armas pesadas ouvidas até ~500 m com direção; as outras até 300 m bem baixinho.
+- Barrett em construção: dano por tiro limitado (madeira ~26 tiros). Recarga da Barrett travava o jogo (ferrolho não definido) — corrigido.
+- Lockpick: novo item (bancada comum, 2 sucatas + 1 fibra → 2). Com ele no inventário, E na tranca trancada: arromba em 4/8/13 s (madeira/ferro/ouro), chance 75/45/22% (+ Mecânica); falhar quebra.
+- Robôs: pedaço arrancado fica no chão 15 min; sem as duas pernas ele deita e se arrasta com os braços.
+- Satélite: bola de fogo com rastro de fumaça visível de qualquer lugar do mapa (rastro fica ~1 min no céu); ponto exato "Satélite caído" no mapa; caminhão para a 5 m da borda da cratera, com as rodas no chão; robôs do satélite não somem mais por estar longe.
+- Estações: Primavera, Verão, Outono, Inverno (20 dias cada) ao lado do dia no HUD. Chuva por estação (inverno chove muito, verão quase nada), clima dura 20–45 min (chuva 5–13 min), dias longos no verão e curtos no inverno, temperatura (+7 verão, −8 inverno), sede no verão +25%, plantações rendem +45% no outono e −30% no inverno, árvores amarelando/perdendo folhas no outono (voltam no começo do inverno), floração na primavera.
+- Fome ~65 min e sede ~48 min para zerar (antes 18/13 min); deserto até 2× mais sede.
+- Rochas: colisão com o raio real da base da rocha nova (1,33 em vez de 1,05).
+- Modo Deus: imortalidade tira dor, sangramento e ferimentos na hora. Clique no nome do jogador (Jogadores) mostra vida, fome, sede, energia, temperatura, doenças e dores, e liga/desliga cada opção do modo deus só para ele, além de Curar tudo / Trazer / Ir até ele.
+- TAB segurado: a roda (vaso/corpo) fica aberta com o mouse; clique escolhe, ESC/clique fora/TAB fecha. Cocô 10 s; andar, pular, ESC ou X cancelam.
+- P: só a lista de jogadores (sem abrir o menu); desfazer amizade e desfazer pedido.
+- Veículos novos: vidros transparentes e divisórias das portas desenhadas sobre a lataria.
+- Pesca: Examinar a vara mostra os encaixes (linha, boia, anzol, isca); livros de Pesca Nv. 1–3 (mordida mais rápida, faixa verde maior e mais lenta, linha estica menos); o peixe aparece rondando e chegando na isca, morde, se debate e é tirado da água e vai para o inventário; amigos perto veem a boia, o peixe e a fisgada; peixe no chão + faca na mão → E estripa e saem os filés.
+- Rinoceronte e aranha-tanque (aranha gigante) não nascem mais; clãs de Andarilhos 7 → 4.
+- Pendente (precisa da decisão do usuário): mapa +20 km e mais cidades pequenas — muda o terreno dos mundos salvos e aumenta muito o tempo de carregamento.

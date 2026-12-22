@@ -969,3 +969,14 @@ body.invFull #saldoHud,body.invFull #pname{visibility:hidden!important}
 #crosshair.gblock{background:transparent!important;box-shadow:none;opacity:1!important}
 #crosshair.gblock::after{content:'✖';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ff2a20;font-size:28px;font-weight:900;text-shadow:0 0 4px #000}
 #reticle.gblock i{background:rgba(255,50,40,.0)!important;box-shadow:none}
+#pickBar{position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:80;background:rgba(10,10,12,.85);border:1px solid #444;padding:8px 12px;border-radius:4px;min-width:280px;font-size:13px;color:#eee;text-align:center}
+#pickBar .pbB{height:6px;background:#222;margin-top:6px;border-radius:3px;overflow:hidden}#pickBar .pbB i{display:block;height:100%;width:0;background:#e07a2a}
+#tabWheel .tw-bg{position:absolute;inset:0;z-index:-1}
+.adm2 .admLink{background:none;border:0;color:#ffb070;font-weight:700;cursor:pointer;padding:0;text-align:left}.adm2 .admLink:hover{text-decoration:underline}
+.plBox{border:1px solid #2c2d2f;background:#151617;padding:10px 12px;margin:0 0 12px}.plHead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.plGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px}.plBar{display:grid;grid-template-columns:80px 1fr 40px;align-items:center;gap:6px;font-size:12px}.plBar i{height:6px;background:#222;border-radius:3px;overflow:hidden}.plBar i b{display:block;height:100%}.plBar em{font-style:normal;color:#aaa;text-align:right}
+.plConds{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.plCond{background:#2a1c12;border:1px solid #5a3a22;padding:2px 8px;border-radius:10px;font-size:12px}
+.plGod{display:flex;flex-wrap:wrap;gap:6px}.plGod .admBadge{font-size:11px}
+.rodSlots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.rodS{border:1px dashed #555;border-radius:4px;padding:8px 4px;text-align:center;cursor:pointer;background:rgba(0,0,0,.3)}.rodS.on{border:1px solid #e07a2a;background:rgba(224,122,42,.12)}
+.rodS .ri{height:52px;display:grid;place-items:center;font-size:30px}.rodS .ri .iimg{max-width:52px;max-height:52px}.rodS .ghost{opacity:.3;font-size:28px}.rodS small{display:block;font-size:12px;color:#ddd}.rodS em{font-style:normal;font-size:11px;color:#999}

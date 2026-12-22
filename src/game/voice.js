@@ -1,7 +1,7 @@
 // Voz por proximidade: CAPS LOCK (ou o botão 🎤 no celular) liga o microfone e ele fica aberto até apertar de novo.
 // Quem está perto ouve (volume e lado conforme a distância/direção). NPCs e robôs também ouvem quando você fala
 // e vão na sua direção. Áudio: 8 kHz, μ-law (8 bits), pacotes de ~0,16 s pelo mesmo canal do multiplayer.
-const RATE = 8000, CHUNK = 1280, HEAR_R = 45, GATE = 0.018;
+const RATE = 8000, CHUNK = 1280, HEAR_R = 60, GATE = 0.006; /* portão mais baixo: microfone com supressão de ruído/ganho automático fala baixinho e antes não transmitia */
 
 function muEnc(x) { const s = Math.max(-1, Math.min(1, x)) * 32635; const sign = s < 0 ? 0x80 : 0; let v = Math.abs(s) + 132; let e = 7; for (let m = 0x4000; (v & m) === 0 && e > 0; m >>= 1) e--; const man = (v >> (e + 3)) & 0x0f; return ~(sign | (e << 4) | man) & 0xff; }
 const MU_DEC = new Float32Array(256); for (let i = 0; i < 256; i++) { const u = ~i & 0xff; const sign = u & 0x80, e = (u >> 4) & 7, man = u & 0x0f; let v = ((man << 3) + 132) << e; v -= 132; MU_DEC[i] = (sign ? -v : v) / 32768; }
@@ -54,15 +54,15 @@ export class Voice {
   // a cada quadro: nível da voz, ícone piscando e barulho para NPCs/robôs
   update(dt) {
     if (!this.on || !this.an) return; this.an.getFloatTimeDomainData(this.td); let s = 0; for (let i = 0; i < this.td.length; i++) s += this.td[i] * this.td[i]; const rms = Math.sqrt(s / this.td.length);
-    this.level += (rms - this.level) * Math.min(1, dt * 12); const loud = this.level > GATE; if (loud) this.talkT = 0.35; else this.talkT -= dt; this.talking = this.talkT > 0;
+    this.level += (rms - this.level) * Math.min(1, dt * 12); const loud = this.level > GATE; if (loud) this.talkT = 0.6; else this.talkT -= dt; this.talking = this.talkT > 0;
     const el = document.getElementById('micIcon'); if (el) el.classList.toggle('talk', loud); document.body.classList.toggle('micTalk', loud);
     this.noiseT -= dt; const g = this.g; if (this.talking && this.noiseT <= 0 && g.state === 'playing' && !g.player.dead) { this.noiseT = 0.6; const R = Math.min(38, 14 + this.level * 260); g.noise && g.noise(g.player.pos, R, 'voz'); }
   }
   // voz de outro jogador: toca na posição dele (volume pela distância, lado pelo estéreo)
   onRemote(o) {
-    const g = this.g, c = g.audio.ctx; if (!c || c.state !== 'running' || !o.a || !o.p) return; const L = g.audio.listener && g.audio.listener(); if (!L) return;
+    const g = this.g; if (!g.audio.ctx) g.audio.init && g.audio.init(); const c = g.audio.ctx; if (c && c.state === 'suspended') { try { c.resume(); } catch (e) { /* */ } } if (!c || c.state !== 'running' || !o.a || !o.p) return; const L = g.audio.listener && g.audio.listener(); if (!L) return;
     const dx = o.p[0] - L.eye[0], dz = o.p[2] - L.eye[2], d = Math.hypot(dx, dz); if (d > HEAR_R) return;
-    const u = unb64(o.a); const buf = c.createBuffer(1, u.length, RATE); const ch = buf.getChannelData(0); for (let i = 0; i < u.length; i++) ch[i] = MU_DEC[u[i]];
+    const u = unb64(o.a); let buf; try { buf = c.createBuffer(1, u.length, RATE); const ch = buf.getChannelData(0); for (let i = 0; i < u.length; i++) ch[i] = MU_DEC[u[i]]; } catch (e) { const R = c.sampleRate, n = Math.floor(u.length * R / RATE); buf = c.createBuffer(1, n, R); const ch = buf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = MU_DEC[u[Math.min(u.length - 1, Math.floor(i * RATE / R))]]; }
     const s = c.createBufferSource(); s.buffer = buf; const gn = c.createGain(); gn.gain.value = Math.pow(1 - d / HEAR_R, 1.2) * 1.6; const pan = c.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, -Math.sin(Math.atan2(dx, dz) - L.yaw) * Math.min(1, d / 3)));
     s.connect(gn); gn.connect(pan); pan.connect(g.audio.master || c.destination);
     const now = c.currentTime; let t = this.next.get(o.from) || 0; if (t < now + 0.05 || t > now + 0.8) t = now + 0.08; s.start(t); this.next.set(o.from, t + buf.duration);

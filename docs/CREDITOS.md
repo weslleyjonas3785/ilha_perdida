@@ -6,6 +6,8 @@ Autores: badges, carl-olsen, caro-asercion, darkzaitzev, delapouite, irongamer, 
 
 | Item | Ícone original |
 |---|---|
+| book_pesca | delapouite/fishing.svg |
+| lockpick | delapouite/lockpicks.svg |
 | axe_iron | lorc/wood-axe.svg |
 | pickaxe_iron | delapouite/war-pick.svg |
 | knife_iron | lorc/bowie-knife.svg |

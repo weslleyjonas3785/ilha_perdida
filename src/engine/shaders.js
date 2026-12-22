@@ -108,6 +108,7 @@ uniform vec3 u_sunDir, u_sunCol, u_ambSky, u_ambGround, u_fogCol, u_camPos, u_sc
 uniform float u_fogMul;
 uniform float u_fogDensity, u_fogHeight, u_alpha, u_emissive, u_shadowOn, u_time, u_wet, u_rim, u_detail;
 uniform vec4 u_tint;
+uniform float u_autumn, u_bloom;
 uniform vec4 u_plPos[${MAX_PL}]; uniform vec4 u_plCol[${MAX_PL}]; uniform int u_plCount;
 #ifdef TERRAIN
 uniform vec4 u_cutA[2], u_cutB[2]; uniform int u_cutN; // caixas onde o terreno some (poço dos bunkers)
@@ -169,7 +170,18 @@ void main(){
     float g = vnoise3(P*vec3(14.0, 1.5, 14.0))*0.65 + vnoise3(P*vec3(50.0, 6.0, 50.0))*0.35*aaF(50.0);
     base *= 0.55 + 0.75*g; rough = 0.92; N = bump(N, g, 0.03*det);
   } else if (a < 0.45) { rough = 0.35; } // frutos, caules
-  else { float fv = vnoise3(v_wpos*0.7); base *= 0.85 + 0.3*fv; rough = 0.7; trans = 0.7; wrap = 0.5; specK = 0.2; }
+  else { float fv = vnoise3(v_wpos*0.7); base *= 0.85 + 0.3*fv; rough = 0.7; trans = 0.7; wrap = 0.5; specK = 0.2;
+    if (u_autumn > 0.0) { float an = vnoise3(v_wpos*0.09); vec3 aut = mix(vec3(0.85, 0.42, 0.12), vec3(0.62, 0.30, 0.10), an); float ak = u_autumn * smoothstep(0.25, 0.6, an + 0.2);
+#ifdef TEX
+      ak *= 0.35; aut = mix(vec3(0.75, 0.62, 0.3), aut, 0.4); /* capim: só amarelando um pouco */
+#endif
+      base = mix(base, aut * (0.55 + 0.6*fv), ak);
+#ifndef TEX
+      if (vnoise3(v_wpos*0.5) < u_autumn * 0.62) discard; /* outono: árvores perdendo as folhas (partes só com galhos) */
+#endif
+    }
+    if (u_bloom > 0.0) { float bn = vnoise3(v_wpos*2.3); base = mix(base, mix(vec3(1.0, 0.75, 0.85), vec3(1.0, 0.95, 0.9), bn), u_bloom * step(0.82, bn)); } /* primavera: floração */
+  }
 #elif defined(TERRAIN)
   {
     vec3 W = v_wpos; float slope = 1.0 - N.y;

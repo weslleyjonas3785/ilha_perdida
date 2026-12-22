@@ -202,7 +202,7 @@ export class Creature {
 
 export class CreatureManager {
   constructor(game, assets) { this.game = game; this.assets = assets; this.list = []; this.spawnT = 0; this.r = rng(4242); this.alarmToastT = 0; }
-  spawnNear(kind, cx, cz, rmin, rmax) {
+  spawnNear(kind, cx, cz, rmin, rmax) { if (kind === 'rhino' || kind === 'spidertank') return null; /* rinoceronte e aranha gigante saíram do jogo */
     const g = this.game, w = g.world;
     for (let k = 0; k < 20; k++) {
       const a = this.r() * 6.283, d = rmin + this.r() * (rmax - rmin); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const h = w.height(x, z);
@@ -229,7 +229,7 @@ export class CreatureManager {
     const night = g.env.isNight; const counts = {}; let hostile = 0;
     for (const c of [...this.list]) { if (c.net) continue; const d = g.net && g.net.host && g.net.peers.size ? g.net.minDist(c.pos) : Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]);
       if (c.mount) continue;
-      if (d > (c.npc ? 360 : c.garrison !== undefined ? 280 : 200) || (c.dead && c.deadTime > (c.npc ? 900 : 150))) { if (c.oreArea && !c.dead && this.oreSt) { const s0 = this.oreSt.get(c.oreArea); if (s0) s0.spawned = 0; } this.remove(c); continue; }
+      if (d > (c.eventGuard || c.scav ? 2500 : c.npc ? 360 : c.garrison !== undefined ? 280 : 200) || (c.dead && c.deadTime > (c.npc ? 900 : 150))) { if (c.oreArea && !c.dead && this.oreSt) { const s0 = this.oreSt.get(c.oreArea); if (s0) s0.spawned = 0; } this.remove(c); continue; }
       if (!c.dead && !c.def.robot && !c.avatar && !c.adminSpawn && !c.convoy && !c.surv && !(c.npc && g.npcs && NPCSUIT(c)) && d > 35 && g.world.toxicAt(c.pos[0], c.pos[2]) > 0) { this.remove(c); continue; } // bicho/NPC que entrou na névoa some (longe da vista)
       if (!c.dead && d < 160 && !c.hive && !c.npc) { counts[c.kind] = (counts[c.kind] || 0) + 1; if (c.def.hostile && c.kind !== 'butterfly') hostile++; } }
     const city = g.world.cityAt(p[0], p[2], 60), ruinsNear = !!city; const caveNear = g.world.caves.find((c) => Math.hypot(c.x - p[0], c.z - p[2]) < 70);
@@ -537,7 +537,7 @@ export class CreatureManager {
     if (c.kind === 'ant' && g.mining) g.mining.pose(c); if (c.kind === 'scorpion' && g.sawsc) g.sawsc.pose(c);
     if (faceYaw !== null) c.yaw = dampAngle(c.yaw, faceYaw, c.state === 'attack' ? 8 : c.state === 'charge' ? 3 : 6, dt);
     if (['attack', 'hurt', 'stun', 'roar', 'spinup', 'firing', 'windup'].includes(c.state)) moveSpeed = c.flyer ? def.walk * 0.3 : 0;
-    if (c.legLost && !c.flyer) { if (c.state === 'charge') { c.state = 'chase'; c.chargeCd = 99; } moveSpeed = Math.min(moveSpeed, def.walk * 1.1); } /* sem uma perna: anda pulando na outra, devagar */
+    if (c.legLost && !c.flyer) { if (c.state === 'charge') { c.state = 'chase'; c.chargeCd = 99; } moveSpeed = Math.min(moveSpeed, def.walk * 1.1); } if (c.crawl && !c.flyer) moveSpeed = Math.min(moveSpeed, def.walk * (c.armLost ? 0.25 : 0.4)); /* sem uma perna: anda pulando na outra, devagar */
     // ----- locomoção -----
     if (c.flyer) {
       c.pos[0] += Math.sin(c.yaw) * moveSpeed * dt; c.pos[2] += Math.cos(c.yaw) * moveSpeed * dt;
@@ -552,7 +552,7 @@ export class CreatureManager {
         else if (blocked(yaw)) { let found = false; for (const off of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(yaw + off)) { yaw += off; found = true; break; } if (!found) moveSpeed = 0; if (!c.moveBack) c.yaw = dampAngle(c.yaw, yaw, 10, dt); }
         c._mv = [Math.sin(yaw) * moveSpeed * dt, Math.cos(yaw) * moveSpeed * dt];
       }
-      if (c.dodgeT > 0 && c.kind === 'tiger' && c.dodgeT0) { const u = 1 - Math.max(0, c.dodgeT - dt) / c.dodgeT0; c.hopY = Math.sin(Math.min(1, u) * Math.PI) * 1.1; } else if (c.legLost && moveSpeed > 0.05) { c.hopPh = (c.hopPh || 0) + dt * 7.5; c.hopY = Math.abs(Math.sin(c.hopPh)) * 0.2 * def.scale; if (Math.sin(c.hopPh) * Math.sin(c.hopPh - dt * 7.5) < 0 && c.def.robot) g.audio.play('metalHit', { at: c.pos, max: 30, vol: 0.35 }); } else c.hopY = 0; /* salto lateral / pulando numa perna só */
+      if (c.dodgeT > 0 && c.kind === 'tiger' && c.dodgeT0) { const u = 1 - Math.max(0, c.dodgeT - dt) / c.dodgeT0; c.hopY = Math.sin(Math.min(1, u) * Math.PI) * 1.1; } else if (c.crawl) { c.hopY = 0; if (moveSpeed > 0.05) { c.crPh = (c.crPh || 0) + dt * 4; if (c.def.robot && Math.sin(c.crPh) * Math.sin(c.crPh - dt * 4) < 0) g.audio.play('metalHit', { at: c.pos, max: 30, vol: 0.3 }); } } else if (c.legLost && moveSpeed > 0.05) { c.hopPh = (c.hopPh || 0) + dt * 7.5; c.hopY = Math.abs(Math.sin(c.hopPh)) * 0.2 * def.scale; if (Math.sin(c.hopPh) * Math.sin(c.hopPh - dt * 7.5) < 0 && c.def.robot) g.audio.play('metalHit', { at: c.pos, max: 30, vol: 0.35 }); } else c.hopY = 0; /* salto lateral / pulando numa perna só */
       if (c.dodgeT > 0) { c.dodgeT -= dt; const sy = c.yaw + Math.PI / 2 * (c.dodgeDir || 1), nx = c.pos[0] + Math.sin(sy) * 2, nz = c.pos[2] + Math.cos(sy) * 2; if (w.height(nx, nz) > WATER + 0.4) { const m = c._mv || [0, 0]; c._mv = [m[0] + Math.sin(sy) * 8 * dt, m[1] + Math.cos(sy) * 8 * dt]; } else c.dodgeT = 0; }
       c.dodgeCd = (c.dodgeCd || 0) - dt;
       c.moveBack = false;
@@ -738,5 +738,5 @@ export class CreatureManager {
     else if (c.def.ai === 'sentinel') c.state = 'alarm';
     else { c.state = c.def.flee ? 'flee' : 'chase'; c.timer = c.def.flee ? 8 : 6; }
   }
-  _matrices(c) { mat4.fromTRS(c.model, c.hidden ? [c.pos[0], c.pos[1] - 0.14 * c.def.scale, c.pos[2]] : c.hopY ? [c.pos[0], c.pos[1] + c.hopY, c.pos[2]] : c.pos, quat.fromEuler(0, c.yaw, 0), [c.def.scale, c.def.scale, c.def.scale]); }
+  _matrices(c) { if (c.crawl && !c.dead) { const sc = c.def.scale || 1, q = quat.mul(quat.fromEuler(0, c.yaw, 0), quat.fromEuler(1.32 + Math.sin(c.crPh || 0) * 0.05, 0, 0)); mat4.fromTRS(c.model, [c.pos[0], c.pos[1] + 0.16 * sc, c.pos[2]], q, [sc, sc, sc]); return; } /* sem pernas: deitado, se arrastando */ mat4.fromTRS(c.model, c.hidden ? [c.pos[0], c.pos[1] - 0.14 * c.def.scale, c.pos[2]] : c.hopY ? [c.pos[0], c.pos[1] + c.hopY, c.pos[2]] : c.pos, quat.fromEuler(0, c.yaw, 0), [c.def.scale, c.def.scale, c.def.scale]); }
 }

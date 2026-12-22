@@ -15,7 +15,7 @@ export const GRIPS = {
   shotgun: { cls: 'rifle', rail: [0.3, 0.44], railY: -0.006, port: [0, -0.005, 0.13], butt: 0.32, pump: true },
   gl: { cls: 'rifle', rail: [0.23, 0.39], railY: -0.05, butt: 0.23, load: [0, 0.016, 0.094], launcher: 'shell' },
   rpg: { cls: 'rifle', rail: [0.26, 0.46], railY: -0.06, butt: 0.1, load: [0, 0.03, 0.6], launcher: 'bolt' },
-  barrett: { cls: 'rifle', rail: [0.3, 0.55], railY: -0.01, mag: [0, -0.07, 0.06], butt: 0.39 }, // Barrett .50 (semiautomática)
+  barrett: { cls: 'rifle', rail: [0.3, 0.55], railY: -0.01, mag: [0, -0.07, 0.06], bolt: [0.045, 0.06, -0.04], butt: 0.39 }, // Barrett .50 (semiautomática)
   sniper: { cls: 'rifle', rail: [0.14, 0.44], railY: -0.012, mag: [0, -0.06, 0.08], bolt: [0.062, 0.072, -0.03], butt: 0.32, boltAction: true },
 };
 const POUCH = [0.13, 1.03, 0.12], QUIVER = [0.17, 1.3, -0.14];
@@ -165,7 +165,7 @@ export class GunRig {
     } else if (gp.cup) { // pistola: solta o carregador, pega outro no cinto, insere no punho e puxa o ferrolho
       const mg = gp.mag, sl = gp.slide; keys = [[0, homeG, 'g'], [0.18, add(mg, [0.05, -0.04, 0]), 'g'], [0.44, POUCH, 'c'], [0.62, add(mg, [0, -0.1, 0]), 'g'], [0.7, mg, 'g'], [0.76, add(sl, [0.04, 0.03, 0.01]), 'g'], [0.8, add(sl, [0.02, 0.02, 0.0]), 'g'], [0.86, add(sl, [0.02, 0.02, -0.07]), 'g'], [1, homeG, 'g']]; carryIv = [0.44, 0.7]; carryKind = 'mag';
     } else { // fuzis: tira o carregador, pega outro no cinto, insere e puxa a alavanca/ferrolho
-      const mg = gp.mag, bo = gp.bolt; const k = [[0, homeG, 'g'], [0.13, add(mg, [0.03, -0.02, 0]), 'g'], [0.25, add(mg, [0.03, -0.12, 0]), 'g'], [0.42, POUCH, 'c'], [0.6, add(mg, [0.02, -0.13, 0]), 'g'], [0.68, add(mg, [0.02, -0.01, 0]), 'g']];
+      const mg = gp.mag || [0, -0.08, 0.1], bo = gp.bolt || [0.035, 0.045, -0.02]; /* Barrett não tinha ferrolho definido: a recarga quebrava o desenho (tela travada) */ const k = [[0, homeG, 'g'], [0.13, add(mg, [0.03, -0.02, 0]), 'g'], [0.25, add(mg, [0.03, -0.12, 0]), 'g'], [0.42, POUCH, 'c'], [0.6, add(mg, [0.02, -0.13, 0]), 'g'], [0.68, add(mg, [0.02, -0.01, 0]), 'g']];
       if (gp.boltAction) k.push([0.74, add(bo, [0.03, 0.0, 0]), 'g'], [0.79, add(bo, [0.03, 0.04, 0]), 'g'], [0.85, add(bo, [0.03, 0.04, -0.08]), 'g'], [0.9, add(bo, [0.03, 0.03, 0]), 'g'], [0.93, add(bo, [0.03, 0, 0]), 'g']);
       else k.push([0.76, add(bo, [0.035, 0.0, 0.01]), 'g'], [0.85, add(bo, [0.035, 0.0, -0.06]), 'g']);
       k.push([1, homeG, 'g']); keys = k; carryIv = [0.42, 0.68]; carryKind = 'mag';

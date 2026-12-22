@@ -71,8 +71,8 @@ export class GameAudio {
   }
   // tiro de outro jogador/NPC: estéreo pela direção, bem alto perto da fonte e espalhando — mais baixo, abafado (perde os agudos)
   // e atrasado com a distância (o som anda ~343 m/s); de longe ganha um eco. Atrás de você fica um pouco mais abafado.
-  _gunAt(name, o) { const c = this.ctx, L = this.listener(); if (!L) return; const dx = o.at[0] - L.eye[0], dz = o.at[2] - L.eye[2], dy = (o.at[1] || 0) - (L.eye[1] || 0); const d = Math.hypot(dx, dz, dy); const max = Math.max(o.max || 0, 900); if (d > max) return;
-    const fall = 1 / (1 + Math.pow(d / 22, 1.35)) * (1 - d / max); const ang = Math.atan2(dx, dz) - L.yaw; const side = -Math.sin(ang), front = Math.cos(ang);
+  _gunAt(name, o) { const c = this.ctx, L = this.listener(); if (!L) return; const dx = o.at[0] - L.eye[0], dz = o.at[2] - L.eye[2], dy = (o.at[1] || 0) - (L.eye[1] || 0); const d = Math.hypot(dx, dz, dy); const big = o.big || (o.vol || 1) > 1.5; const max = big ? 520 : 320; if (d > max) return; /* Barrett e armas pesadas: ouvidas a 500 m (com direção); as outras até 300 m, bem baixinho */
+    const fall = Math.max(1 / (1 + Math.pow(d / 22, 1.35)), (big ? 0.34 : 0.09) * Math.pow(1 - d / max, 0.7)); const ang = Math.atan2(dx, dz) - L.yaw; const side = -Math.sin(ang), front = Math.cos(ang);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 16000 / (1 + d / 45)) * (front < -0.2 ? 0.7 : 1); lp.Q.value = 0.5;
     const pan = this._mkPan(); this._aimPan(pan, o.at, false); lp.connect(pan); pan.connect(this.sfx);
     const delay = Math.min(2.5, d / 343); const saved = this.sfx; this.sfx = lp;

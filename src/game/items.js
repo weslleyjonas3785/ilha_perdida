@@ -163,6 +163,7 @@ export const ITEMS = {
   hg_horn: { name: 'Granada barulhenta', icon: '📯', img: 'hg_horn', stack: 5, type: 'tool', tool: 'grenade', kg: 0.35, desc: 'F puxa o pino; segure e solte o botão esquerdo para jogar: 3 s depois toca uma sirene por 7 s, que vai abaixando até parar. Robôs correm até ela atirando e as sentinelas jogam bombas; NPCs que ouvem vão procurar no barulho (dos que já tinham te visto, só alguns vão; os outros continuam atrás de você).' },
   c4: { name: 'C4', icon: '🧨', stack: 5, type: 'tool', tool: 'c4', kg: 1.0, dmg: 4, reach: 1.2, desc: 'Explosivo com CONTROLE REMOTO. Na mão mostra onde vai ficar: verde = dá para colocar (até 3,5 m, em chão, parede, objeto ou inimigo). Clique: o personagem coloca o C4 e fica com o controle na mão — afaste-se e aperte F para explodir. A explosão mais forte do jogo: raio de 20 m, derruba árvores, quebra rochas e destrói construções.' },
   c4_remote: { name: 'Controle do C4', icon: '📟', stack: 10, type: 'tool', tool: 'remote', kg: 0.2, desc: 'Cada C4 implantado vem com o seu controle. Com ele na mão, F explode o C4 dele (o mais antigo primeiro, até 400 m). Pode ser preso numa armadilha de fio (o C4 a até 5 m dela): quem passar no fio explode o C4.' },
+  lockpick: { name: 'Lockpick', icon: '🗝️', stack: 10, type: 'tool', kg: 0.05, desc: 'Gazua para arrombar trancas: com ele no inventário, aperte E numa porta, baú ou armário trancado e fique parado alguns segundos. Madeira é fácil, ouro é difícil; se falhar, ele quebra.' },
   lock_wood: { name: 'Tranca de madeira', icon: '🔒', img: 'tk_lock_wood', stack: 5, type: 'tool', tool: 'lock', kg: 0.3, desc: 'Na mão, mire numa porta, baú ou armário e clique: ela encaixa e tranca (com senha para amigos, ou só você). Fraca: alguns tiros arrombam.' },
   lock_iron: { name: 'Tranca de ferro', icon: '🔒', img: 'tk_lock_iron', stack: 5, type: 'tool', tool: 'lock', kg: 0.5, desc: 'Tranca de ferro para portas, baús e armários: aguenta 3 vezes mais tiros que a de madeira.' },
   lock_gold: { name: 'Tranca de ouro', icon: '🔒', img: 'tk_lock_gold', stack: 5, type: 'tool', tool: 'lock', kg: 0.6, desc: 'A tranca mais resistente: precisa de muita munição (ou explosivo) para arrombar.' },
@@ -253,6 +254,7 @@ for (const [k, it] of Object.entries(ITEMS)) if (!it.img && it.type === 'tool') 
 Object.assign(ITEMS, cropItems()); // sementes e frutos da plantação (farm.js)
 for (const [id, [name, icon, type, ex, desc]] of Object.entries(NEW_ITEMS)) if (!ITEMS[id]) ITEMS[id] = { name, icon, stack: 1, type, ...ex, desc };
 export const RECIPES = [
+  { id: 'lockpick', out: 'lockpick', n: 2, cost: { scrap: 2, fiber: 1 }, station: 'bench' },
   { id: 'blueprint', out: 'blueprint', n: 1, cost: { leaf: 3, fiber: 2 }, station: null },
   { id: 'hammer', out: 'hammer', n: 1, cost: { stick: 2, wood: 2, fiber: 2 }, station: null },
   { id: 'axe', out: 'axe', n: 1, cost: { stick: 2, stone: 3, fiber: 2 }, station: null },
@@ -391,6 +393,7 @@ export const SKILLS = [
   { id: 'agricultura', name: 'Agricultura', icon: '🌱', desc: 'Canteiros elevados para plantar frutas e cogumelos.', where: 'Vilarejos e cozinhas.' },
   { id: 'metalurgia', name: 'Metalurgia', icon: '⛓️', desc: 'Bancada de metalurgia: barras, chapas, arame, tubos, pregos, grades, portas e portões de metal, armário metálico, cofre e trancas.', where: 'Indústrias e bases militares.' },
   { id: 'costura', name: 'Costura', icon: '🧵', desc: 'Bancada têxtil: pano, tecido, linha, roupas, casaco, moletom, roupa militar e camuflada, mochilas, bolsa militar e saco de dormir.', where: 'Guarda-roupas das casas.' },
+  { id: 'pesca', name: 'Pesca', icon: '🎣', desc: 'Cada nível deixa a pescaria mais fácil: o peixe morde mais rápido, a faixa verde fica maior e mais lenta e a linha estica menos.', where: 'Vilarejos à beira d’água e portos.' },
   { id: 'eletronica', name: 'Eletrônica', icon: '💾', desc: 'Bancada tecnológica (eletrônicos): placas, microchips, sensores, câmera, alarme, rádio, GPS, computador, torre de comunicação e impressora 3D.', where: 'Laboratórios e bases militares.' },
 ];
 // o que cada habilidade libera (receitas por id e construções por tipo); o que não está aqui é livre (sobrevivência básica)

@@ -18,7 +18,7 @@ const NAMES = ['Lobo_77', 'xX_Rafa_Xx', 'Nanda.BR', 'ZeDaMata', 'Kraken99', 'Bia
 const CLAN_TAGS = ['LOBOS', 'CORVOS', 'SERPENTES', 'HIENAS', 'ABUTRES', 'ESCORPIÕES', 'CHACAIS', 'URUBUS', 'TUBARÕES'];
 // clãs: uns 7 grupos espalhados por regiões diferentes do mapa, cada um com a sua base e no máximo 3 Andarilhos.
 // Morreu: volta ~3 horas (tempo real) depois, nascendo num lugar diferente, e caminha de volta para a base do clã.
-export const N_CLANS = 7, CLAN_MAX = 3, RESPAWN_MS = 3 * 3600 * 1000;
+export const N_CLANS = 4, CLAN_MAX = 3, RESPAWN_MS = 3 * 3600 * 1000;
 const N_AGENTS = N_CLANS * CLAN_MAX, LOAD_R = 210, ACTS = ['loot', 'loot', 'hunt', 'fish', 'stash', 'raid', 'raidai', 'military', 'military', 'roam', 'roam'];
 const MIL_POOL = ['rifle', 'ammo555', 'ammo42', 'pistol', 'bandage', 'medkit', 'gren_he', 'gren_smoke', 'canned', 'vest', 'milhelmet'];
 export const andCode = (a, seed) => 'AND-' + (1000 + (((a.id + 3) * 7919 + (seed || 1337) * 31) >>> 0) % 9000);
@@ -26,7 +26,7 @@ export const andCode = (a, seed) => 'AND-' + (1000 + (((a.id + 3) * 7919 + (seed
 export class Survivors {
   constructor(game) { this.g = game; this.agents = []; this.t = 0; this.simT = 0; }
   // ---------- bases (uma vez por mundo) ----------
-  init() { const g = this.g, w = g.world; this._inited = true; if ((this.clans || []).length >= N_CLANS && this.agents.length) return; let sd = (w.seed || 1337) * 7919 + 17; const R = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; }; this._R = R;
+  init() { const g = this.g, w = g.world; this._inited = true; if ((this.clans || []).length > N_CLANS) { const keep = new Set(this.clans.slice(0, N_CLANS).map((c) => c.id)); for (const a of this.agents.filter((q) => !keep.has(q.clan))) { if (a.c) g.creatures.remove(a.c); } this.agents = this.agents.filter((q) => keep.has(q.clan)); this.clans = this.clans.filter((c) => keep.has(c.id)); } /* mundos antigos: fica só a metade dos clãs */ if ((this.clans || []).length >= N_CLANS && this.agents.length) return; let sd = (w.seed || 1337) * 7919 + 17; const R = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; }; this._R = R;
     const P = g.player.pos; this.clans = this.clans || []; const used = new Set(this.clans.map((c) => c.tag)); const tags = CLAN_TAGS.filter((t) => !used.has(t)).map((t) => [R(), t]).sort((p, q) => p[0] - q[0]).map((q) => q[1]);
     // um clã por região: o mapa é dividido em faixas e cada clã sorteia um lugar dentro da sua
     for (let k = 0; k < 6000 && this.clans.length < N_CLANS; k++) { const reg = this.clans.length; const a0 = (reg / N_CLANS) * 6.283 + R() * 0.8, rr = 900 + R() * 3300; const x = Math.cos(a0) * rr, z = Math.sin(a0) * rr; if (!this._okSpot(x, z)) continue; if (Math.hypot(x - P[0], z - P[2]) < 300) continue; if (this.clans.some((c) => Math.hypot(c.base[0] - x, c.base[1] - z) < 900)) continue;

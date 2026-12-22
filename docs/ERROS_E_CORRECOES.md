@@ -74,3 +74,10 @@
 - Vários itens usavam o mesmo desenho (calças iguais etc.) → o gerador agora nunca reaproveita um desenho já usado.
 - Arma das costas entrava no corpo do personagem novo (mais largo) → deslocamento das costas de 0,19 para 0,29 m (+0,1 com mochila).
 - Cano atravessava parede ao mirar encostado → pose "cano para cima" e bloqueio do tiro.
+
+## 22/12 15:16
+- Recarga da Barrett travava a tela: `GRIPS.barrett` sem `bolt` → exceção no desenho a cada quadro. Adicionado o ferrolho e um valor padrão.
+- Amigo invisível ao reentrar: avatar recriado mantinha `p.lookKey` e ganhava a malha "sem corpo" do personagem GLB; agora o visual é refeito e só esconde o corpo quando o GLB carregou.
+- Robôs do satélite sumiam: criaturas a mais de 200 m do jogador eram apagadas; os guardas/sucateiros agora ficam até 2,5 km.
+- Chuva a cada ~3 min: troca de clima era 150–390 s; agora por estação e bem mais longa.
+- Entrava dentro da rocha: colisor 1,05×escala para uma rocha de raio 1,33.

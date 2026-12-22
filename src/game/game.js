@@ -155,7 +155,7 @@ export class Game {
     this.input.wantLock = true;
     this.input.canLock = () => this.state === 'playing' && !this.ui.anyOpen && !(this.struct && this.struct.radial) && !(this.labs && this.labs.task) && !(this.missions && this.missions.open); /* painel do laboratório / livro de missões: mouse livre */
     // Esc solta o mouse no navegador: pausa automaticamente para não deixar o jogo sem controle
-    this.input.onUnlock = () => { if (this.state === 'playing' && performance.now() - (this._escResumeT || 0) > 600 && !this.ui.anyOpen && !(this.merchants && this.merchants.open) && !['shopPanel', 'questBook', 'maletaPanel'].some((id) => document.getElementById(id)) && !document.querySelector('.askbox') /* caixa eletrônico e outras escolhas também */ /* janela do mercador, livro de missões ou maleta aberta: soltar o mouse não pausa */ && !this.build.mode && !this.player.sleeping && !(this.chat && (this.chat.open || performance.now() - (this.chat._closedAt || 0) < 400))) this.pause(); }; /* chat aberto: o mouse solta sem pausar */
+    this.input.onUnlock = () => { if (this.state === 'playing' && performance.now() - (this._escResumeT || 0) > 600 && !this.ui.anyOpen && !(this.merchants && this.merchants.open) && !['shopPanel', 'questBook', 'maletaPanel', 'plList', 'tabWheel'].some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); }) && !document.querySelector('.askbox') /* caixa eletrônico e outras escolhas também */ /* janela do mercador, livro de missões ou maleta aberta: soltar o mouse não pausa */ && !this.build.mode && !this.player.sleeping && !(this.chat && (this.chat.open || performance.now() - (this.chat._closedAt || 0) < 400))) this.pause(); }; /* chat aberto: o mouse solta sem pausar */
     window.addEventListener('resize', () => this.renderer.resize());
     const persist = () => { if (this.state === 'playing' || this.state === 'paused') this.saveGame(false); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); if (this.state === 'playing') this.pause(); } });
@@ -210,10 +210,11 @@ export class Game {
       const PL = mk('plant'); this.groups.plant = new InstGroup(this, PL[0], { wind: true, doubleSided: true, shadow: false, show: () => true, variants: PL, vOf: variantOf }); } // samambaias, flores, trevos e taboas no chão da mata
     this.groups.cactus = new InstGroup(this, r.createMesh(P.cactusMesh(3)), { show: (o) => !o.felled });
     this.groups.stump = new InstGroup(this, r.createMesh(P.stumpMesh()), { show: (o) => o.felled && !o.safeClear }); /* dentro da Safe (cidade) não fica toco */
-    const rockMeshes = Array.from({ length: FARM.ROCK_VARIANTS }, (_, i) => r.createMesh(FARM.farmGlbMesh('rocks', i, 0.93))); /* rochas grandes novas (rocks.glb) */ const richMesh = r.createMesh(P.rockMesh(91, true));
+    const footR = (d) => { const p = d.pos; let ymin = 1e9, ymax = -1e9; for (let k = 1; k < p.length; k += 3) { ymin = Math.min(ymin, p[k]); ymax = Math.max(ymax, p[k]); } const lim = ymin + (ymax - ymin) * 0.55, rr = []; for (let k = 0; k < p.length; k += 3) if (p[k + 1] <= lim) rr.push(Math.hypot(p[k], p[k + 2])); rr.sort((a, b) => a - b); return rr.length ? rr[Math.floor(rr.length * 0.9)] : 1.05; }; /* raio real da base da rocha (colisão encosta na pedra, não entra nela) */
+    const rockData = Array.from({ length: FARM.ROCK_VARIANTS }, (_, i) => FARM.farmGlbMesh('rocks', i, 0.93)); this.rockR = rockData.map(footR); const rockMeshes = rockData.map((d) => r.createMesh(d)); /* rochas grandes novas (rocks.glb) */ const richMesh = r.createMesh(P.rockMesh(91, true));
     this.groups.rock = rockMeshes.map((m) => new InstGroup(this, m, { show: (o) => !o.mined }));
     this.groups.rich = new InstGroup(this, richMesh, { show: (o) => !o.mined });
-    this.groups.ore = []; for (const k of BM.ORE_KINDS) this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(FARM.oreRockMesh(k)), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.05 : 0 })); /* rocha grande nova com veios do minério */
+    this.groups.ore = []; for (const k of BM.ORE_KINDS) { const od = FARM.oreRockMesh(k); (this.oreR = this.oreR || {})[k] = footR(od); this.groups.ore.push(this.groups.ore[k] = new InstGroup(this, r.createMesh(od), { show: (o) => !o.mined, emissive: k === 'gold' ? 0.05 : 0 })); } /* rocha grande nova com veios do minério */
     this.groups.bushB = new InstGroup(this, r.createMesh(P.bushMesh(true, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => o.berries });
     this.groups.bushE = new InstGroup(this, r.createMesh(P.bushMesh(false, 5)), { wind: true, tex: ft, doubleSided: true, show: (o) => !o.berries });
     // (arbustos de esconder: agora são os do FilesPlants.blend, acima)
@@ -481,6 +482,7 @@ export class Game {
     if (act.map) { if (ui.open === 'map') ui.closePanels(); else ui.openPanel('map'); }
     if (act.nvg) this.toggleNvg();
     if (act.lights && this.equip.hand === 'flashlight' && !(this.vehicles && (this.vehicles.driving || this.vehicles.riding))) { if (!(this.equip.lampCell > 0)) this.ui.toast('🔋 Lanterna sem bateria — arraste uma bateria até ela ou clique nela no inventário', 'warn'); else { this.equip.lampSw = !this.equip.lampSw; this.audio.play('click'); this.ui.toast(this.equip.lampSw ? '🔦 Lanterna ligada (L)' : 'Lanterna desligada (L)', 'info'); } } /* L liga/desliga a lanterna na mão */
+    if (act.inventory && this.bodycare && this.bodycare.wheel) { this.bodycare.closeWheel(); act.inventory = false; }
     if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) this._tabDown = performance.now(); }
     if (this._tabDown) { const held = this.input.keys.has('Tab'), dtab = performance.now() - this._tabDown; if (!held || P.dead) { this._tabDown = 0; if (!P.dead && dtab < 320 && !ui.open) { ui.openPanel('inv', { tab: 'inv', trap: this.tripwires && this.tripwires.nearEnd(P.pos) }); /* em pé, de frente: o personagem aparece no meio do inventário */ } } else if (dtab >= 320) { this._tabDown = 0; if (this.bodycare) this.bodycare.openWheel(); } } /* toque no TAB = inventário; segurar = roda (vaso / corpo) */
     this._invAnimTick();
@@ -599,6 +601,7 @@ export class Game {
   ambientTemp() {
     const P = this.player, e = this.env; const h = e.hours; const dayCurve = Math.cos(((h - 14) / 24) * Math.PI * 2); // máx às 14h
     let t = 15 + dayCurve * 8 - ((e.cur && e.cur.rain) || 0) * 5 - Math.max(0, P.pos[1] - 25) * 0.08;
+    t += e.seasonTemp ? e.seasonTemp() : 0; /* estação do ano */
     if (P.inCave) t = 13; if (P.swimming) t -= 6;
     { const z = P.inCave ? null : this.climateZone(), pr = this.climateProt(z); const day = Math.max(0.35, (dayCurve + 1) / 2);
       if (z === 'cold') t -= 10 + 26 * (1 - pr); else if (z === 'desert') t += (8 + 22 * (1 - pr)) * day; else if (z === 'volcano') { const V = this.storms.volc, d = Math.hypot(P.pos[0] - V.x, P.pos[2] - V.z); const lava = this.storms.feat && this.storms.feat.nearLava(P.pos[0], P.pos[2], 12); t += (10 + 26 * (1 - pr)) * (d < 120 || lava ? 1.3 : 1); } }
@@ -611,10 +614,10 @@ export class Game {
     // roupas se desgastam com o tempo (a roupa inicial dura ~1h30 de jogo; feitas ~3h; militares ~6h)
     if (!P.dead) for (const sl of ['shirt', 'pants', 'vest', 'hat']) { const id = this.equip[sl]; if (!id || id === 'nvg') continue; const it = ITEMS[id]; const life = it.life || (it.mil ? 21600 : sl === 'vest' && it.armor ? 0 : 10800); if (life) this.wear(sl, dt * (it.dur || 1000) / life * (P.sleeping ? 0.5 : 1) * (P.swimming ? 2 : 1)); }
     { const hs = P.onGround && !P.swimming ? Math.hypot(P.vel[0], P.vel[2]) * dt : 0; if (hs > 0) { if (this.equip.shoes) this.wear('shoes', hs * (P.sprinting ? 1.5 : 1)); else { this._bareM = (this._bareM || 0) + hs; if (this._bareM > 45) { this._bareM = 0; } /* descalço não sangra mais sozinho */ } } }
-    const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const zone = P.inCave ? null : this.climateZone(), zp = this.climateProt(zone); const desert = zone === 'desert' ? 1 + 1.6 * (1 - zp) : zone === 'volcano' ? 1 + 2 * (1 - zp) : 1; // calor: a água seca mais rápido (desidrata)
+    const sprint = P.sprinting ? 1.7 : 1; const sleepMul = P.sleeping ? 0.3 : 1; const zone = P.inCave ? null : this.climateZone(), zp = this.climateProt(zone); const desert = zone === 'desert' ? 1 + 1.0 * (1 - zp) : zone === 'volcano' ? 1 + 1.2 * (1 - zp) : 1; /* deserto seca mais rápido, mas sem exagero */ const seasonT = this.env.seasonThirst ? this.env.seasonThirst() : 1; // calor: a água seca mais rápido (desidrata)
     let kg = this.inv.kg() + (this.equip.back ? itemKg(this.equip.back) : 0); for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (this.equip[k]) kg += itemKg(this.equip[k]); this.carryKg = kg; const CAP = this.carryCap(); P.weightMul = kg <= CAP ? 1 : Math.max(0.45, 1 - (kg - CAP) / Math.max(10, MAX_KG - CAP) * 0.55); if (s.pneu > 0) P.weightMul = Math.min(P.weightMul, 0.62); /* pneumonia: lento mesmo sem peso */
-    const hk = (this.wcfg && this.wcfg.hunger) || 1; const PR = this.prog; s.hunger = Math.max(0, s.hunger - (100 / (L * 1.15)) * dt * sprint * sleepMul * hk * (PR ? PR.mul('fome') : 1));
-    s.thirst = Math.max(0, s.thirst - (100 / (L * 0.8)) * dt * (P.sprinting ? 2.8 : 1) * desert * sleepMul * hk * (PR ? PR.mul('sede') : 1));
+    const hk = (this.wcfg && this.wcfg.hunger) || 1; const PR = this.prog; s.hunger = Math.max(0, s.hunger - (100 / 3900) * dt * sprint * sleepMul * hk * (PR ? PR.mul('fome') : 1));
+    s.thirst = Math.max(0, s.thirst - (100 / 2900) * dt * (P.sprinting ? 1.8 : 1) * desert * seasonT * sleepMul * hk * (PR ? PR.mul('sede') : 1));
     if (P.resting) s.energy = Math.min(100, s.energy + dt * 0.5); /* descansando na cama: o cansaço diminui devagar */ else s.energy = Math.max(0, s.energy - (100 / (L * 1.4)) * dt * (P.sprinting ? 1.4 : 1) * (PR ? PR.mul('sono') : 1));
     this._sleepCollapse(dt);
     if (s.hunger <= 0) this.damage(0.45 * dt, 'fome', true); if (s.thirst <= 0) this.damage(0.7 * dt, 'sede', true);
@@ -639,7 +642,7 @@ export class Game {
     const hotZ = zone === 'desert' || zone === 'volcano'; const target = 37 + Math.max(-6, Math.min(hotZ ? 4 : 3, (amb + (hotZ ? 0 : warm) - 16) * 0.12)) + (P.sprinting ? 0.6 : 0) + fireB;
     s.temp = (s.temp ?? 37) + (target - (s.temp ?? 37)) * Math.min(1, dt / 40);
     if (s.temp < 35) { this.damage(0.25 * dt * (35 - s.temp + 0.5), 'hipotermia', true); s.energy = Math.max(0, s.energy - dt * 0.05); }
-    if (s.temp > 39.2) s.thirst = Math.max(0, s.thirst - dt * 0.15);
+    if (s.temp > 39.2) s.thirst = Math.max(0, s.thirst - dt * 0.06);
     // dano de frio e de calor (o corpo passou do limite) + avisos ao entrar na região sem a roupa certa
     if (zone === 'cold' && zp < 1 && s.temp < 35.6) this.damage(0.35 * dt * (1 - zp) * (36 - s.temp), 'frio', true);
     if ((zone === 'desert' || zone === 'volcano') && zp < 1 && s.temp > 38.8) this.damage(0.3 * dt * (1 - zp) * (s.temp - 38.4) * (zone === 'volcano' ? 1.6 : 0.6), 'calor', true);
@@ -674,7 +677,7 @@ export class Game {
     P.stats.hp -= n; this._lastCause = cause;
     if (!silent) { P.hitReact(); this.audio.play('hurt'); this.cam.shake = Math.min(1, n / 15); }
     // gemido de dor a cada dano (pequenos danos contínuos — sangramento, fome, frio — gemem com menos frequência)
-    { const now = this.env.elapsed, kind = this.painKind(cause, o), cont = !(n >= 4 && !silent), gap = cont ? 6 : 0.45; /* danos contínuos (fome, sede, frio, doença, sangramento) gemem a cada ~6 s */ if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0) { this._groanT = now; this._moan(kind, n >= 15); }
+    { const now = this.env.elapsed, kind = this.painKind(cause, o), cont = !(n >= 4 && !silent), gap = cont ? 6 : 0.45; /* danos contínuos (fome, sede, frio, doença, sangramento) gemem a cada ~6 s */ if (!(now - (this._groanT ?? -99) < gap) && P.stats.hp > 0 && (!cont || (P.stats.pain || 0) > 0 || P.stats.hp < 30)) { this._groanT = now; this._moan(kind, n >= 15); } /* dano contínuo (fome, frio, doença) só geme se ainda estiver com dor ou quase morrendo */
       // ferimento de verdade (golpe, tiro, explosão, queda, fogo): sangra e fica com DOR (gemidos até tomar analgésico)
       if (!cont && ['golpe', 'tiro', 'explosao', 'queda', 'fogo'].includes(kind) && P.stats.hp > 0) { if (kind !== 'fogo') this.addStatus('bleed', Math.min(40, 3 + n * 0.5)); this.addStatus('pain', 1); this._painT = 4 + Math.random() * 3; } }
     if (P.stats.hp <= 0) this.playerDie(cause);

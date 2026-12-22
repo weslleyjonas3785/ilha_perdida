@@ -163,3 +163,12 @@ Missões; hoje também compra maletas seladas e lavadas.
 - Criação: `ui._craftEntries()` (receitas da estação atual + estações na mão), categoria pelo `type` do item; `_craftCan/_craftMax/_craftTierOk`; estado `_craftCat/_craftSel/_craftN/_craftOnly/_craftQ`.
 - ADM: páginas `itens|god|tp|clima|veh|eventos|players|system|console`; teleporte `_pageTp/_tpInit/_tpSet` usa `g.map.base` e `world.sites`.
 - Ícones extras: `ITEM_ICONS` (item_icons.js) → `items.js` define `img = id` para quem não tinha; `iconSrc` procura em FARM_ICONS, ICONS, ITEM_ICONS.
+
+## Estações (environment.js)
+- `SEASONS` (primavera, verão, outono, inverno), `SEASON_DAYS = 20`; `env.season`, `env.seasonDay`, `seasonTemp()`, `seasonThirst()`, `_pickWeather()` por estação, `_leaf()` → `r.env.autumn/bloom` (uniforms `u_autumn`, `u_bloom` no shader da folhagem). `farm.SEASON.grow` multiplica o crescimento.
+## Modo Deus remoto (admin.js)
+- Mensagens `admReq` → `admSt` (estado do jogador), `admGod` (opções ligadas para ele), `admHeal`. Só aceitas vindas do dono (id 1).
+## Pesca (fishing.js)
+- `equip.rodGear {line,bobber,hook}`, `examine()`, `lv()` (livros `pesca`, `pesca2`, `pesca3`), rede `fsh` (estado da boia/peixe para os amigos), `_gutSpots/gut()` estripar no chão.
+## Lockpick (territory.js)
+- `access()` → `pick(p, L, then)` quando há lockpick no inventário.

@@ -68,7 +68,7 @@ export class Net {
     { const now = performance.now(); for (const p of this.peers.values()) { if (p.av && p.lastPs && now - p.lastPs > 8000) this._removeAvatar(p); /* sem notícia há 8 s: tira o boneco parado (volta no próximo 'ps') */ this._stepAvatar(p, dt); } } this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
-    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return; if (g.bodycare && g.bodycare.onNet(o)) return;
+    const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.admin && g.admin.onNet && g.admin.onNet(o)) return; if (g.fishing && g.fishing.onNet && g.fishing.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return; if (g.bodycare && g.bodycare.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
         const p = this._peer(o.from, o.name, o.pid, o.look); this._dedupe(p); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} entrou na partida`, 'ok'); g.ui.mpEvent(`${nm} entrou na partida`); } this._badge(); break; }
@@ -121,10 +121,12 @@ export class Net {
     const g = this.g, CM = g.creatures; const A = CM.assets; if (!A.rigs.avatar) { A.rigs.avatar = { skel: g.playerAssets.skel, clips: g.playerAssets.clips }; A.meshes.avatar = g.playerAssets.mesh; }
     const s = p.st; const pos = s ? s.p : g.player.pos; const c = CM.addNet('avatar', pos[0], pos[1], pos[2]); c.avatar = true; c.peer = p.id; c.net = true; c.hp = 100; p.av = c; this._lookAvatar(p); return c;
   }
-  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look); if (p.lookKey === key) return; p.lookKey = key; try { c.mesh = g.renderer.createMesh(g.buildAvatarMesh(p.look)); } catch (e) { console.warn(e); } const L = { ...p.look }; if (g.heroOn(L)) { const f = L.hero; g.hero.load(f).then((parts) => { if (p.av === c && p.look && p.look.hero === f) c.heroParts = parts; }); } else c.heroParts = null; } /* o outro jogador aparece com o personagem GLB que escolheu */
-  _removeAvatar(p) { if (p.av) { this.g.creatures.remove(p.av); p.av = null; } const t = document.getElementById('tag' + p.id); if (t) t.remove(); }
+  _lookAvatar(p) { const g = this.g, c = p.av; if (!c || !p.look) return; const key = JSON.stringify(p.look); if (p.lookKey === key && c._lookKey === key) return; p.lookKey = key; c._lookKey = key; const L = { ...p.look }; const hero = g.heroOn(L), ready = hero && g.hero.cache.get(L.hero);
+    try { c.mesh = g.renderer.createMesh(ready ? g.buildAvatarMesh(p.look) : g.buildAvatarMesh({ ...p.look, hero: null })); } catch (e) { console.warn(e); } /* enquanto o personagem GLB não carregou, aparece o boneco normal (nunca fica invisível) */
+    c.heroParts = ready || null; if (hero && !ready) { const f = L.hero; g.hero.load(f).then((parts) => { if (parts && p.av === c && p.look && p.look.hero === f) { c.heroParts = parts; try { c.mesh = g.renderer.createMesh(g.buildAvatarMesh(p.look)); } catch (e) { /* */ } } }); } } /* o outro jogador aparece com o personagem GLB que escolheu */
+  _removeAvatar(p) { p.lookKey = null; if (p.av) { this.g.creatures.remove(p.av); p.av = null; } const t = document.getElementById('tag' + p.id); if (t) t.remove(); }
   _stepAvatar(p, dt) {
-    const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); const C = c.clips;
+    const c = p.av, s = p.st; if (!c || !s) return; this._lookAvatar(p); if (c.collider) c.collider.ghost = !!(s.dr || s.rd || s.d); /* dentro do carro/moto (ou morto): o boneco do amigo não empurra o veículo */ const C = c.clips;
     const k = Math.min(1, dt * 12); const dx = s.p[0] - c.pos[0], dz = s.p[2] - c.pos[2]; if (Math.hypot(dx, dz) > 12) { c.pos[0] = s.p[0]; c.pos[1] = s.p[1]; c.pos[2] = s.p[2]; } else { c.pos[0] += dx * k; c.pos[1] += (s.p[1] - c.pos[1]) * k; c.pos[2] += dz * k; }
     if (s.bl && !s.d && Math.random() < dt * 3 && this.g.fx) this.g.fx.burst([c.pos[0], c.pos[1] + 0.9, c.pos[2]], 2, [0.45, 0.02, 0.02], 0.6, 0.6, 0.03); /* o outro jogador sangrando: pinga sangue */
     let dy = s.y - c.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; c.yaw += dy * k; c.collider.x = c.pos[0]; c.collider.z = c.pos[2]; c.collider.y0 = c.pos[1]; c.collider.y1 = c.pos[1] + 1.75; { const sp = Math.hypot(dx, dz) * 12; const P0 = this.g.player.pos; if (sp > 0.6 && !s.d && Math.hypot(c.pos[0] - P0[0], c.pos[2] - P0[2]) < 38) { p._stT = (p._stT || 0) - dt * Math.min(sp, 7) / 1.7; if (p._stT <= 0) { p._stT = 0.5; this.g.audio.play('step', { at: c.pos.slice(), surface: this.g.surfaceAt ? this.g.surfaceAt(c.pos) : 'grass', vol: sp > 4.5 ? 0.95 : 0.6, run: sp > 4.5, max: 38, ref: 3 }); } } } /* passos dos outros jogadores */
@@ -165,7 +167,7 @@ export class Net {
   _takeHit(o) { const g = this.g, P = g.player; if (P.dead) return; const src = { pos: o.sp || P.pos, def: { name: o.src || 'Jogador' }, netPeer: o.from };
     if (o.melee) g.playerHit(o.dmg, src, { sure: true }); else g.playerHit(o.dmg, src, { ranged: !!o.ranged, shot: !!o.shot, sure: true }); } /* quem decide o acerto é o anfitrião */
   sendHitTo(peerId, dmg, opt = {}, src = null) { this.send({ to: peerId, t: 'hit', dmg: +dmg.toFixed(1), ranged: !!opt.ranged, shot: !!opt.shot, melee: !!opt.melee, src: src && src.def ? src.def.name : (this.g.look?.name || 'Jogador'), sp: src && src.pos ? src.pos.map((v) => +v.toFixed(2)) : null }); }
-  _remoteShot(o) { const g = this.g; const p = this.peers.get(o.from); const at = p && p.av ? [p.av.pos[0], p.av.pos[1] + 1.4, p.av.pos[2]] : o.o; g.audio.play(o.snd || 'rifle', { at, max: o.big ? 900 : 260, vol: o.big ? 2.2 : 1 }); if (o.big) for (const [ms, v] of [[420, 0.45], [950, 0.25], [1600, 0.12]]) setTimeout(() => g.audio.play(o.snd || 'rifle', { at, max: 1200, vol: 2.2 * v, rate: 0.92 }), ms); if (o.o && o.d) { const end = [o.o[0] + o.d[0] * 60, o.o[1] + o.d[1] * 60, o.o[2] + o.d[2] * 60]; g.fx.tracer && g.fx.tracer(o.o, end); g.gunLight = { pos: at, t: 0.05 }; } }
+  _remoteShot(o) { const g = this.g; const p = this.peers.get(o.from); const at = p && p.av ? [p.av.pos[0], p.av.pos[1] + 1.4, p.av.pos[2]] : o.o; g.audio.play(o.snd || 'rifle', { at, max: o.big ? 520 : 320, vol: o.big ? 2.2 : 1, big: !!o.big }); if (o.big) for (const [ms, v] of [[420, 0.45], [950, 0.25], [1600, 0.12]]) setTimeout(() => g.audio.play(o.snd || 'rifle', { at, max: 1200, vol: 2.2 * v, rate: 0.92 }), ms); if (o.o && o.d) { const end = [o.o[0] + o.d[0] * 60, o.o[1] + o.d[1] * 60, o.o[2] + o.d[2] * 60]; g.fx.tracer && g.fx.tracer(o.o, end); g.gunLight = { pos: at, t: 0.05 }; } }
   onShot(origin, dir, sound, big) { if (this.mode) this.send({ to: 'all', t: 'shot', o: origin.map((v) => +v.toFixed(2)), d: dir.map((v) => +v.toFixed(3)), snd: sound, big: big || undefined }); }
   onBoom(p, o) { if (this.mode) this.send({ to: 'all', t: 'boom', p: p.map((v) => +v.toFixed(2)), o: { r: o.r, kind: o.kind, vis: o.vis, crater: o.crater, flash: o.flash } }); }
 
@@ -230,7 +232,7 @@ export class Net {
   _duid(d) { if (!d.uid) d.uid = this.pid() + ':d' + Math.floor(Math.random() * 1e9).toString(36); return d.uid; }
   _pieceRec(p) { return { uid: this._uid(p), type: p.type, x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), rot: +p.rot.toFixed(4), lit: p.lit, open: p.open, items: p.items, data: p.data || undefined }; }
   _pieceHash(p) { return JSON.stringify([p.type, +p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), +p.rot.toFixed(4), !!p.lit, !!p.open, p.items || null, p.data || null]); }
-  _dropRec(d) { return { uid: this._duid(d), items: d.items, x: d.x, y: d.y, z: d.z, look: d.look, rot: d.rot }; }
+  _dropRec(d) { return { uid: this._duid(d), items: d.items, x: d.x, y: d.y, z: d.z, look: d.look, rot: d.rot, death: d.death || undefined, pack: d.pack || undefined }; } /* mochila do jogador morto aparece igual para todos */
   _dropHash(d) { return JSON.stringify([d.items, +d.x.toFixed(2), +d.z.toFixed(2)]); }
   _modSets() { const st = this.g._worldState(); const out = {}; for (const k of ['trees', 'rocks', 'bushes', 'pickups', 'hives', 'crates', 'specials', 'cars']) out[k] = new Map((st[k] || []).map(([id, v]) => [id, v])); out.openDoors = new Set(st.openDoors || []); return out; }
   _diff() {
@@ -255,7 +257,7 @@ export class Net {
     for (const u of o.del || []) { const p = byU.get(u); if (p) B.remove(p, false); this.lastPieces.delete(u); }
     g.struct && g.struct.collapse && 0; }
   _applyDrops(o) { const g = this.g; const byU = new Map(g.drops.map((d) => [this._duid(d), d]));
-    for (const r of o.set || []) { let d = byU.get(r.uid); const items = (r.items || []).filter((it) => ITEMS[it[0]]); if (d) { d.items = items; d.x = r.x; d.y = r.y; d.z = r.z; } else { d = { items, x: r.x, y: r.y, z: r.z, look: r.look, rot: r.rot, uid: r.uid }; g.drops.push(d); } this.lastDrops.set(r.uid, this._dropHash(d)); }
+    for (const r of o.set || []) { let d = byU.get(r.uid); const items = (r.items || []).filter((it) => ITEMS[it[0]]); if (d) { d.items = items; d.x = r.x; d.y = r.y; d.z = r.z; } else { d = { items, x: r.x, y: r.y, z: r.z, look: r.look, rot: r.rot, uid: r.uid, death: r.death, pack: r.pack }; g.drops.push(d); } this.lastDrops.set(r.uid, this._dropHash(d)); }
     for (const u of o.del || []) { const d = byU.get(u); if (d) g.drops.splice(g.drops.indexOf(d), 1); this.lastDrops.delete(u); } }
   _applyMods(o) { // junta e aplica de uma vez (recarregar os objetos do terreno é pesado)
     const P = this.pendingMods || (this.pendingMods = { add: {}, open: new Set(), close: new Set() }); for (const [k, a] of Object.entries(o.add || {})) (P.add[k] = P.add[k] || []).push(...a);

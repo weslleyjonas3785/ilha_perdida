@@ -1,5 +1,14 @@
 // Ciclo de dia/noite (sol e lua), clima dinâmico (limpo, nublado, neblina, chuva, tempestade) e partículas.
 import { clamp, lerp, smoothstep } from '../engine/math.js';
+import { SEASON } from './farm.js';
+// 4 estações, cada uma dura 20 dias de jogo (dia/noite, chuva, temperatura, sede, plantações e as árvores mudam)
+export const SEASONS = [
+  { id: 'primavera', name: 'Primavera', icon: '🌸', rain: 0.2, temp: 1, day: [5000, 1700], thirst: 1, grow: 1.15 },
+  { id: 'verao', name: 'Verão', icon: '☀️', rain: 0.07, temp: 7, day: [5600, 1400], thirst: 1.25, grow: 1 },
+  { id: 'outono', name: 'Outono', icon: '🍂', rain: 0.16, temp: -2, day: [4600, 1900], thirst: 1, grow: 1.45 },
+  { id: 'inverno', name: 'Inverno', icon: '❄️', rain: 0.36, temp: -8, day: [3900, 2400], thirst: 0.85, grow: 0.7 },
+];
+export const SEASON_DAYS = 20;
 
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const WEATHERS = {
@@ -18,6 +27,14 @@ export class Environment {
     this.cur = { ...WEATHERS.limpo }; this.flash = 0; this.thunderT = 8; this.wet = 0; this.elapsed = 0;
     this.sand = 0; this.sandOn = false; this.sandT = 300 + Math.random() * 400; // tempestade de areia do deserto (só aparece dentro do deserto)
   }
+  get season() { return SEASONS[Math.floor((Math.max(1, this.day) - 1) / SEASON_DAYS) % 4]; }
+  get seasonDay() { return ((Math.max(1, this.day) - 1) % SEASON_DAYS) + 1; }
+  seasonTemp() { return this.season.temp; } seasonThirst() { return this.season.thirst; }
+  // árvores: perdem folhas no outono (e voltam no começo do inverno); primavera floresce no meio da estação
+  _leaf() { const S = this.season.id, d = this.seasonDay + this.time; return { autumn: S === 'outono' ? smoothstep(1, 6, d) : S === 'inverno' ? 1 - smoothstep(1, 8, d) : 0, bloom: S === 'primavera' ? Math.sin(Math.min(1, d / SEASON_DAYS) * Math.PI) : 0 }; }
+  _pickWeather() { const S = this.season, rn = S.rain, r = Math.random();
+    if (r < rn) { const q = Math.random(); return q < 0.62 ? 'chuva' : q < 0.82 ? 'tempestade' : q < 0.92 ? 'raios' : 'vendaval'; }
+    const q = Math.random(); if (S.id === 'inverno') return q < 0.35 ? 'nublado' : q < 0.6 ? 'neblina' : 'limpo'; if (S.id === 'verao') return q < 0.85 ? 'limpo' : 'nublado'; return q < 0.6 ? 'limpo' : q < 0.88 ? 'nublado' : 'neblina'; }
   get hours() { return (this.time * 24) % 24; }
   get isNight() { const h = this.hours; return h < 5.5 || h > 19.5; }
   get label() { const g = this.game; if ((g._sandHere || 0) > 0.25) return 'Tempestade de areia'; if ((g._desK || 0) > 0.5 && WEATHERS[this.next].rain > 0) return 'Nublado (seco)'; return WEATHERS[this.next].label; }
@@ -25,13 +42,13 @@ export class Environment {
   update(dt) {
     this.elapsed += dt;
     // dia de 40 min reais (6h–18h) e noite de 15 min reais (18h–6h)
-    { const isDay = this.time > 0.25 && this.time < 0.75; this.time += dt / ((isDay ? 4800 : 1800) * ((this.game.wcfg && this.game.wcfg.day) || 1)); } if (this.time >= 1) { this.time -= 1; this.day++; this.game.onNewDay && this.game.onNewDay(); }
+    { const isDay = this.time > 0.25 && this.time < 0.75, D = this.season.day; this.time += dt / ((isDay ? D[0] : D[1]) * ((this.game.wcfg && this.game.wcfg.day) || 1)); } /* dias mais longos no verão, mais curtos no inverno */ if (this.time >= 1) { this.time -= 1; this.day++; this.game.onNewDay && this.game.onNewDay(); if (this.seasonDay === 1 && this.game.ui && this.game.ui.toast) { const S = this.season; this.game.ui.toast(`${S.icon} ${S.name === 'Primavera' ? 'Começou a' : 'Começou o'} ${S.name}!`, 'info'); } }
     this.weatherT -= dt;
     if (this.weatherT <= 0) {
-      const r = Math.random(); const opts = r < 0.34 ? 'limpo' : r < 0.52 ? 'nublado' : r < 0.61 ? 'neblina' : r < 0.82 ? 'chuva' : r < 0.9 ? 'tempestade' : r < 0.95 ? 'vendaval' : 'raios';
-      this.weather = this.next; this.next = opts; this.blend = 0; this.weatherT = 150 + Math.random() * 240;
+      const opts = this._pickWeather(); const wet = WEATHERS[opts].rain > 0;
+      this.weather = this.next; this.next = opts; this.blend = 0; this.weatherT = wet ? 300 + Math.random() * 480 : 1200 + Math.random() * 1500; /* chuva dura 5–13 min; tempo seco 20–45 min (antes trocava a cada ~3 min) */
     }
-    this.blend = Math.min(1, this.blend + dt / 25);
+    this.blend = Math.min(1, this.blend + dt / 25); SEASON.grow = this.season.grow;
     const T = WEATHERS[this.next]; for (const k of ['cloud', 'fog', 'rain', 'wind']) this.cur[k] = lerp(this.cur[k], T[k], 1 - Math.exp(-dt / 8));
     this.wet = clamp(this.wet + (this.cur.rain > 0.2 ? dt / 30 : -dt / 90), 0, 1);
     if ((this.next === 'tempestade' || this.next === 'vendaval') && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }
@@ -41,7 +58,7 @@ export class Environment {
     this.sand = lerp(this.sand, this.sandOn ? 1 : 0, 1 - Math.exp(-dt / 10));
   }
   apply(r, playerPos, inCave) {
-    const e = r.env; const ang = (this.time - 0.25) * Math.PI * 2;
+    const e = r.env; { const L = this._leaf(); e.autumn = L.autumn; e.bloom = L.bloom; } const ang = (this.time - 0.25) * Math.PI * 2;
     const sun = [Math.cos(ang) * 0.85, Math.sin(ang), 0.35]; const l = Math.hypot(...sun); e.sunDir = sun.map((v) => v / l);
     e.moonDir = e.sunDir.map((v) => -v); e.moonDir[2] = 0.35;
     const sh = e.sunDir[1];

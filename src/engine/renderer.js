@@ -193,6 +193,7 @@ export class Renderer {
     if (u.u_time) gl.uniform1f(u.u_time, e.time);
     if (u.u_wind) gl.uniform1f(u.u_wind, e.wind);
     if (depth) return;
+    if (u.u_autumn) gl.uniform1f(u.u_autumn, e.autumn || 0); if (u.u_bloom) gl.uniform1f(u.u_bloom, e.bloom || 0);
     gl.uniform3fv(u.u_sunDir, this.lightDirForShade || e.sunDir); gl.uniform3fv(u.u_sunCol, e.sunCol);
     gl.uniform3fv(u.u_ambSky, e.ambSky); gl.uniform3fv(u.u_ambGround, e.ambGround); gl.uniform3fv(u.u_fogCol, this._fogLin);
     gl.uniform3fv(u.u_camPos, this.camPos); gl.uniform1f(u.u_fogDensity, e.fogDensity); gl.uniform3fv(u.u_scatterCol, e.scatterCol); gl.uniform1f(u.u_fogHeight, e.fogHeight); gl.uniform1f(u.u_detail, this.detail);

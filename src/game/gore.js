@@ -66,7 +66,7 @@ export class Gore {
     if (!quiet) { g.cam && Math.hypot(p[0] - g.cam.eye[0], p[2] - g.cam.eye[2]) < 20 && (g.cam.shake = Math.max(g.cam.shake, 0.12));
       if (robot) { g.fx.burst(p, 26, [3, 2.2, 1], 6, 0.5, 0.03, 6); g.audio.play('metalHit', { at: p, max: 90 }); g.audio.play('zap', { at: p, max: 60, vol: 0.8 }); }
       else { g.fx.burst(p, 50, [0.55, 0.03, 0.03], 5, 1.0, 0.055); g.audio.play('splat', { at: p, max: 60 }); this.splash(c.pos, 3, 1.4); const D = dir || [0, 0, 1], L = Math.hypot(D[0], D[2]) || 1; for (let k = 1; k <= 3; k++) g.addBloodPool && g.addBloodPool(c.pos[0] + D[0] / L * k * 0.9, c.pos[2] + D[2] / L * k * 0.9, Math.random() * 6.28); } }
-    if (part === 'legL' || part === 'legR') c.legLost = true;
+    if (part === 'legL' || part === 'legR') c.legLost = true; if ((c.lost & PART_BIT.legL) && (c.lost & PART_BIT.legR)) c.crawl = true; /* sem as duas pernas: se arrasta com os braços */
     if (part === 'armR' && robot && c.def.shoot) c.noGun = true;
     if (part.startsWith('arm')) c.armLost = true;
     const owner = !c.net && !c.netProxy;
@@ -94,8 +94,8 @@ export class Gore {
     const bones = new Float32Array(c.anim.boneMats); const R = c.anim.world[root]; for (let i = 0; i < sk.bones.length; i++) if (!keep.has(i)) { const o = i * 16; for (let k = 0; k < 12; k++) bones[o + k] = 0; bones[o + 12] = R[12]; bones[o + 13] = R[13]; bones[o + 14] = R[14]; bones[o + 15] = 1; }
     if (c.lostBones) for (const [i, r] of c.lostBones) { const RR = c.anim.world[r], o = i * 16; for (let k = 0; k < 12; k++) bones[o + k] = 0; bones[o + 12] = RR[12]; bones[o + 13] = RR[13]; bones[o + 14] = RR[14]; bones[o + 15] = 1; }
     const p0 = wpos(c, root); const L = Math.hypot(dir[0], dir[2]) || 1; const sp = 4 + Math.random() * 3;
-    this.gibs.push({ mesh: c.mesh, bones, base: new Float32Array(c.model), p0, p: p0.slice(), v: [dir[0] / L * sp + (Math.random() - 0.5) * 1.5, 3 + Math.random() * 2.5, dir[2] / L * sp + (Math.random() - 0.5) * 1.5], q: [0, 0, 0, 1], ax: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], w: 8 + Math.random() * 10, life: 120, rest: false, robot: !!c.def.robot, emit: 0, scale: c.def.scale || 1, tex: c.tex, head: part === 'head' });
-    if (this.gibs.length > 24) this.gibs.shift(); }
+    this.gibs.push({ mesh: c.mesh, bones, base: new Float32Array(c.model), p0, p: p0.slice(), v: [dir[0] / L * sp + (Math.random() - 0.5) * 1.5, 3 + Math.random() * 2.5, dir[2] / L * sp + (Math.random() - 0.5) * 1.5], q: [0, 0, 0, 1], ax: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], w: 8 + Math.random() * 10, life: c.def.robot ? 900 : 180, rest: false, robot: !!c.def.robot, emit: 0, scale: c.def.scale || 1, tex: c.tex, head: part === 'head' });
+    if (this.gibs.length > 40) this.gibs.shift(); } /* pedaço de robô fica no chão por 15 min */
   // ---------- por quadro ----------
   update(dt) { const g = this.g, w = g.world;
     for (const G of this.gibs) { G.life -= dt; if (!G.rest) { G.v[1] -= 9.8 * dt; for (let k = 0; k < 3; k++) G.p[k] += G.v[k] * dt; G.q = quat.normalize(quat.mul(qAxis(G.ax, G.w * dt), G.q));
