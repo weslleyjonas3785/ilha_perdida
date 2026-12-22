@@ -143,3 +143,6 @@ Missões; hoje também compra maletas seladas e lavadas.
 - **Moto**: `audio._motoSet(rpm, thr)` (moto.mp3 = subida 0–4,6 s com laço 3,0–4,58 + marcha lenta 5,02–5,93); `engineSet(..., thr)`; game.js para o motor se não está dirigindo/morto/destruído.
 - **Estradas**: perfil limitado a ±1,6 m do `baseHeight` e rampa 15%; barranco `band = w+7+min(48,|Δ|·3)`; índice de células com folga 58. `roadLift` (road/rail: 0,1 + max(0, height0−_terrainH); street: 0,06).
 - **Drop**: `D.need` (6) conta mortes; `_dropTick` repõe guardas sumidos com `creatures._nearAnyPlayer(at, 320)`.
+- **Primeira pessoa**: tecla V (`input.fpv`) → `cam.fp` (settings.camFP); camera.js bloco `this.fp` antes da luneta (`fpOn`); player.js `combatFace` inclui `this.fp`; game.js `setCamera(near 0.03 se fpOn)`.
+- **Morte/renascer**: rest.js `deathChoice(finished, cause, instant)`; ui.js btnSuicide → `game._instantDeath = true; game.playerDie('suicídio')`.
+- **MP avatares**: `p.lastPs`; update remove avatar parado > 8 s; `_dedupe(p)` por pid no 'join' e no 'ps'.

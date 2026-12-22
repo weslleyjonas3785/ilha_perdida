@@ -71,10 +71,11 @@ export class Rest {
   // ---------- morte: escolher onde renascer no mapa ----------
   isHome(p) { const h = this.g.homeBed; return !!h && Array.isArray(h) && Math.abs(p.x - h[0]) < 0.3 && Math.abs(p.z - h[1]) < 0.3; }
   bedAlive() { const g = this.g; if (!g.home) return false; if (!Array.isArray(g.homeBed)) return true; return g.build.pieces.some((p) => ['bed', 'tent', 'shelter'].includes(p.type) && this.isHome(p)); }
-  deathChoice(finished, cause) {
+  deathChoice(finished, cause, instant) {
     const g = this.g; const fade = document.getElementById('fade'); fade.classList.add('on', 'ko'); let t = document.getElementById('finText'); if (!t) { t = document.createElement('div'); t.id = 'finText'; document.body.appendChild(t); }
     t.innerHTML = finished ? 'Você foi finalizado' : 'Você morreu'; t.className = 'show';
-    setTimeout(() => { t.className = ''; fade.classList.remove('ko'); if (g.state === 'dead') this.openSpawnMap(finished, cause); }, finished ? 2600 : 1800);
+    // tela de renascer logo: "Você morreu" aparece e a escolha (cama / lugar aleatório) vem em seguida; no suicídio, na hora
+    const go = () => { t.className = ''; fade.classList.remove('ko'); if (g.state === 'dead') this.openSpawnMap(finished, cause); }; if (instant) go(); else setTimeout(go, finished ? 1100 : 700);
   }
   openSpawnMap(finished, cause) {
     const g = this.g, M = g.map; g.ui.open = 'map'; M.open(); M.draw(); const panel = M.panel; panel.classList.add('spawnMode'); let bar = document.getElementById('spawnBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'spawnBar'; panel.appendChild(bar); }

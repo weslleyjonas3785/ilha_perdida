@@ -49,6 +49,12 @@ export class ThirdPersonCamera {
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); const s = this.shake * 0.12; this.eye[0] += (Math.random() - 0.5) * s; this.eye[1] += (Math.random() - 0.5) * s; }
     // personagem fica translúcido quando a câmera chega muito perto (evita "entrar" no modelo)
     player.alpha = clamp((this.curDist - 0.55) / 0.9, 0.12, 1);
+    // primeira pessoa (V): olho na frente do rosto; olhando para baixo vê o próprio corpo (o modelo continua inteiro e sem transparência)
+    if (this.fp && !player.dead && !this.forceFP) { const fw = [-dir[0], -dir[1], -dir[2]], hx = Math.sin(this.yaw), hz = Math.cos(this.yaw); const eh = player.swimming ? 1.5 : player.prone || player._roll ? 0.3 : player.crouch ? 1.12 : player.seat ? h - 0.05 : 1.6;
+      const lk = clamp(-sp, 0, 1); /* olhando para baixo: o olho vai um pouco mais para frente, para não ver dentro do peito */
+      this.eye = [p[0] + hx * (0.13 - lk * 0.03), p[1] + eh, p[2] + hz * (0.13 - lk * 0.03)]; this.curDist = 0.4;
+      if (this.shake > 0) { const s2 = this.shake * 0.05; this.eye[0] += (Math.random() - 0.5) * s2; this.eye[1] += (Math.random() - 0.5) * s2; }
+      this.target = [this.eye[0] + fw[0] * 4, this.eye[1] + fw[1] * 4, this.eye[2] + fw[2] * 4]; player.alpha = 1; this.fpOn = true; } else this.fpOn = false;
     // luneta: a câmera vai para o olho do personagem (visão pela mira) e o modelo some da tela
     if (this.forceFP) this.scopeT = 1; // (depuração/inspeção: visão pelos olhos do personagem)
     if (this.scopeT > 0) { const s = this.scopeT * this.scopeT * (3 - 2 * this.scopeT); const fw = [-dir[0], -dir[1], -dir[2]];

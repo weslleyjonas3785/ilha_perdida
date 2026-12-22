@@ -193,7 +193,7 @@ export class Firearms {
     if (this.g.player.rig) this.g.player.rig.onShot(gun, gun.model);
     if (gun.perShell) setTimeout(() => this.g.audio.play('pump'), 380);
     if (gun.bolt) setTimeout(() => this.g.audio.play('bolt'), 450);
-    const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.prone ? 0.5 : P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06);
+    const kick = gun.recoil * (this.aiming ? 0.8 : 1) * (P.prone ? 0.5 : P.crouch ? 0.75 : 1) * (1 + Math.min(this.shots, 8) * 0.06) * (['pistol', 'sniper', 'barrett'].includes(gun.model) ? 0.3 : 1); /* pistola e fuzil de precisão: a mira sobe só um pouco (fuzil de assalto igual) */
     cam.pitch = clamp(cam.pitch - kick, -1.15, 1.2); cam.yaw += (Math.random() - 0.5) * kick * 0.6;
     cam.shake = Math.max(cam.shake, gun.shake || (gun.pellets > 1 ? 0.35 : 0.12)); this.recoilV = Math.min(1.5, this.recoilV + gun.recoil * 12);
     this.bloom = Math.min(1.5, this.bloom + (this.isAuto(this.gunId) ? 0.18 : 0.35));

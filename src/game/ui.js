@@ -43,7 +43,7 @@ export class UI {
     $('btnQuit').onclick = () => { this.click(); game.quit(); };
     $('btnBackFromQuit').onclick = () => this.showMain();
     $('btnResume').onclick = () => { this.click(); game.resume(); };
-    $('btnSuicide').onclick = () => { this.click(); this.ask('☠ Tem certeza? Seu personagem vai morrer aqui (o que você carrega fica no corpo) e você escolhe renascer na cama da base ou num lugar aleatório.', () => { game.resume(); game.player.stats.hp = 0; game.damage(99999, 'suicídio', true); }); }; /* menu Esc: suicídio com confirmação */
+    $('btnSuicide').onclick = () => { this.click(); this.ask('☠ Tem certeza? Seu personagem vai morrer aqui (o que você carrega fica no corpo) e você escolhe renascer na cama da base ou num lugar aleatório.', () => { game.resume(); game.player.fainted = 0; game._instantDeath = true; game.playerDie('suicídio'); game._instantDeath = false; }); }; /* morre na hora e já abre a escolha de onde renascer */ /* menu Esc: suicídio com confirmação */
     $('btnOpenWorld').onclick = () => { this.click(); this.showWorld(); };
     for (const b of document.querySelectorAll('.wlock button')) b.onclick = () => { this.click(); this._wLocked = b.dataset.lock === '1'; this._wPaint(); };
     $('mpFind').onclick = () => { this.click(); this.mpFind(); };

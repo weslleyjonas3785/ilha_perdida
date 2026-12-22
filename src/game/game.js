@@ -245,7 +245,7 @@ export class Game {
     const s = this.settings; this._saveJSON(SET_KEY, s);
     Object.assign(this.audio.vol, { master: s.master, sfx: s.sfx, ambient: s.ambient, music: s.music }); this.audio.musicOn = s.music > 0.01; this.audio.applyVolumes();
     this.input.sens = s.sens; this.input.invertY = s.invertY; this.renderer.shadowsEnabled = s.shadows;
-    this.renderer.post = { ssao: !!s.ssao, bloom: !!s.bloom, fxaa: !!s.fxaa }; this.renderer.maxLights = this.mobile ? 3 : 0; this.renderer.detail = s.detail ?? 1; if (s.camSide === -1 || s.camSide === 1) this.cam.side = this.cam.sideCur = s.camSide;
+    this.renderer.post = { ssao: !!s.ssao, bloom: !!s.bloom, fxaa: !!s.fxaa }; this.renderer.maxLights = this.mobile ? 3 : 0; this.renderer.detail = s.detail ?? 1; this.cam.fp = !!s.camFP; if (s.camSide === -1 || s.camSide === 1) this.cam.side = this.cam.sideCur = s.camSide;
     this.renderer.pixelRatio = (this.mobile ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2)) * s.res; this.renderer.resize(); // no celular a escala é sobre o pixel da tela (densidade 3× travava)
     if (this._grassDensity !== s.grass) { for (const c of this.grassCells.values()) c.dead = true; this.grassCells.clear(); this._grassDensity = s.grass; }
   }
@@ -494,6 +494,8 @@ export class Game {
     const riding = !!this.vehicles.riding; const pa = blocked || riding || this._push || this._drag ? { mx: 0, mz: 0, analog: 0 } : act; if (driving && !ui.anyOpen) this.vehicles.update(dt, act); if ((!driving || this.player.dead || (this.vehicles.driving && this.vehicles.driving.wrecked)) && this.audio._eng) this.audio.engineStop(); /* som do motor não fica tocando depois de explodir/morrer/renascer */ if (this.vehicles.ambient) this.vehicles.ambient(dt);
     if (this._xfer) this._updateXfer(dt);
     if (act.shoulder && !blocked) { this.cam.side *= -1; this.settings.camSide = this.cam.side; this._saveJSON(SET_KEY, this.settings); }
+    if (act.fpv && !blocked) { this.cam.fp = !this.cam.fp; this.settings.camFP = this.cam.fp; this._saveJSON(SET_KEY, this.settings); this.ui.toast(this.cam.fp ? '👁 Primeira pessoa (V volta para terceira)' : '🎥 Terceira pessoa', 'info'); } /* V alterna 1ª/3ª pessoa (só a sua tela) */
+    P.fp = !!this.cam.fp && !P.dead;
     if (this.equip.handPack && this.equip.hand !== this.equip.handPack.id) this.dropHandPack(true); // pegou outra coisa na mão: a mochila fica no chão
     const placing = this.build.mode || this.installMode; /* posicionando algo: nada de arremessar/atirar */
     const throwing = this.thrower.input(act, dt, blocked || placing); // G: arremesso do item da mão
@@ -758,7 +760,7 @@ export class Game {
       if (items.length) { this.drops.push({ items, x: P.pos[0], y: gy, z: P.pos[2], death: true, pack: deadPack || 'pack_impro', rot: rot + 0.6 }); this.inv.load([]); } }
     if (/aranha|teia/i.test(String(cause)) || P.webbed > 0) this.cocoons.push({ x: P.pos[0], y: P.pos[1], z: P.pos[2], rot: P.yaw, player: true });
     this.deathPos = P.pos.slice(); { const nm = (this.look && this.look.name) || 'Sobrevivente'; const c = String(cause || 'causa desconhecida').replace(/^atacado por /, ''); this.ui.feed && this.ui.feed(`<b>${nm}</b> foi morto por <b>${c}</b>`); }
-    this._deathCause = `Causa: ${cause}. ${items.length ? 'Sua mochila ficou no local da morte.' : ''}`; this.rest.deathChoice(!!finished, this._deathCause);
+    this._deathCause = `Causa: ${cause}. ${items.length ? 'Sua mochila ficou no local da morte.' : ''}`; this.rest.deathChoice(!!finished, this._deathCause, !!this._instantDeath);
   }
   // corpo zerado: vida e necessidades cheias, sem sangramento, veneno, frio, molhado ou qualquer efeito
   freshBody() { const P = this.player; P.stats = { hp: 100, hunger: 100, thirst: 100, energy: 100, stamina: 100, temp: 37, wet: 0 }; P.staminaLock = false; P.staminaDelay = 0; P.hurtFlash = 0;
@@ -2105,7 +2107,7 @@ export class Game {
     if (this.gore && this.gore.kc) this.gore.camera(cam); // câmera lenta seguindo a bala
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;
     this.env.apply(r, P.pos, inCave);
-    r.setCamera(eye, cam.target, cam.fov, 0.1, 1800);
+    r.setCamera(eye, cam.target, cam.fov, cam.fpOn ? 0.03 : 0.1, 1800); /* primeira pessoa: plano perto menor (mãos e corpo não cortam) */
     r.setShadowCenter(this.menuMode ? cam.target : [P.pos[0], P.pos[1], P.pos[2]]);
     const VD = this.settings.viewDist; const maxD = VD === 'minima' ? 180 : VD === 'curta' ? 260 : 520;
     this.stream.update(this.menuMode ? cam.target : P.pos); r.waterOff = [Math.round(eye[0] / 12.5) * 12.5, Math.round(eye[2] / 12.5) * 12.5];

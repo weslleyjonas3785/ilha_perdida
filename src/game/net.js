@@ -65,17 +65,17 @@ export class Net {
     this.mirror.vehTick(dt); /* veículos iguais para todos (dirigir, consertar, capotar, afundar) */
     if (this.host) { this.tCS -= dt; if (this.tCS <= 0 && this.peers.size) { this.tCS = 1 / CS_HZ; this._sendCS(); } this.tEnv -= dt; if (this.tEnv <= 0) { this.tEnv = ENV_T; this.send({ to: 'all', t: 'env', env: this.g.env.serialize(), tr: this.g.trains ? this.g.trains.T : 0 }); } this._hostPopulate(dt); this.mirror.hostTick(dt); }
     if (this.pendingMods && (this._modT = (this._modT || 0) - dt) <= 0) { this._applyModsNow(); }
-    for (const p of this.peers.values()) this._stepAvatar(p, dt); this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
+    { const now = performance.now(); for (const p of this.peers.values()) { if (p.av && p.lastPs && now - p.lastPs > 8000) this._removeAvatar(p); /* sem notícia há 8 s: tira o boneco parado (volta no próximo 'ps') */ this._stepAvatar(p, dt); } } this._tags(); if (this.g.ptools) for (const p of this.peers.values()) this.g.ptools.peerSound(p);
   }
   _on(o) {
     const g = this.g; if (this.mirror.on(o)) return; if (g.players && g.players.onNet(o)) return; if (g.safes && g.safes.onNet(o)) return; if (g.shock && g.shock.onNet(o)) return; if (g.flames && g.flames.onNet(o)) return; if (g.bodycare && g.bodycare.onNet(o)) return;
     switch (o.t) {
       case 'join': { // (só o dono recebe) alguém entrou: manda o mundo
-        const p = this._peer(o.from, o.name, o.pid, o.look); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} entrou na partida`, 'ok'); g.ui.mpEvent(`${nm} entrou na partida`); } this._badge(); break; }
+        const p = this._peer(o.from, o.name, o.pid, o.look); this._dedupe(p); this.send({ to: o.from, t: 'snap', ...this._snapshot(), you: o.from }); { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} entrou na partida`, 'ok'); g.ui.mpEvent(`${nm} entrou na partida`); } this._badge(); break; }
       case 'snap': this._applySnap(o); break;
       case 'leave': { const p = this.peers.get(o.from); if (p) { { const nm = g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'; this.status(`🌐 ${nm} saiu da partida`, 'info'); g.ui.mpEvent(`${nm} saiu da partida`); } this._removeAvatar(p); this.peers.delete(o.from); } this._badge(); break; }
       case 'hostgone': this._closed(); break;
-      case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.name = o.name || p.name; if (!p.av) this._makeAvatar(p); break; }
+      case 'ps': { let p = this.peers.get(o.from); if (!p) { p = this._peer(o.from, o.name || '?', o.pid, o.look); if (this.client && this._joinedAt && performance.now() - this._joinedAt > 4000) g.ui.mpEvent(`${g.players && g.players.known(p.pid) ? p.name : 'Um sobrevivente'} entrou na partida`); } if (o.look) { p.look = o.look; p.lookKey = null; } p.st = o; p.lastPs = performance.now(); p.name = o.name || p.name; if (o.pid) { p.pid = o.pid; this._dedupe(p); } if (!p.av) this._makeAvatar(p); break; }
       case 'cs': if (this.client) this._applyCS(o); break;
       case 'cargo': if (g.torch) g.torch.setCargo(o.cid, o.st, true); break;
       case 'tch': if (g.torch) g.torch.remoteTip(o); break;
@@ -105,6 +105,8 @@ export class Net {
       case 'admtp': if (this.client && o.from === 1 && Array.isArray(o.p)) { const P = g.player; g.stream.flush(o.p); P.setPosition(o.p[0], Math.max(g.world.height(o.p[0], o.p[2]), o.p[1]) + 0.1, o.p[2]); g.ui.toast('🌀 O dono do mundo te trouxe até ele', 'info'); } break;
     }
   }
+  // o mesmo jogador (mesmo código pid) reconectou com outro id: some o boneco antigo, que ficava parado duplicado
+  _dedupe(p) { if (!p.pid) return; const now = performance.now(); for (const [id, q] of this.peers) if (q !== p && q.pid === p.pid && !(q.lastPs && now - q.lastPs < 3000)) { this._removeAvatar(q); this.peers.delete(id); } } /* só tira o antigo se ele parou de mandar posição */
   _peer(id, name, pid, look) { let p = this.peers.get(id); if (!p) { p = { id, name, pid, look, st: null, av: null }; this.peers.set(id, p); this._badge(); /* contagem certa para todos (dono e amigos) */ } else { p.name = name || p.name; if (look) p.look = look; } return p; }
 
   // ---------- jogadores (avatares) ----------

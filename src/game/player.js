@@ -94,8 +94,8 @@ export class Player {
     if (this.staminaLock && st.stamina > 25) this.staminaLock = false;
 
     // orientação do personagem
-    const combatFace = (this.anim.busy && this.faceCam) || this.aiming;
-    if (combatFace) this.yaw = dampAngle(this.yaw, camYaw, this.aiming ? 22 : 14, dt);
+    const combatFace = (this.anim.busy && this.faceCam) || this.aiming || (this.fp && !this.seat && !this.swimming); /* primeira pessoa: o corpo vira junto com a câmera */
+    if (combatFace) this.yaw = dampAngle(this.yaw, camYaw, this.aiming || this.fp ? 22 : 14, dt);
     else if (this.cover) { const C = this.cover, sd = C.side || 1; this.yaw = dampAngle(this.yaw, Math.atan2(C.t[0] * sd + C.n[0] * 0.25, C.t[1] * sd + C.n[1] * 0.25), 12, dt); } /* espreitando: ombro colado na parede, olhando ao longo dela para a quina */
     else if (moving && speed > 0) this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), this.swimming ? 5 : 11, dt);
     else if (this.blocking) this.yaw = dampAngle(this.yaw, this.blockFace ?? camYaw, 10, dt);
