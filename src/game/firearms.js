@@ -94,9 +94,13 @@ export class Firearms {
     else if (P.torchPose && P.torchAim && I.chest !== undefined) { const T = P.torchAim, dh = T[1] - (P.pos[1] + 1.3), dd = Math.hypot(T[0] - P.pos[0], T[2] - P.pos[2]) || 1; const pk = -Math.atan2(dh, dd) * 0.75; P.anim.extra.set(I.spine, quat.fromEuler(pk * 0.4, 0, 0)); P.anim.extra.set(I.chest, quat.fromEuler(pk * 0.6, 0, 0)); } /* maçarico: o tronco e o braço sobem e descem seguindo o corte */
     else if (I.spine !== undefined) { P.anim.extra.delete(I.spine); P.anim.extra.delete(I.chest); if (I.neck !== undefined) P.anim.extra.delete(I.neck); }
     // empunhadura por IK (mãos presas no punho e no guarda-mão) + fase da recarga
+    // arma encostada (parede, carro, árvore…): levanta o cano e não atira — X vermelho na mira
+    { let hit = false; if (gun && !gun.grapple && !P.swimming && !P.dead && !(P.seat) && !g.vehicles.driving) { const d = this._rayDir(), L = gun.model === 'pistol' || gun.model === 'harpoon' ? 0.62 : gun.model === 'rpg' || gun.model === 'barrett' ? 1.15 : 0.95; const hy = Math.hypot(d[0], d[2]) || 1; const fx = d[0] / hy, fz = d[2] / hy;
+        const y0 = P.pos[1] + (P.prone ? 0.35 : P.crouch ? 1.0 : 1.38); const o = [P.pos[0] + fx * 0.18, y0, P.pos[2] + fz * 0.18]; const e = [o[0] + d[0] * L, o[1] + d[1] * L, o[2] + d[2] * L]; hit = g.physics.rayFree(o, e, 0.04, P.inCave) < 0.999; }
+      this.blockT = Math.max(0, Math.min(1, (this.blockT || 0) + (hit ? dt * 7 : -dt * 5))); this.blocked = this.blockT > 0.35; const ch = document.getElementById('crosshair'), rt = document.getElementById('reticle'); if (ch) ch.classList.toggle('gblock', this.blocked); if (rt) rt.classList.toggle('gblock', this.blocked); }
     if (P.rig) { const a = P.anim.action, C2 = P.clips; let reload = null;
       if (this.reloading && a && (a.clip === C2.reloadRifle || a.clip === C2.reloadPistol || a.clip === C2.loadShell)) reload = { ph: Math.min(1, a.time / a.clip.duration), kind: gun.perShell ? 'shell' : gun.perItem ? 'harpoon' : 'mag' };
-      const busyOther = a && !reload && !a.ending; P.rig.set({ active: !!GR && !busyOther && !P.swimming && !P.climb && !P.grapple && !P.hang && !P.dead && !P.sleeping, model: gun && gun.model, aimT: this.aimT, pitch: g.cam.pitch, recoil: this.recoilV, sprint: P.sprinting && !this.aiming, reload }); }
+      const busyOther = a && !reload && !a.ending; P.rig.set({ active: !!GR && !busyOther && !P.swimming && !P.climb && !P.grapple && !P.hang && !P.dead && !P.sleeping, model: gun && gun.model, aimT: this.aimT, pitch: g.cam.pitch, recoil: this.recoilV, sprint: P.sprinting && !this.aiming, reload, block: this.blockT || 0 }); }
     // arpão-gancho: testa se o ponto sob a mira está ao alcance (mira verde) ou não (vermelha)
     this.grappleOK = false; this.grappleDist = 0; this.grappleBan = null;
     if (canUse && gun.grapple) { const o = this._aimOrigin(), d = this._rayDir(); this._dryTrace = true; const h = this._worldTrace(o, d, gun.range); const hc = this.trace(o, d, gun.range); this._dryTrace = false; this.grappleOK = !!h; this.grappleDist = h ? h.t : 0;
@@ -120,6 +124,7 @@ export class Firearms {
     const trig = this.isAuto(this.gunId) ? act.useHeld : act.use;
     if (trig && gun.grapple && g.grapple.busy) { if (act.use) g.grapple.release(); }
     else if (trig && !this.aiming && !gun.grapple) { if (act.use) { const t = g.env.elapsed || 0; if (!(this._aimTip > t)) { this._aimTip = t + 6; g.ui.toast('🎯 Segure o botão DIREITO (mirar) para poder atirar', 'info'); } } } // só atira mirando
+    else if (trig && this.blocked) { if (act.use) g.audio.play('click', { vol: 0.3 }); } // cano encostado: não dispara
     else if (trig && !this.reloading && this.cool <= 0) {
       if (g.hasMag && !g.hasMag(id)) { if (act.use) { g.audio.play('dryfire'); g.ui.toast('Sem pente! Botão direito na arma (inventário) → Verificar para encaixar um', 'warn'); } this.cool = 0.4; }
       else if (this.mag(id) <= 0) { if (act.use) { g.audio.play('dryfire'); if (this.reserve(id) > 0) this.reload(); else g.ui.toast(`Sem munição (${ITEMS[gun.ammo].name})`, 'warn'); } this.cool = 0.25; }

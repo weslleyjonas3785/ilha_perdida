@@ -78,3 +78,9 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Criação: categorias à esquerda (Ferramentas, Armas, Munição, Médico, Roupas, Comida, Construção, Estações, Peças, Materiais…) com "pode/total", cards com o ícone no meio, detalhe à direita com requisitos, materiais (tem/precisa, "Faltam N"), quantidade (-5, –, +, +5, MÁX) e FABRICAR. Busca e "Só disponíveis".
 - Painel de ADM: cabeçalho "PAINEL DE ADMINISTRAÇÃO", abas ITENS, MODO DEUS, TELEPORTE, CLIMA E HORA, VEÍCULOS, EVENTOS, JOGADORES, DIAGNÓSTICO, CONSOLE. Teleporte novo com mapa (zoom na roda, arrastar, clique escolhe), busca/categoria/localidade, X/Z e "TELEPORTAR AGORA".
 - Ícones: os 205 itens sem imagem ganharam ícone de game-icons.net (CC BY 3.0), colorido e sombreado (`src/game/item_icons.js`). Créditos em `docs/CREDITOS.md`.
+
+## 22/12 15:08 — Arma encostada, arma nas costas, ADM e ícones sem repetição
+- Arma na mão perto de parede, carro, árvore, rocha etc.: o personagem levanta o cano (junto ao peito, apontando para cima), aparece um ✖ vermelho na mira e o tiro não sai. Teste: raio do ombro na direção da mira (0,62 m pistola, 0,95 m fuzil, 1,15 m RPG/Barrett). No multiplayer os outros veem a arma levantada (`gb` no estado).
+- Armas nas costas afastadas do corpo (e mais ainda com mochila) para não atravessar o personagem — local e avatares remotos (`pk`).
+- Painel: título "ADM / MODO DEUS"; abas em outra ordem (Modo Deus, Jogadores, Itens, Eventos, Teleporte, Console, Veículos, Diagnóstico, Clima e hora).
+- Ícones: cada item tem um desenho diferente (antes alguns repetiam, ex.: calças, canos, barras, chapas, comprimidos).

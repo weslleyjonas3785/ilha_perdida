@@ -69,3 +69,8 @@
 ## 22/12 — Base de NPC caía com uma granada
 - Causa: a IA constrói em galho (60 de vida) e a granada tirava 150; além disso a base sem Territoritek levava ×1,6.
 - Correção: granada bem mais fraca contra muros e bases da IA com dano ×0,15 (exceto C4).
+
+## 22/12 — Ícones repetidos e arma atravessando
+- Vários itens usavam o mesmo desenho (calças iguais etc.) → o gerador agora nunca reaproveita um desenho já usado.
+- Arma das costas entrava no corpo do personagem novo (mais largo) → deslocamento das costas de 0,19 para 0,29 m (+0,1 com mochila).
+- Cano atravessava parede ao mirar encostado → pose "cano para cima" e bloqueio do tiro.

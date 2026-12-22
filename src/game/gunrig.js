@@ -70,6 +70,8 @@ export class GunRig {
       const pAim = add(pv, mat4.transformDir(rotYXZ(0, pa, 0), sub(base, pv)));
       const pHold = [-0.08, 1.1, 0.3]; p = lerp3(pHold, pAim, aim); yaw = lerp(0.12, 0, aim); pit = lerp(0.8 + pitch * 0.2 + sprint * 0.2, pa, aim); roll = 0;
     }
+    // encostado num obstáculo: cano para cima, junto ao peito (não atravessa parede/carro)
+    const bk = Math.min(1, s.block || 0); if (bk > 0) { const up = gp.cls === 'rifle' ? { p: [-0.05, 1.36, 0.16], yaw: 0.12, pit: -1.15, roll: 0.1 } : { p: [-0.03, 1.4, 0.18], yaw: 0.05, pit: -1.25, roll: 0 }; p = lerp3(p, up.p, bk); yaw = lerp(yaw, up.yaw, bk); pit = lerp(pit, up.pit, bk); roll = lerp(roll, up.roll, bk); }
     // recarga: arma trazida para perto do peito e inclinada para expor o carregador
     const R = s.reload; if (R) { const rw = kf(R.ph, [[0, 0], [0.12, 1], [0.86, 1], [1, 0]]);
       const tgt = gp.cls === 'rifle' ? { p: [-0.06, 1.24, 0.3], yaw: 0.32, pit: 0.1, roll: R.kind === 'shell' ? 1.0 : 0.45 } : { p: [-0.04, 1.27, 0.3], yaw: 0.15, pit: 0.35, roll: -0.35 };

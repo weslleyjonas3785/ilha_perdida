@@ -965,3 +965,7 @@ body.invFull #hud{visibility:hidden}
 .adm2 .admList{max-height:340px}
 body.invFull #pname{visibility:hidden}
 body.invFull #saldoHud,body.invFull #pname{visibility:hidden!important}
+/* arma encostada: X vermelho na mira */
+#crosshair.gblock{background:transparent!important;box-shadow:none;opacity:1!important}
+#crosshair.gblock::after{content:'✖';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ff2a20;font-size:28px;font-weight:900;text-shadow:0 0 4px #000}
+#reticle.gblock i{background:rgba(255,50,40,.0)!important;box-shadow:none}

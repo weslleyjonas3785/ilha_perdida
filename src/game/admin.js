@@ -53,7 +53,7 @@ const CATS = [
 
 export class Admin {
   constructor(game) {
-    this.g = game; this.on = Object.fromEntries(GOD.map(([k]) => [k, false])); this.isOpen = false; this.tab = 'drop'; this.page = 'itens';
+    this.g = game; this.on = Object.fromEntries(GOD.map(([k]) => [k, false])); this.isOpen = false; this.tab = 'god'; this.page = 'god';
     this.cat = 'all'; this.sel = null; this.qty = 1; this.dest = 'me'; this.cart = []; this.tpMode = false; this.search = ''; this.log = [];
     window.addEventListener('keydown', (e) => { if (e.code === 'F1' && e.ctrlKey && e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.toggle(); } else if (e.code === 'F1') e.preventDefault(); }, true);
   }
@@ -69,8 +69,8 @@ export class Admin {
   // ---------- montagem da tela ----------
   _build() {
     if ($('adminPanel')) return; const el = document.createElement('div'); el.id = 'adminPanel'; el.className = 'hidden';
-    el.innerHTML = `<div class="adm adm2"><div class="admHead"><div><div class="admCrumb">ILHA PERDIDA / FERRAMENTAS DE DESENVOLVIMENTO</div><div class="admTitle">PAINEL DE ADMINISTRAÇÃO</div><div class="admSubT">Ferramentas do jogador · itens, teleporte e mundo <span id="admId"></span> · <span id="admStatus"></span></div></div><button class="admX" data-x="1"><kbd>F1</kbd> FECHAR ✖</button></div>
-      <div class="admSide">${[['itens', 'ITENS'], ['god', 'MODO DEUS'], ['tp', 'TELEPORTE'], ['clima', 'CLIMA E HORA'], ['veh', 'VEÍCULOS'], ['eventos', 'EVENTOS'], ['players', 'JOGADORES'], ['system', 'DIAGNÓSTICO'], ['console', 'CONSOLE']].map(([k, n]) => `<button data-page="${k}">${n}</button>`).join('')}</div>
+    el.innerHTML = `<div class="adm adm2"><div class="admHead"><div><div class="admTitle">ADM / MODO DEUS</div><div class="admSubT">Ferramentas do jogador · itens, teleporte e mundo <span id="admId"></span> · <span id="admStatus"></span></div></div><button class="admX" data-x="1"><kbd>F1</kbd> FECHAR ✖</button></div>
+      <div class="admSide">${[['god', 'MODO DEUS'], ['players', 'JOGADORES'], ['itens', 'ITENS'], ['eventos', 'EVENTOS'], ['tp', 'TELEPORTE'], ['console', 'CONSOLE'], ['veh', 'VEÍCULOS'], ['system', 'DIAGNÓSTICO'], ['clima', 'CLIMA E HORA']].map(([k, n]) => `<button data-page="${k}">${n}</button>`).join('')}</div>
       <div class="admMain" id="admMain"></div><div class="admFoot"><span>Ferramentas ADM · o jogo continua rodando enquanto o painel está aberto</span><span><kbd>ESC</kbd> voltar ao jogo</span></div></div>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => this._click(e)); el.addEventListener('input', (e) => this._input(e)); el.addEventListener('change', (e) => this._input(e));
