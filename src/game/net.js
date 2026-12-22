@@ -165,15 +165,15 @@ export class Net {
   }
   // dano que eu recebi de outro jogador (ou de uma criatura do mundo do dono)
   _takeHit(o) { const g = this.g, P = g.player; if (P.dead) return; const src = { pos: o.sp || P.pos, def: { name: o.src || 'Jogador' }, netPeer: o.from };
-    if (o.melee) g.playerHit(o.dmg, src, { sure: true }); else g.playerHit(o.dmg, src, { ranged: !!o.ranged, shot: !!o.shot, sure: true }); } /* quem decide o acerto é o anfitrião */
-  sendHitTo(peerId, dmg, opt = {}, src = null) { this.send({ to: peerId, t: 'hit', dmg: +dmg.toFixed(1), ranged: !!opt.ranged, shot: !!opt.shot, melee: !!opt.melee, src: src && src.def ? src.def.name : (this.g.look?.name || 'Jogador'), sp: src && src.pos ? src.pos.map((v) => +v.toFixed(2)) : null }); }
+    if (o.melee) g.playerHit(o.dmg, src, { sure: true }); else g.playerHit(o.dmg, src, { ranged: !!o.ranged, shot: !!o.shot, gun: o.gun || null, sure: true }); } /* quem decide o acerto é o anfitrião */
+  sendHitTo(peerId, dmg, opt = {}, src = null) { this.send({ to: peerId, t: 'hit', dmg: +dmg.toFixed(1), ranged: !!opt.ranged, shot: !!opt.shot, melee: !!opt.melee, src: src && src.def ? src.def.name : (this.g.look?.name || 'Jogador'), sp: src && src.pos ? src.pos.map((v) => +v.toFixed(2)) : null, gun: opt.gun || null }); }
   _remoteShot(o) { const g = this.g; const p = this.peers.get(o.from); const at = p && p.av ? [p.av.pos[0], p.av.pos[1] + 1.4, p.av.pos[2]] : o.o; g.audio.play(o.snd || 'rifle', { at, max: o.big ? 520 : 320, vol: o.big ? 2.2 : 1, big: !!o.big }); if (o.big) for (const [ms, v] of [[420, 0.45], [950, 0.25], [1600, 0.12]]) setTimeout(() => g.audio.play(o.snd || 'rifle', { at, max: 1200, vol: 2.2 * v, rate: 0.92 }), ms); if (o.o && o.d) { const end = [o.o[0] + o.d[0] * 60, o.o[1] + o.d[1] * 60, o.o[2] + o.d[2] * 60]; g.fx.tracer && g.fx.tracer(o.o, end); g.gunLight = { pos: at, t: 0.05 }; } }
   onShot(origin, dir, sound, big) { if (this.mode) this.send({ to: 'all', t: 'shot', o: origin.map((v) => +v.toFixed(2)), d: dir.map((v) => +v.toFixed(3)), snd: sound, big: big || undefined }); }
   onBoom(p, o) { if (this.mode) this.send({ to: 'all', t: 'boom', p: p.map((v) => +v.toFixed(2)), o: { r: o.r, kind: o.kind, vis: o.vis, crater: o.crater, flash: o.flash } }); }
 
   // ---------- dano em criaturas/avatares que não são meus ----------
   onDamage(c, dmg, yaw, kind) {
-    const g = this.g; if (c.avatar) { this.sendHitTo(c.peer, dmg, { ranged: kind !== 'melee', shot: kind === 'bullet' || kind === undefined }); g.fx.burst([c.pos[0], c.pos[1] + 1.2, c.pos[2]], 8, [0.6, 0.05, 0.05], 2, 0.4, 0.05); return; }
+    const g = this.g; if (c.avatar) { this.sendHitTo(c.peer, dmg, { ranged: kind !== 'melee', shot: kind === 'bullet' || kind === undefined, gun: (kind === 'bullet' || kind === undefined) ? g.equip.hand : null }); g.fx.burst([c.pos[0], c.pos[1] + 1.2, c.pos[2]], 8, [0.6, 0.05, 0.05], 2, 0.4, 0.05); return; }
     if (c.netProxy) { this.send({ t: 'chit', nid: c.nid, dmg: +dmg.toFixed(1), yaw: +(yaw || 0).toFixed(2), kind }); g.fx.burst([c.pos[0], c.pos[1] + 0.9 * c.def.scale, c.pos[2]], 6, c.def.robot ? [1, 0.8, 0.3] : [0.6, 0.05, 0.05], 2, 0.3, 0.04); }
   }
   // baús/armários/caixas do mundo: o dono sorteia uma vez; o amigo pede (crq) e todos recebem cada mudança (crs) → o mesmo conteúdo para todos

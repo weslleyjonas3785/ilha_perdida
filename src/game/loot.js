@@ -37,7 +37,7 @@ export function rollLoot(kind, r = Math.random, ctx = {}) {
     case 'car': p(0.12, 'carbat_dead', 1, 1); p(0.05, 'carbat', 1, 1); p(0.32, pick(['tire_suv', 'tire_sedan', 'tire_hatch', 'tire_pickup'], r), 1, 2); p(0.12, 'gearbox', 1, 1); p(0.07, 'engine', 1, 1); p(0.1, 'mototire', 1, 1); p(0.04, 'motoengine', 1, 1); p(0.1, 'jack', 1, 1); p(0.07, 'jerrycan', 1, 1); p(0.35, 'water', 1, 1); p(0.4, 'canned', 1, 2); p(0.35, 'cloth', 1, 3); p(0.6, 'scrap', 1, 4); p(0.25, 'bandage', 1, 2); p(0.18, 'circuit', 1, 1); p(0.3, 'copperwire', 1, 4); p(0.2, 'iron', 1, 2); p(0.2, GUNS[pick(PISTOLS, r)].ammo, 4, 10); p(0.1, 'shells', 2, 5);
       p(0.04, pick(PISTOLS, r), 1, 1); p(0.02, 'scope4', 1, 1); atts(0.04, 0.02); packs(0.05); pills(0.15); break;
     case 'cargo': // contêiner aberto com maçarico: carga boa
-      g(GUNS[pick(RIFLES, r)].ammo, 15, 45); p(0.55, pick(RIFLES, r), 1, 1); p(0.25, pick(SNIPERS, r), 1, 1); p(0.4, pick(PISTOLS, r), 1, 1); p(0.35, 'gunparts', 1, 3); atts(0.5, 0.25); p(0.3, 'vest', 1, 1); p(0.25, 'pack_large', 1, 1);
+      g(GUNS[pick(RIFLES, r)].ammo, 15, 45); p(0.55, pick(RIFLES, r), 1, 1); p(0.25, pick(SNIPERS, r), 1, 1); p(0.4, pick(PISTOLS, r), 1, 1); p(0.35, 'gunparts', 1, 3); atts(0.5, 0.25); p(0.25, 'pack_large', 1, 1);
       p(0.25, 'engine', 1, 1); p(0.25, 'gearbox', 1, 1); p(0.3, pick(['tire_suv', 'tire_sedan', 'tire_hatch', 'tire_pickup'], r), 1, 2); p(0.3, 'circuit', 1, 3); p(0.3, 'filament', 1, 3); p(0.25, 'bat_l', 1, 1); p(0.4, 'medkit', 1, 2); p(0.35, 'gascyl', 1, 1); p(0.5, 'canned', 2, 5); break;
     case 'ship': p(0.5, 'canned', 1, 3); p(0.45, 'water', 1, 2); p(0.35, GUNS[pick(PISTOLS, r)].ammo, 6, 15); p(0.25, GUNS[pick(RIFLES, r)].ammo, 10, 25); p(0.2, pick(PISTOLS, r), 1, 1); p(0.12, pick(RIFLES, r), 1, 1); p(0.25, 'cord', 1, 2);
       p(0.25, 'medkit', 1, 1); p(0.3, 'bandage', 1, 2); p(0.25, 'gascyl', 1, 1); p(0.15, 'torchtip', 1, 1); p(0.2, 'circuit', 1, 2); p(0.15, 'bat_m', 1, 1); p(0.2, 'jerrycan', 1, 1); p(0.3, 'scrap', 2, 4); break;
@@ -53,6 +53,11 @@ export function rollLoot(kind, r = Math.random, ctx = {}) {
   if (['kcab', 'fridge', 'shelf', 'default', 'house', 'trash', 'garage'].includes(kind) && r() < 0.16) out.push(['bottle', 1 + Math.floor(r() * 2)]); // garrafas de vidro vazias
   // configuração do mundo: mais ou menos loot
   const LM = LOOT_MUL.v; if (LM !== 1) { const o2 = []; for (const [id, q] of out) { if (LM < 1 && r() > LM) continue; const k = LM > 1 ? Math.max(1, Math.round(q * LM)) : q; o2.push([id, k]); } return o2; }
+  // roupas espalhadas pelo mapa: civis nas casas, lojas, vilarejos, igrejas, acampamentos e carros; militares só em áreas militares
+  { const CS = ['camiseta', 'camisa_botao', 'camisa_social', 'camisa_xadrez', 'camisa_estampada', 'jaqueta', 'blazer'], CP = ['bermuda_clara', 'calca_jeans', 'calca_social', 'calca_cargo', 'calca_sarja', 'shorts'], SH = ['sapato', 'sapato_marrom', 'bota', 'tenis_esportivo', 'tenis'];
+    const civ = { shop: [0.25, 0.2, 0.1], village: [0.15, 0.12, 0.06], church: [0.12, 0.08, 0.04], camp: [0.12, 0.1, 0.06], car: [0.05, 0.04, 0.03], industry: [0.06, 0.06, 0.03], night: [0.06, 0.05, 0], shelf: [0.05, 0.05, 0.03] }[kind];
+    if (civ) { p(civ[0], pick(CS, r), 1, 1); p(civ[1], pick(CP, r), 1, 1); if (civ[2]) p(civ[2], pick(SH, r), 1, 1); }
+    if (kind === 'military' || kind === 'milcrate' || kind === 'milcontainer') { p(0.15, 'milshirt', 1, 1); p(0.15, 'milpants', 1, 1); p(0.08, 'milboots', 1, 1); p(0.06, 'milgloves', 1, 1); if (kind === 'military') p(0.06, 'milhelmet', 1, 1); } }
   return out;
 }
 export const LOOT_MUL = { v: 1 };

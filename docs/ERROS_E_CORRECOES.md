@@ -81,3 +81,8 @@
 - Robôs do satélite sumiam: criaturas a mais de 200 m do jogador eram apagadas; os guardas/sucateiros agora ficam até 2,5 km.
 - Chuva a cada ~3 min: troca de clima era 150–390 s; agora por estação e bem mais longa.
 - Entrava dentro da rocha: colisor 1,05×escala para uma rocha de raio 1,33.
+
+## 22/12 — galpão
+- Paredes sumiam por dentro (malha de um lado só): `doubleSided` no corpo e nas portas.
+- Grama e árvores dentro do galpão: `world.inGalpao` no gerador de tiles e na grama; Safe usa `world.galpaoSafe`.
+- Listras no piso (sombra rasante no próprio piso): piso de cimento e calçada com `shadow: false`.

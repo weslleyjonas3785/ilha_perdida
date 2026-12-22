@@ -15,8 +15,8 @@ export const SAFE_R = 52; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK
 const WEAPON_TOOLS = new Set(['gun', 'grenade', 'knife', 'spear', 'remote']);
 export const isWeapon = (id) => !!id && (!!GUNS[id] || (ITEMS[id] && WEAPON_TOOLS.has(ITEMS[id].tool)) || /^(c4|molotov|gren_|mine)/.test(id));
 // lugares locais (x para a direita, z para a frente) de cada coisa na Safe
-const L = { fire: [0, 0], barrel: [3.6, 1.2], cabin: [0, -12], counter: -8.9, merch: [0, -10.6], lockers: [-9, -5], atm: [8, -5], van: [12, 8], tent: [-12, 9], ruins: [999, 999] }; // mini cidade: praça no meio, anel de rua (r 19) e 4 ruas até os portões
-const RING = 19, ROAD_W = 6.5, GEN_R = 100; // GEN_R: raio antigo, só para escolher o lugar (a Safe continua no mesmo ponto do mapa)
+const L = { fire: [0, 14.2], barrel: [3.6, 15.4], cabin: [999, 999], counter: -3.8, merch: [0, -5.5], lockers: [-9, -5], atm: [8, -5], van: [13, 14.5], tent: [-11, 3], ruins: [999, 999] }; /* galpão no meio da Safe: mercador e missões dentro dele */ // mini cidade: praça no meio, anel de rua (r 19) e 4 ruas até os portões
+const RING = 24, ROAD_W = 6.5, GEN_R = 100; // GEN_R: raio antigo, só para escolher o lugar (a Safe continua no mesmo ponto do mapa)
 
 export class SafeZones {
   constructor(g) { this.g = g; this.key = 'safes'; g.safes = this; this.list = null; this.cols = []; this.locker = new Array(LOCK_FREE).fill(null); this.inside = false;
@@ -45,15 +45,14 @@ export class SafeZones {
   _ring(S, fn) { const n = 148; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; const gap = this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.3); if (gap) continue; fn(a, 2 * SAFE_R * Math.sin(Math.PI / n) + 0.15); } }
   _addCols(S) { this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a)); /* muro fechando em volta (tangente) */
     for (const q of this._gates()) for (const sd of [-1, 1]) { const ax = q + sd * (GATE + 0.6) / SAFE_R; this._box(S, Math.sin(ax) * SAFE_R, Math.cos(ax) * SAFE_R, 0.6, 0.6, -1, WALL_H + 4); const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); this._box(S, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, 0.15, LEAF / 2, -1, WALL_H, q); } /* portões enormes abertos (folhas viradas para fora) */
-    const [cx, cz] = L.cabin; this._box(S, cx - 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx + 4, cz, 0.15, 3, -0.5, 3.2); this._box(S, cx, cz - 3, 4, 0.15, -0.5, 3.2); // cabana (fundo e lados)
-    this._box(S, cx, L.counter, 4, 0.35, -0.5, 2.8); // balcão + barreira invisível (ninguém pula)
+    if (this.g.galpoes) this.g.galpoes.addSafe(S, 0, 0, 0); /* galpão (sem portas, com calçada) no lugar da cabana */
     this._box(S, L.lockers[0], L.lockers[1] - 0.3, 2.8, 0.3, -0.5, 2.0); this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
     for (const H of this._houses(S)) this._box(S, H.x, H.z, H.w / 2, H.d / 2, -1, H.h + 2.2, H.yaw); /* casas de enfeite: maciças, não dá para entrar */
     this._box(S, L.tent[0], L.tent[1], 1.6, 1.4, -0.5, 1.8);
     for (const [a, d, t] of this._wrecks(S)) this._box(S, Math.sin(a) * d, Math.cos(a) * d, 2.1, 0.95, -0.5, 1.5, t); }
   // casas de enfeite: 3 por quarteirão (entre as ruas), viradas para a praça
   _houses(S) { if (S._houses) return S._houses; const r = rng((S.x | 0) * 5 + (S.z | 0) * 3 + 11), out = [];
-    for (let k = 0; k < 4; k++) { const q0 = Math.PI / 4 + k * Math.PI / 2; for (const [da, rr] of [[-0.42, 31], [0.42, 31], [0, 41]]) { const a = q0 + da, x = Math.sin(a) * rr, z = Math.cos(a) * rr;
+    for (let k = 0; k < 4; k++) { const q0 = Math.PI / 4 + k * Math.PI / 2; for (const [da, rr] of [[-0.36, 34], [0.36, 34], [0, 44]]) { const a = q0 + da, x = Math.sin(a) * rr, z = Math.cos(a) * rr;
         out.push({ x, z, yaw: a + Math.PI, w: 7 + r() * 2.5, d: 6 + r() * 2, h: 2.9 + r() * 0.9, wall: [0xd8cfb8, 0xb8c8d0, 0xd8b8a0, 0xc8d4b0, 0xe0d8d0, 0xa8b8c8][Math.floor(r() * 6)], roof: [0x7a3a2a, 0x4a4a52, 0x5a3a2a, 0x3a4a5a][Math.floor(r() * 4)], two: r() < 0.3 }); } }
     return (S._houses = out); }
   _townMesh(S) { if (S.town) return S.town; const mb = new MeshBuilder(), hy = (lx, lz) => this.y(S, lx, lz) - S.y; const asf = hex(0x3c3d40), line = hex(0xd8c050), curb = hex(0x8a8a86);
@@ -118,7 +117,7 @@ export class SafeZones {
       { const T = this._townMesh(S); items.push({ mesh: T, model: mat4.compose([S.x, S.y, S.z], S.rot), sphere: [S.x, S.y + 3, S.z, SAFE_R + 4] }); } // ruas e casas
       for (const q of this._gates()) { put(m.gate, Math.sin(q) * SAFE_R, Math.cos(q) * SAFE_R, q); for (const sd of [-1, 1]) { const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); put(m.leaf, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, q + Math.PI / 2); } }
       put(m.fire, L.fire[0], L.fire[1]); put(m.flame, L.fire[0], L.fire[1], g.env.elapsed * 2, 0, { emissive: 1 }); put(m.barrel, L.barrel[0], L.barrel[1]);
-      put(m.cabin, L.cabin[0], L.cabin[1]); put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2);
+      put(m.lockers, L.lockers[0], L.lockers[1]); put(m.atm, L.atm[0], L.atm[1]); put(m.tent, L.tent[0], L.tent[1], Math.PI / 2);
       for (const [a, d, t] of this._wrecks(S)) put(m.wreck, Math.sin(a) * d, Math.cos(a) * d, t, 0, { tint: [0.8, 0.75, 0.7, 1] }); } }
   _lightsUnused(out) { if (!this.list) return; for (const S of this.list) { const [x, z] = this.W(S, L.fire[0], L.fire[1]); out.push({ pos: [x, this.y(S, 0, 0) + 0.9, z], col: [3, 1.6, 0.5], range: 12 }); } }
   drawMap(c, map) { if (!this.list) return; for (const S of this.list) { const [a, b] = map.toScreen(S.x, S.z), [a2] = map.toScreen(S.x + SAFE_R, S.z); const rr = Math.max(8, Math.abs(a2 - a)); c.fillStyle = 'rgba(255,230,110,0.22)'; c.strokeStyle = 'rgba(255,220,90,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, rr, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = '#fff3b0'; c.font = '700 12px Barlow, sans-serif'; c.textAlign = 'center'; c.fillText('🛡 ' + S.name, a, b - rr - 6); c.font = '600 11px Barlow, sans-serif'; c.fillStyle = '#ffd400'; c.fillText(S.side === 'S' ? '📖 Arthur (missões)' : S.side === 'N' ? '📖 Helena (missões)' : '', a, b + rr + 14); } }

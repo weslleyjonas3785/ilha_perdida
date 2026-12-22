@@ -64,7 +64,7 @@ import { makeFoliageAtlas } from './textures.js';
 import { Firearms } from './firearms.js';
 import { gunMesh, GUNS, arrowMesh, scopeMesh, SCOPES, SCOPE_MOUNT, magMesh, attSlots, fits, silencerMesh, silMount, magFor } from './weapons.js';
 import { SKILLS, SKILL_OF, quickClass, slotClass, skillBase, skillLvl } from './items.js';
-import { BATT, FREE, RADV } from './items.js';
+import { BATT, FREE, RADV, rollPockets } from './items.js';
 import { ITEMS, Inventory, RECIPES, GridInventory, PACKS, POCKETS, PIECES, itemKg, CARRY_KG, MAX_KG, CLOTH_SLOTS, SLOT_NAMES, LARGE } from './items.js';
 import { BuildSystem } from './building.js';
 import { CreatureManager, buildCreatureAssets } from './creatures.js';
@@ -338,7 +338,7 @@ export class Game {
     if (!this.player || this.state === 'loading' || this.state === 'menu' && !manual) return;
     if (this.player.dead) return;
     const w = this.world, P = this.player;
-    const s = { v: 2, at: Date.now(), seed: w.seed, size: 10368, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
+    const s = { v: 2, at: Date.now(), seed: w.seed, size: 14976, wcfg: this.wcfg, cutCars: this.cutCars ? [...this.cutCars] : [],
       player: { pos: P.pos.map((v) => +v.toFixed(3)), yaw: +P.yaw.toFixed(3), stats: { ...P.stats }, crouch: P.crouch },
       veh: this.vehicles.serialize(), miss: this.missions ? this.missions.serialize() : null, surv: this.survivors ? this.survivors.serialize() : null, trains: this.trains ? this.trains.serialize() : 0, torch: this.torch ? this.torch.serialize() : null, ptools: this.ptools ? this.ptools.serialize() : null, jerryFuel: this.jerryFuel, skills: [...this.skills], books: (this.books || []).map((b) => [b.skill, b.spot, b.taken ? 1 : 0, b.regrowAt]),
       carryBox: this.carryBox || null,
@@ -378,7 +378,7 @@ export class Game {
     this.drops = (s.drops || []).map((d) => ({ ...d, items: d.items.filter((it) => ITEMS[it[0]]) }));
     this.logs = (s.logs || []).map(([x, y, z, rot]) => ({ x, y, z, rot }));
     const AL = { backpack: 'pack_small', milpack: 'pack_large' }; const back0 = AL[s.equip?.back] || s.equip?.back;
-    { const E = this.freshEquip(), se = s.equip || {}; E.back = ITEMS[back0] ? back0 : null; E.suit = se.suit === 'ratsuit' ? 'ratsuit' : null; for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (se[k] !== undefined) E[k] = ITEMS[se[k]] ? se[k] : null; if (se.body && ITEMS[se.body] && ITEMS[se.body].slot) E[ITEMS[se.body].slot] = se.body; E.dur = se.dur || {}; if (!E.shoes && !se._shoesGiven) E.shoes = 'tenis'; if (E.shoes === 'rags_shoes' && !se._tenis) { E.shoes = 'tenis'; delete E.dur.shoes; } E._shoesGiven = true; E._tenis = true; this.equip = E; } this._noBack = true; this._applyBack(); this.inv.load(s.inv); this._noBack = false;
+    { const E = this.freshEquip(), se = s.equip || {}; E.back = ITEMS[back0] ? back0 : null; E.suit = se.suit === 'ratsuit' ? 'ratsuit' : null; for (const k of [...CLOTH_SLOTS, 'backA', 'backB']) if (se[k] !== undefined) E[k] = ITEMS[se[k]] ? se[k] : null; if (se.body && ITEMS[se.body] && ITEMS[se.body].slot) E[ITEMS[se.body].slot] = se.body; E.dur = se.dur || {}; E.pk = se.pk || {}; if (!E.shoes && !se._shoesGiven) E.shoes = 'tenis'; if (E.shoes === 'rags_shoes' && !se._tenis) { E.shoes = 'tenis'; delete E.dur.shoes; } E._shoesGiven = true; E._tenis = true; this.equip = E; } this._noBack = true; this._applyBack(); this.inv.load(s.inv); this._noBack = false;
     this.carryBox = null; this.player.carryBox = null; if (s.carryBox && CHESTS[s.carryBox.type]) { this.carryBox = s.carryBox; this.player.carryBox = s.carryBox.type; }
     if (s.equip?.handPack && this.isPack(s.equip.handPack.id)) { this.carryPack(s.equip.handPack.id, s.equip.handPack.bag || []); }
     else if (s.equip?.hand && ITEMS[s.equip.hand]) { if (this.countAll(s.equip.hand) <= 0) this.inv.add(s.equip.hand, 1); this.equip.hand = s.equip.hand; }
@@ -693,7 +693,7 @@ export class Game {
     if (src && src.pos) this.ui.damageFrom && this.ui.damageFrom(Math.atan2(src.pos[0] - P.pos[0], src.pos[2] - P.pos[2]) - this.cam.yaw);
     if (P.sleeping) this.wake();
     let d = dmg * (this.settings.enemyMul >= 1.5 ? 1.3 : this.settings.enemyMul < 1 ? 0.7 : 1);
-    { const av = this.armorVal(); if (av) d *= 1 - av * (opt && opt.pierce ? 0.3 : 1); if (this.equip.vest || this.equip.shirt) this.wear(this.equip.vest ? 'vest' : 'shirt', d * 0.5); }
+    { const av = this.armorVal(); if (av) d *= 1 - av * (opt && opt.pierce ? 0.3 : 1); if (opt.ranged && opt.shot !== false) this.shotGear(dmg, opt); else if (this.equip.vest || this.equip.shirt) this.wear(this.equip.vest ? 'vest' : 'shirt', d * 0.5); }
     if (P.blocking && this.canBlock() && !(opt && opt.ranged) && src && src.pos) { const toSrc = Math.atan2(src.pos[0] - P.pos[0], src.pos[2] - P.pos[2]); if (Math.abs(angleDiff(P.yaw, toSrc)) < 1.6 && P.stats.stamina > 8) { const kn = ITEMS[this.equip.hand].tool === 'knife'; d *= kn ? 0.3 : 0.15; P.stats.stamina -= kn ? 14 : 10; if (!src.dead && src.def && !src.def.boss) { src.attackCd = Math.max(src.attackCd || 0, 1.0); src.knock = 0.25; } /* atacante perde o ritmo */ this.audio.play('block'); this.fx.burst(P.handWorldPos(), 8, [1, 0.85, 0.5], 3, 0.25, 0.04); this.damage(d, src.def.name, true); P.hurtFlash = 0.1; return; } }
     // golpe que passou pela defesa: ferimentos fortes podem sangrar
     if (d >= 12 && Math.random() < 0.3 + d / 80) this.addStatus('bleed', 6 + d * 0.4);
@@ -867,7 +867,7 @@ export class Game {
   applyWorldCfg(c) { this.wcfg = { ...WCFG_DEFAULT, ...(c || {}) }; this.settings.enemyMul = this.wcfg.diff; LOOT_MUL.v = this.wcfg.loot; }
   // centro da simulação (onde nascem robôs e NPCs): o jogador; no servidor oficial (dedicado) vai alternando entre os jogadores conectados
   simCenter() { const N = this.net; if (this.dedicated && N && N.host && N.peers.size) { const t = Math.floor((this.simTime || 0) / 5); const list = [...N.peers.values()].filter((p) => p.st && !p.st.d); if (list.length) return list[t % list.length].st.p; } return this.player.pos; }
-  freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: 'camiseta', vest: null, gloves: null, pants: 'shorts', shoes: 'tenis', dur: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
+  freshEquip() { this.carryBox = null; if (this.player) this.player.carryBox = null; const fem = this.look && this.look.sex === 'f'; return { hand: null, back: null, suit: null, backA: null, backB: null, hat: null, shirt: 'camiseta', vest: null, gloves: null, pants: 'shorts', shoes: 'tenis', dur: {}, pk: {}, _shoesGiven: true, _tenis: true }; } /* começa só de short e sapato (a mulher com top) */
   // quantidade de um item contando as armas nas costas
   countAll(id) { return this.inv.count(id) + (this.equip.handX && this.equip.handX.id === id ? this.equip.handX.n : 0) + (this.equip.handPack && this.equip.handPack.id === id ? 1 : 0) + (this.equip.backA === id ? 1 : 0) + (this.equip.backB === id ? 1 : 0); }
   // armas grandes (arco, fuzis, escopeta, sniper, machado, picareta, lança) vão direto para os 2 espaços das costas
@@ -883,15 +883,34 @@ export class Game {
   warmVal() { let w = 0; for (const k of CLOTH_SLOTS) if (this.equip[k]) w += ITEMS[this.equip[k]].warm || 0; if (this.equip.suit) w += ITEMS.ratsuit.warm || 0; return w; }
   // desgaste das roupas (luvas por golpe, sapatos por metro andado); quando acaba, a peça se destrói
   // kit de conserto: devolve a durabilidade das roupas/coletes/armaduras vestidas
+  // costura: devolve as roupas/colete/mochila vestidos a 'boa' (o que foi destruído já saiu do corpo e não volta)
+  sewRepair(how) { const E = this.equip; let n = 0; for (const k of ['shirt', 'pants', 'vest', 'hat', 'gloves', 'shoes']) { const id = E[k]; if (!id || !ITEMS[id]) continue; const max = ITEMS[id].dur || 1000; if ((E.dur[k] ?? max) < max) { E.dur[k] = max; delete E.dur['_w' + k]; n++; } } if (E.back && (E.packDur ?? 1) < 1) { E.packDur = 1; n++; }
+    if (!n) return this.ui.toast('🪡 Nada vestido precisa de costura', 'info'); if (how === 'kit') this.inv.remove('kit_costura', 1); else if (!this.inv.pay({ thread: 2 })) return this.ui.toast('🪡 Precisa de 2 linhas para costurar na bancada', 'warn'); this.audio.play('cloth'); this.ui.toast(`🪡 Costurou ${n} peça(s): voltaram ao estado bom`, 'ok'); this.ui.refresh && this.ui.refresh(); }
   useRepairKit() { let n = 0; for (const k of [...CLOTH_SLOTS, 'vest', 'armor', 'suit']) { const id = this.equip[k]; if (!id || !ITEMS[id]) continue; const max = ITEMS[id].dur || 1000; if ((this.equip.dur[k] ?? max) < max) { this.equip.dur[k] = max; n++; } }
     if (!n) return this.ui.toast('🧰 Nada vestido está gasto — não precisa consertar', 'info'); this.inv.remove('repairkit', 1); this.audio.play('craft'); this.ui.toast(`🧰 Consertou ${n} peça(s) que você está vestindo`, 'ok'); }
+  // tiro estraga a roupa/mochila vestida conforme o calibre: boa → mediana → danificada → destruída (a Barrett destrói na hora).
+  // Peça destruída sai do corpo (mochila cai no chão) e o tiro pode estragar itens guardados nela. Conserto: kit de costura ou bancada têxtil.
+  gearState(id, d) { const max = (ITEMS[id] && ITEMS[id].dur) || 1000, f = (d ?? max) / max; return f <= 0 ? 3 : f < 0.34 ? 2 : f < 0.67 ? 1 : 0; }
+  static GEAR_STATES = ['boa', 'mediana', 'danificada', 'destruída'];
+  shotGear(dmg, opt = {}) { const gun = opt.gun || '', W = GUNS[gun]; const big = gun === 'barrett' || dmg >= 120; const tier = big ? 4 : W ? (W.dmg >= 70 ? 3 : W.dmg >= 30 ? 2 : 1) : (dmg >= 45 ? 3 : dmg >= 18 ? 2 : 1); /* 1 pistola · 2 fuzil · 3 sniper · 4 Barrett */
+    const E = this.equip; const parts = [['vest', 0.45], ['shirt', 0.35], ['pants', 0.3], ['back', 0.25], ['hat', 0.08]].filter(([k]) => E[k] && E[k] !== 'nvg'); if (!parts.length) return; let r = Math.random() * parts.reduce((a, q) => a + q[1], 0), sl = parts[0][0]; for (const [k, w] of parts) { r -= w; if (r <= 0) { sl = k; break; } }
+    const id = E[sl]; if (sl === 'back') { this._packShot(id, tier); return; } const max = ITEMS[id].dur || 1000; const st0 = this.gearState(id, E.dur[sl]);
+    const step = tier >= 4 ? 3 : tier === 3 ? (Math.random() < 0.5 ? 2 : 1) : tier === 2 ? (Math.random() < 0.55 ? 1 : 0) : (Math.random() < 0.3 ? 1 : 0); if (!step) { this.wear(sl, max * 0.04); return; }
+    const st = Math.min(3, st0 + step), target = [1, 0.6, 0.3, 0][st] * max; E.dur[sl] = Math.min(E.dur[sl] ?? max, target); if (st >= 3) E.dur[sl] = 0;
+    this._shotPockets(sl, tier); if (E.dur[sl] <= 0) { this.wear(sl, 1); this.ui.toast(`💥 O tiro destruiu: ${ITEMS[id].name}`, 'warn'); } else if (st > st0) this.ui.toast(`🧵 ${ITEMS[id].name} ficou ${Game.GEAR_STATES[st]}`, 'warn'); this.ui.refresh && this.ui.refresh(); }
+  // o tiro pode estragar coisas guardadas na peça atingida
+  _shotPockets(key, tier) { const ci = this.inv.conts.findIndex((c) => c.key === key); if (ci < 0 || Math.random() > 0.15 + tier * 0.12) return; const L = this.inv.items.filter((e) => e.c === ci); if (!L.length) return; const e = L[Math.floor(Math.random() * L.length)]; const i = this.inv.items.indexOf(e); const nm = ITEMS[e.id].name; this.inv.takeSlot(i, Math.max(1, Math.ceil(e.qty * (tier >= 3 ? 1 : 0.5)))); this.ui.toast(`💥 O tiro estragou ${nm} guardado(a)`, 'warn'); }
+  // mochila nas costas: barra de estado própria; destruída cai no chão com o que tinha dentro
+  _packShot(id, tier) { const E = this.equip; const pd = E.packDur ?? 1; const step = tier >= 4 ? 1 : tier === 3 ? 0.4 : tier === 2 ? 0.2 : 0.08; E.packDur = Math.max(0, pd - step); this._shotPockets('pack', tier);
+    if (E.packDur <= 0) { const P = this.player; const items = this.inv.clearContainer('pack'); E.back = null; E.packDur = 1; this._applyBack(); this.applyLook(); const drop = items.map((q) => [q.id, q.qty]); void P; this.dropNear(drop); this.ui.toast(`💥 ${ITEMS[id].name} foi destruída pelo tiro e caiu no chão`, 'warn'); }
+    else this.ui.toast(`🎒 ${ITEMS[id].name}: ${['boa', 'mediana', 'danificada'][E.packDur > 0.66 ? 0 : E.packDur > 0.33 ? 1 : 2]}`, 'warn'); }
   wear(slot, amt) { const id = this.equip[slot]; if (!id) return; const max = ITEMS[id].dur || 1000; const d = (this.equip.dur[slot] ?? max) - amt; this.equip.dur[slot] = d;
-    if (d <= 0) { this.equip[slot] = null; delete this.equip.dur[slot]; this._applyBack(); this.applyLook(); this.audio.play('cloth'); this.ui.toast(`🧵 ${ITEMS[id].name} se desgastou e rasgou`, 'warn'); } else if (d < max * 0.15 && !this.equip.dur['_w' + slot]) { this.equip.dur['_w' + slot] = 1; this.ui.toast(`⚠ ${ITEMS[id].name} quase rasgando`, 'warn'); } }
+    if (d <= 0) { this.equip[slot] = null; delete this.equip.dur[slot]; if (this.equip.pk) delete this.equip.pk[slot]; this._applyBack(); this.applyLook(); this.audio.play('cloth'); this.ui.toast(`🧵 ${ITEMS[id].name} se desgastou e rasgou`, 'warn'); } else if (d < max * 0.15 && !this.equip.dur['_w' + slot]) { this.equip.dur['_w' + slot] = 1; this.ui.toast(`⚠ ${ITEMS[id].name} quase rasgando`, 'warn'); } }
   // mãos: sem luvas, cortar/minerar/socar pode machucar e sangrar
   _handWear() { if (this.equip.gloves) return this.wear('gloves', 1); } /* sem sangramento “do nada”: trabalhar sem luvas não machuca mais */
   wearCloth(i) { const s = this.inv.slots[i]; if (!s) return; const it = ITEMS[s.id]; const k = it.slot; if (!k) return; if (this.equip.suit) return this.ui.toast('Tire a roupa R.A.T antes de vestir outra roupa', 'warn');
-    const prev = this.equip[k], pdur = this.equip.dur[k]; this.inv.takeSlot(i, 1); this.equip[k] = null; this._applyBack(); this.equip[k] = s.id; this.equip.dur[k] = it.dur; delete this.equip.dur['_w' + k]; if (this.health) this.health.onEquip(k, s.id); this._applyBack(); this.applyLook();
-    if (prev) { this._noBack = true; if (this.inv.add(prev, 1) < 1) this.dropNear([[prev, 1]]); this._noBack = false; } void pdur; this.audio.play('cloth'); this.ui.toast(`${it.icon} ${it.name} vestido${it.pockets ? ` (+${it.pockets[0] * it.pockets[1]} bolsos)` : ''}`, 'ok'); }
+    const prev = this.equip[k], pdur = this.equip.dur[k], E0 = this.equip.pk || (this.equip.pk = {}), ppk = E0[k]; const tk = this.inv.takeSlot(i, 1), m = (tk && tk.m) || {}; this.equip[k] = null; delete E0[k]; this._applyBack(); this.equip[k] = s.id; this.equip.dur[k] = m.cd ?? it.dur; E0[k] = m.pk || rollPockets(s.id); delete this.equip.dur['_w' + k]; if (this.health) this.health.onEquip(k, s.id); this._applyBack(); this.applyLook();
+    if (prev) { this._noBack = true; if (this.inv.add(prev, 1, { m: { pk: ppk, cd: pdur } }) < 1) this.dropNear([[prev, 1]]); this._noBack = false; } this.audio.play('cloth'); this.ui.toast(`${it.icon} ${it.name} vestido${E0[k] ? ` (+${E0[k][0] * E0[k][1]} bolsos)` : ''}`, 'ok'); }
   // barra rápida: 6 atalhos que apontam para tipos de item (arraste do inventário para associar)
   // barra rápida (8): 1 e 2 armas grandes (fuzis, escopetas, machados, picaretas, lanças, arco); 3 pistola ou faca; 4–8 o resto
   /* cartões dos bunkers: 1 de cada a cada 4 h da vida real; o leitor fica com o cartão; virando o período, os que sobraram ficam inativos */
@@ -1024,7 +1043,7 @@ export class Game {
   // grade do inventário: bolsos + mochila (ou a mochila da R.A.T); o que não couber cai no chão
   _applyBack() {
     const list = [{ key: 'pockets', name: 'Inventário', w: POCKETS[0] * (this._bigPockets ? 2 : 1), h: POCKETS[1] * (this._bigPockets ? 2 : 1) }];
-    for (const k of CLOTH_SLOTS) { const id = this.equip[k], pk = id && ITEMS[id].pockets; if (pk) list.push({ key: k, name: `${ITEMS[id].name}`, w: pk[0], h: pk[1] }); }
+    for (const k of CLOTH_SLOTS) { const id = this.equip[k]; let pk = id && ITEMS[id].pockets; if (pk && this.equip.pk) { if (!this.equip.pk[k]) this.equip.pk[k] = rollPockets(id); pk = this.equip.pk[k] || pk; } if (pk) list.push({ key: k, name: `${ITEMS[id].name}`, w: pk[0], h: pk[1] }); }
     const pk = this.equip.suit || this.equip.back; if (pk && PACKS[pk]) list.push({ key: 'pack', name: ITEMS[pk].name, w: PACKS[pk][0], h: PACKS[pk][1] });
     list.push({ key: 'belt', name: 'Barra rápida', w: 6, h: 1, belt: true }); /* espaços 3–8: o item sai da grade e fica na barra */
     { const hp = this.equip.handPack; if (hp && PACKS[hp.id]) list.push({ key: 'hand', name: `✋ ${ITEMS[hp.id].name} (na mão)`, w: PACKS[hp.id][0], h: PACKS[hp.id][1] }); } // mochila carregada na mão
@@ -1038,7 +1057,7 @@ export class Game {
     if (slot === 'suit') return this.removeSuit();
     if (slot === 'backA' || slot === 'backB') return this.backToInv(slot);
     const id = this.equip[slot]; if (!id) return;
-    if (CLOTH_SLOTS.includes(slot)) { if (this.health) this.health.onUnequip(slot, id); this.equip[slot] = null; delete this.equip.dur[slot]; this._applyBack(); this.applyLook(); this._noBack = true; if (this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Sem espaço: a roupa ficou no chão'); this._noBack = false; this.audio.play('cloth'); return; }
+    if (CLOTH_SLOTS.includes(slot)) { if (this.health) this.health.onUnequip(slot, id); const m = { pk: (this.equip.pk || {})[slot], cd: this.equip.dur[slot] }; this.equip[slot] = null; delete this.equip.dur[slot]; if (this.equip.pk) delete this.equip.pk[slot]; this._applyBack(); this.applyLook(); this._noBack = true; if (this.inv.add(id, 1, { m }) < 1) this.dropNear([[id, 1]], 'Sem espaço: a roupa ficou no chão'); this._noBack = false; this.audio.play('cloth'); return; }
     if (slot === 'back') { this.equip.back = null; this._applyBack(); if (this.inv.add(id, 1) < 1) this.dropNear([[id, 1]], 'Sem espaço: a mochila ficou no chão'); this.audio.play('cloth'); return; }
     if (this.inv.add(id, 1) < 1) { this.ui.toast('Inventário cheio', 'warn'); return; } this.equip[slot] = null; this.audio.play('cloth');
   }
@@ -2097,7 +2116,7 @@ export class Game {
         const fnd = (this.build.pieces || []).filter((p) => (p.type === 's_found' || p.type === 's_tfound' || p.type === 's_fhatch') && p.x > i * GS - 3 && p.x < (i + 1) * GS + 3 && p.z > j * GS - 3 && p.z < (j + 1) * GS + 3); /* sem grama atravessando a fundação */
         const underF = (x, z) => fnd.some((p) => { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0); return Math.abs(dx * c - dz * s) < 1.6 && Math.abs(dx * s + dz * c) < 1.6; });
         for (let k = 0; k < n; k++) { const x = (i + r()) * GS, z = (j + r()) * GS; const h = w._terrainH ? w._terrainH(x, z) : w.height(x, z); if (h < 2.6 || h > 68) continue; if (w.normal(x, z)[1] < 0.8) continue;
-          if (w.inRuins(x, z) && (r() < 0.75 || w.onRoad(x, z) || this.physics.query(x, z, 0.2).some((k) => k.platform && this.physics.insideXZ(k, x, z, 0)))) continue; if (underF(x, z) || w.caveAt(x, z) || w.isDug(x, z) || (w.bunkerNearShaft && w.bunkerNearShaft(x, z, 7.5))) continue; if (w.onRoad(x, z, 0.3) && r() < 0.9) continue; const s = 0.6 + r() * 0.5;
+          if (w.inRuins(x, z) && (r() < 0.75 || w.onRoad(x, z) || this.physics.query(x, z, 0.2).some((k) => k.platform && this.physics.insideXZ(k, x, z, 0)))) continue; if (underF(x, z) || (w.inGalpao && w.inGalpao(x, z, 0.6)) || (this.galpoes && this.galpoes.at(x, z)) || w.caveAt(x, z) || w.isDug(x, z) || (w.bunkerNearShaft && w.bunkerNearShaft(x, z, 7.5))) continue; if (w.onRoad(x, z, 0.3) && r() < 0.9) continue; const s = 0.6 + r() * 0.5;
           mat4.fromTRS(tmp, [x, h - 0.03, z], quat.fromEuler(0, r() * 6.28, 0), [s, s * (0.8 + r() * 0.5), s]);
           if (r() < 0.06) { fm.push(...tmp); fc.push(1, 1, 1, 1); } else { gm.push(...tmp); const v = 0.85 + r() * 0.3; gc.push(v, v * (0.95 + r() * 0.1), v * 0.9, 1); } }
         c = { g: gm.length ? this.renderer.createInstanced(this.grassMesh, new Float32Array(gm), new Float32Array(gc)) : null, f: fm.length ? this.renderer.createInstanced(this.flowerMesh, new Float32Array(fm), new Float32Array(fc)) : null };

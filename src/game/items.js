@@ -130,6 +130,7 @@ export const ITEMS = {
   ingot_titanium: { img: 'ingot_titanium', name: 'Lingote de titânio', icon: '⬜', stack: 20, type: 'resource', kg: 1.0, desc: 'O metal mais resistente do jogo. Faz machado, picareta e armadura de titânio, e no martelo sobe paredes, pisos e portas para o nível TITÂNIO (aguenta 12 C4 e quase não sente tiro).' },
   ingot_lead: { img: 'ingot_lead', name: 'Lingote de chumbo', icon: '⬛', stack: 20, type: 'resource', kg: 2.0, desc: 'Minério de chumbo derretido no forno. Na bancada de armas vira 20 pontas de bala.' },
   ore_gold: { img: 'ore_gold', name: 'Minério de ouro', icon: '🟡', stack: 30, type: 'resource', kg: 1.3, desc: 'Sai dos cristais dourados, mais comuns nas montanhas (picareta). Derreta no forno: vira lingote de ouro.' },
+  kit_costura: { name: 'Kit de costura', icon: '🪡', stack: 5, type: 'misc', kg: 0.2, desc: 'Agulha, linha e retalhos. Usar: costura as roupas, colete e mochila que você está vestindo (só o que não foi destruído). Também dá para consertar na bancada têxtil.' },
   repairkit: { name: 'Kit de conserto', icon: '🧰', stack: 5, type: 'misc', kg: 0.8, desc: 'Fita, cola, linha e parafusos. Usar: conserta as roupas, coletes e armaduras que você está vestindo (volta a durabilidade toda).' },
   motobag: { name: 'Bolsa de moto', icon: '👜', stack: 1, type: 'part', kg: 2.5, desc: 'Alforje de couro para a moto. Instale no menu da moto (no macaco): sem a bolsa a moto não leva nada; com ela tem 150 de espaço.' },
   filament: { name: 'Filamento', img: 'filament', icon: '🧵', stack: 10, type: 'resource', desc: 'Carretel de filamento plástico para a impressora 3D. Achado em casas, indústrias e laboratórios.' },
@@ -535,12 +536,12 @@ export class GridInventory {
   add(id, qty = 1, opt = {}) {
     if (!ITEMS[id] || qty <= 0) return 0; const st = ITEMS[id].stack, radV = RADV(opt.rad), rad = radV > 0; let left = qty;
     for (const e of this.items) { if (left <= 0) break; if (e.id === id && !!e.rad === rad && e.qty < st) { const k = Math.min(st - e.qty, left); e.qty += k; left -= k; if (rad) e.rad = Math.max(RADV(e.rad), radV); } }
-    const occ = this._occ(); while (left > 0) { const sp = this._spot(id, occ); if (!sp) break; const k = Math.min(st, left); const e = { id, qty: k, ...sp }; if (rad) e.rad = radV; this.items.push(e); this._mark(occ, e); left -= k; }
+    const occ = this._occ(); while (left > 0) { const sp = this._spot(id, occ); if (!sp) break; const k = Math.min(st, left); const e = { id, qty: k, ...sp }; if (rad) e.rad = radV; if (opt.m) e.m = opt.m; this.items.push(e); this._mark(occ, e); left -= k; }
     if (left !== qty) { this._changed(); this.onAdd && this.onAdd(id); } return qty - left;
   }
   remove(id, qty = 1) { let left = qty; for (let i = this.items.length - 1; i >= 0 && left > 0; i--) { const e = this.items[i]; if (e.id !== id) continue; const k = Math.min(e.qty, left); e.qty -= k; left -= k; if (e.qty <= 0) this.items.splice(i, 1); } if (left !== qty) this._changed(); return qty - left; }
   pay(cost) { if (FREE.on && this.main !== false) return true; if (!this.has(cost)) return false; for (const [id, n] of Object.entries(cost)) this.remove(id, n); return true; }
-  takeSlot(i, qty) { const e = this.items[i]; if (!e) return null; const k = Math.min(qty ?? e.qty, e.qty); e.qty -= k; if (e.qty <= 0) this.items.splice(i, 1); this._changed(); return { id: e.id, qty: k, rad: !!e.rad }; }
+  takeSlot(i, qty) { const e = this.items[i]; if (!e) return null; const k = Math.min(qty ?? e.qty, e.qty); e.qty -= k; if (e.qty <= 0) this.items.splice(i, 1); this._changed(); return e.m ? { id: e.id, qty: k, rad: !!e.rad, m: e.m } : { id: e.id, qty: k, rad: !!e.rad }; }
   // move um item para (contêiner, x, y); junta com pilha igual se soltar em cima dela
   moveTo(i, ci, x, y, rot) {
     const e = this.items[i]; if (!e) return false; const tgt = this.items.find((o) => o !== e && o.c === ci && x >= o.x && y >= o.y && x < o.x + this.dims(o)[0] && y < o.y + this.dims(o)[1]);
@@ -554,7 +555,7 @@ export class GridInventory {
     const sorted = [...keep].sort((a, b) => { const [aw, ah] = itemSize(a.id), [bw, bh] = itemSize(b.id); return bw * bh - aw * ah; });
     for (const e of sorted) { const ck = old[e.c] && old[e.c].key; const ci = list.findIndex((c) => c.key === ck); const [w, h] = this.dims(e);
       if (ci >= 0 && this.fits(ci, e.x, e.y, w, h, occ)) { e.c = ci; this.items.push(e); this._mark(occ, e); continue; }
-      const sp = this._spot(e.id, occ); if (sp) { Object.assign(e, sp); this.items.push(e); this._mark(occ, e); } else out.push({ id: e.id, qty: e.qty, rad: !!e.rad }); }
+      const sp = this._spot(e.id, occ); if (sp) { Object.assign(e, sp); this.items.push(e); this._mark(occ, e); } else out.push(e.m ? { id: e.id, qty: e.qty, rad: !!e.rad, m: e.m } : { id: e.id, qty: e.qty, rad: !!e.rad }); }
     this._changed(); return out;
   }
   // põe itens só no contêiner pedido (ex.: a mochila que está na mão)
@@ -563,7 +564,7 @@ export class GridInventory {
     const occ = this._occ(); const [w, h] = itemSize(id); outer: while (left > 0) { for (const [ww, hh, rot] of [[w, h, 0], [h, w, 1]]) { if (rot && w === h) continue; const c = this.conts[ci]; for (let y = 0; y + hh <= c.h; y++) for (let x = 0; x + ww <= c.w; x++) if (this.fits(ci, x, y, ww, hh, occ)) { const k = Math.min(st, left); const e = { id, qty: k, c: ci, x, y, rot }; if (rad) e.rad = radV; this.items.push(e); this._mark(occ, e); left -= k; continue outer; } } break; }
     if (left !== qty) this._changed(); return qty - left; }
   itemsIn(key) { const ci = this.conts.findIndex((c) => c.key === key); return ci < 0 ? [] : this.items.filter((e) => e.c === ci); }
-  clearContainer(key) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0) return []; const out = this.items.filter((e) => e.c === ci).map((e) => ({ id: e.id, qty: e.qty, rad: !!e.rad })); this.items = this.items.filter((e) => e.c !== ci); this._changed(); return out; }
+  clearContainer(key) { const ci = this.conts.findIndex((c) => c.key === key); if (ci < 0) return []; const out = this.items.filter((e) => e.c === ci).map((e) => (e.m ? { id: e.id, qty: e.qty, rad: !!e.rad, m: e.m } : { id: e.id, qty: e.qty, rad: !!e.rad })); this.items = this.items.filter((e) => e.c !== ci); this._changed(); return out; }
   kg() { let t = 0; for (const e of this.items) t += itemKg(e.id) * e.qty; return t; }
   // organiza: junta pilhas e reempacota tudo do maior para o menor
   organize() { const bi = this.conts.findIndex((c) => c.belt), belt = this.items.filter((e) => e.c === bi); this.items = this.items.filter((e) => e.c !== bi); const m = []; for (const e of this.items) { const st = ITEMS[e.id].stack; let left = e.qty; for (const o of m) { if (left <= 0) break; if (o.id === e.id && !!o.rad === !!e.rad && o.qty < st) { const k = Math.min(st - o.qty, left); o.qty += k; left -= k; } } if (left > 0) m.push({ ...e, qty: left }); }
@@ -572,15 +573,17 @@ export class GridInventory {
   decontaminate() { let n = 0; for (const e of this.items) if (e.rad) { delete e.rad; n++; } const merged = []; for (const e of this.items) { const m = merged.find((o) => o.id === e.id && !o.rad && o.qty < ITEMS[e.id].stack && itemSize(e.id)[0] * itemSize(e.id)[1] === 1); if (m && m !== e) { const k = Math.min(ITEMS[e.id].stack - m.qty, e.qty); m.qty += k; e.qty -= k; if (e.qty > 0) merged.push(e); } else merged.push(e); } this.items = merged; if (n) this._changed(); return n; }
   contaminated() { return this.items.filter((e) => e.rad).length; }
   _changed() { this.onChange && this.onChange(); }
-  serialize() { return { v: 2, items: this.items.map((e) => [e.id, e.qty, e.c, e.x, e.y, e.rot ? 1 : 0, e.rad ? Math.max(1, Math.round(RADV(e.rad))) : 0]) }; }
+  serialize() { return { v: 2, items: this.items.map((e) => [e.id, e.qty, e.c, e.x, e.y, e.rot ? 1 : 0, e.rad ? Math.max(1, Math.round(RADV(e.rad))) : 0, e.m || 0]) }; }
   load(a) {
     const AL = { ammo9: 'ammo42', ammo556: 'ammo555', ammo762: 'ammo769', backpack: 'pack_small', milpack: 'pack_large' }; this.items = [];
-    if (a && a.v === 2) { const occ = this._occ(); for (const [id0, qty, c, x, y, rot, rad] of a.items) { const id = AL[id0] || id0; if (!ITEMS[id]) continue; const e = { id, qty, c, x, y, rot }; if (rad) e.rad = RADV(rad); const [w, h] = this.dims(e); if (this.fits(c, x, y, w, h, occ)) { this.items.push(e); this._mark(occ, e); } else this._pending = (this._pending || []).concat([{ id, qty, rad: !!rad }]); } }
+    if (a && a.v === 2) { const occ = this._occ(); for (const [id0, qty, c, x, y, rot, rad, m] of a.items) { const id = AL[id0] || id0; if (!ITEMS[id]) continue; const e = { id, qty, c, x, y, rot }; if (rad) e.rad = RADV(rad); if (m) e.m = m; const [w, h] = this.dims(e); if (this.fits(c, x, y, w, h, occ)) { this.items.push(e); this._mark(occ, e); } else this._pending = (this._pending || []).concat([{ id, qty, rad: !!rad }]); } }
     else for (const s of a || []) if (s) { const id = AL[s[0]] || s[0]; if (ITEMS[id]) this.add(id, s[1]); }
     for (const p of this._pending || []) this.add(p.id, p.qty, { rad: p.rad }); this._pending = null; this._changed();
   }
 }
 
+// bolsos aleatórios por peça: roupa comum até 10, militar até 20 (camisa, calça e colete)
+export function rollPockets(id, rnd = Math.random) { const it = ITEMS[id]; if (!it || !it.pockets || !['shirt', 'pants', 'vest'].includes(it.slot)) return it && it.pockets ? it.pockets.slice() : null; const max = it.mil ? 20 : 10, lo = it.mil ? 6 : 2; const n = lo + Math.floor(rnd() * (max - lo + 1)); const h = Math.ceil(n / 5), w = Math.ceil(n / h); return [w, h]; }
 export class Inventory {
   constructor(size = 24, hotbar = 0) { this.size = size; this.hotbar = hotbar; this.slots = new Array(size).fill(null); this.onChange = null; }
   resize(n) { const out = []; if (n < this.size) for (let i = n; i < this.size; i++) if (this.slots[i]) out.push(this.slots[i]); this.slots = n > this.size ? this.slots.concat(new Array(n - this.size).fill(null)) : this.slots.slice(0, n); this.size = n; for (const s of out) { const k = this.add(s.id, s.qty); if (k < s.qty) s.qty -= k; else s.qty = 0; } this._changed && this._changed(); return out.filter((s) => s.qty > 0); }

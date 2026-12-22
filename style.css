@@ -239,6 +239,7 @@ body.scoped #prompt { display: none; }
 #createPanel .sw, #createPanel .opts { display: flex; flex-wrap: wrap; gap: 6px; }
 #createPanel .sw button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); }
 #createPanel .sw button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--acc); }
+#createPanel .sw button.ccNamed { width: auto; height: 26px; padding: 0 9px; border-radius: 13px; font-size: 11px; font-weight: 600; margin: 2px; text-shadow: none; }
 #createPanel .opts button { padding: 6px 10px; font-size: 14px; } #createPanel .opts button.on { border-color: var(--acc); background: rgba(255,200,80,0.15); }
 #createPanel .cbtns { display: flex; gap: 8px; margin-top: 6px; } #createPanel .cbtns button { flex: 1; padding: 11px; } #createPanel .cbtns .pri { background: var(--acc); color: #111; font-weight: 700; }
 #createPanel .small { font-size: 12px; margin: 0; }
@@ -983,3 +984,17 @@ body.invFull #saldoHud,body.invFull #pname{visibility:hidden!important}
 body.invFull #godBadge,body.invFull #mpBadge{display:none!important}
 #invPanel .phead{padding-top:18px}
 #invPanel .inv3>section{padding-top:20px}
+
+/* Controles: teclas configuráveis */
+.kbWrap { margin-bottom: 14px; }
+.kbList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; max-height: 46vh; overflow: auto; padding: 4px 2px; }
+.kbRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,0.04); }
+.kbRow span { font-size: 13px; }
+.kbRow button { min-width: 92px; padding: 4px 10px; font-weight: 700; font-family: inherit; }
+.kbRow button.chg { border-color: var(--acc); color: var(--acc); }
+.kbActs { display: flex; gap: 8px; margin-top: 10px; }
+.kbOpen { width: 100%; margin-bottom: 10px; }
+#kbWait { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
+#kbWait .kin { background: #1b1f24; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 22px 30px; text-align: center; font-size: 16px; max-width: 420px; }
+#kbWait .kin b { color: var(--acc); }
+#kbWait .acts { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }

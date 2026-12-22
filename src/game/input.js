@@ -1,17 +1,27 @@
 // Entrada: teclado + mouse (pointer lock) e controles de toque (joystick virtual, câmera e botões).
 export class Input {
+  // teclas configuráveis (Configurações → Controles): o jogo continua lendo o código padrão; aqui a tecla física vira a ação
+  static BINDS = [['KeyW', 'Andar para frente'], ['KeyS', 'Andar para trás'], ['KeyA', 'Andar para a esquerda'], ['KeyD', 'Andar para a direita'], ['ShiftLeft', 'Correr'], ['Space', 'Pular / escalar'], ['KeyC', 'Agachar'], ['KeyZ', 'Deitar'],
+    ['KeyE', 'Interagir / pegar'], ['KeyR', 'Recarregar / girar peça'], ['KeyF', 'Usar / tirar o pino'], ['KeyG', 'Arremessar'], ['KeyQ', 'Trocar o ombro da câmera'], ['KeyV', 'Primeira pessoa'], ['KeyT', 'Cobertura / trocar munição'],
+    ['Tab', 'Inventário'], ['KeyI', 'Equipamentos'], ['KeyM', 'Mapa'], ['KeyB', 'Construção'], ['KeyX', 'Desmontar (construção)'], ['KeyN', 'Visão noturna'], ['KeyL', 'Luzes / lanterna'], ['KeyH', 'Buzina / guardar arma'], ['KeyP', 'Jogadores / empurrar'],
+    ['CapsLock', 'Microfone'], ['Digit1', 'Atalho 1'], ['Digit2', 'Atalho 2'], ['Digit3', 'Atalho 3'], ['Digit4', 'Atalho 4'], ['Digit5', 'Atalho 5'], ['Digit6', 'Atalho 6'], ['Digit7', 'Atalho 7'], ['Digit8', 'Atalho 8'], ['Digit0', 'Guardar o que está na mão']];
+  static keyName(c) { if (!c) return '—'; const M = { Space: 'Espaço', ShiftLeft: 'Shift esq.', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl esq.', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', Tab: 'Tab', CapsLock: 'Caps Lock', Enter: 'Enter', Backspace: 'Backspace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: 'Ç', Quote: '~', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', Backslash: ']' }; if (M[c]) return M[c]; if (c.startsWith('Key')) return c.slice(3); if (c.startsWith('Digit')) return c.slice(5); if (c.startsWith('Numpad')) return 'Num ' + c.slice(6); return c; }
+  loadBinds() { let b = {}; try { b = JSON.parse(localStorage.getItem('ilha_keys') || '{}') || {}; } catch (e) { b = {}; } this.setBinds(b); }
+  setBinds(b) { this.binds = { ...b }; const tr = new Map(), sw = new Set(); for (const [d] of Input.BINDS) { const p = this.binds[d] || d; if (p !== d) { tr.set(p, d); sw.add(d); } } this._tr = tr; this._sw = sw; }
+  _map(c) { if (!this._tr) return c; if (this._tr.has(c)) return this._tr.get(c); if (this._sw.has(c)) return null; return c; }
   constructor(canvas, ui) {
     this.canvas = canvas; this.keys = new Set(); this.pressed = new Set(); this.mouse = { dx: 0, dy: 0, wheel: 0, left: false, right: false, leftPressed: false };
     this.move = [0, 0]; this.touchActive = false; this.clickUse = true; this.enabled = true; this.sens = 1; this.invertY = false;
-    this.touch = { joyId: null, joyOrigin: [0, 0], joyVec: [0, 0], camId: null, camLast: [0, 0], buttons: new Set(), btnPressed: new Set() };
+    this.touch = { joyId: null, joyOrigin: [0, 0], joyVec: [0, 0], camId: null, camLast: [0, 0], buttons: new Set(), btnPressed: new Set() }; this.loadBinds();
     window.addEventListener('keydown', (e) => {
       if (e.repeat) { if (['Tab', 'Space'].includes(e.code)) e.preventDefault(); return; }
-      this.keys.add(e.code); this.pressed.add(e.code); if (e.code === 'CapsLock') this._capsT = performance.now();
+      if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); const f = this.capture; this.capture = null; f(e.code); return; } /* esperando a tecla nova (Controles) */
+      { const c = this._map(e.code); if (c) { this.keys.add(c); this.pressed.add(c); } } if (e.code === 'CapsLock') this._capsT = performance.now();
       // qualquer tecla (menos Esc) também trava o mouse de novo: a setinha só volta com Esc
       if (e.code !== 'Escape' && !this.touchActive && !this.mobile && this.wantLock && !document.pointerLockElement && (!this.canLock || this.canLock()) && (!this._relockT || performance.now() - this._relockT > 1200)) { this._relockT = performance.now(); this.requestLock(true); }
       if (['Tab', 'Space', 'ControlLeft', 'ControlRight', 'AltLeft'].includes(e.code) || (e.ctrlKey && ['KeyW', 'KeyS', 'KeyD', 'KeyA'].includes(e.code))) e.preventDefault();
     });
-    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'CapsLock' && performance.now() - (this._capsT || 0) > 900) this.pressed.add('CapsLock'); }); // Mac: desligar o Caps Lock só manda keyup
+    window.addEventListener('keyup', (e) => { const c = this._map(e.code); if (c) this.keys.delete(c); if (e.code === 'CapsLock' && c === 'CapsLock' && performance.now() - (this._capsT || 0) > 900) this.pressed.add('CapsLock'); }); // Mac: desligar o Caps Lock só manda keyup
     window.addEventListener('blur', () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
     canvas.addEventListener('mousedown', (e) => {
       // sempre tenta travar o mouse de verdade (o navegador recusa logo depois do Esc; aí entra no mouse livre e tenta de novo no próximo clique)

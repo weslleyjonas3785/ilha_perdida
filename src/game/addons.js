@@ -21,4 +21,5 @@ import { Shock } from './shock.js';
 import { Flames } from './flames.js';
 import { Progress } from './progress.js';
 import { BodyCare } from './bodycare.js';
-export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList, SafeZones, Shock, Flames, Progress, BodyCare];
+import { Galpoes, SewBench } from './galpao.js';
+export const ADDONS = [Tripwires, RadWash, Synth, WireHand, Trench, Bodies, WallLamps, Health, Blink, Radio, WorldEvents, ChickenNests, TeamTek, Chat, NukePlant, Merchants, PlayerList, Galpoes, SewBench, SafeZones, Shock, Flames, Progress, BodyCare];

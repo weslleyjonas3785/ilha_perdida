@@ -333,7 +333,7 @@ export const BENCH_RECIPES = {
   ],
   bench_textil: [
     ['armor_titan', 1, 'ingot_titanium:8 leather:3 thread:4', 3], /* titânio só nas bancadas próprias */
-    ['cloth', 1, 'fiber:3', 0], ['fabric', 1, 'cloth:2 thread:2', 1], ['thread', 4, 'fiber:2', 0], ['fishline', 1, 'thread:3', 0], ['sewneedle', 2, 'bone:1', 0], ['scraps', 3, 'cloth:1', 0], ['impro_clothes', 1, 'scraps:4 thread:2', 0],
+    ['cloth', 1, 'fiber:3', 0], ['fabric', 1, 'cloth:2 thread:2', 1], ['thread', 4, 'fiber:2', 0], ['fishline', 1, 'thread:3', 0], ['sewneedle', 2, 'bone:1', 0], ['kit_costura', 1, 'thread:4 sewneedle:1 scraps:2', 0], ['scraps', 3, 'cloth:1', 0], ['impro_clothes', 1, 'scraps:4 thread:2', 0],
     ['shirt', 1, '', 1], ['pants', 1, '', 1], ['shorts', 1, 'cloth:3 thread:2', 1], ['parka', 1, '', 3], ['coat', 1, 'fabric:4 leather:2 thread:4', 3], ['hoodie', 1, 'fabric:3 thread:3', 2],
     ['milshirt', 1, 'fabric:3 thread:3', 2], ['milpants', 1, 'fabric:3 thread:3', 2], ['camo', 1, 'fabric:3 leaf:6 thread:3', 2], ['clothboots', 1, 'fabric:2 leather:1 thread:2', 1],
     ['pack_small', 1, 'fabric:4 cord:2 thread:3', 1], ['pack_medium', 1, 'fabric:6 leather:2 cord:2 thread:4', 2], ['pack_large', 1, 'fabric:8 leather:4 cord:4 thread:6', 3], ['milbag', 1, 'fabric:6 leather:2 thread:4', 3],

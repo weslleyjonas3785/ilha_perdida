@@ -169,6 +169,7 @@
     <div id="pauseInfo" class="muted"></div>
   </div>
   <div id="settingsPanel" class="menu hidden dim"><div class="box"><h2>Configurações</h2>
+    <button id="btnSetControls" class="kbOpen">⌨ Controles (mudar teclas)</button>
     <label>Volume geral <input type="range" id="setMaster" min="0" max="1" step="0.05"></label>
     <label>Efeitos <input type="range" id="setSfx" min="0" max="1" step="0.05"></label>
     <label>Ambiente <input type="range" id="setAmb" min="0" max="1" step="0.05"></label>
@@ -225,6 +226,7 @@
     <div id="mpHostInfo" class="muted small"></div>
     <div class="cbtns"><button data-back>Voltar</button><button id="mpHost" class="pri">Salvar</button></div></div></div>
   <div id="controlsPanel" class="menu hidden dim"><div class="box wide"><h2>Controles</h2>
+    <div class="kbWrap"><p class="muted small">Clique na tecla de uma ação e depois aperte a tecla nova. Depois clique em <b>Salvar</b>.</p><div id="kbList" class="kbList"></div><div class="kbActs"><button id="kbSave">💾 Salvar</button><button id="kbReset">↺ Padrão</button></div></div>
     <div class="cols"><div><h3>Computador</h3><table>
       <tr><td>W A S D</td><td>Mover (correr leve)</td></tr><tr><td>Mouse</td><td>Câmera (clique para capturar)</td></tr><tr><td>Roda do mouse</td><td>Zoom / girar peça</td></tr>
       <tr><td>Shift</td><td>Correr rápido (sprint)</td></tr><tr><td>Alt / Caps Lock</td><td>Caminhar devagar</td></tr><tr><td>Espaço</td><td>Pular / escalar obstáculo · sendo puxado pelo gancho: solta e se lança</td></tr><tr><td>C</td><td>Agachar</td></tr><tr><td>Z</td><td>Deitar / levantar (deitado rasteja; mira mais firme)</td></tr>

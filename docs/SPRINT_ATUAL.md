@@ -111,3 +111,12 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Criação na mão: Ferramentas (machado, picareta e faca de pedra, martelo, vara de pesca, anzol improvisado, projeto), Armas (arco, flecha, flecha com pena, lança, molotov), Bancadas (as 12, na ordem pedida), Materiais (corda de fibra, tecido de fibra, linha de pesca, boia de pesca), Medicina (bandagem improvisada).
 - Carros novos: portas medidas pelas rodas e pelo para-brisa (sedan, SUV e picape com 4 portas; hatch com 2).
 - Estações: verão sem chuva e mais quente (+10 °C); inverno chove mais; outono com folhas caindo das árvores e algumas árvores só nos galhos.
+
+## 22/12 — Galpão, mapa de 15 km, roupas por estado, cores com nome, controles configuráveis
+- Galpão (`ibuilding49.glb`) integrado sem remodelar: mesma malha, UVs e texturas 8K (`assets/models/galpao/`). Em algumas cidades, 6 na cidade tóxica (no lugar dos prédios) e um em cada Safe (sem portas, com calçada; mercador e missões dentro).
+- Portas e portões abrem no E (sincroniza no multiplayer por `openDoors`); janelas baixas da frente são vãos de passagem; piso de cimento; escada até a plataforma e saída pela janela alta para andar no telhado.
+- Mapa 15 km (TILES 78; ilha esticada ×1,444), +12 vilarejos.
+- Roupas: espalhadas (lojas, vilarejos, igrejas, acampamentos, carros); militares só em áreas militares. Bolsos aleatórios por peça (comum ≤10, militar ≤20) que acompanham a peça.
+- Tiro estraga roupa/colete/mochila por calibre (boa → mediana → danificada → destruída; Barrett destrói). Destruída sai do corpo; mochila destruída derruba o conteúdo; tiro pode estragar itens guardados. Conserto: Kit de costura ou bancada têxtil (E, 2 linhas).
+- Criação: 10 tons de pele e 12 cores de cabelo com nome.
+- Configurações → Controles: clicar na tecla, apertar a nova, Salvar; sair com mudanças pergunta se salva.

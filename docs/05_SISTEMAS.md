@@ -176,3 +176,19 @@ Missões; hoje também compra maletas seladas e lavadas.
 ## Personagem modular (hero.js)
 - `hero.bin`: `[u32][JSON {parts:[{key,slot,name,off,len,nv,ni,i32,mats}], hide:{peça: bitset dos triângulos do corpo cobertos}}]` + blocos (pos, nrm, tan, uv, joints, weights, idx).
 - `GARMENT` (item → peça), `outfit(look)` monta corpo (sem os triângulos cobertos) + roupas (`look.heq`) + cabelo; cores: `look.skin`, `look.hair`, `shirtCol` (camiseta), `shortCol` (bermuda), `shoeCol` (tênis); shader ORIG `u_recol/u_recolLum`.
+
+## Galpão (`src/game/galpao.js`)
+- `world.galpoes` (gerado em `world.js`): `{id,x,z,y,rot,siteId,toxic}`; pads nivelam o chão; `world.inGalpao()` limpa árvores/grama/pedras.
+- Render: `galpao.bin` (body, door_front/back/right, gate0–3) + `g_cor.jpg`/`g_nrm.webp` (reduz se `MAX_TEXTURE_SIZE` < 8192), `doubleSided`.
+- Colisão: paredes com vãos (portas/portões/janelas), telhados em degraus, piso, plataforma (y 7,12) + escada em `world.ladders`.
+- Portas: ids `gp:<id>:door:front` etc. em `g.openDoors`. Safe: `addSafe()` (sem portas, calçada).
+- `SewBench`: E na bancada têxtil costura o vestido.
+
+## Roupas / dano por tiro (`game.js`)
+- `equip.pk[slot]` bolsos da peça (`rollPockets` em items.js); viajam no item como `m:{pk,cd}` (GridInventory, save v2 coluna 8).
+- `shotGear(dmg,{gun})`: escolhe peça (vest/shirt/pants/back/hat), sobe estado conforme calibre; `_packShot` (`equip.packDur`), `_shotPockets`.
+- `gearState(id,dur)` 0 boa · 1 mediana · 2 danificada · 3 destruída. `sewRepair('kit'|'bench')`.
+- MP: `net.sendHitTo` manda `gun`.
+
+## Controles (`input.js` + `ui.js`)
+- `Input.BINDS` (código padrão → nome), `binds` em `localStorage.ilha_keys`; `_map()` traduz tecla física para o código padrão. UI: `_kbOpen/_kbWait/_kbSave/_kbLeave`.

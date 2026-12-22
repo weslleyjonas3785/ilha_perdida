@@ -14,7 +14,7 @@ import { genBunker, bunkerSpots, cellOf as bunkCell, toWorld as bunkW, BC as BUN
 // perfil de praia a partir da linha d'água (s = distância da borda; >0 terra, <0 água): areia quase plana nos primeiros 14 m
 // (sobe 11 cm por metro), depois rampa suave; dentro d'água desce devagar nos primeiros 6 m e então até o fundo
 const shoreH = (s, bed) => (s >= 0 ? (s < 14 ? s * 0.11 : 1.54 + (s - 14) * 0.4) : Math.max(bed, s > -6 ? s * 0.17 : -1.02 + (s + 6) * 0.45));
-export const CELL = 3, TC = 64, TILE = TC * CELL, TILES = 54, SIZE = TILE * TILES, HALF = SIZE / 2, WATER = 0;
+export const CELL = 3, TC = 64, TILE = TC * CELL, TILES = 78, SIZE = TILE * TILES, HALF = SIZE / 2, WATER = 0;
 const digKey = (gi, gj) => gj * (TC * TILES + 1) + gi;
 export const CC = 24, NC = SIZE / CC + 1; // grid grosso
 export const ISL = 4700; // raio médio da ilha
@@ -30,12 +30,12 @@ export function segDist(px, pz, ax, az, bx, bz) {
   return [Math.hypot(px - ax - dx * t, pz - az - dz * t), t];
 }
 const CITY_NAMES = ['Porto Cinza']; // a cidade inicial; as demais têm região própria em _findSites
-const VILLAGE_NAMES = ['Pedra Alta', 'do Moinho', 'Três Pinheiros', 'Boa Vista', 'das Flores', 'Rio Seco', 'São Bento', 'Lagoa Azul', 'Campo Verde', 'Serra Baixa'];
+const VILLAGE_NAMES = ['Pedra Alta', 'do Moinho', 'Três Pinheiros', 'Boa Vista', 'das Flores', 'Rio Seco', 'São Bento', 'Lagoa Azul', 'Campo Verde', 'Serra Baixa', 'Porto Velho', 'Água Branca', 'Santa Luzia', 'Capim Dourado', 'Barra Funda', 'Mata Escura', 'Cachoeira', 'Ipê Roxo', 'Volta Grande', 'Bom Jardim', 'Pau Brasil', 'Recanto'];
 const IND_NAMES = ['Siderúrgica Norte', 'Fábrica Têxtil', 'Refinaria Leste', 'Complexo Químico'];
 const MIL_NAMES = ['Base militar Alfa', 'Base militar Bravo', 'Base militar Charlie', 'Base militar Delta'];
 const PORT_NAMES = ['Porto do Atlântico', 'Porto das Docas', 'Porto Sul'];
 const LAB_NAMES = ['Laboratório Ômega', 'Laboratório Gênesis', 'Laboratório Fênix', 'Laboratório Aurora'];
-export const TOXIC = { x: 1083, z: 1790, r: 640, city: 250 }; // a maior cidade, tomada pela névoa tóxica
+export const TOXIC = { x: 1564, z: 2585, r: 640, city: 250 }; // a maior cidade, tomada pela névoa tóxica
 
 // cidade em grade: N×N quadras de PITCH m; half = meia largura até o eixo das ruas externas
 function cityShape(st, N) { st.N = N; st.half = N * PITCH / 2; st.cr = Math.cos(st.rot); st.sr = Math.sin(st.rot); st.r = (st.half + HC) * 1.15; st.rb = (st.half + HC + 4) * 1.42; }
@@ -249,7 +249,7 @@ export class World {
         ['Norte Frio', 85, { pred: (x, z) => ch('snow')(x, z) > 0.55 }], ['Valeseca', 90, { pred: (x, z) => ch('desert')(x, z) > 0.6 }], ['Brejo Fundo', 75, { pred: (x, z) => ch('swamp')(x, z) > 0.5 }],
         ['Cabo Torto', 70, { pred: coast, minLand: 20 }], ['Ponte Velha', 80, { pred: (x, z, rad) => R(x, z) < rad * 0.45, riverOk: true }], ['Três Rios', 85, { pred: (x, z, rad) => R(x, z) < rad + 140 && R(x, z) > rad * 0.6, riverOk: true }],
         ['Pedra Branca', 80, { pred: (x, z) => this.ch('rock', x, z) > 0.25 || this.ch('mesa', x, z) > 0.3 }], ['Serra Negra', 75, { pred: (x, z) => this.biome(x, z) === 'forest' && this.forestDensity(x, z) > 0.45 && this.baseHeight(x, z) > 12 }],
-        ['Morro do Ferro', 110, { pred: (x, z) => this.baseHeight(x, z) > 22 && this.biome(x, z) !== 'snow' }], ['Cruz Alta', 105, { pred: (x, z) => Math.hypot(x, z) < 2600 }],
+        ['Morro do Ferro', 110, { pred: (x, z) => this.baseHeight(x, z) > 22 && this.biome(x, z) !== 'snow' }], ['Cruz Alta', 105, { pred: (x, z) => Math.hypot(x, z) < 3750 }],
         ['Nova Aurora', 120, { pred: (x, z) => this.biome(x, z) === 'forest' }], ['Santa Cruz do Sul', 100, { pred: (x, z) => this.biome(x, z) === 'forest' && this.forestDensity(x, z) < 0.35 }], ['Vila Esperança', 70, {}]];
       for (const [nm, rad, o0] of C) { const o = { ...o0, N: rad >= 100 ? 7 : 6 }; const sep = rad >= 100 ? 700 : 500; if (!place('city', nm, rad, sep, undefined, undefined, 0, o)) { const o2 = { ...o, pred: undefined }; if (!place('city', nm, rad * 0.85, sep * 0.8, undefined, undefined, 0, o2)) place('city', nm, rad * 0.7, 400, undefined, undefined, 0, { minLand: 60, riverOk: o.riverOk, N: o.N }); } } }
     // laboratórios (onde ficam as roupas R.A.T): um perto da zona tóxica, fora da névoa
@@ -501,6 +501,7 @@ export class World {
   // há construção aqui? (índice simples por célula de 32 m)
   bldAt(x, z) { const L = this._bIdx && this._bIdx.get(Math.floor(x / 32) + ',' + Math.floor(z / 32)); if (!L) return null; for (const b of L) { const dx = x - b.x, dz = z - b.z; const cr = Math.cos(b.rot), sr = Math.sin(b.rot); const lx = dx * cr - dz * sr, lz = dx * sr + dz * cr; const ex = b.w / 2 + (b.garage ? 6 : 1.5), ez = b.d / 2 + (b.porch ? 3 : 1.5); if (Math.abs(lx) < ex && Math.abs(lz) < ez + 1.5) return b; } return null; }
   ladderNear(x, z, y, d = 1.3) { let best = null, bd = d; for (const L of this.ladders) { const dd = Math.hypot(L.x - x, L.z - z); if (dd < bd && y > L.y0 - 1 && y < L.y1 + 0.5) { bd = dd; best = L; } } return best; }
+  inGalpao(x, z, pad = 0) { for (const G of this.galpaoSafe ? [...(this.galpoes || []), ...this.galpaoSafe] : this.galpoes || []) { const dx = x - G.x, dz = z - G.z; if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue; const c = Math.cos(G.rot), s = Math.sin(G.rot); if (Math.abs(dx * c - dz * s) < 18.9 + pad && Math.abs(dx * s + dz * c) < 8.9 + pad) return G; } return null; }
   inRuins(x, z) { return !!this.siteAt(x, z, 9); }
   caveAt(x, z) { for (const c of this._fcell(x, z).caves) if (Math.hypot(x - c.x, z - c.z) < c.R - 0.3) return c; return null; }
 
@@ -577,6 +578,7 @@ export class World {
     const reeds = [], reedPatches = []; { const r4 = rng((k * 2654435761 + this.seed * 131 + 777) >>> 0); for (let q = 0; q < 90 && reedPatches.length < 7; q++) { const cx = x0 + r4() * TILE, cz = z0 + r4() * TILE, pr = 4 + r4() * 5, o = r4();
       const fresh = this.riverDist(cx, cz)[0] < 80 || this.inLake(cx, cz, 30); if (!fresh) continue; const bio = this.biome(cx, cz); if (bio === 'desert' || bio === 'snow') continue; const hc = this.height(cx, cz); if (hc < -0.7 || hc > 0.8 || this.onRoad(cx, cz, 6) || this.inRuins(cx, cz)) continue;
       const pid = k * 5000 + 4600 + reedPatches.length; reedPatches.push({ x: cx, z: cz, r: pr, id: pid }); for (let gx = -pr; gx <= pr; gx += 1.15) for (let gz = -pr; gz <= pr; gz += 1.15) { const x = cx + gx + (r4() - 0.5) * 0.7, z = cz + gz + (r4() - 0.5) * 0.7; if (Math.hypot(x - cx, z - cz) > pr * (0.8 + o * 0.25)) continue; const h = this.height(x, z); if (h < -1.0 || h > 1.6) continue; reeds.push({ x, y: h, z, s: 0.85 + r4() * 0.35, rot: r4() * 6.28, patch: pid }); } } }
+    if ((this.galpoes && this.galpoes.length) || this.galpaoSafe) { const f = (L) => L.filter((o) => !this.inGalpao(o.x, o.z, 1.5)); return { trees: f(T), rocks: f(R), bushes: f(B), pickups: f(PK), hives: f(hives), shrubs: f(shrubs), reeds: f(reeds), reedPatches }; }
     return { trees: T, rocks: R, bushes: B, pickups: PK, hives, shrubs, reeds, reedPatches };
   }
   // ponto de nascimento aleatório em qualquer lugar seguro da ilha (terra firme, fora de água, picos, cidades e cavernas)
@@ -672,6 +674,15 @@ export class World {
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const k of grid.get(key(i, j)) || []) { const A = segs[k], C = segs[k + 1]; for (let t = 0; t <= 1; t += 0.125) { const px = A[0] + (C[0] - A[0]) * t - b.x, pz = A[1] + (C[1] - A[1]) * t - b.z; const lx = px * cr - pz * sr, lz = px * sr + pz * cr; if (Math.abs(lx) < (b.w || 8) / 2 + 3.4 && Math.abs(lz) < (b.d || 8) / 2 + 3.4) return true; } } return false; };
       for (let i = B.length - 1; i >= 0; i--) if (!B[i].site && hit(B[i])) B.splice(i, 1); }
     { const KEEP = new Set(['strip', 'xing', 'station', 'rail', 'sleeper', 'platform', 'bridge', 'street', 'road', 'sidewalk', 'curb', 'gasstation']); const rr = (p) => this._onRail({ x: p.x, z: p.z, w: 0.1, d: 0.1, rot: 0 }, 2.6); for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (KEEP.has(p.kind) || p.kind === 'tree') continue; if (rr(p)) props.splice(i, 1); } } /* nada de cerca, poste, árvore de quintal ou casa em cima do trilho */
+    // galpões (modelo GLB enviado): troca prédios da cidade tóxica e de algumas cidades por galpões com loot dentro
+    { const GW = 18.9, GD = 8.9; const r = rng((this.seed * 131 + 77) >>> 0); const out = (this.galpoes = []); const inG = (G, x, z, m) => { const dx = x - G.x, dz = z - G.z, c = Math.cos(G.rot), s2 = Math.sin(G.rot); const lx = dx * c - dz * s2, lz = dx * s2 + dz * c; return Math.abs(lx) < GW + m && Math.abs(lz) < GD + m; };
+      for (const st of this.sites) { if (st.kind !== 'city') continue; const want = st.toxic ? 6 : (r() < 0.6 ? 1 : 0); const cand = B.map((b, i) => [b, i]).filter(([b]) => b.siteId === st.id && (b.w * b.d) > 60).sort((a, b2) => (b2[0].w * b2[0].d) - (a[0].w * a[0].d));
+        for (const [b] of cand) { if (out.filter((G) => G.siteId === st.id).length >= want) break; if (!B.includes(b)) continue; const G = { id: out.length, x: b.x, z: b.z, y: b.y, rot: b.rot || 0, siteId: st.id, toxic: !!st.toxic }; if (out.some((o) => Math.hypot(o.x - G.x, o.z - G.z) < 46)) continue; (this.pads || (this.pads = [])).push({ x: G.x, z: G.z, y: G.y - 0.05, R: 21 });
+          for (let i = B.length - 1; i >= 0; i--) { const q = B[i]; const R = Math.hypot(q.w, q.d) / 2; if (inG(G, q.x, q.z, R * 0.7)) B.splice(i, 1); }
+          for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (!['strip', 'street', 'road', 'sidewalk', 'curb', 'xing'].includes(p.kind) && inG(G, p.x, p.z, 1.5)) props.splice(i, 1); }
+          this.crateSpots = this.crateSpots.filter((c) => !inG(G, c.x, c.z, 1)); for (const [lx, lz] of [[-12, -5], [-4, 6], [6, -5.5], [14, 5], [0, 0]]) { if (r() < 0.25) continue; const c = Math.cos(G.rot), s2 = Math.sin(G.rot); this.crateSpots.push({ x: G.x + lx * c + lz * s2, z: G.z - lx * s2 + lz * c, y: 0, rot: G.rot + r() * 0.6, site: st.toxic ? 'military' : 'ruins', siteId: st.id, galpao: G.id }); }
+          out.push(G); } }
+      if (this.vehicleSpots) this.vehicleSpots = this.vehicleSpots.filter((v) => !out.some((G) => inG(G, v.x, v.z, 2.5))); if (out.length && this.tiles) { this.tiles.clear(); this._lt = null; } }
     this.buildings = B; this.props = props; this.ladders = B.map(ladderWorld).filter(Boolean);
     this._bIdx = new Map(); for (const b of B) { const R = Math.max(b.w, b.d) / 2 + 8; for (let i = Math.floor((b.x - R) / 32); i <= Math.floor((b.x + R) / 32); i++) for (let j = Math.floor((b.z - R) / 32); j <= Math.floor((b.z + R) / 32); j++) { const k = i + ',' + j; if (!this._bIdx.has(k)) this._bIdx.set(k, []); this._bIdx.get(k).push(b); } }
     // veículos encostados em construções ficariam presos: descarta esses pontos
