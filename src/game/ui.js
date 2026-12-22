@@ -59,7 +59,7 @@ export class UI {
     this._bindSettings(); this._bindEscTab();
   }
   _bindCreator() {
-    const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22] }; /* sem roupa na criação: pele, cabelo e cor do cabelo */
+    const g = this.game; const P = { hair: [0x120f0e, 0x271b18, 0x3b2417, 0x5a3a22, 0x6b4426, 0x8a5a2e, 0xa8783a, 0xc9a25a, 0xe6cf8a, 0xf2e6c2, 0x8a2a1c, 0xc0442a, 0xe07a2a, 0x9aa0a8, 0xe8e8ec, 0x2a63c8, 0x2aa8c8, 0x2a9a4a, 0x7a3ac8, 0xd94a8a, 0xff8ac0, 0xc81e3a], skin: g.constructor.SKIN_TONES || [0xf3d2b8, 0xe2ae88, 0xc98e62, 0xa86e45, 0x8a5634, 0x5e3a22], shortCol: [0x1c1c1e, 0x3a3c42, 0x2a3a5a, 0x1e4a8a, 0x3a5a2a, 0x6a4a2a, 0x8a1e1e, 0xc8a020, 0xd8d8d8, 0x6a2a8a] }; /* cor do short (a roupa do começo) */ /* sem roupa na criação: pele, cabelo e cor do cabelo */
     const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
     for (const [k, list] of Object.entries(P)) { const box = $('cc' + k[0].toUpperCase() + k.slice(1)); for (const c of list) { const b = document.createElement('button'); b.style.background = hexs(c); b.dataset.v = c; b.title = hexs(c); b.onclick = () => { g.look[k] = c; g.applyLook(); this.syncCreator(); }; box.appendChild(b); } }
     for (const [k, label] of Object.entries(g.constructor.HAIR_STYLES || {})) { const b = document.createElement('button'); b.textContent = label; b.dataset.v = k; b.onclick = () => { g.look.hairStyle = k; g.applyLook(); this.syncCreator(); }; $('ccHairStyle').appendChild(b); }
@@ -70,7 +70,7 @@ export class UI {
     $('btnCreateStart').onclick = () => { this.click(); g.look.name = $('ccName').value.trim() || 'Sobrevivente'; $('createPanel').classList.add('hidden'); g.newGame(); };
     $('btnCreateBack').onclick = () => { this.click(); $('createPanel').classList.add('hidden'); g.toMenu(); };
   }
-  syncCreator() { const L = this.game.look; for (const k of ['hair', 'skin']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
+  syncCreator() { const L = this.game.look; for (const k of ['hair', 'skin', 'shortCol']) for (const b of $('cc' + k[0].toUpperCase() + k.slice(1)).children) b.classList.toggle('on', +b.dataset.v === L[k]);
     for (const b of $('ccHairStyle').children) b.classList.toggle('on', b.dataset.v === L.hairStyle); for (const b of $('ccSex').children) b.classList.toggle('on', b.dataset.v === (L.sex || 'm')); for (const b of $('ccFace').children) b.classList.toggle('on', +b.dataset.v === (L.face || 0)); $('ccFaceRow').style.display = 'none'; $('ccName').value = L.name; }
   showCreator() { this.hideMenus(); $('hud').classList.add('hidden'); $('createPanel').classList.remove('hidden'); this.syncCreator(); }
   click() { this.game.audio.init(); this.game.audio.play('ui'); }

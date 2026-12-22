@@ -9,6 +9,7 @@ import { parseGLB, readAccessor } from '../engine/gltf.js';
 import { FEM_GLB } from './fem_glb.js';
 import { TOM_GLB } from './tom_glb.js';
 import { FEM2_GLB } from './fem2_glb.js';
+import { MAN_GLB } from './man_glb.js';
 export const FACE_COUNT = 0; // rostos extras removidos (fica só o rosto do personagem)
 const _faceC = {};
 function faceData() { return null; }
@@ -110,6 +111,48 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
       for (const sd of [-1, 1]) spike([sd * 0.11, hy + 0.05, 0.03], [sd * 0.25, -1, 0.1], 0.13, 0.028, hair); } }
   return true; }
 
+// ---------- personagem masculino modular (GLB enviado: corpo realista + roupas de verdade, já reposado no esqueleto do jogo) ----------
+// Roupa vestida vem dos itens: camiseta / camisa de manga longa / jaqueta (sobre a camisa), calça com cinto ou short, tênis ou bota.
+// As cores dos itens tingem a roupa (mantendo as dobras da textura); a pele segue o tom escolhido e o couro cabeludo a cor do cabelo.
+let MAN = null;
+function manData() { if (MAN !== null) return MAN; try { const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    const un = (o) => ({ n: o.n, t: o.t, P: new Int16Array(b(o.pos).buffer), X: new Uint16Array(b(o.idx).buffer), J: b(o.j), W: b(o.w), C: b(o.col), R: o.reg ? b(o.reg) : null, H: o.hide ? new Uint16Array(b(o.hide).buffer) : null });
+    MAN = { bones: MAN_GLB.bones, body: un(MAN_GLB.body), gar: {} }; for (const k in MAN_GLB.gar) MAN.gar[k] = un(MAN_GLB.gar[k]);
+    // tom de pele médio do modelo (para trocar a cor da pele mantendo a textura)
+    { const B = MAN.body; let r = 0, g = 0, bl = 0, n = 0; for (let t = 0; t < B.t; t++) if (!B.R[t]) { r += B.C[t * 3]; g += B.C[t * 3 + 1]; bl += B.C[t * 3 + 2]; n++; } MAN.skin = [r / n / 255, g / n / 255, bl / n / 255]; }
+    for (const k in MAN.gar) { const G = MAN.gar[k]; let l = 0; for (let t = 0; t < G.t; t++) l += (G.C[t * 3] + G.C[t * 3 + 1] + G.C[t * 3 + 2]) / 765; G.lum = Math.max(0.05, l / G.t); }
+  } catch (e) { console.warn('Homem GLB:', e.message); MAN = false; } return MAN; }
+export function manOutfit(L) { const top = L.bareTop ? [] : L.topKind === 'jacket' ? ['longshirt', 'jacket'] : L.topKind === 'longshirt' ? ['longshirt'] : ['tshirt'];
+  const bottom = L.shorts ? ['shorts'] : ['pants', 'belt']; const feet = L.barefoot ? [] : [L.shoeKind === 'boots' ? 'boots' : 'sneakers']; return [...bottom, ...feet, ...top]; }
+function manBody(mb, I, L, r, spike) { const D = manData(); if (!D) return false; const S = (c, f) => mb.setColor(c, f); const BI = D.bones.map((n) => I[n] ?? 0);
+  const skin = hex(L.skin ?? 0xe2ae88), hair = hex(L.hair), hairD = shade(hair, 0.72), st = L.hairStyle || 'curto', capped = L.hatKind === 'helmet' || L.hatKind === 'pilot', robot = !L.humanArms;
+  const sk = [skin[0] / D.skin[0], skin[1] / D.skin[1], skin[2] / D.skin[2]], metal = hex(0x4a4d55), metalD = hex(0x2e3036), blue = hex(0x2aa8ff), blueD = hex(0x1d4a6e);
+  const tint = { tshirt: L.shirt, longshirt: L.shirt, jacket: L.jacket, pants: L.pants, shoes: L.shoes, sneakers: L.shoes, boots: L.shoes, shorts: L.shortCol };
+  const wear = manOutfit(L), hidden = new Set(); for (const k of wear) { const G = D.gar[k]; if (G) for (const t of G.H) hidden.add(t); }
+  const emit = (G, colFn) => { const P = G.P, X = G.X, V = (k) => [P[k * 3] / 1000, P[k * 3 + 1] / 1000, P[k * 3 + 2] / 1000];
+    const wf = (k) => ({ j: [BI[G.J[k * 4]], BI[G.J[k * 4 + 1]], BI[G.J[k * 4 + 2]], BI[G.J[k * 4 + 3]]], w: [G.W[k * 4] / 255, G.W[k * 4 + 1] / 255, G.W[k * 4 + 2] / 255, G.W[k * 4 + 3] / 255] });
+    for (let t = 0; t < G.t; t++) { const a = X[t * 3], b = X[t * 3 + 1], c = X[t * 3 + 2]; const r0 = colFn(t, a); if (!r0) continue; const [col, f] = r0; mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(V(a), V(b), V(c), col); } };
+  const B = D.body, bn = (k) => D.bones[B.J[k * 4]];
+  emit(B, (t, a) => { if (hidden.has(t)) return null; const c0 = [B.C[t * 3] / 255, B.C[t * 3 + 1] / 255, B.C[t * 3 + 2] / 255];
+    if (B.R[t] === 1) { if (capped) return [[c0[0] * sk[0], c0[1] * sk[1], c0[2] * sk[2]], SKIN]; if (st === 'careca' || st === 'moicano') return [[Math.min(1, c0[0] * sk[0]), Math.min(1, c0[1] * sk[1]), Math.min(1, c0[2] * sk[2])], SKIN];
+      const k = st === 'raspado' ? 0.55 : 0.9; return [[skin[0] * (1 - k) + hair[0] * k, skin[1] * (1 - k) + hair[1] * k, skin[2] * (1 - k) + hair[2] * k], FAB]; }
+    const b0 = bn(a); if (robot && (b0.startsWith('foreArm') || b0.startsWith('hand'))) return [((t * 13) % 4 === 0 || b0.startsWith('hand')) ? metalD : metal, MET];
+    return [[Math.min(1, c0[0] * sk[0]), Math.min(1, c0[1] * sk[1]), Math.min(1, c0[2] * sk[2])], SKIN]; });
+  for (const k of wear) { const G = D.gar[k]; if (!G) continue; const tc = tint[k] != null ? hex(tint[k]) : null, f = k === 'sneakers' || k === 'boots' ? RUB : k === 'belt' ? RUB : FAB;
+    emit(G, (t) => { const c0 = [G.C[t * 3] / 255, G.C[t * 3 + 1] / 255, G.C[t * 3 + 2] / 255]; if (!tc) return [c0, f]; const l = Math.min(1.25, ((c0[0] + c0[1] + c0[2]) / 3) / G.lum); return [[Math.min(1, tc[0] * l), Math.min(1, tc[1] * l), Math.min(1, tc[2] * l)], f]; }); }
+  mb.weightFn = null;
+  if (robot) for (const sd of ['L', 'R']) { const x = sd === 'L' ? 0.225 : -0.225, o = sd === 'L' ? 1 : -1; // luzes azuis dos braços robóticos
+    mb.setBone(I['foreArm' + sd]); S(blueD, MET); mb.box(M(x + o * 0.045, 1.05, 0.005), 0.006, 0.14, 0.022, blueD); S(blue, GLOW); mb.box(M(x + o * 0.048, 1.05, 0.005), 0.004, 0.1, 0.008, blue); }
+  // penteados por cima da cabeça (careca/curto/raspado usam só o couro cabeludo)
+  mb.setBone(I.head); const hy = 1.69;
+  if (!capped) { if (st === 'afro' || st === 'coque' || st === 'trancas') newHair(mb, S, st, hy, hair, hairD, spike);
+    if (st === 'espetado') { S(hair, FAB); for (let i = 0; i < 22; i++) { const a = i * 2.4, rr = 0.015 + (i % 4) * 0.02, hh = hy + 0.06 - rr * rr * 2.2; spike([Math.cos(a) * rr, hh, Math.sin(a) * rr - 0.015], [Math.cos(a) * 0.7, 1, Math.sin(a) * 0.7 - 0.35], 0.035 + (i % 3) * 0.01, 0.022, i % 3 ? hair : hairD); } }
+    if (st === 'moicano') { S(hair, FAB); mb.roundBox(M(0, hy + 0.08, -0.02), 0.05, 0.05, 0.2, hair, 0.02, 2); for (let i = 0; i < 7; i++) { const z = 0.08 - i * 0.028; spike([0, hy + 0.1 - Math.abs(z) * 0.2, z], [0, 1, -0.5], 0.06, 0.026, hair); } }
+    if (st === 'rabo') { S(hair, FAB); mb.roundBox(M(0, hy + 0.06, -0.11), 0.07, 0.06, 0.06, hairD, 0.03, 1); for (let i = 0; i < 7; i++) { const sx = (i - 3) * 0.012; spike([sx, hy + 0.06, -0.13], [sx * 2, -1, -0.32 - (i % 2) * 0.1], 0.28 + (i % 3) * 0.04, 0.032, i % 3 ? hair : hairD); } }
+    if (st === 'longo') { for (let i = 0; i < 9; i++) { const x = -0.09 + i * 0.0225; spike([x, hy + 0.04, -0.09 - Math.abs(x) * 0.2], [x * 0.8, -1, -0.25], 0.16 + r() * 0.04, 0.032, i % 3 ? hair : hairD); }
+      for (const sd of [-1, 1]) spike([sd * 0.1, hy + 0.04, 0.03], [sd * 0.25, -1, 0.1], 0.12, 0.026, hair); } }
+  return true; }
+
 // ---------- personagem feminina (GLB modular já posado e com pesos nos ossos do jogo) ----------
 let FEM2 = null;
 function fem2Data() { if (FEM2 !== null) return FEM2; try { const D = FEM2_GLB, b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -197,7 +240,8 @@ export function buildChibiMesh(skel, look = {}) {
   else if (L.hatKind) { mb.setBone(I.head); const hy2 = 1.69; if (L.hatKind === 'helmet') { const hc = hex(0x4a5432); S(hc, MET); mb.roundBox(M(0, hy2 + 0.1, -0.005), 0.25, 0.14, 0.26, hc, 0.07, 2); mb.box(M(0, hy2 + 0.04, 0.0), 0.27, 0.03, 0.28, shade(hc, 0.8)); } else { const st = hex(0xd8c078); S(st, FAB); mb.cylinder(M(0, hy2 + 0.09), 0.25, 0.25, 0.02, 14, st); mb.cylinder(M(0, hy2 + 0.1), 0.12, 0.1, 0.1, 12, st); S(hex(0x8a3020), FAB); mb.cylinder(M(0, hy2 + 0.115), 0.122, 0.122, 0.025, 12, hex(0x8a3020)); } }
 
   const skinC = hex(L.skin ?? 0xe2ae88);
-  if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) { const d = finish(mb, I, 'G'); d.eyes = { p: [FEM_EYE[0], FEM_EYE[1], FEM_EYE[2] + 0.0035], s: [0.038, 0.033, 0.0125], skin: skinC, k: 0.7 }; return d; } femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
+  if (L.sex === 'f' && !L.allowFem) { /* mulher removida: só o homem */ } else if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) { const d = finish(mb, I, 'G'); d.eyes = { p: [FEM_EYE[0], FEM_EYE[1], FEM_EYE[2] + 0.0035], s: [0.038, 0.033, 0.0125], skin: skinC, k: 0.7 }; return d; } femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
+  if (manBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'H'); d.eyes = { p: [0.035, 1.65, 0.1035], s: [0.034, 0.032, 0.011], skin: skinC }; return d; } /* homem novo (GLB modular) */
   if (tomBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'T'); d.eyes = tomEyes(L, skinC); return d; }
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);
@@ -377,7 +421,7 @@ function femShape(d, I) { const up = new Set([I.chest, I.shoulderL, I.shoulderR,
     if (up.has(j)) { kx = j === I.chest ? 0.9 : 0.93; kz = j === I.chest ? 1 : 0.92; } else if (j === I.spine) { kx = 0.86; kz = 0.9; } else if (low.has(j) && y > 0.75) kx = 1.07; else if (j === I.head && y < 1.65) kx = 0.9;
     d.pos[v * 3] *= kx; d.pos[v * 3 + 2] *= kz; } }
 function finish(mb, I, sex) { const d = mb.build(); const piv = [0, 1.56, 0], K = 1.1;
-  if (sex === 'f') femShape(d, I); const KH = sex === 'F' ? 1.17 : sex === 'T' || sex === 'G' ? 1 : K; // cabeça um pouco marcada, como na arte, sem ficar infantil (a mulher com a cabeça um pouco maior, como na referência)
+  if (sex === 'f') femShape(d, I); const KH = sex === 'F' ? 1.17 : sex === 'T' || sex === 'G' || sex === 'H' ? 1 : K; // cabeça um pouco marcada, como na arte, sem ficar infantil (a mulher com a cabeça um pouco maior, como na referência)
   for (let v = 0; v < d.pos.length / 3; v++) if (d.joints[v * 4] === I.head) for (let c = 0; c < 3; c++) d.pos[v * 3 + c] = piv[c] + (d.pos[v * 3 + c] - piv[c]) * KH;
   return facetize(d, 3, 0.05); }
 // símbolo de risco biológico (três crescentes + anel) num plano voltado para a normal dada
