@@ -34,7 +34,7 @@ export class Progress {
   _hook() { const g = this.g; const wrap = (name, fn) => { const o = g[name]; if (typeof o !== 'function') return; g[name] = function (...a) { const r = o.apply(this, a); try { fn(r, a); } catch (e) { /* ignora */ } return r; }; };
     wrap('give', (r, a) => { if (!a[2]) this.gain(1); });
     wrap('craft', () => this.gain(5));
-    wrap('onCreatureKilled', (r, a) => { const c = a[0]; this.gain(c && c.def && (c.def.robot ? 18 : c.npc ? 22 : c.def.hostile ? 12 : 6)); });
+    wrap('onCreatureKilled', (r, a) => { const c = a[0]; if (!c || c._plHitT == null || this.g.env.elapsed - c._plHitT > 30) return; /* morreu sozinho (queda, fome, raio, outro NPC/robô): não conta */ this.gain(c && c.def && (c.def.robot ? 18 : c.npc ? 22 : c.def.hostile ? 12 : 6)); });
     wrap('onNewDay', () => this.gain(30));
     if (g.build && typeof g.build.place === 'function') { const o = g.build.place.bind(g.build); g.build.place = (...a) => { const r = o(...a); if (r) this.gain(3); return r; }; }
     if (g.missions && typeof g.missions.deliver === 'function') { const o = g.missions.deliver.bind(g.missions); g.missions.deliver = (...a) => { const had = g.missions.cur; const r = o(...a); if (had && !g.missions.cur) this.gain(60); return r; }; } }

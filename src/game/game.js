@@ -894,7 +894,7 @@ export class Game {
   // Peça destruída sai do corpo (mochila cai no chão) e o tiro pode estragar itens guardados nela. Conserto: kit de costura ou bancada têxtil.
   gearState(id, d) { const max = (ITEMS[id] && ITEMS[id].dur) || 1000, f = (d ?? max) / max; return f <= 0 ? 3 : f < 0.34 ? 2 : f < 0.67 ? 1 : 0; }
   static GEAR_STATES = ['boa', 'mediana', 'danificada', 'destruída'];
-  shotGear(dmg, opt = {}) { const gun = opt.gun || '', W = GUNS[gun]; const big = gun === 'barrett' || dmg >= 120; const tier = big ? 4 : W ? (W.dmg >= 70 ? 3 : W.dmg >= 30 ? 2 : 1) : (dmg >= 45 ? 3 : dmg >= 18 ? 2 : 1); /* 1 pistola · 2 fuzil · 3 sniper · 4 Barrett */
+  shotGear(dmg, opt = {}) { if (this.admin && this.admin.on && this.admin.on.dur) return; /* durabilidade infinita */ const gun = opt.gun || '', W = GUNS[gun]; const big = gun === 'barrett' || dmg >= 120; const tier = big ? 4 : W ? (W.dmg >= 70 ? 3 : W.dmg >= 30 ? 2 : 1) : (dmg >= 45 ? 3 : dmg >= 18 ? 2 : 1); /* 1 pistola · 2 fuzil · 3 sniper · 4 Barrett */
     const E = this.equip; const parts = [['vest', 0.45], ['shirt', 0.35], ['pants', 0.3], ['back', 0.25], ['hat', 0.08]].filter(([k]) => E[k] && E[k] !== 'nvg'); if (!parts.length) return; let r = Math.random() * parts.reduce((a, q) => a + q[1], 0), sl = parts[0][0]; for (const [k, w] of parts) { r -= w; if (r <= 0) { sl = k; break; } }
     const id = E[sl]; if (sl === 'back') { this._packShot(id, tier); return; } const max = ITEMS[id].dur || 1000; const st0 = this.gearState(id, E.dur[sl]);
     const step = tier >= 4 ? 3 : tier === 3 ? (Math.random() < 0.5 ? 2 : 1) : tier === 2 ? (Math.random() < 0.55 ? 1 : 0) : (Math.random() < 0.3 ? 1 : 0); if (!step) { this.wear(sl, max * 0.04); return; }

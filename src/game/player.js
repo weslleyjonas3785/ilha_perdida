@@ -273,7 +273,7 @@ export class Player {
     const [gy] = ph.ground(p[0], p[2], 0.36, p[1] + 0.3, 0.3); if (p[1] < gy) p[1] = gy;
     // teto
     for (const c of ph.query(p[0], p[2], 1)) if (!c.ghost && !c.camOnly && c.y0 > before[1] + 0.5 && c.y0 < p[1] + this.height && ph.insideXZ(c, p[0], p[2], 0.3)) { p[1] = Math.min(p[1], c.y0 - this.height); }
-    const LIM = 5050; p[0] = Math.max(-LIM, Math.min(LIM, p[0])); p[2] = Math.max(-LIM, Math.min(LIM, p[2]));
+    const LIM = 7420; p[0] = Math.max(-LIM, Math.min(LIM, p[0])); p[2] = Math.max(-LIM, Math.min(LIM, p[2]));
     // travou num obstáculo: solta
     G.moved.push(Math.hypot(p[0] - before[0], p[1] - before[1], p[2] - before[2]) / Math.max(1e-4, sp * dt)); if (G.moved.length > 12) G.moved.shift();
     if (G.t > 0.4 && G.moved.length >= 12 && G.moved.reduce((a, b) => a + b, 0) / G.moved.length < 0.25) return done('Algo bloqueou o caminho da corda');
@@ -311,7 +311,7 @@ export class Player {
     { const mv = Math.hypot(v[0], v[2]) * dt, n = Math.min(8, Math.max(1, Math.ceil(mv / 0.12))); for (let k = 0; k < n; k++) { p[0] += v[0] * dt / n; p[2] += v[2] * dt / n; ph.resolve(p, RAD, this.height, this.onGround ? STEP : 0.15); } }
     p[1] += v[1] * dt;
     // limites do mundo
-    const LIM = 5050; p[0] = Math.max(-LIM, Math.min(LIM, p[0])); p[2] = Math.max(-LIM, Math.min(LIM, p[2]));
+    const LIM = 7420; p[0] = Math.max(-LIM, Math.min(LIM, p[0])); p[2] = Math.max(-LIM, Math.min(LIM, p[2]));
     // chão
     const [gy, plat] = ph.ground(p[0], p[2], RAD, Math.max(p[1], this.lastGroundY), STEP);
     this.platform = plat;

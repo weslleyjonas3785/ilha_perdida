@@ -90,3 +90,8 @@
 ## 22/12 (2)
 - Mãos paradas/esticando no soco: pele das mãos (abaixo de 0,93 m na pose original) era classificada como tronco; `build_mod.py` agora marca o corpo inteiro e mangas encostadas no braço como braço.
 - Inventário quebrava com espaço de roupa vazio (`it.pockets` de null) — corrigido.
+
+## 22/12 (3)
+- `legfix` gerava pesos em float sobre uint8 (0–255): pesos estouravam e rasgavam ombros — agora converte /255 e requantiza somando 255.
+- NPCs (`man_glb`): vértices de calça com osso do braço dominante; limpeza dos pesos em `manData()`.
+- Limites de ±5050 m (player.js, creatures.spawnNear, nests) esquecidos ao ir para 15 km.

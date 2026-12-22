@@ -130,3 +130,12 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - TAB: só o personagem, sem cenário; nome escolhido na criação no lugar de "Sobrevivente".
 - Modo Deus "Liberar tudo / criar fácil": todas as habilidades sem ler livros.
 - Energia: fonte liga direto no aparelho (funciona enquanto gera); dicas em texto do próximo passo.
+
+## 22/12 (3) — cintura, bermuda, ícones de pesca, NPCs, XP
+- Cintura: pele perto da borda de cima da roupa (cintura, barra, mangas, gola) não some mais (sem afinar/abrir buraco).
+- Bermuda/calça não estica entre as pernas: cada perna só usa os ossos da própria perna.
+- Ícones: Linha de pesca = carretel; Boia de pesca = boia redonda.
+- NPCs humanos: calça/short esticando até a mão e camisa rasgando corrigidos (pesos do braço só onde a pele é do braço).
+- Mapa 15 km: jogador, NPCs/robôs e ninhos usavam o limite antigo (±5050 m) — agora ±7420 m.
+- XP de abate só quando o jogador causou a morte (morte por queda, fome, raio, gás, árvore, NPC ou robô não conta).
+- Modo Deus com durabilidade infinita: tiro não estraga roupa (sem aviso repetido).

@@ -206,7 +206,7 @@ export class CreatureManager {
     const g = this.game, w = g.world;
     for (let k = 0; k < 20; k++) {
       const a = this.r() * 6.283, d = rmin + this.r() * (rmax - rmin); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; const h = w.height(x, z);
-      if (h < 1.5 || Math.abs(x) > 5050 || Math.abs(z) > 5050 || (w.bunkerCell && w.bunkerCell(x, z))) continue;
+      if (h < 1.5 || Math.abs(x) > 7420 || Math.abs(z) > 7420 || (w.bunkerCell && w.bunkerCell(x, z))) continue;
       if (['deer', 'boar', 'cow', 'sheep', 'chicken'].includes(kind) && w.biome(x, z) === 'desert') continue;
       if (!DEFS[kind].robot && !this.force && w.toxicAt(x, z) > 0) continue; // zona tóxica: só robôs e sentinelas (nada de animais ou NPCs)
       if (!FLYERS.has(kind)) { if (w.normal(x, z)[1] < 0.75) continue; if (g.physics.query(x, z, 1.5).some((c) => g.physics.insideXZ(c, x, z, DEFS[kind].radius + 0.5))) continue; }
@@ -704,6 +704,7 @@ export class CreatureManager {
     });
   }
   damage(c, dmg, fromYaw, kind) {
+    { const g0 = this.game, P0 = g0.player.pos; if (!['npc', 'robot', 'fome', 'gas', 'queda', 'raio', 'tree'].includes(kind) && ((kind !== 'explosion' && kind !== 'fire') || Math.hypot(P0[0] - c.pos[0], P0[2] - c.pos[2]) < 60)) c._plHitT = g0.env.elapsed; } /* XP só para morte causada pelo jogador */
     if (c.net) { if (this.game.net) this.game.net.onDamage(c, dmg, fromYaw, kind); return; }
     if (c.dead || c.def.invuln) return; const g = this.game;
     if (c.def.robot && !c.def.heavyArmor && !kind && dmg > 0) dmg *= c.def.bulletRes ?? (c.def.scale >= 1.6 || (c.def.hp || 0) >= 200 ? 0.4 : 0.6); /* robôs aguentam bala (os grandes mais) */
