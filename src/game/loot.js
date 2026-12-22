@@ -3,7 +3,7 @@ import { GUNS } from './weapons.js';
 
 const PISTOLS = ['pistol35', 'pistol', 'pistol65'], RIFLES = ['rifle540', 'rifle', 'rifle577'], SNIPERS = ['sniper745', 'sniper', 'sniper790'], PILLS = ['pill_green', 'pill_orange', 'pill_yellow', 'pill_blue'];
 const pick = (a, r) => a[Math.floor(r() * a.length)];
-const SEEDS = ['seed_tomate', 'seed_alface', 'seed_abobora', 'seed_melancia', 'seed_uva', 'seed_morango', 'seed_cenoura', 'seed_milho', 'seed_batata']; // sementes: casas da vila (zona rural)
+const SEEDS = ['seed_tomate', 'seed_alface', 'seed_abobora', 'seed_melancia', 'seed_uva', 'seed_morango', 'seed_cenoura', 'seed_milho', 'seed_batata', 'seed_cebola', 'seed_pimentao', 'seed_toranja']; // sementes: casas da vila (zona rural)
 // devolve [[id, qtd], ...]; ctx = { toxic, military }
 export function rollLoot(kind, r = Math.random, ctx = {}) {
   const out = []; const g = (id, a = 1, b = a) => out.push([id, a + Math.floor(r() * (b - a + 1))]); const p = (prob, ...args) => { if (r() < prob) g(...args); };

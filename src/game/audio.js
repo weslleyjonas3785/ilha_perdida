@@ -2,7 +2,7 @@
 // Todos os sons são sintetizados em tempo real — não há arquivos de áudio externos.
 const GUNSND = new Set(['barrett', 'pistol', 'rifle', 'shotgun', 'sniper', 'harpoon', 'laser', 'minigun']); /* tiros de robô também usam o som das armas reais */
 // trechos de motor constante das gravações (carro: a acelerada no meio fica de fora)
-const ENG_LOOP = { carro: [8.0, 15.4], moto: [2.6, 3.8] };
+const ENG_LOOP = { carro: [8.0, 15.4] }; // moto: _motoSet (gravação com subida de giro)
 export class GameAudio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, sfx: 0.9, music: 0.35, ambient: 0.7 }; this.musicOn = true; this.lastPlay = {}; this.amb = {}; this.nextBird = 0; this.nextCricket = 0; this.nextMusic = 6; this.nextDrip = 0; }
   init() {
@@ -49,10 +49,18 @@ export class GameAudio {
   engineStart() { const c = this.ctx; if (!c || this._eng) return; const o1 = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2;
     g.gain.value = 0; o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.sfx); o1.frequency.value = 42; o2.frequency.value = 21; o1.start(); o2.start(); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 0.6); this._eng = { o1, o2, lp, g }; }
   // motor: acelerando o giro sobe (moto mais aguda e rasgada); soltando, cai
-  engineSet(rpm, load, moto) { const e = this._eng; if (!e) return; const nm = moto ? 'moto' : 'carro'; const buf = this.samples && this.samples[nm];
+  // moto (gravação nova): marcha lenta = trecho final [5,0–5,95 s]; acelerando = toca a subida do giro desde o começo e segura no trecho de giro alto [3,0–4,6 s] até soltar o acelerador
+  _motoSet(rpm, thr) { const e = this._eng, c = this.ctx, t = c.currentTime, buf = this.samples.moto, G = 0.42 * (this.sampleGain.moto || 1);
+    if (!e.idle) { e.g.gain.setTargetAtTime(0, t, 0.1); const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 5.02; src.loopEnd = 5.93; const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.sfx); src.start(t, 5.02 + Math.random() * 0.8); e.idle = { src, g }; }
+    const on = thr > 0.1;
+    if (on && !e.acc) { const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 3.0; src.loopEnd = 4.58; const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(G, t + 0.12); src.connect(g); g.connect(this.sfx); src.start(t, Math.min(2.8, 0.15 + rpm * 2.6)); e.acc = { src, g }; }
+    if (!on && e.acc) { const a = e.acc; a.g.gain.cancelScheduledValues(t); a.g.gain.setValueAtTime(a.g.gain.value, t); a.g.gain.linearRampToValueAtTime(0, t + 0.45); try { a.src.stop(t + 0.5); } catch (x) { /* ok */ } e.acc = null; }
+    if (e.acc) e.acc.src.playbackRate.setTargetAtTime(0.92 + rpm * 0.16, t, 0.4);
+    e.idle.src.playbackRate.setTargetAtTime(0.85 + rpm * 0.35, t, 0.3); e.idle.g.gain.setTargetAtTime(G * (e.acc ? 0.12 : 0.55 + rpm * 0.35), t, e.acc ? 0.15 : 0.35); }
+  engineSet(rpm, load, moto, thr = 0) { const e = this._eng; if (!e) return; if (moto && this.samples && this.samples.moto) return this._motoSet(rpm, thr); const nm = moto ? 'moto' : 'carro'; const buf = this.samples && this.samples[nm];
     if (buf) { const c = this.ctx, t = c.currentTime; if (!e.smp || e.smp.nm !== nm) { if (e.smp) { try { e.smp.src.stop(); } catch (x) { /* já parado */ } } const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.sfx); const LR = ENG_LOOP[nm]; let off = Math.random() * buf.duration * 0.8; if (LR && buf.duration > LR[1]) { src.loopStart = LR[0]; src.loopEnd = LR[1]; off = LR[0] + Math.random() * (LR[1] - LR[0]); } /* só o trecho de motor constante: a gravação tem uma acelerada no meio (16 s) que fazia parecer que estava sempre acelerando */ src.start(t, off); e.smp = { nm, src, g }; e.g.gain.setTargetAtTime(0, t, 0.1); }
       e.smp.src.playbackRate.setTargetAtTime((moto ? 0.8 : 0.75) + rpm * (moto ? 0.75 : 0.6) + load * 0.06, t, 0.12); e.smp.g.gain.setTargetAtTime((0.8 + rpm * 0.4 + load * 0.25) * (this.sampleGain[nm] || 1) * 0.6, t, 0.2); return; } const t = this.ctx.currentTime, f = moto ? 62 + rpm * 230 + load * 22 : 40 + rpm * 120 + load * 14; e.o1.frequency.setTargetAtTime(f, t, 0.12); e.o2.frequency.setTargetAtTime(f * 0.5, t, 0.12); e.lp.frequency.setTargetAtTime(380 + rpm * 900 + load * 300, t, 0.15); e.g.gain.setTargetAtTime(0.11 + rpm * 0.08 + load * 0.06, t, 0.2); }
-  engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; if (e.smp) { e.smp.g.gain.setTargetAtTime(0, t, 0.15); try { e.smp.src.stop(t + 0.8); } catch (x) { /* ok */ } } e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
+  engineStop() { const e = this._eng; if (!e) return; const t = this.ctx.currentTime; for (const k of ['idle', 'acc']) if (e[k]) { e[k].g.gain.cancelScheduledValues(t); e[k].g.gain.setTargetAtTime(0, t, 0.1); try { e[k].src.stop(t + 0.6); } catch (x) { /* ok */ } } if (e.smp) { e.smp.g.gain.setTargetAtTime(0, t, 0.15); try { e.smp.src.stop(t + 0.8); } catch (x) { /* ok */ } } e.g.gain.setTargetAtTime(0, t, 0.15); e.o1.stop(t + 0.8); e.o2.stop(t + 0.8); this._eng = null; }
   _noise(t, dur, type, freq, q, peak, dest = this.sfx, a = 0.004) {
     const c = this.ctx; const s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
     const g = c.createGain(); this._env(g, t, a, peak, dur); s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05); return f;

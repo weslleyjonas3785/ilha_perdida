@@ -16,7 +16,7 @@ export class Environment {
     this.game = game; this.dayLength = 960; // segundos reais por dia
     this.time = 0.3; this.day = 1; this.weather = 'limpo'; this.next = 'limpo'; this.blend = 1; this.weatherT = 240;
     this.cur = { ...WEATHERS.limpo }; this.flash = 0; this.thunderT = 8; this.wet = 0; this.elapsed = 0;
-    this.sand = 0; this.sandOn = false; this.sandT = 90; // tempestade de areia do deserto (só aparece dentro do deserto)
+    this.sand = 0; this.sandOn = false; this.sandT = 300 + Math.random() * 400; // tempestade de areia do deserto (só aparece dentro do deserto)
   }
   get hours() { return (this.time * 24) % 24; }
   get isNight() { const h = this.hours; return h < 5.5 || h > 19.5; }
@@ -36,8 +36,8 @@ export class Environment {
     this.wet = clamp(this.wet + (this.cur.rain > 0.2 ? dt / 30 : -dt / 90), 0, 1);
     if ((this.next === 'tempestade' || this.next === 'vendaval') && this.cur.rain > 0.6) { this.thunderT -= dt; if (this.thunderT <= 0) { this.thunderT = 6 + Math.random() * 14; this.flash = 1; this.game.audio.play('thunder', { delay: 0.3 + Math.random() * 1.5, vol: 0.8 }); } }
     this.flash = Math.max(0, this.flash - dt * 3.5);
-    // deserto: tempestades de areia frequentes (1,5–3,5 min, a cada 2–5 min)
-    this.sandT -= dt; if (this.sandT <= 0) { this.sandOn = !this.sandOn; this.sandT = this.sandOn ? 90 + Math.random() * 120 : 120 + Math.random() * 180; }
+    // deserto: tempestade de areia de vez em quando, que nem a chuva (dura 1–2,5 min; intervalo de 9–18 min)
+    this.sandT -= dt; if (this.sandT <= 0) { this.sandOn = !this.sandOn; this.sandT = this.sandOn ? 60 + Math.random() * 90 : 540 + Math.random() * 540; }
     this.sand = lerp(this.sand, this.sandOn ? 1 : 0, 1 - Math.exp(-dt / 10));
   }
   apply(r, playerPos, inCave) {
@@ -80,8 +80,8 @@ export class Environment {
     // relâmpago ilumina tudo
     if (this.flash > 0) { e.ambSky = e.ambSky.map((v) => v + this.flash * 0.6); }
   }
-  serialize() { return { time: this.time, day: this.day, weather: this.next, weatherT: this.weatherT, sandOn: this.sandOn, sandT: this.sandT }; }
-  load(s) { if (!s) return; this.time = s.time; this.day = s.day; this.next = this.weather = s.weather in WEATHERS ? s.weather : 'limpo'; this.weatherT = s.weatherT || 200; Object.assign(this.cur, WEATHERS[this.next]); if (typeof s.sandOn === 'boolean') { this.sandOn = s.sandOn; this.sandT = s.sandT || 90; } }
+  serialize() { return { time: this.time, day: this.day, weather: this.next, weatherT: this.weatherT, sandOn: this.sandOn, sandT: this.sandT, sv: 2 }; }
+  load(s) { if (!s) return; this.time = s.time; this.day = s.day; this.next = this.weather = s.weather in WEATHERS ? s.weather : 'limpo'; this.weatherT = s.weatherT || 200; Object.assign(this.cur, WEATHERS[this.next]); if (typeof s.sandOn === 'boolean' && s.sv === 2) { this.sandOn = s.sandOn; this.sandT = s.sandT || 300; } /* save antigo (tempestade quase sempre): começa sem tempestade */ }
 }
 
 // Sistema de partículas leve (CPU), renderizado como billboards instanciados

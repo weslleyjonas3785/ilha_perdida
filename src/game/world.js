@@ -192,8 +192,8 @@ export class World {
     for (const st of F.sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; const lx = Math.abs(dx * st.cr - dz * st.sr), lz = Math.abs(dx * st.sr + dz * st.cr); if (lx > st.half + 45 || lz > st.half + 45) continue; // cidade: quadrado de cantos arredondados, chão plano
         const d = Math.pow(lx ** 6 + lz ** 6, 1 / 6); const f = smoothstep(st.half + 42, st.half + 9, d); if (f > 0) h = lerp(h, st.y, f); continue; }
       const f = smoothstep(st.r + 34, st.r - 4, Math.hypot(x - st.x, z - st.z)); if (f > 0) h = lerp(h, st.y + n.fbm(x / 40, z / 40, 2) * (st.kind === 'village' ? 0.15 : 0.3), f); }
-    if (!noRoads && h >= 0.9) for (const s of F.roads) { const w = s[4]; /* sobre a água não aterra: a ponte passa por cima */ const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 40 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
-      const band = w + 7 + Math.min(32, Math.abs(h - yc) * 1.1); if (dd < band) h = lerp(h, yc, smoothstep(band, w * 0.5 + 1.5, dd)); } }
+    if (!noRoads && h >= 0.9) for (const s of F.roads) { const w = s[4]; /* sobre a água não aterra: a ponte passa por cima */ const [dd, t] = segDist(x, z, s[0], s[1], s[2], s[3]); if (dd < w + 56 && s[5]) { const pr = s[5], f = t * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)); const yc = pr[i] + (pr[i + 1] - pr[i]) * (f - i);
+      const band = w + 7 + Math.min(48, Math.abs(h - yc) * 3); /* barranco suave (~1:3) dos lados: o carro não despenca da beira */ if (dd < band) h = lerp(h, yc, smoothstep(band, w * 0.5 + 1.5, dd)); } }
     return h;
   }
   height0(x, z) {
@@ -383,25 +383,27 @@ export class World {
       const n = Math.max(2, Math.ceil(L / 10) + 1), dsp = L / (n - 1); const at = (s) => { let lo = 1, hi = cum.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < s) lo = md + 1; else hi = md; } let i = lo; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
       let pr = new Float32Array(n); for (let k = 0; k < n; k++) { const [x, z] = at(k * dsp); const bh = this.baseHeight(x, z, true); pr[k] = rd.flatY ?? (bh < 0.9 ? 3.6 : Math.max(1.5, bh)); } /* sobre a água: ponte a ~3,6 m (a água passa por baixo) */
       if (rd.kind === 'rail') { for (let it = 0; it < 30; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; } for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp; const d = Math.max(sm.s0 - sk, sk - sm.s1, 0); if (d < 60) pr[k] = lerp(sm.y, pr[k], smoothstep(0, 60, d)); } }
-      else if (rd.flatY === undefined) for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
+      else if (rd.flatY === undefined) { for (let it = 0; it < 6; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; }
+        for (let k = 0; k < n; k++) { const [x, z] = at(k * dsp); const bh = this.baseHeight(x, z, true); if (bh >= 0.9) pr[k] = clamp(pr[k], bh - 1.6, bh + 1.6); } } /* estrada colada no terreno: no máximo 1,6 m acima/abaixo do chão natural (nada de aterro alto de onde o carro cai) */
       if (rd.startY !== undefined) for (let k = 0; k < n; k++) { const s = k * dsp; if (s > 70) break; pr[k] = lerp(rd.startY, pr[k], smoothstep(rd.cityGate ? 55 : 8, 70, s)); }
       if (rd.joinRoad !== undefined) { const hy = roads[rd.joinRoad].profAt(rd.joinS); for (let k = n - 1; k >= 0; k--) { const s = L - k * dsp; if (s > 60) break; pr[k] = lerp(hy, pr[k], smoothstep(0, 60, s)); } }
       // rampa máxima: estrada 9%, trilho 4% (pontos presos: estações, saída da cidade e emenda com a outra estrada); se não couber, rampa constante entre os pontos presos
       if (rd.flatY === undefined) { const fx = new Uint8Array(n); if (rd.kind === 'rail') { for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp; if (sk >= sm.s0 - 1 && sk <= sm.s1 + 1) { fx[k] = 1; pr[k] = sm.y; } } if (rd.loop && rd.stations[0]) { fx[n - 1] = 1; pr[n - 1] = rd.stations[0].y; } }
         if (rd.startY !== undefined) for (let k = 0; k < n && k * dsp <= (rd.cityGate ? 50 : 6); k++) { fx[k] = 1; pr[k] = rd.startY; }
         if (rd.joinRoad !== undefined) fx[n - 1] = 1;
-        pr = limitGrade(pr, fx, dsp, rd.kind === 'rail' ? 0.04 : 0.09); if (rd.kind === 'rail') for (let it = 0; it < 30; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) if (!fx[k]) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; } if (rd.kind === 'rail') for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp, d = Math.max(sm.s0 - sk, sk - sm.s1, 0); if (d > 0 && d < 90) pr[k] = lerp(sm.y, pr[k], smoothstep(0, 90, d)); } /* subida e descida do trilho sem quina: muda de inclinação aos poucos */ }
+        pr = limitGrade(pr, fx, dsp, rd.kind === 'rail' ? 0.04 : 0.15); /* estrada pode subir até 15% (acompanha o morro em vez de virar aterro) */ if (rd.kind === 'rail') for (let it = 0; it < 30; it++) { const q = pr.slice(); for (let k = 1; k < n - 1; k++) if (!fx[k]) pr[k] = (q[k - 1] + q[k] * 2 + q[k + 1]) / 4; } if (rd.kind === 'rail') for (const sm of rd.stations) for (let k = 0; k < n; k++) { const sk = k * dsp, d = Math.max(sm.s0 - sk, sk - sm.s1, 0); if (d > 0 && d < 90) pr[k] = lerp(sm.y, pr[k], smoothstep(0, 90, d)); } /* subida e descida do trilho sem quina: muda de inclinação aos poucos */ }
       rd.cum = cum; rd.L = L; rd.prof = pr; rd.dsp = dsp; rd.at = at; rd.profAt = (s) => { const f = clamp(s / dsp, 0, n - 1.001), i = Math.floor(f); return pr[i] + (pr[i + 1] - pr[i]) * (f - i); };
       for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], Ls = cum[i + 1] - cum[i]; const m = Math.max(2, Math.ceil(Ls / 12) + 1); const q = new Float32Array(m); for (let k = 0; k < m; k++) q[k] = rd.profAt(cum[i] + Ls * k / (m - 1));
         segs.push([a[0], a[1], b[0], b[1], rd.w, q, rd.kind === 'rail' ? 'rail' : 'road', rd.surf, rd.id]); } }
     // ruas das cidades: grade de N×N quadras (chão plano)
     for (const c of S) if (c.kind === 'city') { const h = c.half; for (let i = 0; i <= c.N; i++) { const q = -h + i * PITCH; const flat = new Float32Array([c.y, c.y]);
       const [ax, az] = this.cityW(c, q, -h), [bx, bz] = this.cityW(c, q, h), [cx, cz] = this.cityW(c, -h, q), [dx, dz] = this.cityW(c, h, q); segs.push([ax, az, bx, bz, 7, flat, 'street', 'asph'], [cx, cz, dx, dz, 7, flat, 'street', 'asph']); } }
-    for (const s of segs) this._idxSeg('roads', s, s[4] + 42);
+    for (const s of segs) this._idxSeg('roads', s, s[4] + 58);
     this.roadSegs = segs;
   }
   // estrada fora da cidade: a faixa de asfalto/terra é desenhada 10 cm acima do terreno — o chão físico sobe junto (o pé não entra no asfalto)
-  roadLift(x, z) { for (const s of this._fcell(x, z).roads) if ((s[6] === 'road' || s[6] === 'rail') && segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2) return 0.1; return 0; }
+  // altura do asfalto acima do terreno (pneu/pé em cima do asfalto, não afundado): estrada = faixa desenhada em height0+0,1; rua da cidade = laje de 6 cm
+  roadLift(x, z) { for (const s of this._fcell(x, z).roads) { const d = segDist(x, z, s[0], s[1], s[2], s[3])[0]; if ((s[6] === 'road' || s[6] === 'rail') && d < s[4] / 2) return 0.1 + Math.max(0, this.height0(x, z) - this._terrainH(x, z)); if (s[6] === 'street' && d < 3.7) return 0.06; } return 0; }
   onRoad(x, z, pad = 0.5) { for (const s of this._fcell(x, z).roads) if (segDist(x, z, s[0], s[1], s[2], s[3])[0] < s[4] / 2 + pad) return true; return false; }
   siteAt(x, z, pad = 0) { for (const st of this._fcell(x, z).sites) { if (st.half) { const dx = x - st.x, dz = z - st.z; if (Math.abs(dx * st.cr - dz * st.sr) < st.half + HC + 3 + pad && Math.abs(dx * st.sr + dz * st.cr) < st.half + HC + 3 + pad) return st; } else if (Math.hypot(x - st.x, z - st.z) < st.r + pad) return st; } return null; }
   // referencial da cidade (mesma convenção de giro dos prédios): local → mundo e mundo → local
@@ -556,7 +558,7 @@ export class World {
       const bio = this.biome(x, z); let kind; if (this.inRuins(x, z)) { if (t < 0.12) kind = 'stone'; else continue; } else if (bio === 'desert') kind = t < 0.55 ? 'stone' : t < 0.65 ? 'stick' : null; else if (bio === 'snow') kind = t < 0.45 ? 'stone' : t < 0.75 ? 'stick' : 'fiber'; else kind = t < 0.36 ? 'stick' : t < 0.68 ? 'stone' : 'fiber';
       if (kind) pickups.push({ kind, x, y: h, z, rot: ro, id: id(np++) }); } }
     // sementes silvestres na zona rural: em volta das vilas (fora das casas e da rua), sorteio próprio
-    { const CR = ['tomate', 'alface', 'abobora', 'melancia', 'uva', 'morango', 'cenoura', 'milho', 'batata'], r4 = rng((k * 104729 + this.seed * 13 + 777001) >>> 0);
+    { const CR = ['tomate', 'alface', 'abobora', 'melancia', 'uva', 'morango', 'cenoura', 'milho', 'batata', 'cebola', 'pimentao', 'toranja'], r4 = rng((k * 104729 + this.seed * 13 + 777001) >>> 0);
       for (const st of this.sites) { if (st.kind !== 'village' || Math.abs(st.x - (x0 + TILE / 2)) > TILE / 2 + st.r + 90 || Math.abs(st.z - (z0 + TILE / 2)) > TILE / 2 + st.r + 90) continue;
         for (let q = 0; q < 26; q++) { const a = r4() * 6.283, d = st.r + 6 + r4() * 80, x = st.x + Math.cos(a) * d, z = st.z + Math.sin(a) * d, c = r4(), ro = r4() * 6.28; if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
           const h = ok(x, z, 1.5); if (h === null || this.onRoad(x, z, 2) || this.bldAt(x, z)) continue; pickups.push({ kind: 'seeds', seed: CR[Math.floor(c * CR.length)], x, y: h, z, rot: ro, id: id(np++) }); } } }

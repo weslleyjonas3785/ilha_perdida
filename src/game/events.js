@@ -122,7 +122,7 @@ export class WorldEvents {
     for (const t of ['sedan', 'hatch', 'suv', 'pickup']) for (let ci = 0; ci < 4; ci++) try { this.M.cars[t + ci] = r.createMesh(VTYPES[t].glb ? glbCarMesh(t, ci) : carBodyMesh(t, ci)); } catch (e) { /* sem modelo */ }
     g.regSave('events', { save: () => this._save(), load: (d) => this._load(d) });
     g.regInteract((p) => this._targets(p)); }
-  _save() { const s = this.s; const strip = (o) => o && JSON.parse(JSON.stringify(o, (k, v) => (k === 'guards' || k === 'scav' || k === 'voice' || k === 'tcol' || k === '_lay' ? undefined : v))); return { drop: strip(s.drop), sat: strip(s.sat), nextDrop: s.nextDrop, lastSat: s.lastSat, yards: this.yards ? this.yards.map((y) => ({ looted: y.cars.map((c) => c.looted || 0) })) : null }; }
+  _save() { const s = this.s; const strip = (o) => o && JSON.parse(JSON.stringify(o, (k, v) => (k === 'guards' || k === 'gT' || k === 'scav' || k === 'voice' || k === 'tcol' || k === '_lay' ? undefined : v))); return { drop: strip(s.drop), sat: strip(s.sat), nextDrop: s.nextDrop, lastSat: s.lastSat, yards: this.yards ? this.yards.map((y) => ({ looted: y.cars.map((c) => c.looted || 0) })) : null }; }
   _load(d) { this.s = { drop: null, sat: null, nextDrop: null, lastSat: 0, ...(d || {}) }; this._yardSave = d && d.yards; if (this.yards) this._applyYardSave(); }
   clock() { return this.g._clock(); }
   // ---------- lugares ----------
@@ -161,7 +161,12 @@ export class WorldEvents {
     if (D.phase === 'fall') { const c = D.c; c.vy = c.chute ? Math.max(-6, c.vy - 9.8 * dt) : c.vy - 9.8 * dt; if (!c.chute && c.vy < -14) { c.chute = true; c.vy = -10; g.audio.play('cloth', { at: c.p, max: 300 }); } if (c.chute) c.vy = Math.min(-5.5, c.vy + 12 * dt);
       c.p[1] += c.vy * dt; c.p[0] += (D.at[0] - c.p[0]) * Math.min(1, dt * 0.25); c.p[2] += (D.at[2] - c.p[2]) * Math.min(1, dt * 0.25); const gy = g.world.height(c.p[0], c.p[2]);
       if (c.p[1] <= gy) { c.p[1] = gy; D.phase = 'landed'; D.at = c.p.slice(); D.smokeT = 1200; D.timer = DROP_T; g.ui.toast('📦 O container tocou o chão: a fumaça subiu e o painel dele começou a contar 15 minutos para a AUTODESTRUIÇÃO!', 'danger'); g.audio.play('metalHit', { at: c.p, vol: 1, max: 200 }); g.fx.burst([c.p[0], gy + 0.5, c.p[2]], 30, [0.6, 0.5, 0.35], 4, 1, 0.1); this._dropCol(true); this._spawnGuards(D, 6); } }
-    if (D.phase === 'landed' || D.phase === 'open') { D.smokeT -= dt; for (const c of D.guards || []) if (c && !c.dead && Math.hypot(c.pos[0] - D.at[0], c.pos[2] - D.at[2]) > 45) { c.home = [D.at[0], D.at[2]]; } }
+    if (D.phase === 'landed' || D.phase === 'open') { D.smokeT -= dt; for (const c of D.guards || []) if (c && !c.dead && Math.hypot(c.pos[0] - D.at[0], c.pos[2] - D.at[2]) > 45) { c.home = [D.at[0], D.at[2]]; }
+      // robôs que protegem o drop: sempre de guarda. Morto conta; sumido (longe do jogador, carregou o save) volta quando alguém chega perto
+      if (D.need === undefined) D.need = 6; const gs = (D.guards || []).filter(Boolean); for (const c of gs) if (c.dead && !c._dropCounted) { c._dropCounted = true; D.need = Math.max(0, D.need - 1); }
+      D.guards = gs.filter((c) => !c.dead && g.creatures.list.includes(c)); D.gT = (D.gT || 0) - dt;
+      if (D.gT <= 0 && D.guards.length < D.need) { D.gT = 3; const near = g.creatures._nearAnyPlayer(D.at[0], D.at[2], 320);
+        if (near) { const keep = D.guards; this._spawnGuards(D, D.need - keep.length); D.guards = keep.concat(D.guards); } } }
     if (D.cutting) { const T = g.torch, Pl = g.player; const pd = Math.hypot(D.at[0] - P[0], D.at[2] - P[2]); const stop = () => { D.cutting = false; g.ui.readProgress(null); if (T) T.extJob = false; Pl.torchPose = false; Pl.torchAim = null; };
       if (pd > 5 || g.equip.hand !== 'blowtorch' || Pl.dead) stop(); else { if (T) T.extJob = true; Pl.vel[0] = Pl.vel[2] = 0; const ry = D.c ? D.c.rot : 0, cc = Math.cos(ry), ss = Math.sin(ry); const lit = !T || T.lit();
         const aim = [D.at[0] + 0.05 * cc + 3.06 * ss, D.at[1] + 1.2 + (lit ? Math.sin(D.cut * 2.4) * 0.3 : 0), D.at[2] - 0.05 * ss + 3.06 * cc]; Pl.torchPose = true; Pl.torchAim = aim; Pl.yaw = Math.atan2(aim[0] - Pl.pos[0], aim[2] - Pl.pos[2]);

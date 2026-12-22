@@ -21,12 +21,15 @@ export const ROCK_VARIANTS = FARM_GLB.rocks.length;
 export const CROPS = {
   tomate: { name: 'Tomate', icon: '🍅', days: 0.75, yield: [4, 7], food: 9, water: 6, fruit: 0xd8342a, kind: 'bush' },
   alface: { name: 'Alface', icon: '🥬', days: 0.5, yield: [2, 3], food: 7, water: 5, fruit: 0x8cc85a, kind: 'head' },
-  abobora: { name: 'Abóbora', icon: '🎃', days: 1.0, yield: [1, 2], food: 26, water: 4, fruit: 0xe07a1e, kind: 'vine', big: 0.17 },
-  melancia: { name: 'Melancia', icon: '🍉', days: 1.1, yield: [1, 2], food: 18, water: 22, fruit: 0x3c8a34, kind: 'vine', big: 0.2 },
+  abobora: { name: 'Abóbora', icon: '🎃', days: 1.0, yield: [1, 2], food: 26, water: 4, fruit: 0xe07a1e, kind: 'vine', big: 0.17, model: 'abobora' },
+  melancia: { name: 'Melancia', icon: '🍉', days: 1.1, yield: [1, 2], food: 18, water: 22, fruit: 0x3c8a34, kind: 'vine', big: 0.2, model: 'melancia' },
   uva: { name: 'Uva', icon: '🍇', days: 1.0, yield: [3, 5], food: 8, water: 6, fruit: 0x7a3290, kind: 'tall' },
   morango: { name: 'Morango', icon: '🍓', days: 0.6, yield: [5, 8], food: 5, water: 3, fruit: 0xe02838, kind: 'bush' },
-  cenoura: { name: 'Cenoura', icon: '🥕', days: 0.6, yield: [3, 5], food: 8, water: 2, fruit: 0xf08020, kind: 'root' },
+  cenoura: { name: 'Cenoura', icon: '🥕', days: 0.6, yield: [3, 5], food: 8, water: 2, fruit: 0xf08020, kind: 'root', model: 'cenoura' },
   milho: { name: 'Milho', icon: '🌽', days: 0.9, yield: [2, 4], food: 12, water: 1, fruit: 0xf0c840, kind: 'corn' },
+  cebola: { name: 'Cebola', icon: '🧅', days: 0.7, yield: [3, 5], food: 6, water: 2, fruit: 0xc08a5a, kind: 'root', model: 'cebola' },
+  pimentao: { name: 'Pimentão', icon: '🫑', days: 0.8, yield: [3, 6], food: 7, water: 4, fruit: 0xb02010, kind: 'bush', model: 'pimentao' },
+  toranja: { name: 'Toranja', icon: '🍊', days: 1.1, yield: [3, 5], food: 10, water: 12, fruit: 0xd8c040, kind: 'tall', model: 'toranja' },
   batata: { name: 'Batata', icon: '🥔', days: 0.8, yield: [3, 6], food: 13, water: 0, fruit: 0xb48a5a, kind: 'root' },
 };
 export const CROP_IDS = Object.keys(CROPS);
@@ -46,6 +49,12 @@ export function isWet(d, now) { return !!d && (d.wet || 0) > now; }
 export function rebase(d, now) { d.prog = grown(d, now); d.lu = now; }
 export function stageOf(d, now) { if (!d || !d.crop) return -1; const f = growFrac(d, now); return f >= 1 ? 3 : f >= 0.55 ? 2 : f >= 0.15 ? 1 : 0; }
 
+// fruto de verdade (modelo enviado, ~1 m normalizado: base em y=0) colado na malha da planta, no tamanho s (m)
+const _fr = {};
+function fruitTris(k) { if (_fr[k]) return _fr[k]; const D = FARM_GLB.fruits[k]; const P = new Int16Array(dec(D.pos).buffer), C = dec(D.col); return (_fr[k] = { n: D.n, P, C }); }
+function fruit(mb, k, x, y, z, s, ry = 0, tilt = 0) { const F = fruitTris(k), cy = Math.cos(ry), sy = Math.sin(ry), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const tf = (o) => { let px = F.P[o] / 1000, py = F.P[o + 1] / 1000, pz = F.P[o + 2] / 1000; const ty = py * ct - pz * st, tz = py * st + pz * ct; py = ty; pz = tz; return [x + (px * cy + pz * sy) * s, y + py * s, z + (-px * sy + pz * cy) * s]; };
+  for (let t = 0; t < F.n; t++) { const o = t * 9, c = [F.C[t * 3] / 255, F.C[t * 3 + 1] / 255, F.C[t * 3 + 2] / 255]; mb.setColor(c, 0.3); mb.flatTri(tf(o), tf(o + 3), tf(o + 6), c); } }
 // ---- modelos das plantas (4 mudas no canteiro de 1,3 m; a terra fica em y≈0,2) ----
 const Y0 = 0.19, SPOTS = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]];
 const LEAF = hex(0x4f8a34), LEAF2 = hex(0x6aa244), STEM = hex(0x5a7a2a), SEEDC = hex(0x3a2818);
@@ -57,15 +66,17 @@ function plant(mb, kind, st, c, x, z, a) {
   switch (kind) {
     case 'head': { const r = big ? 0.16 : 0.11; mb.sphere(M(x, Y0 + r * 0.7, z, a), r, 8, 6, shade(fr, 0.85), 0.75); mb.sphere(M(x, Y0 + r * 0.95, z, a + 1), r * 0.7, 7, 5, shade(fr, 1.12), 0.8); L(0.15, r * 1.6); break; }
     case 'bush': { const h = big ? 0.5 : 0.36; mb.box(M(x, Y0 + h / 2, z), 0.025, h, 0.025, STEM); for (const y of [0.35, 0.6, 0.85]) L(h * y * 2, 0.2 * (1.1 - y * 0.4));
-      if (big) for (let i = 0; i < 6; i++) { const b = a + i * 1.05; mb.sphere(M(x + Math.cos(b) * 0.13, Y0 + h * (0.3 + (i % 3) * 0.22), z + Math.sin(b) * 0.13), c.kind === 'bush' && c.food < 6 ? 0.03 : 0.045, 6, 4, fr); } break; }
+      if (big && c.model) for (let i = 0; i < 5; i++) { const b = a + i * 1.25; fruit(mb, c.model, x + Math.cos(b) * 0.12, Y0 + h * (0.12 + (i % 3) * 0.2), z + Math.sin(b) * 0.13, 0.11, b); } /* pimentão pendurado */
+      else if (big) for (let i = 0; i < 6; i++) { const b = a + i * 1.05; mb.sphere(M(x + Math.cos(b) * 0.13, Y0 + h * (0.3 + (i % 3) * 0.22), z + Math.sin(b) * 0.13), c.kind === 'bush' && c.food < 6 ? 0.03 : 0.045, 6, 4, fr); } break; }
     case 'vine': { for (let i = 0; i < 4; i++) { const b = a + i * 1.57; mb.box(M(x + Math.cos(b) * 0.18, Y0 + 0.03, z + Math.sin(b) * 0.18, -b), 0.36, 0.02, 0.03, STEM); mb.box(M(x + Math.cos(b) * 0.3, Y0 + 0.06, z + Math.sin(b) * 0.3, -b, 1, 0.3), 0.16, 0.015, 0.14, LEAF); }
-      L(0.15, 0.18); if (big) { const r = c.big; mb.sphere(M(x + 0.05, Y0 + r * 0.8, z - 0.05, a, [1.15, 0.85, 1]), r, 10, 7, fr); if (c.kind === 'vine' && c.food > 20) mb.box(M(x + 0.05, Y0 + r * 1.65, z - 0.05), 0.025, 0.08, 0.025, hex(0x6a5a2a)); } else mb.sphere(M(x, Y0 + 0.05, z), 0.05, 6, 4, shade(fr, 0.9)); break; }
+      L(0.15, 0.18); if (big && c.model) fruit(mb, c.model, x + 0.05, Y0 - 0.02, z - 0.05, c.big * 2.1, a); else if (c.model) fruit(mb, c.model, x, Y0, z, 0.09, a); else if (big) { const r = c.big; mb.sphere(M(x + 0.05, Y0 + r * 0.8, z - 0.05, a, [1.15, 0.85, 1]), r, 10, 7, fr); if (c.kind === 'vine' && c.food > 20) mb.box(M(x + 0.05, Y0 + r * 1.65, z - 0.05), 0.025, 0.08, 0.025, hex(0x6a5a2a)); } else mb.sphere(M(x, Y0 + 0.05, z), 0.05, 6, 4, shade(fr, 0.9)); break; }
     case 'tall': { const h = big ? 0.9 : 0.6; mb.box(M(x, Y0 + h / 2, z), 0.03, h, 0.03, hex(0x6a4a2a)); mb.box(M(x, Y0 + h * 0.85, z), 0.36, 0.025, 0.025, hex(0x6a4a2a)); for (const y of [0.4, 0.65, 0.9]) L(h * y * 2, 0.17);
-      if (big) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) mb.sphere(M(x + s * 0.12 + ((i % 3) - 1) * 0.035, Y0 + h * 0.75 - Math.floor(i / 3) * 0.045, z + 0.04), 0.025, 5, 4, fr); break; }
+      if (big && c.model) { mb.sphere(M(x, Y0 + h * 0.95, z), 0.13, 7, 5, LEAF, 0.85); for (let i = 0; i < 6; i++) { const b = a + i * 1.05; fruit(mb, c.model, x + Math.cos(b) * 0.19, Y0 + h * (0.6 + (i % 2) * 0.14), z + Math.sin(b) * 0.19, 0.1, b); } } /* pé de toranja */
+      else if (big) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) mb.sphere(M(x + s * 0.12 + ((i % 3) - 1) * 0.035, Y0 + h * 0.75 - Math.floor(i / 3) * 0.045, z + 0.04), 0.025, 5, 4, fr); break; }
     case 'corn': { const h = big ? 1.3 : 0.8; mb.box(M(x, Y0 + h / 2, z), 0.035, h, 0.035, STEM); for (let i = 0; i < 6; i++) { const b = a + i * 2.4, y = Y0 + h * (0.25 + i * 0.12); mb.box(M(x + Math.cos(b) * 0.15, y, z + Math.sin(b) * 0.15, -b, 1, 0, 0.5), 0.3, 0.015, 0.05, i % 2 ? LEAF : LEAF2); }
       if (big) { mb.cylinder(M(x + 0.05, Y0 + h * 0.5, z, 0, 1, 0, 0.35), 0.035, 0.025, 0.2, 6, hex(0x9ab85a)); mb.box(M(x, Y0 + h + 0.06, z), 0.02, 0.12, 0.02, hex(0xc8a050)); } break; }
     case 'root': { L(0.2, big ? 0.2 : 0.14); for (let i = 0; i < 6; i++) { const b = a + i; mb.box(M(x + Math.cos(b) * 0.03, Y0 + (big ? 0.15 : 0.1), z + Math.sin(b) * 0.03, -b, 1, 0.25), 0.012, big ? 0.3 : 0.2, 0.012, LEAF2); }
-      if (big) mb.sphere(M(x, Y0 + 0.01, z), 0.05, 6, 4, fr, 0.6); break; }
+      if (big && c.model === 'cenoura') fruit(mb, 'cenoura', x, Y0 - 0.06, z, 0.2, a); else if (big && c.model) fruit(mb, c.model, x, Y0 - 0.0, z, 0.15, a); else if (big) mb.sphere(M(x, Y0 + 0.01, z), 0.05, 6, 4, fr, 0.6); break; }
   }
 }
 const _cache = new Map();

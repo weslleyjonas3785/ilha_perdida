@@ -429,8 +429,8 @@ export class VehicleSystem {
     // moto: parado ou em curva fechada põe o pé no chão (do lado de dentro da curva); fora disso, pés nas pedaleiras
     if (T.moto && P.seat) { const sl = Math.abs(v.speed) < 1.3, sharp = Math.abs(v.steer) > 0.32 && Math.abs(v.speed) < 9; P.seat.clip = ent ? 'rideFootL' : sl ? 'rideFootL' : sharp ? (v.steer > 0 ? 'rideFootL' : 'rideFootR') : 'ride'; }
     if (Math.abs(inp.mouse.dx) > 1) this._camHold = 1.5; this._camHold = (this._camHold || 0) - dt; if (this._camHold <= 0 && Math.abs(v.speed) > 1) g.cam.yaw += angleDiff(g.cam.yaw, v.yaw + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.2);
-    if (!g.audio._eng && g.audio.engineStart) g.audio.engineStart(); /* motor sempre ligado (com som) enquanto dirige */
-    { const sp = Math.abs(v.speed), acc = (sp - (v._spPrev ?? sp)) / Math.max(dt, 1e-3); v._spPrev = sp; v._ld = (v._ld || 0) + (Math.max(0, Math.min(1, acc / (T.acc * 0.6))) - (v._ld || 0)) * Math.min(1, dt * 6); g.audio.engineSet(sp < 0.3 ? 0 : sp / T.max, sp < 0.3 && acc < 0.5 ? 0 : v._ld, !!T.moto);  } /* parado: marcha lenta; só acelera o som quando o carro ganha velocidade de verdade */ g.ui.driveHud && g.ui.driveHud(v, T); }
+    if (!g.audio._eng && g.audio.engineStart && !g.player.dead && !v.wrecked) g.audio.engineStart(); /* motor sempre ligado (com som) enquanto dirige */
+    { const sp = Math.abs(v.speed), acc = (sp - (v._spPrev ?? sp)) / Math.max(dt, 1e-3); v._spPrev = sp; v._ld = (v._ld || 0) + (Math.max(0, Math.min(1, acc / (T.acc * 0.6))) - (v._ld || 0)) * Math.min(1, dt * 6); g.audio.engineSet(sp < 0.3 ? 0 : sp / T.max, sp < 0.3 && acc < 0.5 ? 0 : v._ld, !!T.moto, Math.abs(thr));  } /* parado: marcha lenta; só acelera o som quando o carro ganha velocidade de verdade */ g.ui.driveHud && g.ui.driveHud(v, T); }
   // ---------- desenho ----------
   // fumacinha saindo do capô: sinal de que o carro pode ser montado/consertado
   _smoke(v, T) { const r = this.g.renderer, t = (this.g.env.elapsed || 0); const f = [Math.sin(v.yaw), Math.cos(v.yaw)]; const hz = T.moto ? 0.1 : (T.hood ? (T.hood[0] + T.hood[1]) / 2 : 1.4); const by = v.y + (T.moto ? 0.7 : T.belt || 1);
