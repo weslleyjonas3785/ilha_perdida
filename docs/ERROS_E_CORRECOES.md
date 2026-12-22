@@ -65,3 +65,7 @@
 - Peças de vitrine do GLB entravam nas figuras 1, 2, 10 e 11 → corte por distância de 0,6 m da cabeça.
 - Short/calça esticava com as mãos (pesos copiados de vértice de mão do Tom) → vértice de braço só copia de braço, o resto nunca de braço.
 - Artifact no limite de 512 arquivos → ícones empacotados num único JS.
+
+## 22/12 — Base de NPC caía com uma granada
+- Causa: a IA constrói em galho (60 de vida) e a granada tirava 150; além disso a base sem Territoritek levava ×1,6.
+- Correção: granada bem mais fraca contra muros e bases da IA com dano ×0,15 (exceto C4).

@@ -16,7 +16,7 @@ function stakeMesh(box) { const mb = new MeshBuilder(); const w = hex(0x6a4a2a);
 function handMesh() { const mb = new MeshBuilder(); const w = hex(0x6a4a2a), wr = hex(0xb8b4a8); mb.setColor(w, 0.8); for (const x of [-0.05, 0.05]) mb.cylinder(M(x, -0.12, 0), 0.015, 0.01, 0.3, 5, w); mb.setColor(wr, 0.4); for (let k = 0; k < 5; k++) mb.box(M(0, 0.0 + k * 0.012, 0), 0.12, 0.005, 0.005, wr); return mb.build(); }
 
 export class Tripwires {
-  constructor(g) { this.g = g; this.key = 'tripwires'; this.list = []; this.a = null; this.tip = null; const r = g.renderer;
+  constructor(g) { this.g = g; g.tripwires = this; this.key = 'tripwires'; this.list = []; this.a = null; this.tip = null; const r = g.renderer;
     this.M = { stake: r.createMesh(stakeMesh(false)), box: r.createMesh(stakeMesh(true)), wire: r.createMesh(segMesh(hex(0xc8c4b8))), gren: r.createMesh(grenadeMesh(Object.keys(GREN).includes('hg_frag') ? 'hg_frag' : Object.keys(GREN)[0])), c4: r.createMesh(MXS.c4Mesh ? MXS.c4Mesh() : stakeMesh(true)) };
     g.tools.tripwire = r.createMesh(handMesh()); { const mb = new MeshBuilder(); const m = hex(0x8a8e92), h = hex(0xc83a2a); mb.setColor(m, 0.3); mb.box(M(0.012, 0.06, 0), 0.012, 0.06, 0.012, m); mb.box(M(-0.012, 0.06, 0), 0.012, 0.06, 0.012, m); mb.setColor(h, 0.6); mb.box(M(0.018, -0.03, 0), 0.016, 0.11, 0.016, h); mb.box(M(-0.018, -0.03, 0), 0.016, 0.11, 0.016, h); g.tools.pliers = r.createMesh(mb.build()); }
     g.regSave('tripwires', { save: () => this.list.map((t) => ({ a: t.a, b: t.b, item: t.item, ctl: t.ctl })), load: (d) => { this.list = (d || []).map((t) => ({ a: t.a, b: t.b, item: t.item || null, ctl: t.ctl || null, age: 10 })); this.a = null; } });
@@ -37,6 +37,17 @@ export class Tripwires {
     const box = d.querySelector('.wires'); for (const c of cols) { const w = document.createElement('button'); w.style.cssText = `height:22px;border-radius:11px;border:2px solid #111;background:${c[1]};cursor:pointer`; w.title = c[0]; w.onclick = () => { w.disabled = true; w.style.opacity = 0.35; w.style.background = `repeating-linear-gradient(90deg, ${c[1]} 0 40%, transparent 40% 60%, ${c[1]} 60% 100%)`; g.audio.play('snap', { vol: 0.7 });
         if (seq[k] !== c) return end(false); k++; if (k >= seq.length) end(true); }; box.appendChild(w); }
     d.querySelector('.n').onclick = () => end(null); document.body.appendChild(d); }
+  // ponta (estaca com a caixinha) mais perto do jogador, até 2 m — usada pelo TAB
+  nearEnd(p) { let best = null, bd = 2; for (const t of this.list) { const d = Math.hypot(t.a[0] - p[0], t.a[2] - p[2]); if (d < bd && Math.abs(t.a[1] - p[1]) < 2.5) { bd = d; best = t; } } return best; }
+  // quadro da armadilha dentro do inventário (TAB perto dela): slot do explosivo + granadas da mochila para colocar
+  renderBox(el, t) { const g = this.g, ui = g.ui; if (!t || !this.list.includes(t)) { el.innerHTML = ''; el.style.display = 'none'; return; } el.style.display = '';
+    const icon = (id) => ui._icon(id); const slot = t.ctl ? `<div class="slot trapslot on" title="Controle do C4 — clique para retirar">${icon('c4_remote')}</div>` : t.item ? `<div class="slot trapslot on" title="${ITEMS[t.item] ? ITEMS[t.item].name : t.item} — clique para retirar">${icon(t.item)}</div>` : `<div class="slot trapslot empty" title="Vazio: clique numa granada abaixo para armar">💣</div>`;
+    const grens = t.item || t.ctl ? [] : Object.keys(GREN).filter((id) => g.inv.count(id) > 0);
+    el.innerHTML = `<h3 class="hbtitle">🪤 Armadilha de fio <span class="muted">— ${t.ctl ? 'ligada ao controle do C4' : t.item ? 'armada' : 'vazia: coloque uma granada'}</span></h3><div class="trapRow">${slot}<div class="trapGrens">${grens.map((id) => `<div class="slot trapgren" data-id="${id}" title="Colocar ${ITEMS[id] ? ITEMS[id].name : id}">${icon(id)}<b class="qty">${g.inv.count(id)}</b></div>`).join('') || (t.item || t.ctl ? '' : '<span class="muted">Você não tem granada.</span>')}</div><button class="trapMore">Mais opções…</button></div>`;
+    const s0 = el.querySelector('.trapslot'); if (t.item || t.ctl) s0.onclick = () => { if (t.ctl) { g.give('c4_remote', 1); (g.c4Links = g.c4Links || []).push(t.ctl); t.ctl = null; } else { g.give(t.item, 1); t.item = null; } g.audio.play('pin', { vol: 0.4 }); ui.refresh(); };
+    for (const b of el.querySelectorAll('.trapgren')) b.onclick = () => this.arm(t, b.dataset.id);
+    el.querySelector('.trapMore').onclick = () => this.menu(t); }
+  arm(t, id) { const g = this.g; if (t.item || t.ctl || g.inv.count(id) < 1) return; g.inv.remove(id, 1); t.item = id; t.age = 0; g.audio.play('pin', { vol: 0.5 }); g.ui.toast('💣 Armadilha armada', 'ok'); g.ui.refresh(); }
   wantsHand(h) { return h === 'tripwire'; }
   // ponto do chão (ou de cima de algo) para onde a mira aponta, até 5 m
   aimGround() { const g = this.g, e = g.cam.eye, tg = g.cam.target; const d = [tg[0] - e[0], tg[1] - e[1], tg[2] - e[2]]; const L = Math.hypot(...d) || 1; for (let k = 0; k < 3; k++) d[k] /= L;

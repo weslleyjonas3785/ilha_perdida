@@ -63,7 +63,7 @@ export const BP_EXTRA = { wall: { name: 'Muro de madeira', cost: { wood: 4 } }, 
 for (const [k, d] of Object.entries(STYPES)) if (!PIECES[k]) PIECES[k] = { hidden: true, name: d.name, icon: d.icon, cost: d.fixed ? { ...d.fixed } : { wood: 2 }, desc: '', shape: { type: 'box', hx: 1.5, hz: 0.15, h: d.h || 3 } };
 // dano de explosão nas peças por nível [galhos, madeira, pedra, metal]
 const C4N = [1, 2, 4, 5, 12]; /* titânio: 12 C4 */ /* quantos C4 cada material aguenta: galhos 1, madeira 2, pedra 4, ferro 5 */
-const BLAST = { c4: [Infinity, Infinity, 360, 370], rocket: [240, 200, 130, 80], grenade: [150, 120, 55, 25] };
+const BLAST = { c4: [Infinity, Infinity, 360, 370], rocket: [240, 200, 130, 80], grenade: [70, 40, 16, 7] }; /* granada quase não derruba muro: madeira ~7, pedra ~30 granadas */
 // combinações que podem se encostar (o encaixe já impede duas peças no mesmo lugar)
 const compat = (a, b) => { const A = STYPES[a].kind, B = STYPES[b].kind; if (A === 'ladder' || B === 'ladder') return true; const pa = A === 'floor' || A === 'ceil', pb = B === 'floor' || B === 'ceil'; if (pa && pb) return true; if (A === 'wall' || B === 'wall') return true; if ((A === 'cell' && pb) || (B === 'cell' && pa)) return true; return false; };
 const plat = (t) => STYPES[t] && (STYPES[t].kind === 'floor' || STYPES[t].kind === 'ceil');
@@ -426,7 +426,7 @@ export class StructSystem {
     for (const p of [...this.structs()]) { const d = Math.hypot(p.x - p0[0], p.y + 1 - p0[1], p.z - p0[2]); if (d > R + 1.5) continue; const D = p.data; const tier = STYPES[p.type].metal ? 3 : STYPES[p.type].fixed ? 1 : (D.tier || 0); let dd;
       if (T) { /* C4: a peça em que ele grudou leva o golpe inteiro; as do lado só uma parte (não caem juntas) */ const f = kind === 'c4' ? (target ? (p === target ? 1 : d < 4 ? 0.22 : Math.max(0.04, 0.22 * (1 - (d - 4) / Math.max(1, R - 4)))) : (d < 3 ? 1 : d < 6 ? 0.35 : Math.max(0.05, 0.35 * (1 - (d - 6) / Math.max(1, R - 6))))) : 1 - Math.min(1, d / (R + 1.5)) * 0.6; dd = kind === 'c4' ? (maxHp(p.type, tier) / C4N[tier] + 2) * f : T[tier] * f; }
       else { const k = [1, 0.8, 0.45, 0.28, 0.08][tier]; dd = dmg * 4 * k * (1 - Math.min(1, d / (R + 1.5)) * 0.6); }
-      if (D.orphan) dd *= 1.6; /* sem Territoritek: mais frágil */ D.hp -= dd; hit = true; this.showHp(p);
+      const ai = String(D.owner || '').startsWith('ai:'); if (D.orphan && !ai) dd *= 1.6; /* sem Territoritek: mais frágil */ if (ai && kind !== 'c4') dd *= 0.15; /* base dos NPCs: muros bem resistentes (só C4 derruba rápido) */ if (kind === 'grenade' && STYPES[p.type].kind === 'wall') dd *= 0.6; D.hp -= dd; hit = true; this.showHp(p);
       if (D.hp <= 0) this._break(p); else g.net && g.net.onBuild && g.net.onBuild('data', p); }
     // C4 arranca a folha da porta das paredes com porta próximas: ela cai no chão (para o lado contrário da explosão),
     // a tranca vai junto e o vão fica aberto para sempre (mesmo que a parede aguente)

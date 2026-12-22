@@ -316,7 +316,7 @@ export class UI {
   get anyOpen() { return !!this.open; }
   openPanel(name, opts = {}) {
     this.closePanels(true); this.open = name; this.game.input.exitLock();
-    if (name === 'inv') { this.craftAt = opts.at || null; this._craftQ = ''; $('invPanel').classList.remove('hidden'); this.tab(opts.tab || 'inv'); }
+    if (name === 'inv') { this.trap = opts.trap || null; this.craftAt = opts.at || null; this._craftQ = ''; $('invPanel').classList.remove('hidden'); this.tab(opts.tab || 'inv'); }
     if (name === 'build') { $('buildPanel').classList.remove('hidden'); this.renderBuild(); }
     if (name === 'chest') { this.chest = opts.piece; $('chestPanel').classList.remove('hidden'); this.renderChest(); }
     if (name === 'fire') { this.fire = opts.piece; $('firePanel').classList.remove('hidden'); this.renderFire(); }
@@ -384,6 +384,7 @@ export class UI {
   }
   renderInv() {
     const g = this.game, inv = g.inv, C = 46;
+    { let tb = $('trapBox'); if (!tb) { tb = document.createElement('div'); tb.id = 'trapBox'; tb.className = 'trapBox'; const r = document.querySelector('#invPanel .invRight'); r && r.insertBefore(tb, r.querySelector('.hbtitle')); } if (g.tripwires) g.tripwires.renderBox(tb, this.trap); else tb.style.display = 'none'; } /* TAB perto da armadilha de fio */
     // boneco com os espaços de roupa ao redor (chapéu, camisa, colete, luvas, calça, sapatos) + R.A.T, mochila, mão e 2 armas nas costas
     const ec = $('equipCol'); ec.innerHTML = '<div class="eqhead">🎒 <b>Equipar</b></div>'; const doll = document.createElement('div'); doll.className = 'eqgrid2';
     const SN = { hat: ['Cabeça', '⛑'], shirt: ['Blusa', '🧥'], vest: ['Colete', '🦺'], gloves: ['Luva', '🧤'], pants: ['Calças', '👖'], shoes: ['Sapato', '🥾'], suit: ['Roupa RAT', '☣'], back: ['Mochila', '🎒'], hand: ['Mão', '✋'], backA: ['Ombro Direito', '+'], backB: ['Ombro Esquerdo', '+'] };

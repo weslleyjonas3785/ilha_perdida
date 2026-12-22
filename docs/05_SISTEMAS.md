@@ -154,3 +154,6 @@ Missões; hoje também compra maletas seladas e lavadas.
 - Uma malha por material; textura `tN.jpg` (cor) e `tN.webp` (normal). Shader: defines `ORIG` (PBR com rough/metal do material, sem detalhe procedural) e `NRM` (TBN com `a_tan`, location 11).
 - `look.hero` (0–15, padrão 11). `heroOn(L)`: sem traje especial. A malha procedural fica só com acessórios (`noBody`).
 - Se o carregamento falhar, volta para o modelo simples com aviso.
+
+## Armadilha de fio no inventário
+- `Tripwires.nearEnd(pos)` (≤ 2 m) → `ui.openPanel('inv', { trap })`; `ui.renderInv` cria `#trapBox` e chama `tripwires.renderBox(el, t)`; `arm(t, id)` coloca a granada. CSS `.trapBox`.

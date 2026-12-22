@@ -66,3 +66,8 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Ícones: os 262 PNGs viraram `src/game/icons_bundle.js` (limite de 512 arquivos do artifact).
 - HTML único: embute .bin e as texturas de cor; os normal maps 4K ficam só na versão online (limite de 100 MB do GitHub).
 - Multiplayer: o `look.hero` vai no look e os avatares remotos carregam o mesmo personagem.
+
+## 22/12 14:38 — Muros resistentes + armadilha de fio no TAB
+- Granada contra construções: tabela `BLAST.grenade` caiu de [150,120,55,25] para [70,40,16,7] e ainda ×0,6 em paredes. Muro de madeira aguenta ~11 granadas, de pedra dezenas.
+- Bases dos NPCs (`owner 'ai:'`): todo dano que não é C4 ×0,15 e sem o bônus de "sem Territoritek". Muro de galho de NPC aguenta ~10 granadas.
+- Armadilha de fio: tocar TAB a até 2 m da ponta abre o inventário com o quadro "Armadilha de fio": slot do explosivo (clique retira) e as granadas da mochila (clique arma). "Mais opções…" abre o menu antigo (C4, desmontar).
