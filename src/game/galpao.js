@@ -17,7 +17,9 @@ const WALLS = [
 ];
 const lowRoofY = (z) => 5.34 + (z + 8.6) * (6.65 - 5.34) / 4.9; // telhado baixo: z -8.6 → -3.7
 const highRoofY = (z) => 9.39 - (z + 3.7) * (9.39 - 7.44) / 12.3; // telhado alto: z -3.7 → 8.6
-const PLAT = { x0: -14.7, x1: -11.3, z0: -3.62, z1: -2.35, y: 7.12 };
+const PLAT = { x0: -17.9, x1: 17.9, z0: -3.62, z1: -2.35, y: 7.12 }; // passarela de ponta a ponta (lá em cima)
+const STAIR = { x0: 8.4, n: 36, run: 0.28, z0: -2.33, z1: -1.2 }; // escada de degraus subindo para -x até a passarela
+const RAIL_GAPS = [[-2.9, -1.3], [-14.55, -13.75]]; // saída da escada e da escada de mão
 const LAD = { x: -14.15, zw: -2.35 };
 
 export class Galpoes {
@@ -41,7 +43,9 @@ export class Galpoes {
     for (let z = -8.6; z < -3.7; z += 0.35) { const zz = Math.min(-3.7, z + 0.35), y = lowRoofY((z + zz) / 2); box(0, (z + zz) / 2, GW + 0.05, (zz - z) / 2 + 0.01, y - 0.3, y + 0.02); }
     for (let z = -3.7; z < 8.6; z += 0.5) { const zz = Math.min(8.6, z + 0.5), y = highRoofY((z + zz) / 2); box(0, (z + zz) / 2, GW + 0.05, (zz - z) / 2 + 0.01, y - 0.3, y + 0.02); }
     box(0, 0, GW, GD, -1.5, 0.04); // piso de cimento
-    box((PLAT.x0 + PLAT.x1) / 2, (PLAT.z0 + PLAT.z1) / 2, (PLAT.x1 - PLAT.x0) / 2, (PLAT.z1 - PLAT.z0) / 2, PLAT.y - 0.15, PLAT.y); // plataforma da escada
+    box((PLAT.x0 + PLAT.x1) / 2, (PLAT.z0 + PLAT.z1) / 2, (PLAT.x1 - PLAT.x0) / 2, (PLAT.z1 - PLAT.z0) / 2, PLAT.y - 0.15, PLAT.y); // passarela
+    { const h = PLAT.y / STAIR.n; for (let i = 0; i < STAIR.n; i++) { const xa = STAIR.x0 - (i + 1) * STAIR.run, xb = STAIR.x0 - i * STAIR.run, x0 = i === STAIR.n - 1 ? xa - 0.9 : xa; box((x0 + xb) / 2, (STAIR.z0 + STAIR.z1) / 2, (xb - x0) / 2, (STAIR.z1 - STAIR.z0) / 2, Math.max(0, (i + 1) * h - 0.6), (i + 1) * h); } } // escada de degraus
+    { let cur = PLAT.x0; for (const [a0, a1] of [...RAIL_GAPS].sort((p, q) => p[0] - q[0])) { if (a0 > cur) box((cur + a0) / 2, PLAT.z1 - 0.03, (a0 - cur) / 2, 0.04, PLAT.y, PLAT.y + 1.05); cur = a1; } box((cur + PLAT.x1) / 2, PLAT.z1 - 0.03, (PLAT.x1 - cur) / 2, 0.04, PLAT.y, PLAT.y + 1.05); } // guarda-corpo
     // escada até a plataforma (sistema de escadas do jogo)
     { const [x, z] = this.W(G, LAD.x, LAD.zw + 0.42), [ex, ez] = this.W(G, LAD.x, (PLAT.z0 + PLAT.z1) / 2 - 0.1); const nx = G.s, nz = G.c; /* normal local +z */ G.ladder = { x, z, nx, nz, y0: G.y + 0.04, y1: G.y + PLAT.y, ex, ez, galpao: G.id }; if (w.ladders) w.ladders.push(G.ladder); }
     this._apply(G); }
@@ -69,8 +73,14 @@ export class Galpoes {
     return mb.build(); }
   _extraMesh() { const mb = new MeshBuilder(), met = hex(0x5a5e62), yel = hex(0xc8a020);
     mb.setColor(met, 0.5); const lz = LAD.zw; for (const dx of [-0.25, 0.25]) mb.box(M(LAD.x + dx, (PLAT.y + 1) / 2, lz), 0.05, PLAT.y + 1, 0.05, met); for (let y = 0.3; y < PLAT.y + 0.9; y += 0.3) mb.box(M(LAD.x, y, lz), 0.5, 0.035, 0.035, met);
-    mb.box(M((PLAT.x0 + PLAT.x1) / 2, PLAT.y - 0.07, (PLAT.z0 + PLAT.z1) / 2), PLAT.x1 - PLAT.x0, 0.12, PLAT.z1 - PLAT.z0, met); mb.setColor(yel, 0.6); mb.box(M((PLAT.x0 + PLAT.x1) / 2, PLAT.y + 1.0, PLAT.z1), PLAT.x1 - PLAT.x0 - 1.1, 0.05, 0.05, yel); mb.box(M(PLAT.x1, PLAT.y + 1.0, (PLAT.z0 + PLAT.z1) / 2), 0.05, 0.05, PLAT.z1 - PLAT.z0, yel);
-    mb.setColor(met, 0.5); for (const [x, z] of [[PLAT.x1, PLAT.z1], [PLAT.x0 + 1.0, PLAT.z1], [PLAT.x1, PLAT.z0]]) mb.box(M(x, PLAT.y / 2, z), 0.08, PLAT.y, 0.08, met); /* pés da plataforma */
+    mb.box(M((PLAT.x0 + PLAT.x1) / 2, PLAT.y - 0.07, (PLAT.z0 + PLAT.z1) / 2), PLAT.x1 - PLAT.x0, 0.12, PLAT.z1 - PLAT.z0, met);
+    for (let x = PLAT.x0 + 0.1; x < PLAT.x1; x += 0.6) mb.box(M(x, PLAT.y + 0.003, (PLAT.z0 + PLAT.z1) / 2), 0.03, 0.01, PLAT.z1 - PLAT.z0, hex(0x3a3e42)); /* grade do piso */
+    mb.setColor(yel, 0.6); { let cur = PLAT.x0; const seg = (a0, a1) => { if (a1 - a0 < 0.05) return; const m = (a0 + a1) / 2; for (const y of [0.5, 1.02]) mb.box(M(m, PLAT.y + y, PLAT.z1 - 0.03), a1 - a0, 0.05, 0.05, yel); for (let x = a0; x <= a1 + 0.01; x += 1.5) mb.box(M(Math.min(x, a1), PLAT.y + 0.52, PLAT.z1 - 0.03), 0.05, 1.04, 0.05, yel); };
+      for (const [a0, a1] of [...RAIL_GAPS].sort((p, q) => p[0] - q[0])) { seg(cur, a0); cur = a1; } seg(cur, PLAT.x1); }
+    mb.setColor(met, 0.5); for (let x = PLAT.x0 + 0.6; x < PLAT.x1; x += 5.5) mb.box(M(x, PLAT.y / 2, PLAT.z1 - 0.1), 0.12, PLAT.y, 0.12, met); /* pilares da passarela */
+    { const h = PLAT.y / STAIR.n, zc = (STAIR.z0 + STAIR.z1) / 2, wz = STAIR.z1 - STAIR.z0; for (let i = 0; i < STAIR.n; i++) { const xb = STAIR.x0 - i * STAIR.run, x0 = i === STAIR.n - 1 ? xb - STAIR.run - 0.9 : xb - STAIR.run; mb.setColor(met, 0.5); mb.box(M((x0 + xb) / 2, (i + 1) * h - 0.025, zc), xb - x0, 0.05, wz, met); }
+      const L = STAIR.n * STAIR.run, ang = Math.atan2(PLAT.y, L), len = Math.hypot(L, PLAT.y); for (const z of [STAIR.z0 + 0.03, STAIR.z1 - 0.03]) mb.box(M(STAIR.x0 - L / 2, PLAT.y / 2 - 0.12, z, 0, 1, 0, -ang), len, 0.22, 0.05, met); /* longarinas */
+      mb.setColor(yel, 0.6); mb.box(M(STAIR.x0 - L / 2, PLAT.y / 2 + 0.9, STAIR.z1 - 0.03, 0, 1, 0, -ang), len, 0.05, 0.05, yel); /* corrimão */ for (let i = 0; i <= STAIR.n; i += 6) mb.box(M(STAIR.x0 - i * STAIR.run, i * h + 0.45, STAIR.z1 - 0.03), 0.05, 0.9, 0.05, yel); }
     return mb.build(); }
   // calçada de cimento e base (Safe)
   _walkMesh() { const mb = new MeshBuilder(), cim = hex(0x9a9892), base = hex(0x7a7872); mb.setColor(cim, 0.88); const W2 = GW + 2.6, D2 = GD + 2.6; mb.box(M(0, -0.06, 0), W2 * 2, 0.2, D2 * 2, cim); mb.setColor(base, 0.9); mb.box(M(0, -1.2, 0), GW * 2 + 0.3, 2.2, GD * 2 + 0.3, base); return mb.build(); }

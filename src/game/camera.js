@@ -4,8 +4,8 @@ import { clamp, damp } from '../engine/math.js';
 
 export class ThirdPersonCamera {
   constructor() {
-    this.yaw = Math.PI; this.pitch = 0.25; this.dist = 4.2; this.targetDist = 4.2; this.curDist = 4.2;
-    this.pivot = null; this.eye = [0, 5, -5]; this.target = [0, 0, 0]; this.fov = 62 * Math.PI / 180; this.shoulder = 0.45; this.shake = 0; this.aimT = 0; this.baseFov = 62 * Math.PI / 180; this.side = 1; this.sideCur = 1; this.aimZoom = 0.73; this.scopeT = 0;
+    this.yaw = Math.PI; this.pitch = 0.25; this.dist = 2.7; this.targetDist = 2.7; this.curDist = 2.7;
+    this.pivot = null; this.eye = [0, 5, -5]; this.target = [0, 0, 0]; this.fov = 62 * Math.PI / 180; this.shoulder = 0.62; this.shake = 0; this.aimT = 0; this.baseFov = 62 * Math.PI / 180; this.side = 1; this.sideCur = 1; this.aimZoom = 0.73; this.scopeT = 0;
   }
   input(dx, dy, wheel, sens = 1, invertY = false) {
     // sensibilidade moderada + limite contra saltos bruscos do mouse
@@ -30,7 +30,7 @@ export class ThirdPersonCamera {
     this.fov = this.baseFov * (1 - (1 - this.aimZoom) * a);
     this.sideCur = damp(this.sideCur, this.side, 9, dt); // troca de ombro suave (tecla Q)
     const tDist = this.targetDist + (Math.min(this.targetDist, 2.0) - this.targetDist) * a;
-    const sh = (this.shoulder * clamp(this.curDist / 4, 0.3, 1) * (1 - a) + 0.78 * a) * this.sideCur;
+    const sh = (this.shoulder * clamp(this.curDist / 2.7, 0.3, 1) * (1 - a) + 0.78 * a) * this.sideCur;
     // pivô deslocado sobre o ombro, verificando colisão lateral
     const base = this.pivot.slice();
     const side = [base[0] + right[0] * sh, base[1], base[2] + right[2] * sh];
@@ -52,7 +52,7 @@ export class ThirdPersonCamera {
     // primeira pessoa (V): olho na frente do rosto; olhando para baixo vê o próprio corpo (o modelo continua inteiro e sem transparência)
     if (this.fp && !player.dead && !this.forceFP) { const fw = [-dir[0], -dir[1], -dir[2]], hx = Math.sin(this.yaw), hz = Math.cos(this.yaw); const eh = player.swimming ? 1.5 : player.prone || player._roll ? 0.3 : player.crouch ? 1.12 : player.seat ? h - 0.05 : 1.6;
       const lk = clamp(-sp, 0, 1); /* olhando para baixo: o olho vai um pouco mais para frente, para não ver dentro do peito */
-      this.eye = [p[0] + hx * (0.13 - lk * 0.03), p[1] + eh, p[2] + hz * (0.13 - lk * 0.03)]; this.curDist = 0.4;
+      this.eye = [p[0] + hx * (0.27 - lk * 0.04), p[1] + eh + 0.05, p[2] + hz * (0.27 - lk * 0.04)]; /* na frente do rosto do herói (antes ficava dentro da cabeça) */ this.curDist = 0.4;
       if (this.shake > 0) { const s2 = this.shake * 0.05; this.eye[0] += (Math.random() - 0.5) * s2; this.eye[1] += (Math.random() - 0.5) * s2; }
       this.target = [this.eye[0] + fw[0] * 4, this.eye[1] + fw[1] * 4, this.eye[2] + fw[2] * 4]; player.alpha = 1; this.fpOn = true; } else this.fpOn = false;
     // luneta: a câmera vai para o olho do personagem (visão pela mira) e o modelo some da tela

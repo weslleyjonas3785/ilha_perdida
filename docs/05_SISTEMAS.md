@@ -192,3 +192,10 @@ Missões; hoje também compra maletas seladas e lavadas.
 
 ## Controles (`input.js` + `ui.js`)
 - `Input.BINDS` (código padrão → nome), `binds` em `localStorage.ilha_keys`; `_map()` traduz tecla física para o código padrão. UI: `_kbOpen/_kbWait/_kbSave/_kbLeave`.
+
+## Atualizações 22/12 (2)
+- `game.js` `SkillSet` (Set com `has()` liberado quando `admin.on.easy`).
+- Retrato do TAB: `_invPortrait` recorta `items` só do jogador; `renderer.renderFrame({portrait})` pula céu, água e partículas.
+- `power.js`: regra fonte→aparelho/painel liberada; `update` soma `_gin` das fontes diretas (liga com ≥70% da demanda); `_hint()` após ligar; dica ao puxar fio.
+- Galpão: `STAIR` (36 degraus de 0,198 m), passarela `PLAT` x ±17,9, `RAIL_GAPS`.
+- Câmera: `targetDist` 2,7, `shoulder` 0,62; FP olho +0,27 m à frente.

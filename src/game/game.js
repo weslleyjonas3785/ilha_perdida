@@ -136,6 +136,8 @@ const NOISE_R = { step: 9, jump: 6, land: 10, groan: 20, hurt: 14, cough: 16, sw
 // o que dá para fabricar na mão (fora da bancada): mochila improvisada, corda e ferramentas de pedra; o resto só na bancada
 export const HAND_CRAFT = new Set(); // não existe mais fabricação na mão: tudo sai das bancadas
 export const HAND_PIECES = ['campfire', 'bench_pilao', 'bench', 'bench_carp', 'bench_textil', 'bench_med', 'bench_guns', 'bench_tech', 'bench_mech', 'bench_metal', 'furnace', 'flag'];
+// habilidades: no modo Deus (Criar fácil) tudo fica liberado, sem precisar ler os livros
+class SkillSet extends Set { has(k) { return !!(SkillSet.god && SkillSet.god()) || super.has(k); } }
 export class Game {
   static HERO_COUNT = HERO_COUNT; static HERO_NAMES = HERO_NAMES; static HAIR_STYLES = HERO_HAIR; static FACE_COUNT = FACE_COUNT; static SKIN_TONES = SKIN_TONES; static FEM_LOOK = FEM_LOOK; static LOOK_DEFAULT = LOOK_DEFAULT; static HAND_CRAFT = HAND_CRAFT; static HAND_PIECES = HAND_PIECES;
   constructor(canvas) {
@@ -151,7 +153,7 @@ export class Game {
     this.cam = new ThirdPersonCamera(); this.env = new Environment(this); this.fx = new FX(this);
     this.guns = new Firearms(this); this.gore = new Gore(this); this.npcs = new NPCManager(this); this.fires = new FIRE.Campfires(this); this.convoys = new Convoys(this); this.survivors = new Survivors(this); this.trains = new Trains(this); this.thrower = new Thrower(this); this.torch = new Torch(this); this.ptools = new PowerTools(this); this.sawsc = new SawScorpions(this); this.helis = new Helis(this); this.territory = new Territory(this); this.markers = new Markers(this); this.rest = new Rest(this); this.furnace = new Furnaces(this); this.fishing = new Fishing(this); this.grenades = new Grenades(this); this.smoke = new SmokeSignals(this); this.admin = new Admin(this); this.blasts = new Blasts(this); this.struct = new STR.StructSystem(this); this.net = new Net(this); this.inv = new GridInventory(); this._bigPockets = typeof window !== 'undefined' && !!window.__TEST_BIG_POCKETS; this.quick = Array(8).fill(null); this.inv.onChange = () => { this.syncHand && this.equip && this.syncHand(); if (this.ui.open) this.ui.refresh(); }; this.inv.onAdd = (id) => { this._autoQuick(id); this._toBack && this._toBack(id); };
     this.equip = this.freshEquip(); this._applyBack(); this.attach = {}; this.home = null; this.drops = []; this.logs = []; this.falling = []; this.projectiles = []; this.arrows = []; this.clouds = []; this.stats = { built: 0, kills: 0 };
-    this.lastFire = [0, 0]; this.saveT = 60; this.grassCells = new Map(); this.menuT = 0; this.playTime = 0;
+    SkillSet.god = () => !!(this.admin && this.admin.on && this.admin.on.easy); this.lastFire = [0, 0]; this.saveT = 60; this.grassCells = new Map(); this.menuT = 0; this.playTime = 0;
     this.input.wantLock = true;
     this.input.canLock = () => this.state === 'playing' && !this.ui.anyOpen && !(this.struct && this.struct.radial) && !(this.labs && this.labs.task) && !(this.missions && this.missions.open); /* painel do laboratório / livro de missões: mouse livre */
     // Esc solta o mouse no navegador: pausa automaticamente para não deixar o jogo sem controle
@@ -277,13 +279,13 @@ export class Game {
     const sp = typeof window !== 'undefined' && window.__TEST_FIXED_SPAWN ? { ...this.world.spawn, biome: 'forest' } : this.world.randomSpawn(); this.spawnAt = sp; this._clearSpawnArea(sp); this.player.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(this.player.stats, { hunger: 85, thirst: 80, energy: 90 });
     this.player.revive(); this.player.yaw = Math.PI * 0.9; this.cam.yaw = this.player.yaw; this.cam.pivot = null; this.cam.pitch = 0.22;
     this.env.time = 0.3; this.env.day = 1; this.env.setWeather('limpo'); this.env.cur.rain = 0; this.env.cur.fog = 0; this.env.cur.cloud = 0.05; this.env.weatherT = 300; this.playTime = 0;
-    this.skills = new Set(); this._initBooks(null); this.give('book_carpintaria', 1);
+    this.skills = new SkillSet(); this._initBooks(null); this.give('book_carpintaria', 1);
     this.start(); this.saveGame(false);
     setTimeout(() => this.ui.toast('📖 Você tem um <b>Livro de Carpintaria</b>: abra o inventário (Tab), clique com o botão direito nele e escolha <b>Ler</b>.', 'info'), 6000);
     this.ui.toast({ forest: 'Você acordou no meio da floresta…', desert: 'Você acordou no deserto, sob o sol forte…', snow: 'Você acordou na neve. Procure abrigo e fogo!', swamp: 'Você acordou num pântano úmido…' }[this.spawnAt.biome] || 'Você acordou num lugar desconhecido…', 'info');
     setTimeout(() => this.ui.toast('Colete <b>galhos, pedras e fibras</b> (E) e fabrique um <b>machado</b> (Tab → Fabricação).', 'info'), 2500);
   }
-  continueGame() { this.audio.init(); const s = this._loadJSON(SAVE_KEY); if (!s) { this.ui.toast('Nenhum salvamento encontrado', 'warn'); return; } const away = (Date.now() - (s.at || Date.now())) / 1000; const W = this.curWorld(); this._guest = null; if (W && W.guest) { const me = this.look.name; this._myLook = { ...this.look }; this._guest = { me, host: Object.fromEntries(PERSONAL.filter((k) => k in s).map((k) => [k, s[k]])), others: { ...(s.guests || {}) } }; const mine = this._guest.others[me]; delete this._guest.others[me]; if (mine) Object.assign(s, mine); this._guestNew = !mine; } try { this.applySave(s); if (this._guest && this._myLook) { this.look = { ...this._myLook }; this.applyLook && this.applyLook(); } if (this._guestNew) { this._guestNew = false; this.inv.load([]); this.equip = this.freshEquip(); this._applyBack(); this.quick = Array(8).fill(null); this.freshBody && this.freshBody(); this.skills = new Set(['carpintaria']); this.player.stats.hp = 100; this.ui.toast(`☁️ Você entrou no mundo de ${(W && W.name) || 'um amigo'} (o dono está offline)`, 'info'); } if (away > 120 && !this.netClient) this.offlineCatchup(away); } catch (e) { console.error(e); this.ui.toast('Salvamento corrompido — iniciando novo jogo', 'warn'); this.newGame(); return; } this.start(); this.ui.toast('Jogo carregado', 'ok'); }
+  continueGame() { this.audio.init(); const s = this._loadJSON(SAVE_KEY); if (!s) { this.ui.toast('Nenhum salvamento encontrado', 'warn'); return; } const away = (Date.now() - (s.at || Date.now())) / 1000; const W = this.curWorld(); this._guest = null; if (W && W.guest) { const me = this.look.name; this._myLook = { ...this.look }; this._guest = { me, host: Object.fromEntries(PERSONAL.filter((k) => k in s).map((k) => [k, s[k]])), others: { ...(s.guests || {}) } }; const mine = this._guest.others[me]; delete this._guest.others[me]; if (mine) Object.assign(s, mine); this._guestNew = !mine; } try { this.applySave(s); if (this._guest && this._myLook) { this.look = { ...this._myLook }; this.applyLook && this.applyLook(); } if (this._guestNew) { this._guestNew = false; this.inv.load([]); this.equip = this.freshEquip(); this._applyBack(); this.quick = Array(8).fill(null); this.freshBody && this.freshBody(); this.skills = new SkillSet(['carpintaria']); this.player.stats.hp = 100; this.ui.toast(`☁️ Você entrou no mundo de ${(W && W.name) || 'um amigo'} (o dono está offline)`, 'info'); } if (away > 120 && !this.netClient) this.offlineCatchup(away); } catch (e) { console.error(e); this.ui.toast('Salvamento corrompido — iniciando novo jogo', 'warn'); this.newGame(); return; } this.start(); this.ui.toast('Jogo carregado', 'ok'); }
   start() { this._personalClock(); this._safeT = 120; { const S = this.player.stats; if (S) { S.temp = Math.max(S.temp ?? 37, 36.8); S.wet = 0; } } this.input.wantLock = true; this.state = 'playing'; this.ui.showHUD(); this.autoHost(); this.ui.closePanels(true); this.build.cancel(); this.input.enabled = true; this.saveT = 60; }
   pause() { if (this.state !== 'playing' || this.dedicated) return; this.state = 'paused'; this.input.exitLock(); this.ui.showPause(); }
   // dono rodando pelo Hospedar mundo.bat: com o mundo aberto (Configurações do mundo), já abre para os amigos ao entrar no jogo
@@ -386,10 +388,10 @@ export class Game {
     this.syncHand(); if (this.vehicles.driving) this.vehicles.exit(); this.vehicles.load(s.veh); if (this.survivors) { this.survivors.reset(); this.survivors.load(s.surv); } if (!this.missions) this.missions = new Missions(this); this.missions.load(s.miss); if (this.trains) this.trains.load(s.trains); if (this.torch) this.torch.load(s.torch); if (this.ptools) this.ptools.load(s.ptools); this.jerryFuel = s.jerryFuel || 0; this.cards = s.cards && typeof s.cards.cyc === 'number' ? s.cards : null; this._cardState();
     if (s.look) { this.look = { ...LOOK_DEFAULT, ...s.look }; this.applyLook(); }
     this.attach = {}; for (const [k, v] of Object.entries(s.attach || {})) { if (!GUNS[k]) continue; if (typeof v === 'string') { if (ITEMS[v]) this.attach[k] = { scope: v }; } else if (v && typeof v === 'object') { const o = {}; for (const sl of ['scope', 'mag', 'sil']) if (v[sl] === null) o[sl] = null; else if (v[sl] && ITEMS[v[sl]]) o[sl] = v[sl]; this.attach[k] = o; } }
-    this.skills = new Set(s.skills || (s.v >= 2 ? [] : [])); if (!s.skills) this.skills.add('carpintaria'); this._initBooks(s.books);
+    this.skills = new SkillSet(s.skills || (s.v >= 2 ? [] : [])); if (!s.skills) this.skills.add('carpintaria'); this._initBooks(s.books);
     this.map.load(s.marks); this.mining.load(s.veinsSeen); this.markers.load(s.pings); this.home = s.home || null; this.homeBed = s.homeBed ?? null; this.stats = s.stats || { built: 0, kills: 0 }; this.guns.load(s.mags); this.env.load(s.env); this.playTime = s.playTime || 0;
     const P = this.player; P.revive(); this.stream.flush(s.player.pos); P.setPosition(...s.player.pos); P.yaw = s.player.yaw; this.freshBody(); Object.assign(P.stats, s.player.stats); P.crouch = !!s.player.crouch; P.stats.hp = Math.max(P.stats.hp, 1);
-    if (s.cam) { this.cam.yaw = s.cam[0]; this.cam.pitch = s.cam[1]; this.cam.targetDist = 4.2; } this.cam.pivot = null;
+    if (s.cam) { this.cam.yaw = s.cam[0]; this.cam.pitch = s.cam[1]; this.cam.targetDist = 2.7; } this.cam.pivot = null;
     // segurança: se o salvamento colocou o jogador dentro de algo, reposiciona
     const g = this.world.height(P.pos[0], P.pos[2]); if (P.pos[1] < g - 0.5) P.pos[1] = g;
     this._loadExt(s.ext || {});
@@ -839,7 +841,7 @@ export class Game {
     else { this.ui.hideMenus && this.ui.hideMenus(); this._prevSaveKey = SAVE_KEY; SAVE_KEY = 'ilhaperdida_save_w_' + code; if (!s) s = this._loadJSON(SAVE_KEY);
       if (!s) { this.newGame(); }
       else { this.audio.init(); try { this.applySave(s); const away = (Date.now() - (s.at || Date.now())) / 1000; if (away > 120) this.offlineCatchup(away); } catch (e) { console.error(e); this.newGame(); s = null; }
-        if (s) { this.look = myLook; this.applyLook && this.applyLook(); const mine = this._loadJSON(this._mpKey()), P = this.player; this.skills = new Set(mine && mine.skills ? mine.skills : ['carpintaria']);
+        if (s) { this.look = myLook; this.applyLook && this.applyLook(); const mine = this._loadJSON(this._mpKey()), P = this.player; this.skills = new SkillSet(mine && mine.skills ? mine.skills : ['carpintaria']);
           if (mine && mine.inv) { this.inv.load(mine.inv); this.equip = { ...this.freshEquip(), ...mine.equip }; this.quick = mine.quick || Array(8).fill(null); this.stream.flush(mine.pos); P.revive(); P.setPosition(...mine.pos); Object.assign(P.stats, mine.stats || {}); P.stats.hp = Math.max(1, P.stats.hp); }
           else { this.inv.load([]); this.equip = this.freshEquip(); this.quick = Array(8).fill(null); const sp = this.world.randomSpawn(); this.stream.flush([sp.x, 0, sp.z]); P.revive(); P.setPosition(sp.x, this.world.height(sp.x, sp.z), sp.z); this.freshBody(); Object.assign(P.stats, { hp: 100, hunger: 85, thirst: 80, energy: 90 }); this.give('book_carpintaria', 1); }
           this._applyBack(); this.syncHand && this.syncHand(); this.cam.pivot = null; this.start(); } }
@@ -1871,7 +1873,7 @@ export class Game {
     this._dirtyAll(); this.build.load(s.pieces || []); (s.pieces || []).forEach((r) => { const p = this.build.pieces.find((q) => Math.abs(q.x - r.x) < 1e-3 && Math.abs(q.z - r.z) < 1e-3 && Math.abs(q.y - r.y) < 1e-3 && q.type === r.type && !q.uid); if (p) p.uid = r.uid; });
     this.drops = (s.drops || []).map((d) => ({ ...d, items: (d.items || []).filter((it) => ITEMS[it[0]]) })); this.logs = (s.logs || []).map(([x, y, z, rot]) => ({ x, y, z, rot })); this.env.load(s.env);
     const mine = this._loadJSON(this._mpKey()); const P = this.player;
-    if (mine && mine.skills) this.skills = new Set(mine.skills);
+    if (mine && mine.skills) this.skills = new SkillSet(mine.skills);
     if (mine && mine.inv) { this.inv.load(mine.inv); this.equip = { ...this.freshEquip(), ...mine.equip }; this.quick = mine.quick || Array(8).fill(null); this.stream.flush(mine.pos); P.revive(); P.setPosition(...mine.pos); Object.assign(P.stats, mine.stats || {}); P.stats.hp = Math.max(1, P.stats.hp); }
     else { this.equip = this.freshEquip(); this.inv.load([]); this.quick = Array(8).fill(null); const hp = (s.host && s.host.pos) || [w.spawn.x, w.spawn.y, w.spawn.z]; const x = hp[0] + 3, z = hp[2] + 3; this.stream.flush([x, 0, z]); P.revive(); P.setPosition(x, Math.max(this.world.height(x, z), 0), z); this.freshBody(); Object.assign(P.stats, { hunger: 85, thirst: 80, energy: 90 }); }
     this._applyBack(); this.syncHand(); this.applyLook && this.applyLook(); this.cam.pivot = null; this.playTime = 1; this.start();
@@ -2131,7 +2133,7 @@ export class Game {
     const r = this.renderer, P = this.player, cam = this.cam, items = [];
     r.beginFrame();
     if (this.gore && this.gore.kc) this.gore.camera(cam); // câmera lenta seguindo a bala
-    else if (this.ui.open === 'inv' && this.ui.curTab === 'inv' && !this.menuMode && !P.dead && !(P.seat && P.seat.hidden)) { /* inventário: câmera de frente para o personagem (aparece no meio da tela, vestido e com a arma) */ const fw = [Math.sin(P.yaw), Math.cos(P.yaw)], asp = Math.max(1, innerWidth / Math.max(1, innerHeight)), D = 5.6 + (asp - 1.6) * 0.8, cy = P.pos[1] + (P.crouch ? 0.6 : 0.92); cam.eye = [P.pos[0] + fw[0] * D, cy + 0.2, P.pos[2] + fw[1] * D]; cam.target = [P.pos[0], cy - 0.38, P.pos[2]]; cam.fov = 0.6; /* corpo inteiro visível, um pouco mais baixo (cabeça não sai da tela) */ cam.fpOn = false; P.alpha = 1; }
+    else if (this.ui.open === 'inv' && this.ui.curTab === 'inv' && !this.menuMode && !P.dead && !(P.seat && P.seat.hidden)) { /* inventário: câmera de frente para o personagem (aparece no meio da tela, vestido e com a arma) */ const fw = [Math.sin(P.yaw), Math.cos(P.yaw)], asp = Math.max(1, innerWidth / Math.max(1, innerHeight)), D = 5.6 + (asp - 1.6) * 0.8, cy = P.pos[1] + (P.crouch ? 0.6 : 0.92); cam.eye = [P.pos[0] + fw[0] * D, cy + 0.2, P.pos[2] + fw[1] * D]; cam.target = [P.pos[0], cy - 0.38, P.pos[2]]; cam.fov = 0.6; /* corpo inteiro visível, um pouco mais baixo (cabeça não sai da tela) */ cam.fpOn = false; P.alpha = 1; this._invPortrait = true; } else this._invPortrait = false;
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;
     this.env.apply(r, P.pos, inCave);
     r.setCamera(eye, cam.target, cam.fov, cam.fpOn ? 0.03 : 0.1, 1800); /* primeira pessoa: plano perto menor (mãos e corpo não cortam) */
@@ -2222,6 +2224,7 @@ export class Game {
     // colmeias
     for (const hv of this.world.hives) { const t = hv.tree; hv.y = t.felled ? this.world.height(hv.x, hv.z) + 0.75 : t.y + 3.6 * t.s; if (Math.hypot(hv.x - eye[0], hv.z - eye[2]) > 160) continue; items.push({ mesh: this.hiveMesh, model: mat4.compose([hv.x, hv.y, hv.z], hv.id), sphere: [hv.x, hv.y, hv.z, 1.2], tint: hv.honey ? null : [0.55, 0.5, 0.45, 1] }); }
     // jogador
+    const _pS = items.length;
     if (!this.menuMode) {
       const a = this.admin && this.admin.on.invis ? Math.min(P.alpha, 0.28) : P.alpha; /* invisível: para você fica um vulto transparente */
       P.drawDust(r, dt); this.furnace.particles(r, this.env.elapsed);
@@ -2237,6 +2240,7 @@ export class Game {
         if (sc && this.scopeMeshes[sc] && !G.fixedScope) { const mt = SCOPE_MOUNT[G.model] || [0, 0.13, 0.06]; items.push({ smooth: true, mesh: this.scopeMeshes[sc], model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(mt, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); }
         const sm = sl && silMount(gid); if (sm) { this.silMeshes = this.silMeshes || {}; const m = this.silMeshes[sl] || (this.silMeshes[sl] = this.renderer.createMesh(silencerMesh(sl))); items.push({ smooth: true, mesh: m, model: mat4.mul(mat4.create(), P.toolModel, mat4.compose(sm, 0, (G.look && G.look.scale) || 1)), alpha: al, sphere: sph }); } }
     }
+    this._pE = items.length;
     // luzes pontuais: fogueiras, tocha, cristais
     const lights = []; const t = this.env.elapsed; if (!this.menuMode && this.vehicles && this.vehicles.lights) this.vehicles.lights(lights); if (!this.menuMode && this.storms) this.storms.lights(lights); if (!this.menuMode) { this.smoke.lights(lights, eye, t); this.helis.lights(lights, eye); this.territory.lights(lights, eye); this.furnace.lights(lights, eye); if (this.torch && this.torch.lights) this.torch.lights(lights); this.power.lights(lights); for (const a of this.addons || []) if (a.lights) a.lights(lights, eye); }
     for (const p of this.build.pieces) if (p.type === 'campfire' && p.lit) { const d = Math.hypot(p.x - eye[0], p.z - eye[2]); if (d < 120) { lights.push({ pos: [p.x, p.y + 0.8, p.z], range: 14, col: [3.2 * (0.85 + 0.15 * Math.sin(t * 13 + p.x)), 1.5, 0.45], d }); if (d < 70) this.fx.fire([p.x, p.y, p.z], 1); } }
@@ -2267,7 +2271,8 @@ export class Game {
       const sv = (this.env.sand || 0) * this._desK; this._sandHere = sv; this._sandVis = lerp(this._sandVis || 0, inCave || this._shE ? 0 : sv, Math.min(1, dt * 3)); const el = document.getElementById('sandFx'); if (el) { const o = this._sandVis > 0.02 ? (this._sandVis * 0.8).toFixed(2) : '0'; if (el._o !== o) { el._o = o; el.style.opacity = o; el.classList.toggle('on', o !== '0'); } } }
     this.fx.update(dt, r, eye, inCave || this._shE ? 0 : this.env.cur.rain * (1 - 0.95 * (this._desK || 0)), night); this.fx.sandStorm(r, eye, this._sandVis || 0, night);
     const under = eye[1] < WATER - 0.05 && this.world.height(eye[0], eye[2]) < WATER;
-    r.renderFrame(items, { overlay: under ? [0.05, 0.25, 0.32, 0.55] : null });
+    if (this._invPortrait && this._pE != null) { items.splice(this._pE); items.splice(0, _pS); } /* TAB: só o personagem, sem cenário na frente nem atrás */
+    r.renderFrame(items, { overlay: under && !this._invPortrait ? [0.05, 0.25, 0.32, 0.55] : null, portrait: this._invPortrait ? [0.06, 0.07, 0.08] : null });
     // áudio ambiente
     let fire = 0; for (const l of lights) if (l.col[2] < 0.5) fire = Math.max(fire, clamp(1 - Math.hypot(l.pos[0] - P.pos[0], l.pos[2] - P.pos[2]) / 12, 0, 1));
     const wd = this._waterNear(P.pos);

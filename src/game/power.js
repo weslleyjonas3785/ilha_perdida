@@ -19,7 +19,7 @@ export const PRINTS = [
   { id: 'scope4', out: 'scope4', n: 1, cost: { filament: 2, gunparts: 1, circuit: 1 }, time: 30 },
   { id: 'scope8', out: 'scope8', n: 1, cost: { filament: 3, gunparts: 1, circuit: 2, crystal: 1 }, time: 40 },
 ];
-const MAXLINK = { drillrig: 1, printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 1, wind: 1, waterwheel: 1, rod: 1, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
+const MAXLINK = { drillrig: 1, printer: 1, charger: 1, elamp: 1, panel: PANEL_MAX + 1, solar: 2, wind: 2, waterwheel: 2, rod: 1, generator: 2, battery: 4, eswitch: PANEL_MAX + 1, ebutton: PANEL_MAX + 1, pump: 1, wtank: 0, door: 1, wallgate: 1, s_doorway: 1 };
 const KIND = (p) => (PIECES[p.type] && PIECES[p.type].power) || null; // gen | store | hub | use
 // ponto onde o fio encosta em cada aparelho (coordenadas locais)
 const ANCHOR = { drillrig: [0.6, 1.3, -0.84], printer: [0.42, 0.18, -0.32], panel: [0, 0.95, 0], solar: [0.2, 0.4, 0.24], wind: [0, 0.25, 0.4], waterwheel: [0.98, 1.4, 0.18], battery: [0.15, 0.62, 0], charger: [0.38, 0.5, 0.22], elamp: [0, 0.3, 0.2], rod: [0.25, 0.3, 0], pump: [-0.32, 0.27, 0.33], eswitch: [0, 1.15, 0.12], ebutton: [0, 1.15, 0.12], door: [1.2, 2.2, 0], wallgate: [1.3, 2.2, 0], s_doorway: [0.7, 2.5, 0] };
@@ -44,7 +44,8 @@ export class PowerSystem {
   rule(a, b) { const ka = KIND(a), kb = KIND(b); if (ka === 'tank' || kb === 'tank') return 'O reservatório não usa energia: ligue-o na bomba com canos de ferro'; const has = (p, ks) => p.data.links.map((u) => this.byUid(u)).filter((o) => o && ks.includes(KIND(o))).length;
     const pair = (x, y) => (ka === x && kb === y) || (ka === y && kb === x); const of = (k) => (ka === k ? a : b); const isSw = (p) => p.type === 'eswitch' || p.type === 'ebutton';
     if (pair('gen', 'store')) { const bt = of('store'); return has(bt, ['gen']) >= 3 ? 'A ENTRADA da bateria já tem 3 fontes' : null; }
-    if (ka === 'gen' || kb === 'gen') return 'A fonte de energia vai na ENTRADA (polo vermelho) de uma bateria de energia';
+    if (ka === 'gen' && kb === 'gen') return 'Fonte não liga em fonte: ligue a fonte numa bateria ou direto no aparelho';
+    if (ka === 'gen' || kb === 'gen') { const o = ka === 'gen' ? b : a; if (o.type === 'rod' || (ka === 'gen' ? a : b).type === 'rod') return 'O para-raios só carrega baterias (ligue na ENTRADA da bateria)'; return null; } /* fonte direto no aparelho, painel ou interruptor: funciona só enquanto a fonte gera */
     if (ka === 'store' && kb === 'store') return 'Bateria não liga em bateria: ligue a SAÍDA num painel elétrico, interruptor ou aparelho';
     if (ka === 'store' || kb === 'store') { const bt = of('store'); return has(bt, ['hub', 'use', 'door']) >= 1 ? 'A SAÍDA da bateria já está ligada (use um painel elétrico para ligar até 3 coisas)' : null; }
     if (ka === 'hub' && kb === 'hub') return isSw(a) || isSw(b) ? null : 'Painel não liga em painel: use um interruptor entre eles';
@@ -59,7 +60,8 @@ export class PowerSystem {
     const g = this.g; if (p.type === 'wtank') return g.ui.toast('O reservatório não usa energia: ligue-o na bomba com canos de ferro', 'warn'); if (g.inv.count('copperwire') < 1) return g.ui.toast('Precisa de fio de cobre (fabrique na bancada: circuito + sucata)', 'warn');
     if (p.data.links.length >= (MAXLINK[p.type] ?? 1)) return g.ui.toast(`${PIECES[p.type].name} já tem o máximo de ligações`, 'warn');
     this.wiring = { from: p }; g.ui.closePanels(true); g.onPanelClosed && g.onPanelClosed(); g.audio.play('cloth');
-    g.ui.toast(`〰️ Puxando fio de ${PIECES[p.type].name}. Leve até outro aparelho e aperte E (até ${WIRE_MAX} m). X cancela.`, 'info');
+    const K = KIND(p), tip = K === 'gen' ? 'Leve até a ENTRADA de uma bateria (guarda energia) ou direto no aparelho' : K === 'store' ? 'Leve até o aparelho, painel ou interruptor (sai pela SAÍDA verde) — ou até uma fonte para carregar' : K === 'use' ? 'Leve até a SAÍDA de uma bateria, um painel ou direto numa fonte (placa solar, turbina, roda d\'água, gerador)' : 'Leve até a bateria/fonte e depois ligue os aparelhos';
+    g.ui.toast(`〰️ Puxando fio de ${PIECES[p.type].name}. ${tip} e aperte E (até ${WIRE_MAX} m). X cancela.`, 'info');
   }
   cancelWire(msg) { if (!this.wiring) return; this.wiring = null; if (msg) this.g.ui.toast(msg, 'warn'); }
   connect(a, b) {
@@ -70,9 +72,16 @@ export class PowerSystem {
     const d = this.dist(a, b); if (d > WIRE_MAX) { g.ui.toast(`Longe demais: ${d.toFixed(0)} m (máx ${WIRE_MAX} m)`, 'warn'); return false; }
     const n = this.wiresFor(a, b); if (g.inv.count('copperwire') < n) { g.ui.toast(`Precisa de ${n} fio(s) de cobre para ${d.toFixed(0)} m`, 'warn'); return false; }
     g.inv.remove('copperwire', n); a.data.links.push(b.data.uid); b.data.links.push(a.data.uid); this.dirty = true; g.audio.play('build');
-    const role = (x, y) => x.type === 'battery' ? (KIND(y) === 'gen' ? ' (entrada)' : ' (saída)') : ''; const hint = '';
+    const role = (x, y) => x.type === 'battery' ? (KIND(y) === 'gen' ? ' (entrada)' : ' (saída)') : ''; const hint = this._hint(a, b);
     g.ui.toast(`🔌 ${PIECES[a.type].name}${role(a, b)} ligado a ${PIECES[b.type].name}${role(b, a)} (${n} fio${n > 1 ? 's' : ''})${hint}`, 'ok'); return true;
   }
+  // dica do próximo passo depois de ligar o fio
+  _hint(a, b) { const ks = [KIND(a), KIND(b)], has = (k) => ks.includes(k); const dev = [a, b].find((o) => KIND(o) === 'use');
+    if (has('gen') && has('store')) return '. Agora puxe outro fio da SAÍDA da bateria (polo verde) até o aparelho ou um painel elétrico';
+    if (has('gen') && dev) return `. ${PIECES[dev.type].name} funciona enquanto a fonte gera; para guardar energia (noite/sem vento), passe por uma bateria`;
+    if (has('gen') && has('hub')) return '. Agora ligue os aparelhos no painel/interruptor';
+    if (has('store') && dev) return `. Pronto: ${PIECES[dev.type].name} usa a energia da bateria — confira se a bateria tem uma fonte na ENTRADA`;
+    if (has('hub')) return '. Ligue até 3 aparelhos nele e a outra ponta numa bateria ou fonte'; return ''; }
   disconnect(a, uid) { const b = this.byUid(uid); a.data.links = a.data.links.filter((u) => u !== uid); if (b) b.data.links = b.data.links.filter((u) => u !== a.data.uid); this.dirty = true; const n = b ? this.wiresFor(a, b) : 1; this.g.give('copperwire', Math.ceil(n / 2)); }
   // ao desmontar um aparelho: solta os fios e devolve o que estava dentro
   onRemove(p) { if (!p.data) return; if (p.type === 'pump' && this.g.pipes) this.g.pipes.onRemove(p); for (const uid of [...p.data.links]) this.disconnect(p, uid);
@@ -128,6 +137,7 @@ export class PowerSystem {
     for (const p of all) { p.powered = false; p.out = KIND(p) === 'gen' ? this.output(p) : 0; if (p.type === 'ebutton' && p.data.pulse > 0) p.data.pulse -= dt; }
     for (const b of all) { if (b.type !== 'battery') continue; const d = b.data; const gen = this.sourcesOf(b).reduce((a, q) => a + (q.out || 0), 0); const devs = this.devicesOf(b); const use = devs.reduce((a, q) => a + this.demand(q), 0);
       d.charge = Math.max(0, Math.min(BATT_CAP, (d.charge || 0) + (gen - use) * dt)); b.gen = gen; b.use = use; const ok = d.charge > 0 || gen >= use && gen > 0; for (const q of devs) if (ok) { q.powered = true; q.bat = b; } }
+    { for (const q of all) q._gin = 0; for (const gp of all) { if (KIND(gp) !== 'gen' || !gp.out) continue; const devs = this.devicesOf(gp); for (const q of devs) { q._gin += gp.out / devs.length; q.genDirect = gp; } } for (const q of all) if (q._gin > 0 && !q.powered && q._gin >= this.demand(q) * 0.7) { q.powered = true; q.bat = null; } } /* fonte ligada direto no aparelho (sem bateria): funciona enquanto gera */
     for (const p of all) {
       if (p.type === 'printer' && p.data.job && p.powered) { const j = p.data.job; j.t += dt; if (j.t >= j.time) this._finish(p); }
       if (p.type === 'charger' && p.powered) for (const q of p.data.slots) { const c = CHARGE_T[q[0]]; if (!c) continue; q[1] += dt; if (q[1] >= c[0]) { q[0] = c[1]; q[1] = 0; if (Math.hypot(p.x - g.player.pos[0], p.z - g.player.pos[2]) < 30) { g.audio.play('click'); g.ui.toast(`🔋 ${ITEMS[c[1]].name} carregada no carregador`, 'ok'); } } }

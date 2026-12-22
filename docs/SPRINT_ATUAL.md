@@ -120,3 +120,13 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Tiro estraga roupa/colete/mochila por calibre (boa → mediana → danificada → destruída; Barrett destrói). Destruída sai do corpo; mochila destruída derruba o conteúdo; tiro pode estragar itens guardados. Conserto: Kit de costura ou bancada têxtil (E, 2 linhas).
 - Criação: 10 tons de pele e 12 cores de cabelo com nome.
 - Configurações → Controles: clicar na tecla, apertar a nova, Salvar; sair com mudanças pergunta se salva.
+
+## 22/12 (2) — soco, câmeras, ADM, galpão, habilidades, TAB, modo Deus, energia
+- Soco: mãos/antebraços seguem o braço (antes as mãos ficavam presas ao quadril e esticavam).
+- Primeira pessoa: olho na frente do rosto. Terceira pessoa: mais perto, sobre o ombro direito (2,7 m).
+- ADM: botão X para fechar (sem o F1 no canto).
+- Galpão: escada de degraus + passarela de ponta a ponta lá em cima, com guarda-corpo.
+- Habilidades em cartões pequenos lado a lado (clique abre o que libera).
+- TAB: só o personagem, sem cenário; nome escolhido na criação no lugar de "Sobrevivente".
+- Modo Deus "Liberar tudo / criar fácil": todas as habilidades sem ler livros.
+- Energia: fonte liga direto no aparelho (funciona enquanto gera); dicas em texto do próximo passo.

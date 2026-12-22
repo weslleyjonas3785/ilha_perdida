@@ -86,3 +86,7 @@
 - Paredes sumiam por dentro (malha de um lado só): `doubleSided` no corpo e nas portas.
 - Grama e árvores dentro do galpão: `world.inGalpao` no gerador de tiles e na grama; Safe usa `world.galpaoSafe`.
 - Listras no piso (sombra rasante no próprio piso): piso de cimento e calçada com `shadow: false`.
+
+## 22/12 (2)
+- Mãos paradas/esticando no soco: pele das mãos (abaixo de 0,93 m na pose original) era classificada como tronco; `build_mod.py` agora marca o corpo inteiro e mangas encostadas no braço como braço.
+- Inventário quebrava com espaço de roupa vazio (`it.pockets` de null) — corrigido.

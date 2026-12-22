@@ -260,22 +260,22 @@ export class Renderer {
     const rt = this._ensureTargets();
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.main);
     gl.viewport(0, 0, rt.w, rt.h);
-    gl.clearColor(this._fogLin[0], this._fogLin[1], this._fogLin[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const PT = opts.portrait; if (PT) gl.clearColor(PT[0], PT[1], PT[2], 1); else gl.clearColor(this._fogLin[0], this._fogLin[1], this._fogLin[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // ---- céu ----
-    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    if (!PT) { gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     const sp = this.skyProg; gl.useProgram(sp.prog);
     gl.uniformMatrix4fv(sp.u.u_invVP, false, this.invVP); gl.uniform3fv(sp.u.u_camPos, this.camPos);
     gl.uniform3fv(sp.u.u_sunDir, e.sunDir); gl.uniform3fv(sp.u.u_moonDir, e.moonDir); gl.uniform3fv(sp.u.u_zenith, e.zenith);
     gl.uniform3fv(sp.u.u_horizon, e.horizon); gl.uniform3fv(sp.u.u_fogCol, this._fogLin); gl.uniform3fv(sp.u.u_scatterCol, e.scatterCol); gl.uniform1f(sp.u.u_night, e.night);
     gl.uniform1f(sp.u.u_cloud, e.cloud); gl.uniform1f(sp.u.u_time, e.time); gl.uniform1f(sp.u.u_fogAmt, e.fogAmt); gl.uniform1f(sp.u.u_flash, e.flash);
     gl.bindVertexArray(this.fsVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     // ---- opacos ----
     this._lastProg = null;
     const transp = [];
     for (const it of items) { if (it.alpha !== undefined && it.alpha < 0.99) { transp.push(it); continue; } this._drawItem(it, false); }
     // ---- água ----
-    if (this.water) {
+    if (this.water && !PT) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
       const wp = this.waterProg; gl.useProgram(wp.prog);
       gl.uniformMatrix4fv(wp.u.u_viewProj, false, this.viewProj); gl.uniform1f(wp.u.u_time, e.time);
@@ -293,7 +293,7 @@ export class Renderer {
     for (const it of transp) this._drawItem(it, false);
     gl.depthMask(true);
     // ---- partículas ----
-    if (this.partCount) {
+    if (this.partCount && !PT) {
       const pp = this.partProg; gl.useProgram(pp.prog);
       gl.uniformMatrix4fv(pp.u.u_viewProj, false, this.viewProj); gl.uniform3fv(pp.u.u_camRight, this.camRight); gl.uniform3fv(pp.u.u_camUp, this.camUp);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partData, 0, this.partCount * 9);
