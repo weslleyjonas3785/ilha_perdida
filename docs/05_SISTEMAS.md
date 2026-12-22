@@ -157,3 +157,9 @@ Missões; hoje também compra maletas seladas e lavadas.
 
 ## Armadilha de fio no inventário
 - `Tripwires.nearEnd(pos)` (≤ 2 m) → `ui.openPanel('inv', { trap })`; `ui.renderInv` cria `#trapBox` e chama `tripwires.renderBox(el, t)`; `arm(t, id)` coloca a granada. CSS `.trapBox`.
+
+## Telas (inventário / criação / ADM)
+- Inventário: `index.html` `.inv3` (`.i3L/.i3M/.i3R`); `ui.renderInv` monta `.dollWrap` (2 colunas de espaços + `.stage` transparente). Câmera: `game.render` com `ui.open==='inv' && curTab==='inv'` põe a câmera de frente ao jogador (D 4,7 m). `body.invFull` esconde o HUD.
+- Criação: `ui._craftEntries()` (receitas da estação atual + estações na mão), categoria pelo `type` do item; `_craftCan/_craftMax/_craftTierOk`; estado `_craftCat/_craftSel/_craftN/_craftOnly/_craftQ`.
+- ADM: páginas `itens|god|tp|clima|veh|eventos|players|system|console`; teleporte `_pageTp/_tpInit/_tpSet` usa `g.map.base` e `world.sites`.
+- Ícones extras: `ITEM_ICONS` (item_icons.js) → `items.js` define `img = id` para quem não tinha; `iconSrc` procura em FARM_ICONS, ICONS, ITEM_ICONS.

@@ -482,7 +482,7 @@ export class Game {
     if (act.nvg) this.toggleNvg();
     if (act.lights && this.equip.hand === 'flashlight' && !(this.vehicles && (this.vehicles.driving || this.vehicles.riding))) { if (!(this.equip.lampCell > 0)) this.ui.toast('🔋 Lanterna sem bateria — arraste uma bateria até ela ou clique nela no inventário', 'warn'); else { this.equip.lampSw = !this.equip.lampSw; this.audio.play('click'); this.ui.toast(this.equip.lampSw ? '🔦 Lanterna ligada (L)' : 'Lanterna desligada (L)', 'info'); } } /* L liga/desliga a lanterna na mão */
     if (act.inventory) { if (ui.open || ui.anyOpen) ui.closePanels(); /* TAB fecha qualquer janela aberta (baú, armário, caixa, fogueira, inventário…) */ else if (!P.dead) this._tabDown = performance.now(); }
-    if (this._tabDown) { const held = this.input.keys.has('Tab'), dtab = performance.now() - this._tabDown; if (!held || P.dead) { this._tabDown = 0; if (!P.dead && dtab < 320 && !ui.open) { ui.openPanel('inv', { tab: 'inv', trap: this.tripwires && this.tripwires.nearEnd(P.pos) }); this._invAnimStart(); } } else if (dtab >= 320) { this._tabDown = 0; if (this.bodycare) this.bodycare.openWheel(); } } /* toque no TAB = inventário; segurar = roda (vaso / corpo) */
+    if (this._tabDown) { const held = this.input.keys.has('Tab'), dtab = performance.now() - this._tabDown; if (!held || P.dead) { this._tabDown = 0; if (!P.dead && dtab < 320 && !ui.open) { ui.openPanel('inv', { tab: 'inv', trap: this.tripwires && this.tripwires.nearEnd(P.pos) }); /* em pé, de frente: o personagem aparece no meio do inventário */ } } else if (dtab >= 320) { this._tabDown = 0; if (this.bodycare) this.bodycare.openWheel(); } } /* toque no TAB = inventário; segurar = roda (vaso / corpo) */
     this._invAnimTick();
     if (act.equipment) { if (ui.open === 'inv' && ui.curTab === 'equip') ui.closePanels(); else ui.openPanel('inv', { tab: 'equip' }); }
     if (act.build && this.guns.canToggle(this.guns.gunId) && !ui.anyOpen && !this.build.mode) { this.guns.toggleMode(); act = { ...act, build: false }; } // B com fuzil na mão: modo de disparo
@@ -2109,6 +2109,7 @@ export class Game {
     const r = this.renderer, P = this.player, cam = this.cam, items = [];
     r.beginFrame();
     if (this.gore && this.gore.kc) this.gore.camera(cam); // câmera lenta seguindo a bala
+    else if (this.ui.open === 'inv' && this.ui.curTab === 'inv' && !this.menuMode && !P.dead && !(P.seat && P.seat.hidden)) { /* inventário: câmera de frente para o personagem (aparece no meio da tela, vestido e com a arma) */ const fw = [Math.sin(P.yaw), Math.cos(P.yaw)], D = 4.7, cy = P.pos[1] + (P.crouch ? 0.6 : 0.92); cam.eye = [P.pos[0] + fw[0] * D, cy + 0.25, P.pos[2] + fw[1] * D]; cam.target = [P.pos[0], cy - 0.42, P.pos[2]]; cam.fov = 0.6; cam.fpOn = false; P.alpha = 1; }
     const eye = cam.eye, inCave = !this.menuMode && P.inCave;
     this.env.apply(r, P.pos, inCave);
     r.setCamera(eye, cam.target, cam.fov, cam.fpOn ? 0.03 : 0.1, 1800); /* primeira pessoa: plano perto menor (mãos e corpo não cortam) */

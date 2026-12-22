@@ -9,6 +9,7 @@
 import { ITEMS, PIECES, FREE } from './items.js';
 import { VTYPES } from './vehicles.js';
 import { DEFS } from './creatures.js';
+import { HALF, SIZE } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -52,7 +53,7 @@ const CATS = [
 
 export class Admin {
   constructor(game) {
-    this.g = game; this.on = Object.fromEntries(GOD.map(([k]) => [k, false])); this.isOpen = false; this.tab = 'drop'; this.page = 'geral';
+    this.g = game; this.on = Object.fromEntries(GOD.map(([k]) => [k, false])); this.isOpen = false; this.tab = 'drop'; this.page = 'itens';
     this.cat = 'all'; this.sel = null; this.qty = 1; this.dest = 'me'; this.cart = []; this.tpMode = false; this.search = ''; this.log = [];
     window.addEventListener('keydown', (e) => { if (e.code === 'F1' && e.ctrlKey && e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.toggle(); } else if (e.code === 'F1') e.preventDefault(); }, true);
   }
@@ -68,9 +69,9 @@ export class Admin {
   // ---------- montagem da tela ----------
   _build() {
     if ($('adminPanel')) return; const el = document.createElement('div'); el.id = 'adminPanel'; el.className = 'hidden';
-    el.innerHTML = `<div class="adm"><div class="admHead"><div><b>ILHA PERDIDA — PAINEL DO DONO</b> <span id="admId"></span></div><div class="admSt">🌐 STATUS DO MUNDO: <span id="admStatus"></span></div><button class="admX" data-x="1">✕</button></div>
-      <div class="admBody"><div class="admSide">${[['geral', 'DADOS GERAIS'], ['players', 'JOGADORES'], ['world', 'MUNDO'], ['system', 'SISTEMA'], ['console', 'CONSOLE'], ['exit', 'SAIR']].map(([k, n]) => `<button data-page="${k}">${n}</button>`).join('')}</div>
-      <div class="admMain" id="admMain"></div></div></div>`;
+    el.innerHTML = `<div class="adm adm2"><div class="admHead"><div><div class="admCrumb">ILHA PERDIDA / FERRAMENTAS DE DESENVOLVIMENTO</div><div class="admTitle">PAINEL DE ADMINISTRAÇÃO</div><div class="admSubT">Ferramentas do jogador · itens, teleporte e mundo <span id="admId"></span> · <span id="admStatus"></span></div></div><button class="admX" data-x="1"><kbd>F1</kbd> FECHAR ✖</button></div>
+      <div class="admSide">${[['itens', 'ITENS'], ['god', 'MODO DEUS'], ['tp', 'TELEPORTE'], ['clima', 'CLIMA E HORA'], ['veh', 'VEÍCULOS'], ['eventos', 'EVENTOS'], ['players', 'JOGADORES'], ['system', 'DIAGNÓSTICO'], ['console', 'CONSOLE']].map(([k, n]) => `<button data-page="${k}">${n}</button>`).join('')}</div>
+      <div class="admMain" id="admMain"></div><div class="admFoot"><span>Ferramentas ADM · o jogo continua rodando enquanto o painel está aberto</span><span><kbd>ESC</kbd> voltar ao jogo</span></div></div>`;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => this._click(e)); el.addEventListener('input', (e) => this._input(e)); el.addEventListener('change', (e) => this._input(e));
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'admCmd') { this.run(e.target.value); e.target.value = ''; } if (e.key === 'Escape') this.close(); });
@@ -93,7 +94,12 @@ export class Admin {
     if (a === 'clear') this.cart = [];
     if (a === 'godoff') { for (const k of Object.keys(this.on)) this.set(k, false); this.say('Modo deus desativado'); }
     if (a === 'reset') this.resetStats();
-    if (a === 'tp') { this.close(true); this.g.ui.openPanel('map'); this.tpMode = true; this.g.ui.toast('🗺 Clique no mapa para onde quer ir (teleporte do modo deus)', 'info'); return; }
+    if (a === 'tpz') { if (this.tpV) { this.tpV.s = Math.max(0.02, Math.min(6, this.tpV.s * +d.arg)); this._tpDraw && this._tpDraw(); } return; }
+    if (a === 'tpall') { if (this.tpV) { this.tpV.cx = 0; this.tpV.cz = 0; this.tpV.s = 470 / SIZE; this._tpDraw && this._tpDraw(); } return; }
+    if (a === 'tpme') { const P = this.g.player; if (this.tpV) { this.tpV.cx = P.pos[0]; this.tpV.cz = P.pos[2]; this.tpV.s = 0.6; this._tpDraw && this._tpDraw(); } return; }
+    if (a === 'tpgo') { const x = +$('tpX').value, z = +$('tpZ').value; if (!isFinite(x) || !isFinite(z)) return; this.close(true); this.teleport(x, z); this.g.onPanelClosed && this.g.onPanelClosed(); return; }
+    if (a === 'tp') { this.page = 'tp'; return this.render(); }
+    if (a === 'tp_old') { this.close(true); this.g.ui.openPanel('map'); this.tpMode = true; this.g.ui.toast('🗺 Clique no mapa para onde quer ir (teleporte do modo deus)', 'info'); return; }
     if (a === 'gotoand') this.gotoAndarilho(+arg); if (a === 'bringand') this.bringAndarilho(+arg); if (a === 'goto') this.gotoPlayer(+arg); if (a === 'bring') this.bringPlayer(+arg);
     if (a === 'time') { this.g.env.time = +arg; this.say('Hora alterada'); } if (a === 'day') { this.g.env.day++; this.say('Dia +1'); }
     if (a === 'weather') { this.g.env.setWeather(arg); this.say('Clima: ' + arg); }
@@ -115,12 +121,16 @@ export class Admin {
     $('admId').textContent = `[ID: ${N ? N.pid() : 'local'}]`; $('admStatus').textContent = N && N.host ? `HOSPEDANDO "${N.worldName}" · ${1 + N.peers.size} jogador(es)` : N && N.active ? `ONLINE "${N.worldName || ''}" · ${1 + N.peers.size} jogador(es)` : 'MUNDO LOCAL (solo)';
     for (const b of document.querySelectorAll('.admSide button')) b.classList.toggle('on', b.dataset.page === this.page);
     const M = $('admMain');
-    if (this.page === 'geral') M.innerHTML = this._pageGeral();
+    if (this.page === 'geral') this.page = 'itens'; M.className = 'admMain pg-' + this.page;
+    if (this.page === 'itens' || this.page === 'veh') { this.tab = 'drop'; if (this.page === 'veh') this.cat = 'veh'; else if (this.cat === 'veh') this.cat = 'all'; M.innerHTML = this._pageGeral(); }
+    else if (this.page === 'god') { this.tab = 'god'; M.innerHTML = this._pageGeral(); }
+    else if (this.page === 'tp') { M.innerHTML = this._pageTp(); this._tpInit(); }
+    else if (this.page === 'clima' || this.page === 'eventos') { const h = this._pageWorld(), cut = h.indexOf('<div class="admSub">INIMIGOS E LOOT</div>'); M.innerHTML = cut < 0 ? h : this.page === 'clima' ? h.slice(0, cut) : '<h3>EVENTOS</h3>' + h.slice(cut); }
     else if (this.page === 'players') M.innerHTML = this._pagePlayers();
     else if (this.page === 'world') M.innerHTML = this._pageWorld();
     else if (this.page === 'system') M.innerHTML = this._pageSystem();
     else if (this.page === 'console') { M.innerHTML = `<h3>CONSOLE</h3><input id="admCmd" class="admInp" placeholder="ex.: give rifle_ak 1 · spawn soldier 3 · tp 120 -340 · time 0.5 · god on · heal" autocomplete="off"><div class="admHelp">Comandos: <b>give</b> id qtd · <b>spawn</b> tipo qtd · <b>tp</b> x z · <b>time</b> 0–1 · <b>weather</b> limpo|chuva|tempestade|neblina · <b>god</b> on|off · <b>heal</b> · <b>kill</b> raio · <b>items</b> busca</div><div id="admLog" class="admLog">${this.log.map(esc).join('<br>')}</div>`; setTimeout(() => $('admCmd') && $('admCmd').focus(), 0); }
-    if (this.page === 'geral') this._renderList();
+    if (this.page === 'itens' || this.page === 'veh') this._renderList();
   }
   _pageGeral() {
     const godRows = GOD.map(([k, n, tip]) => `<div class="admRow" title="${esc(tip)}"><span>${n}</span><button data-god="${k}" class="admBadge ${this.on[k] ? 'on' : ''}">${this.on[k] ? 'ATIVADO' : 'DESATIVADO'}</button></div>`).join('');
@@ -149,6 +159,35 @@ export class Admin {
   }
   _name(id) { if (id === 'x:jerryfull') return 'Galão de combustível CHEIO (20 L)'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].name + ' (completo, tanque cheio)'; if (id.startsWith('b:')) return PIECES[id.slice(2)].name; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d ? d.name : id; } return ITEMS[id] ? ITEMS[id].name : id; }
   _ic(id) { if (id === 'x:jerryfull') id = 'jerrycan'; if (id.startsWith('v:')) return VTYPES[id.slice(2)].moto ? '🏍️' : '🚗'; if (id.startsWith('b:')) return PIECES[id.slice(2)].icon || '🧱'; if (id.startsWith('c:')) { const d = DEFS[id.slice(2)]; return d.ai === 'npc' ? '🧍' : d.robot ? '🤖' : '🐾'; } try { return this.g.ui._icon(id); } catch (e) { return ITEMS[id] ? ITEMS[id].icon : '?'; } }
+  // ---------- TELEPORTE: mapa com zoom/arraste + lista de localidades + X/Z ----------
+  _tpSites() { const w = this.g.world; return (w.sites || []).filter((q) => q.name).map((q) => ({ name: q.name, kind: q.kind, x: q.x, z: q.z })); }
+  _pageTp() { const S = this._tpSites(); const K = { city: 'Cidade', village: 'Vilarejo', military: 'Militar', nuclear: 'Usina', farm: 'Fazenda', lab: 'Laboratório', port: 'Porto', airport: 'Aeroporto', prison: 'Presídio' }; const kinds = [...new Set(S.map((q) => q.kind))];
+    const q = (this.tpQ || '').toLowerCase(), cat = this.tpCat || ''; const L = S.filter((s2) => (!cat || s2.kind === cat) && (!q || s2.name.toLowerCase().includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'pt')); const t = this.tpT || [this.g.player.pos[0], this.g.player.pos[2]];
+    return `<div class="admTp"><div class="tpMapBox"><canvas id="admTpMap" width="760" height="470"></canvas><div class="tpBtns"><button class="admB sm" data-act="tpz" data-arg="0.5">−</button><button class="admB sm" data-act="tpz" data-arg="2">+</button><button class="admB sm" data-act="tpall">MAPA INTEIRO</button><button class="admB sm" data-act="tpme">MINHA POSIÇÃO</button><span class="muted small">scroll: zoom · arraste: mover · clique: selecionar</span></div><div class="muted small" id="tpInfo"></div></div>
+      <div class="tpSide"><div class="admSub">DESLOCAMENTO ADMINISTRATIVO</div><div class="tpH">Escolha o destino</div><p class="muted small">Clique em qualquer ponto do mapa ou selecione uma localidade. O jogo calcula a altura automaticamente.</p>
+        <label>BUSCAR DESTINO<input id="tpQ" value="${esc(this.tpQ || '')}" placeholder="Ex.: militar, vilarejo, usina" autocomplete="off"></label>
+        <label>CATEGORIA<select id="tpCat"><option value="">Todos os locais</option>${kinds.map((k) => `<option value="${k}" ${k === cat ? 'selected' : ''}>${K[k] || k}</option>`).join('')}</select></label><div class="muted small">${L.length} de ${S.length} destinos</div>
+        <label>LOCALIDADE<select id="tpLoc"><option value="">Selecione uma localidade</option>${L.map((s2, i) => `<option value="${s2.x.toFixed(1)},${s2.z.toFixed(1)}">${esc(s2.name)} — ${K[s2.kind] || s2.kind}</option>`).join('')}</select></label>
+        <label>X (metros)<input id="tpX" type="number" step="0.1" value="${t[0].toFixed(1)}"></label><label>Z (metros)<input id="tpZ" type="number" step="0.1" value="${t[1].toFixed(1)}"></label>
+        <button class="tpGo" data-act="tpgo">TELEPORTAR AGORA</button></div></div>`; }
+  _tpInit() { const cv = $('admTpMap'); if (!cv) return; const g = this.g, P = g.player; if (!this.tpV) this.tpV = { cx: P.pos[0], cz: P.pos[2], s: 0.6 };
+    if (g.map && !g.map.base && g.map._buildBase) try { g.map._buildBase(); } catch (e) { /* */ }
+    const V = this.tpV, W = cv.width, H = cv.height; const toS = (x, z) => [W / 2 + (x - V.cx) * V.s, H / 2 + (z - V.cz) * V.s], toW = (sx, sy) => [V.cx + (sx - W / 2) / V.s, V.cz + (sy - H / 2) / V.s];
+    const draw = () => { const c = cv.getContext('2d'); c.fillStyle = '#1d2a1a'; c.fillRect(0, 0, W, H); const B = g.map && g.map.base; if (B) { const [x0, y0] = toS(-HALF, -HALF); c.imageSmoothingEnabled = V.s < 1; c.drawImage(B, x0, y0, SIZE * V.s, SIZE * V.s); }
+      c.font = '600 12px Barlow, sans-serif'; c.textAlign = 'center'; for (const s2 of this._tpSites()) { const [a, b] = toS(s2.x, s2.z); if (a < -50 || b < -20 || a > W + 50 || b > H + 20) continue; if (s2.kind !== 'city' && V.s < 0.08) continue; c.fillStyle = '#d9a441'; c.fillRect(a - 3, b - 3, 6, 6); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(s2.name, a, b - 7); c.fillStyle = '#fff'; c.fillText(s2.name, a, b - 7); }
+      { const [a, b] = toS(P.pos[0], P.pos[2]); c.fillStyle = '#4cc3ff'; c.beginPath(); c.arc(a, b, 5, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
+      if (this.tpT) { const [a, b] = toS(this.tpT[0], this.tpT[1]); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(a - 12, b); c.lineTo(a + 12, b); c.moveTo(a, b - 12); c.lineTo(a, b + 12); c.stroke(); }
+      { const m = 100 * V.s, bar = m > 30 ? 100 : 1000, px = bar * V.s; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(8, H - 28, px + 16, 20); c.fillStyle = '#fff'; c.fillRect(16, H - 14, px, 2); c.textAlign = 'left'; c.fillText(bar >= 1000 ? '1 km' : '100 m', 16, H - 17); }
+      const inf = $('tpInfo'); if (inf && this.tpT) { const d = Math.hypot(this.tpT[0] - P.pos[0], this.tpT[1] - P.pos[2]); inf.textContent = `${(d / 1000).toFixed(2)} km daqui · altura ${Math.max(0, g.world.height(this.tpT[0], this.tpT[1])).toFixed(0)} m`; } };
+    this._tpDraw = draw; draw(); let drag = null;
+    cv.onwheel = (e) => { e.preventDefault(); const k = e.deltaY < 0 ? 1.25 : 0.8; const r = cv.getBoundingClientRect(); const sx = (e.clientX - r.left) * W / r.width, sy = (e.clientY - r.top) * H / r.height; const [wx, wz] = toW(sx, sy); V.s = Math.max(0.02, Math.min(6, V.s * k)); V.cx = wx - (sx - W / 2) / V.s; V.cz = wz - (sy - H / 2) / V.s; draw(); };
+    cv.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, cx: V.cx, cz: V.cz, moved: false }; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = (e) => { if (!drag) return; const r = cv.getBoundingClientRect(), k = W / r.width; const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; V.cx = drag.cx - dx / V.s; V.cz = drag.cz - dy / V.s; draw(); };
+    cv.onpointerup = (e) => { if (drag && !drag.moved) { const r = cv.getBoundingClientRect(); const [wx, wz] = toW((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); this._tpSet(wx, wz); } drag = null; };
+    const q = $('tpQ'); q.oninput = () => { this.tpQ = q.value; const p0 = q.selectionStart; this.render(); const n = $('tpQ'); n.focus(); try { n.setSelectionRange(p0, p0); } catch (e) { /* */ } };
+    $('tpCat').onchange = (e) => { this.tpCat = e.target.value; this.render(); }; $('tpLoc').onchange = (e) => { if (!e.target.value) return; const [x, z] = e.target.value.split(',').map(Number); this._tpSet(x, z, true); };
+    for (const id of ['tpX', 'tpZ']) $(id).onchange = () => this._tpSet(+$('tpX').value, +$('tpZ').value); }
+  _tpSet(x, z, center) { if (!isFinite(x) || !isFinite(z)) return; x = Math.max(-HALF + 5, Math.min(HALF - 5, x)); z = Math.max(-HALF + 5, Math.min(HALF - 5, z)); this.tpT = [x, z]; if (center && this.tpV) { this.tpV.cx = x; this.tpV.cz = z; this.tpV.s = Math.max(this.tpV.s, 0.6); } const X = $('tpX'), Z = $('tpZ'); if (X) X.value = x.toFixed(1); if (Z) Z.value = z.toFixed(1); this._tpDraw && this._tpDraw(); }
   _pagePlayers() {
     const g = this.g, N = g.net, P = g.player; const me = `<tr><td>${esc(g.look?.name || 'Você')} <small class="muted">(você)</small></td><td>${N ? (N.host ? 1 : '-') : 'local'}</td><td>${P.pos.map((v) => v.toFixed(0)).join(', ')}</td><td>${Math.round(P.stats.hp)}</td><td>—</td></tr>`;
     const rows = N && N.active ? [...N.peers.values()].map((p) => { const s = p.st; const d = s && s.p ? Math.hypot(s.p[0] - P.pos[0], s.p[2] - P.pos[2]) : 0; return `<tr><td>${esc(p.name || '?')}</td><td>${p.id}</td><td>${s ? s.p.map((v) => v.toFixed(0)).join(', ') : '?'} <small>(${d.toFixed(0)} m)</small></td><td>${s && s.d ? '☠' : '—'}</td><td><button data-act="goto" data-arg="${p.id}" class="admB sm">Ir até ele</button>${N.host ? ` <button data-act="bring" data-arg="${p.id}" class="admB sm">Trazer até minha localização</button>` : ''}</td></tr>`; }).join('') : '';

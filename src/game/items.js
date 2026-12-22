@@ -596,3 +596,7 @@ export const costText = (cost, inv) => Object.entries(cost).map(([id, n]) => `<s
 
 // baterias pequenas (aparelhos): segundos de uso por tipo
 export const BATT = { nvcell: 900, bat_m: 1800, bat_l: 3600 };
+
+// itens sem imagem própria: usam o ícone de game-icons.net (item_icons.js)
+import { ITEM_ICONS } from './item_icons.js';
+for (const k in ITEM_ICONS) if (ITEMS[k] && !ITEMS[k].img) ITEMS[k].img = k;

@@ -71,3 +71,10 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Granada contra construções: tabela `BLAST.grenade` caiu de [150,120,55,25] para [70,40,16,7] e ainda ×0,6 em paredes. Muro de madeira aguenta ~11 granadas, de pedra dezenas.
 - Bases dos NPCs (`owner 'ai:'`): todo dano que não é C4 ×0,15 e sem o bônus de "sem Territoritek". Muro de galho de NPC aguenta ~10 granadas.
 - Armadilha de fio: tocar TAB a até 2 m da ponta abre o inventário com o quadro "Armadilha de fio": slot do explosivo (clique retira) e as granadas da mochila (clique arma). "Mais opções…" abre o menu antigo (C4, desmontar).
+
+## 22/12 14:48 — Telas novas (inventário, criação, ADM) e ícones para todos os itens
+- Pedido: inventário, criação e painel de ADM parecidos com as imagens de referência; itens mostrados como ícones; buscar imagem para os itens sem imagem.
+- Inventário em tela cheia com 3 colunas: ARREDORES (chão/corpos/contêineres, armadilha de fio), SOBREVIVENTE (personagem 3D no meio — câmera de frente enquanto o TAB está aberto — com os espaços de roupa dos lados, NAS MÃOS, ARMAS e ATALHOS 1–8) e CARGA (grades de cada roupa/mochila).
+- Criação: categorias à esquerda (Ferramentas, Armas, Munição, Médico, Roupas, Comida, Construção, Estações, Peças, Materiais…) com "pode/total", cards com o ícone no meio, detalhe à direita com requisitos, materiais (tem/precisa, "Faltam N"), quantidade (-5, –, +, +5, MÁX) e FABRICAR. Busca e "Só disponíveis".
+- Painel de ADM: cabeçalho "PAINEL DE ADMINISTRAÇÃO", abas ITENS, MODO DEUS, TELEPORTE, CLIMA E HORA, VEÍCULOS, EVENTOS, JOGADORES, DIAGNÓSTICO, CONSOLE. Teleporte novo com mapa (zoom na roda, arrastar, clique escolhe), busca/categoria/localidade, X/Z e "TELEPORTAR AGORA".
+- Ícones: os 205 itens sem imagem ganharam ícone de game-icons.net (CC BY 3.0), colorido e sombreado (`src/game/item_icons.js`). Créditos em `docs/CREDITOS.md`.
