@@ -29,7 +29,7 @@ export class Galpoes {
   _sync() { const g = this.g, w = g.world; if (!w || this._w === w) return; this._w = w; for (const c of this.cols) g.physics.remove(c); this.cols = []; this.list = [];
     for (const G of w.galpoes || []) this._add({ ...G }); }
   addSafe(S, lx, lz, rot) { this._sync(); const id = 'safe' + S.id; if (this.list.some((G) => G.id === id)) return; const c = Math.cos(S.rot), s = Math.sin(S.rot); const x = S.x + lx * c + lz * s, z = S.z - lx * s + lz * c;
-    const w = this.g.world; let y = -1e9; for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [-1, 0], [1, 0]]) { const px = x + ax * GW * c + az * GD * s, pz = z - ax * GW * s + az * GD * c; y = Math.max(y, w.height(px, pz)); }
+    const w = this.g.world; const y = w.height(x, z); /* terreno já nivelado pela Safe (_pad) */
     const G = { id, x, z, y, rot: S.rot + rot, safe: true, base: true }; (w.galpaoSafe || (w.galpaoSafe = [])).push({ x, z, rot: G.rot }); this._add(G); }
   at(x, z) { for (const G of this.list) { if (!G.safe) continue; const [lx, lz] = this.L(G, x, z); if (Math.abs(lx) < GW + 3 && Math.abs(lz) < GD + 3) return G; } return null; }
   W(G, lx, lz) { return [G.x + lx * G.c + lz * G.s, G.z - lx * G.s + lz * G.c]; }

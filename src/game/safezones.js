@@ -6,21 +6,21 @@ import { MeshBuilder, M, hex, shade } from '../engine/mesh.js';
 import { mat4, rng } from '../engine/math.js';
 import { ITEMS, RECIPES } from './items.js';
 import { GUNS } from './weapons.js';
-import { TOXIC, HALF } from './world.js';
+import { TOXIC, HALF, TILES } from './world.js';
 import { fmtSaldo } from './plant.js';
 import { rollStock } from './merchants.js';
 import * as FIRE from './campfire.js';
 
-export const SAFE_R = 52; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK_FREE = 50, LOCK_ALL = 80;
+export const SAFE_R = 52; const GATE = 12, WALL_H = 5.5, LEAF = GATE - 0.4, LOCK_FREE = 32, LOCK_ALL = 80;
 const WEAPON_TOOLS = new Set(['gun', 'grenade', 'knife', 'spear', 'remote']);
 export const isWeapon = (id) => !!id && (!!GUNS[id] || (ITEMS[id] && WEAPON_TOOLS.has(ITEMS[id].tool)) || /^(c4|molotov|gren_|mine)/.test(id));
 // lugares locais (x para a direita, z para a frente) de cada coisa na Safe
-const L = { fire: [0, 14.2], barrel: [3.6, 15.4], cabin: [999, 999], counter: -3.8, merch: [0, -5.5], lockers: [0, 7.72], atm: [8, -5], van: [13, 14.5], tent: [-11, 3], ruins: [999, 999] }; /* galpão no meio da Safe: mercador e missões dentro dele */ // mini cidade: praça no meio, anel de rua (r 19) e 4 ruas até os portões
+const L = { fire: [0, 14.2], barrel: [3.6, 15.4], cabin: [999, 999], counter: -1.4, merch: [12, -3.1], quest: [-12.5, -1.0], lockers: [0, 7.72], atm: [8, -5], van: [13, 14.5], tent: [-11, 3], ruins: [999, 999] }; /* galpão no meio da Safe: mercador e missões dentro dele */ // mini cidade: praça no meio, anel de rua (r 19) e 4 ruas até os portões
 const RING = 24, ROAD_W = 6.5, GEN_R = 100; // GEN_R: raio antigo, só para escolher o lugar (a Safe continua no mesmo ponto do mapa)
 
 export class SafeZones {
   constructor(g) { this.g = g; this.key = 'safes'; g.safes = this; this.list = null; this.cols = []; this.locker = new Array(LOCK_FREE).fill(null); this._lockLoad(); this.inside = false;
-    g.regSave('safes', { save: () => ({ locker: (this._lockSave(), this.locker), fire: Object.fromEntries((this.list || []).filter((S) => S.fireP && S.fireP.data).map((S) => [S.id, S.fireP.data])) }), load: (d) => { this._fireSave = (d && d.fire) || {}; for (const S of this.list || []) S.fireP = null; if (!this._lockLocal) { this.locker = (d && Array.isArray(d.locker) ? d.locker : []).slice(0, LOCK_FREE); while (this.locker.length < LOCK_FREE) this.locker.push(null); this._lockSave(); } } }); /* armário antigo do mundo vira o do jogador uma vez */
+    g.regSave('safes', { save: () => ({ locker: (this._lockSave(), this.locker), fire: Object.fromEntries((this.list || []).filter((S) => S.fireP && S.fireP.data).map((S) => [S.id, S.fireP.data])) }), load: (d) => { this._fireSave = (d && d.fire) || {}; for (const S of this.list || []) S.fireP = null; if (!this._lockLocal) { this.locker = this._lockFit(d && Array.isArray(d.locker) ? d.locker : []); this._lockSave(); } } }); /* armário antigo do mundo vira o do jogador uma vez */
     g.regInteract((p) => this._targets(p)); }
   // ---------- lugar (determinístico pela semente do mundo) ----------
   _gen() { const g = this.g, w = g.world; if (!w || this._w === w) return; this._w = w; this._clear(); const r = rng((w.seed || 7) * 31 + 9001); const out = [];
@@ -36,17 +36,21 @@ export class SafeZones {
   y(S, lx, lz) { const [x, z] = this.W(S, lx, lz); return this.g.world.height(x, z); }
   at(p) { if (!this.list) return null; for (const S of this.list) if (Math.abs(p[0] - S.x) < SAFE_R && Math.abs(p[2] - S.z) < SAFE_R && Math.hypot(p[0] - S.x, p[2] - S.z) < SAFE_R) return S; return null; }
   inSafe(p) { return !!this.at(p); }
-  arthurSpot() { if (!this.list || !this.list.length) return null; const b = this.list.find((S) => S.side === 'S') || this.list[0]; const [x, z] = this.W(b, L.van[0], L.van[1]); return [x, z, b.rot + Math.PI / 2, b]; } /* Arthur: motorhome da Safe Sul */
-  questSpot2() { if (!this.list || this.list.length < 2) return null; const b = this.list.find((S) => S.side === 'N'); if (!b) return null; const [x, z] = this.W(b, L.tent[0] - 2.6, L.tent[1]); return [x, z, b.rot - Math.PI / 2, b]; } /* Helena: barraca da Safe Norte */
+  arthurSpot() { if (!this.list || !this.list.length) return null; const b = this.list.find((S) => S.side === 'S') || this.list[0]; const [x, z] = this.W(b, L.quest[0], L.quest[1]); return [x, z, b.rot, b]; } /* Arthur: dentro do galpão da Safe Sul, do lado oposto ao mercador */
+  questSpot2() { if (!this.list || this.list.length < 2) return null; const b = this.list.find((S) => S.side === 'N'); if (!b) return null; const [x, z] = this.W(b, L.quest[0], L.quest[1]); return [x, z, b.rot + Math.PI / 2, b]; } /* Helena: dentro do galpão da Safe Norte, do lado oposto ao mercador */
   // ---------- colisores ----------
   _clear() { for (const c of this.cols) this.g.physics.remove(c); this.cols = []; }
   _box(S, lx, lz, hx, hz, y0, y1, turn = 0, ex = {}) { const [x, z] = this.W(S, lx, lz), y = this.y(S, lx, lz); this.cols.push(this.g.physics.add({ type: 'box', x, z, hx, hz, rot: S.rot + turn, y0: y + y0, y1: y + y1, noClimb: true, ...ex })); }
   _gates() { return [0, Math.PI / 2, Math.PI, Math.PI * 1.5]; }
   _ring(S, fn) { const n = 148; for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * Math.PI * 2; const gap = this._gates().some((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) * SAFE_R < GATE + 1.3); if (gap) continue; fn(a, 2 * SAFE_R * Math.sin(Math.PI / n) + 0.15); } }
-  _addCols(S) { this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a)); /* muro fechando em volta (tangente) */
+  // chão nivelado sob o galpão da Safe (o piso fica colado no chão, sem degrau)
+  _pad(S) { const w = this.g.world, y = w.height(S.x, S.z); (w.pads || (w.pads = [])).push({ x: S.x, z: S.z, y: y - 0.04, R: 30 }); this._repad(S); }
+  // reconstrói o chão (malha do terreno) em volta da Safe: o piso do galpão fica colado no chão mesmo se o terreno já tinha carregado antes
+  _repad(S) { const w = this.g.world; const ks = new Set(); for (let dx = -48; dx <= 48; dx += 16) for (let dz = -48; dz <= 48; dz += 16) { const [i, j] = w.tileAt(S.x + dx, S.z + dz); ks.add(j * TILES + i); } for (const k of ks) w.refreshTile && w.refreshTile(k); w._lt = null; if (this.g.stream) this.g.stream._htDirty = true; }
+  _addCols(S) { this._pad(S); this._ring(S, (a, len) => this._box(S, Math.sin(a) * SAFE_R, Math.cos(a) * SAFE_R, len / 2, 0.35, -1, WALL_H, a)); /* muro fechando em volta (tangente) */
     for (const q of this._gates()) for (const sd of [-1, 1]) { const ax = q + sd * (GATE + 0.6) / SAFE_R; this._box(S, Math.sin(ax) * SAFE_R, Math.cos(ax) * SAFE_R, 0.6, 0.6, -1, WALL_H + 4); const ox = Math.sin(q) * SAFE_R + Math.cos(q) * sd * (GATE - 0.2), oz = Math.cos(q) * SAFE_R - Math.sin(q) * sd * (GATE - 0.2); this._box(S, ox + Math.sin(q) * LEAF / 2, oz + Math.cos(q) * LEAF / 2, 0.15, LEAF / 2, -1, WALL_H, q); } /* portões enormes abertos (folhas viradas para fora) */
     if (this.g.galpoes) this.g.galpoes.addSafe(S, 0, 0, 0); /* galpão (sem portas, com calçada) no lugar da cabana */
-    this._box(S, L.lockers[0], L.lockers[1], 13.1, 0.32, -0.5, 2.3); /* parede de armários no fundo do galpão */ this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
+    this._box(S, L.lockers[0], L.lockers[1], 13.1, 0.32, -0.5, 3.1); /* parede de armários no fundo do galpão */ this._box(S, L.atm[0], L.atm[1] - 0.2, 0.45, 0.35, -0.5, 1.9); this._box(S, L.barrel[0], L.barrel[1], 0.45, 0.45, -0.5, 1.1);
     for (const H of this._houses(S)) this._box(S, H.x, H.z, H.w / 2, H.d / 2, -1, H.h + 2.2, H.yaw); /* casas de enfeite: maciças, não dá para entrar */
     this._box(S, L.tent[0], L.tent[1], 1.6, 1.4, -0.5, 1.8);
     for (const [a, d, t] of this._wrecks(S)) this._box(S, Math.sin(a) * d, Math.cos(a) * d, 2.1, 0.95, -0.5, 1.5, t); }
@@ -94,8 +98,8 @@ export class SafeZones {
         mb.setColor(shade(wood, 0.8), 0.8); mb.box(M(0, 0.55, 3.1), 8, 1.1, 0.6, shade(wood, 0.8)); mb.box(M(0, 1.12, 3.1), 8.2, 0.06, 0.8, shade(wood, 0.6)); mb.setColor(hex(0x4a3a2a), 0.8); mb.box(M(0, 0.04, 0), 8, 0.08, 6, hex(0x4a3a2a));
         mb.setColor(hex(0x8a7a5a), 0.8); for (let i = 0; i < 3; i++) mb.box(M(-2.4 + i * 2.4, 1.6 + (i % 2) * 0.6, -2.7), 2, 0.06, 0.45, hex(0x8a7a5a)); mb.setColor(hex(0xe0c060), 0.4); mb.box(M(0, 3.05, 3.05), 3.2, 0.5, 0.06, hex(0xe0c060)); return mb.build(); }),
       lockers: b(() => { const mb = new MeshBuilder(); const C = [hex(0x4a6a8a), hex(0x52728f), hex(0x44647f)], d = hex(0x2a3a4a), met = hex(0xc0c0c0); /* parede inteira de armários (26 portas) */
-        for (let i = 0; i < 26; i++) { const x = -12.5 + i, c = C[i % 3]; mb.setColor(c, 0.4); mb.box(M(x, 1.1, 0), 0.96, 2.2, 0.6, c); mb.setColor(d, 0.4); for (const y of [1.85, 1.75, 1.65]) mb.box(M(x, y, 0.305), 0.55, 0.03, 0.01, d); mb.box(M(x, 1.1, 0.305), 0.02, 2.1, 0.01, d); mb.setColor(met, 0.3); mb.box(M(x + 0.34, 1.1, 0.32), 0.04, 0.18, 0.03, met); mb.setColor(hex(0xe0e0e0), 0.6); mb.box(M(x - 0.2, 2.02, 0.31), 0.22, 0.1, 0.01, hex(0xe0e0e0)); }
-        mb.setColor(hex(0x2e3a46), 0.5); mb.box(M(0, 2.24, 0), 26.1, 0.08, 0.66, hex(0x2e3a46)); mb.box(M(0, 0.05, 0.05), 26.1, 0.1, 0.62, hex(0x22282e)); return mb.build(); }),
+        for (let i = 0; i < 26; i++) { const x = -12.5 + i, c = C[i % 3]; mb.setColor(c, 0.4); mb.box(M(x, 1.5, 0), 0.96, 3.0, 0.6, c); mb.setColor(d, 0.4); for (const y of [2.6, 2.5, 2.4, 1.1, 1.0]) mb.box(M(x, y, 0.305), 0.55, 0.03, 0.01, d); mb.box(M(x, 1.5, 0.305), 0.02, 2.9, 0.01, d); mb.setColor(met, 0.3); mb.box(M(x + 0.34, 1.45, 0.32), 0.04, 0.2, 0.03, met); mb.setColor(hex(0xe0e0e0), 0.6); mb.box(M(x - 0.2, 2.8, 0.31), 0.22, 0.1, 0.01, hex(0xe0e0e0)); }
+        mb.setColor(hex(0x2e3a46), 0.5); mb.box(M(0, 3.04, 0), 26.1, 0.08, 0.66, hex(0x2e3a46)); mb.box(M(0, 0.05, 0.05), 26.1, 0.1, 0.62, hex(0x22282e)); return mb.build(); }),
       atm: b(() => { const mb = new MeshBuilder(); const c = hex(0x3a3e44); mb.setColor(c, 0.4); mb.box(M(0, 0.95, 0), 0.9, 1.9, 0.7, c); mb.setColor(hex(0x2a8ac8), 0.1); mb.box(M(0, 1.35, 0.36), 0.5, 0.36, 0.02, hex(0x2a8ac8)); mb.setColor(hex(0x1a1a1a), 0.4); mb.box(M(0, 1.0, 0.38), 0.4, 0.05, 0.1, hex(0x1a1a1a)); mb.setColor(hex(0x2fa84a), 0.3); mb.box(M(0, 1.8, 0.36), 0.8, 0.16, 0.02, hex(0x2fa84a)); return mb.build(); }),
       tent: b(() => { const mb = new MeshBuilder(); const t = hex(0x5a6a3a); mb.setColor(t, 0.9); for (const s of [-1, 1]) mb.box(mat4.mul(mat4.create(), M(s * 0.8, 0.9, 0), M(0, 0, 0, 0, 1, 0, s * 0.72)), 0.06, 2.3, 2.8, t); mb.setColor(hex(0x3a2a1a), 0.8); mb.cylinder(M(0, 0.9, 1.4), 0.04, 0.04, 1.8, 6, hex(0x3a2a1a)); return mb.build(); }),
       ruins: b(() => { const mb = new MeshBuilder(); const br = hex(0x9a5a3e); for (const [x, z, hx, hz, h] of this._ruinParts()) { mb.setColor(br, 0.9); mb.box(M(x, h / 2, z), hx * 2, h, hz * 2, br); for (let k = 0; k < 3; k++) mb.box(M(x + (k - 1) * hx * 0.6, h + 0.12, z + (k - 1) * hz * 0.6, k), 0.4, 0.25, 0.3, shade(br, 0.8)); } mb.setColor(hex(0x8a8680), 0.9); for (let k = 0; k < 8; k++) mb.box(M(-1 + (k % 4), 0.15, 1 + Math.floor(k / 4), k), 0.5, 0.3, 0.4, hex(0x8a8680)); mb.setColor(hex(0x5a5a5a), 0.6); for (const x of [-2, 2]) mb.box(M(x, 1.8, 1.5), 0.12, 3.6, 0.12, hex(0x5a5a5a)); mb.box(M(0, 3.5, 1.5), 4.2, 0.12, 0.12, hex(0x5a5a5a)); return mb.build(); }),
@@ -130,7 +134,7 @@ export class SafeZones {
     for (const Z of this.list) { const d = Math.hypot(Z.x - P.pos[0], Z.z - P.pos[2]); const [mx, mz] = this.W(Z, L.merch[0], L.merch[1]);
       if (d < 220 && (!Z.mc || !g.creatures.list.includes(Z.mc))) { const c = g.creatures.spawnAt('merchant', mx, g.world.height(mx, mz), mz); if (c) { c.quest = true; c.safeMerch = true; Z.mc = c; } }
       else if (d > 260 && Z.mc) { g.creatures.remove(Z.mc); Z.mc = null; }
-      if (Z.mc) { const c = Z.mc; c.pos[0] = mx; c.pos[2] = mz; c.pos[1] = g.world.height(mx, mz); c.yaw = Z.rot; c.state = 'idle'; c.target = null; } }
+      if (Z.mc) { const c = Z.mc; c.pos[0] = mx; c.pos[2] = mz; c.pos[1] = g.world.height(mx, mz); c.yaw = Z.rot - Math.PI / 2; /* olha para o meio do galpão */ c.state = 'idle'; c.target = null; } }
     if (S && !this.inside) { this.inside = true; if (isWeapon(g.equip.hand)) g.equip.hand = null; g.ui.toast('🛡 Você entrou em uma área Safe, aqui você está seguro', 'ok'); }
     else if (!S && this.inside) { this.inside = false; g.ui.toast(`Você saiu da área Safe`, 'info'); }
     if (S && isWeapon(g.equip.hand)) { g.equip.hand = null; if (!(this._wT > g.env.elapsed)) { this._wT = g.env.elapsed + 3; g.ui.toast('🚫 Não é permitido sacar armas na área Safe', 'warn'); } }
@@ -140,7 +144,7 @@ export class SafeZones {
     // a fogueira assando
     const J = this.roast; if (J) { if (!S || Math.hypot(...[0, 2].map((i) => J.p[i] - P.pos[i])) > 3.5 || P.dead) { this.roast = null; g.ui.readProgress(null); } else { J.t += dt; g.ui.readProgress(Math.min(1, J.t / 6), 'Assando a carne'); if (J.t >= 6) { this.roast = null; g.ui.readProgress(null); if (g.inv.count(J.r.in) > 0) { g.inv.remove(J.r.in, 1); g.give(J.r.out, 1); g.audio.play('cooked'); } } } } }
   // árvores no caminho da paliçada, da praça e das construções somem (a mata em volta fica)
-  _clearTrees() { const g = this.g, w = g.world; for (const S of this.list) for (const t of w.trees || []) { if (t.felled || Math.abs(t.x - S.x) > SAFE_R + 25 || Math.abs(t.z - S.z) > SAFE_R + 25) continue; const [lx, lz] = this.L(S, t.x, t.z), d = Math.hypot(lx, lz);
+  _clearTrees() { const g = this.g, w = g.world; { const P = g.player && g.player.pos; if (P) for (const S of this.list) if (!S._repaded && Math.hypot(P[0] - S.x, P[2] - S.z) < 260) { S._repaded = true; this._repad(S); } } for (const S of this.list) for (const t of w.trees || []) { if (t.felled || Math.abs(t.x - S.x) > SAFE_R + 25 || Math.abs(t.z - S.z) > SAFE_R + 25) continue; const [lx, lz] = this.L(S, t.x, t.z), d = Math.hypot(lx, lz);
       const clear = d < SAFE_R + 3 || this._wrecks(S).some(([a, dd]) => Math.hypot(lx - Math.sin(a) * dd, lz - Math.cos(a) * dd) < 4) || this._gates().some((q) => Math.hypot(lx - Math.sin(q) * SAFE_R, lz - Math.cos(q) * SAFE_R) < 10);
       if (!clear) continue; t.felled = true; t.regrowAt = 1e9; t.safeClear = true; if (t.collider) t.collider.ghost = true; try { g.groups[t.type].dirty(t); g.groups.stump && g.groups.stump.dirty(t); } catch (e) { /* grupo */ } } }
   // ---------- E: fogueira, barril, mercador, armários, caixa eletrônico ----------
@@ -158,9 +162,10 @@ export class SafeZones {
     if (!r) return g.ui.toast('🔥 Essa fogueira serve só para assar carne — você não tem carne crua', 'info'); const [x, z] = this.W(S, L.fire[0], L.fire[1]); this.roast = { t: 0, p: [x, 0, z], r: { in: Object.keys(r.cost)[0], out: r.out } }; g.audio.play('sizzle'); }
   // armário compartilhado: 50 espaços livres, o resto travado (X vermelho)
   // armário é do jogador (fica no aparelho dele, não no mundo): o mesmo em qualquer Safe e em qualquer mundo/multiplayer; ninguém mais abre
-  _lockLoad() { try { const a = JSON.parse(localStorage.getItem('ilha_armario') || 'null'); if (Array.isArray(a)) { this.locker = a.slice(0, LOCK_FREE); while (this.locker.length < LOCK_FREE) this.locker.push(null); this._lockLocal = true; } } catch (e) { /* sem armazenamento */ } }
+  _lockFit(a) { const it = (a || []).filter(Boolean); const out = it.slice(0, LOCK_FREE); this._lockOver = it.slice(LOCK_FREE); while (out.length < LOCK_FREE) out.push(null); return out; } /* 32 abertos: itens juntados no começo; o que sobrar volta para você ao abrir */
+  _lockLoad() { try { const a = JSON.parse(localStorage.getItem('ilha_armario') || 'null'); if (Array.isArray(a)) { this.locker = this._lockFit(a); while (this.locker.length < LOCK_FREE) this.locker.push(null); this._lockLocal = true; } } catch (e) { /* sem armazenamento */ } }
   _lockSave() { try { localStorage.setItem('ilha_armario', JSON.stringify(this.locker)); this._lockLocal = true; } catch (e) { /* sem armazenamento */ } }
-  openLocker() { const g = this.g, me = this; g.ui.openPanel('chest', { piece: { type: 'loot', cap: LOCK_FREE, title: '🗄️ Seu armário (só você abre · o mesmo em todas as Safes)', lockedSlots: LOCK_ALL - LOCK_FREE, get items() { return me.locker; }, set items(x) { me.locker = (x || []).slice(0, LOCK_FREE); while (me.locker.length < LOCK_FREE) me.locker.push(null); me._lockSave(); g.saveGame && g.saveGame(false); }, data: {} } }); g.audio.play('door'); }
+  openLocker() { const g = this.g, me = this; if (this._lockOver && this._lockOver.length) { const L0 = this._lockOver.map((q) => (Array.isArray(q) ? q : [q.id, q.qty || q.n || 1])); this._lockOver = null; g.dropNear(L0); g.ui.toast('🗄️ O armário agora tem 32 espaços: o que não coube foi deixado no chão do seu lado', 'warn'); } g.ui.openPanel('chest', { piece: { type: 'loot', cap: LOCK_FREE, title: '🗄️ Seu armário (só você abre · o mesmo em todas as Safes)', lockedSlots: LOCK_ALL - LOCK_FREE, get items() { return me.locker; }, set items(x) { me.locker = (x || []).slice(0, LOCK_FREE); while (me.locker.length < LOCK_FREE) me.locker.push(null); me._lockSave(); g.saveGame && g.saveGame(false); }, data: {} } }); g.audio.play('door'); }
   // caixa eletrônico: saldo do banco ↔ dinheiro na mão; transferência pelo código do jogador
   openATM() { const g = this.g, B = g.plant; if (!B) return; const cash = () => g.inv.count('dinheiro');
     const ask = (txt, fn) => g.ui.askText(txt, '', (v) => { const n = Math.floor(+String(v || '').replace(/\D/g, '')); if (!(n > 0)) return g.ui.toast('Valor inválido', 'warn'); fn(n); });

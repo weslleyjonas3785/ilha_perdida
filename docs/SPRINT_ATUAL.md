@@ -164,3 +164,9 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 ## 22/12 (9) — parede de armários na Safe
 - Dentro do galpão da Safe: parede inteira de armários (26 portas) no fundo. E em qualquer ponto da parede abre o seu armário.
 - O armário é do jogador: fica salvo no aparelho dele (`localStorage ilha_armario`), é o mesmo em todas as Safes, em qualquer mundo e no multiplayer; nenhum outro jogador abre o seu. O armário antigo (salvo no mundo) é migrado uma vez.
+
+## 23/12 — Safe: piso, armário, mercador/missões, sunga
+- Piso do galpão da Safe colado no chão (galpão na altura do terreno nivelado + chão refeito quando o jogador chega perto).
+- Armários da parede mais altos (3 m). Armário da Safe: 32 espaços abertos (8 por linha), o resto travado com X; o que passar de 32 volta para o jogador ao abrir. O inventário do personagem não mudou.
+- Mercador num lado do galpão e o de missões do outro, um pouco longe; mercadores só nas 2 Safes (sem mercador andando pelo mapa).
+- Roupa: pode tirar tudo (clicar ou arrastar o slot); sem calça/bermuda o personagem fica de sunga, nunca nu.

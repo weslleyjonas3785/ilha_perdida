@@ -9,7 +9,7 @@ import { GUNS } from './weapons.js';
 import { fmtSaldo } from './plant.js';
 import { TOXIC, HALF } from './world.js';
 
-const SELL_K = 0.4, N_MERCH = 3, SAFE_R = 22, MOVE_MS = 40 * 60 * 1000;
+const SELL_K = 0.4, N_MERCH = 0, /* mercador só nas 2 Safes */ SAFE_R = 22, MOVE_MS = 40 * 60 * 1000;
 const GUN_P = { bow: 3000, bow2: 5000, crossbow: 7000, harpoon: 5000, pistol35: 8000, pistol: 10000, pistol65: 13000, shotgun: 15000, rifle540: 18000, rifle: 22000, rifle577: 26000, sniper745: 30000, sniper: 36000, sniper790: 45000, gl: 40000, rpg: 60000 };
 const FIX = { medkit: 2500, firstaid: 1800, antibiotic: 1200, radpills: 1500, soap: 400, gascyl: 1500, torchtip: 1200, blowtorch: 6000, nvg: 9000, armor_titan: 20000, ratsuit: 25000, milhelmet: 3000, vest: 6000, scope4: 4000, scope8: 7000, rocket: 4000, gren_he: 1500, gren_gas: 1200, gren_smoke: 600,
   arrow: 40, shells: 90, circuit: 600, gunpowder: 200, ingot_titanium: 1500, titanium: 700, chainsaw: 9000, mdrill: 9000, jerrycan: 1500, gps: 4000, repairkit: 2000, gunkit: 2500, cleankit: 800, canned: 250, water: 200, honey: 300, bandage: 300, painkiller: 600 };
