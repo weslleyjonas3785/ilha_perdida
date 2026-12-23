@@ -157,3 +157,6 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 
 ## 22/12 (7) — primeira pessoa correndo
 - Correndo (Shift) em primeira pessoa apareciam pedaços do próprio boneco (cabeça/cabelo) na frente da câmera: o olho agora acompanha o osso da cabeça (com o corpo inclinado) e fica 22 cm à frente dela.
+
+## 22/12 (8) — primeira pessoa agachado/correndo
+- Em primeira pessoa o boneco é desenhado sem cabeça, cabelo e chapéu (`_headless`), então agachado ou correndo não aparecem mais olhos/cabelo na tela; o olho fica na posição dos olhos.

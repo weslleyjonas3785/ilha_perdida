@@ -55,7 +55,7 @@ export class ThirdPersonCamera {
       this.eye = [p[0] + hx * (0.27 - lk * 0.04), p[1] + eh + 0.05, p[2] + hz * (0.27 - lk * 0.04)]; this.curDist = 0.4;
       { /* olho preso à cabeça do boneco: correndo (inclinado) a câmera acompanha e não entra dentro da cabeça/cabelo */ const A = player.anim, sk = A && A.skel; let hi = this._headI; if (sk && (hi == null || this._headSk !== sk)) { hi = this._headI = sk.bones.findIndex((b) => b.name === 'head'); this._headSk = sk; }
         if (hi >= 0 && A.world && A.world[hi] && player.model && !player.seat && !player.swimming) { const w = A.world[hi], m = player.model; const lx = w[12], ly = w[13] + 0.1, lz = w[14]; const hp = [m[0] * lx + m[4] * ly + m[8] * lz + m[12], m[1] * lx + m[5] * ly + m[9] * lz + m[13], m[2] * lx + m[6] * ly + m[10] * lz + m[14]];
-          const fd = 0.22 - lk * 0.03; this.eye = [hp[0] + hx * fd, hp[1], hp[2] + hz * fd]; } }
+          const fd = 0.1 + lk * 0.04; this.eye = [hp[0] + hx * fd, hp[1], hp[2] + hz * fd]; } }
       if (this.shake > 0) { const s2 = this.shake * 0.05; this.eye[0] += (Math.random() - 0.5) * s2; this.eye[1] += (Math.random() - 0.5) * s2; }
       this.target = [this.eye[0] + fw[0] * 4, this.eye[1] + fw[1] * 4, this.eye[2] + fw[2] * 4]; player.alpha = 1; this.fpOn = true; } else this.fpOn = false;
     // luneta: a câmera vai para o olho do personagem (visão pela mira) e o modelo some da tela
