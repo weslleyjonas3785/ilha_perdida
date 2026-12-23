@@ -160,3 +160,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 
 ## 22/12 (8) — primeira pessoa agachado/correndo
 - Em primeira pessoa o boneco é desenhado sem cabeça, cabelo e chapéu (`_headless`), então agachado ou correndo não aparecem mais olhos/cabelo na tela; o olho fica na posição dos olhos.
+
+## 22/12 (9) — parede de armários na Safe
+- Dentro do galpão da Safe: parede inteira de armários (26 portas) no fundo. E em qualquer ponto da parede abre o seu armário.
+- O armário é do jogador: fica salvo no aparelho dele (`localStorage ilha_armario`), é o mesmo em todas as Safes, em qualquer mundo e no multiplayer; nenhum outro jogador abre o seu. O armário antigo (salvo no mundo) é migrado uma vez.
