@@ -95,3 +95,7 @@
 - `legfix` gerava pesos em float sobre uint8 (0–255): pesos estouravam e rasgavam ombros — agora converte /255 e requantiza somando 255.
 - NPCs (`man_glb`): vértices de calça com osso do braço dominante; limpeza dos pesos em `manData()`.
 - Limites de ±5050 m (player.js, creatures.spawnNear, nests) esquecidos ao ir para 15 km.
+
+## 22/12 (4)
+- Mão "sem preenchimento"/esticando: regra dN>0,03 deixava a palma (encostada na coxa) no tronco; agora crescimento por vizinhança a partir do braço.
+- Perna vazada: roupas do herói eram de um lado só e a pele embaixo estava escondida; `doubleSided` + `inner` (shader escurece o verso).

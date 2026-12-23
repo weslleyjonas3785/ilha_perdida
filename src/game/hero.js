@@ -67,5 +67,5 @@ export class HeroModels {
     if (HAIR_KEY[hs]) { const P = L.parts.get(HAIR_KEY[hs]); if (P) for (const s of P.subs) if (s.mesh) out.push({ ...s, recol: [...rgb(Lk.hair != null ? Lk.hair : 0x3b2417), 1], lum: 1 }); }
     if (this._oc.size > 40) this._oc.clear(); this._oc.set(key, out); return out; }
   // itens de desenho do personagem (mesmo modelo/ossos para todas as partes)
-  push(items, parts, model, bones, sphere, alpha) { if (!parts) return; for (const q of parts) items.push({ mesh: q.mesh, model, bones, tex: q.tex || undefined, nrmTex: q.nrmTex || undefined, orig: true, rough: q.rough, metal: 0, recol: q.recol || undefined, recolLum: q.lum, tint: q.tint, sphere, alpha, rim: 0.2 }); }
+  push(items, parts, model, bones, sphere, alpha) { if (!parts) return; for (const q of parts) items.push({ mesh: q.mesh, model, bones, doubleSided: true, inner: true, tex: q.tex || undefined, nrmTex: q.nrmTex || undefined, orig: true, rough: q.rough, metal: 0, recol: q.recol || undefined, recolLum: q.lum, tint: q.tint, sphere, alpha, rim: 0.2 }); }
 }

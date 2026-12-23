@@ -102,7 +102,7 @@ in vec2 v_uv; uniform sampler2D u_tex;
 #ifdef NRM
 in vec4 v_tan; uniform sampler2D u_nrmTex;
 #endif
-uniform float u_rough, u_metal; uniform vec4 u_recol; uniform float u_recolLum;
+uniform float u_rough, u_metal; uniform vec4 u_recol; uniform float u_recolLum; uniform float u_inner;
 uniform sampler2DShadow u_shadow;
 uniform vec3 u_sunDir, u_sunCol, u_ambSky, u_ambGround, u_fogCol, u_camPos, u_scatterCol;
 uniform float u_fogMul;
@@ -158,6 +158,9 @@ void main(){
   base *= u_tint.rgb;
   vec3 N = v_nrm; { float nl0 = length(N); N = nl0 > 1e-6 ? N / nl0 : vec3(0.0, 1.0, 0.0); }
   if(!gl_FrontFacing) N = -N;
+#ifdef ORIG
+  if(!gl_FrontFacing && u_inner > 0.0) base *= 0.3; /* lado de dentro da roupa: escuro (não fica vazado) */
+#endif
 #ifdef NRM
   { vec3 T = v_tan.xyz - N*dot(N, v_tan.xyz); float tl = length(T); if (tl > 1e-5) { T /= tl; vec3 Bt = cross(N, T) * (v_tan.w < 0.0 ? -1.0 : 1.0); vec3 tn = texture(u_nrmTex, v_uv).xyz*2.0 - 1.0; N = normalize(T*tn.x + Bt*tn.y + N*tn.z); } } /* mapa de normais original do modelo */
 #endif

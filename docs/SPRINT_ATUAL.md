@@ -139,3 +139,8 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Mapa 15 km: jogador, NPCs/robôs e ninhos usavam o limite antigo (±5050 m) — agora ±7420 m.
 - XP de abate só quando o jogador causou a morte (morte por queda, fome, raio, gás, árvore, NPC ou robô não conta).
 - Modo Deus com durabilidade infinita: tiro não estraga roupa (sem aviso repetido).
+
+## 22/12 (4) — mãos e pernas sem buraco
+- Mãos: o braço do corpo agora é achado pela malha (ligado ao braço de cima), então a mão inteira segue o braço (antes parte da palma ficava presa ao quadril e esticava/abria).
+- Roupa do personagem desenhada dos dois lados, com o lado de dentro escuro: a perna da bermuda/calça não fica mais vazada mostrando o chão.
+- Barra da perna da roupa: a pele fica visível 2,2 cm para dentro (cintura 4,5 cm).
