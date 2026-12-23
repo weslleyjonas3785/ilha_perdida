@@ -154,3 +154,6 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 ## 22/12 (6) — braços normais e criação animada
 - Tom com braços de pele (sem os braços robóticos); camiseta com manga curta, camisas/jaquetas com manga comprida.
 - Criação: o personagem aparece sendo montado do chão para cima, com faíscas; cada escolha (cabelo, pele, roupa) atualiza na hora com um brilho.
+
+## 22/12 (7) — primeira pessoa correndo
+- Correndo (Shift) em primeira pessoa apareciam pedaços do próprio boneco (cabeça/cabelo) na frente da câmera: o olho agora acompanha o osso da cabeça (com o corpo inclinado) e fica 22 cm à frente dela.
