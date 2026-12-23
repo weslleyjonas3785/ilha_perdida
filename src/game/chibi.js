@@ -86,8 +86,8 @@ function tomBody(mb, I, L, r, spike) { const T = tomData(); if (!T) return false
       if (isFoot && cy < 0.17 && !L.barefoot) { col = cy < 0.035 ? sole : shoe; f = RUB; }
       else if ((isLeg || bn === 'hips' || isFoot) && cy < 1.035) { if (!L.shorts && !isFoot) { col = cy > 0.985 && !isLeg ? belt : (cy < 0.2 ? pantsD : pants); f = FAB; } else if (L.shorts && cy > 0.72) { col = pants; f = FAB; } }
       else if (!L.bareTop && (isTorso || bn === 'hips') && cy > 0.96 && cy < 1.47) { col = (ax < 0.055 && cz > 0.05 && cy > 1.04 && cy < 1.45) ? shirt : (cy < 1.0 ? jacketD : jacket); f = FAB; }
-      else if (isUA && !L.bareTop && (cy > 1.25 || L.humanArms)) { col = cy < 1.27 && !L.humanArms ? jacketD : jacket; f = FAB; }
-      else if (isFA && !L.bareTop && L.humanArms && cy > 0.955) { col = cy < 0.975 ? jacketD : jacket; f = FAB; }
+      else if (isUA && !L.bareTop && (cy > 1.25 || (L.humanArms && L.topKind !== 'tshirt'))) { col = cy < 1.27 && !L.humanArms ? jacketD : jacket; f = FAB; }
+      else if (isFA && !L.bareTop && L.humanArms && L.topKind !== 'tshirt' && cy > 0.955) { col = cy < 0.975 ? jacketD : jacket; f = FAB; }
       else if (robot && (isFA || isHand || (isUA && cy < 1.4))) { col = ((t * 13) % 4 === 0) ? metalD : (isHand ? metalD : metal); f = MET; } }
     mb.setColor(col, f); const q = [a, b, c]; let qi = 0; mb.weightFn = () => wf(q[qi++]); mb.flatTri(pa, pb, pc, col); }
   mb.weightFn = null;

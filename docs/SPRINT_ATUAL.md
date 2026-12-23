@@ -150,3 +150,7 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Jogador e os outros jogadores (multiplayer) usam o Tom (`look.tom = true`, `buildChibiMesh` pula o homem modular). O personagem modular (hero.bin) fica no projeto, sem uso pelo jogador.
 - Roupas novas (camisetas, camisas, jaqueta, blazer, calças, bermudas, sapatos, tênis) viram as cores do Tom; camiseta, bermuda e tênis iniciais seguem as cores escolhidas na criação.
 - NPCs continuam com o homem modular (corrigido na rodada anterior).
+
+## 22/12 (6) — braços normais e criação animada
+- Tom com braços de pele (sem os braços robóticos); camiseta com manga curta, camisas/jaquetas com manga comprida.
+- Criação: o personagem aparece sendo montado do chão para cima, com faíscas; cada escolha (cabelo, pele, roupa) atualiza na hora com um brilho.
