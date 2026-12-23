@@ -251,7 +251,7 @@ export function buildChibiMesh(skel, look = {}) {
   if (L.noBody) return finish(mb, I, 'H'); // corpo vem do modelo GLB original (hero.js): aqui só os acessórios (mochila, colete, chapéu…)
   const skinC = hex(L.skin ?? 0xe2ae88);
   if (L.sex === 'f' && !L.allowFem) { /* mulher removida: só o homem */ } else if (L.sex === 'f') { if (fem2Body(mb, I, L, r, spike)) { const d = finish(mb, I, 'G'); d.eyes = { p: [FEM_EYE[0], FEM_EYE[1], FEM_EYE[2] + 0.0035], s: [0.038, 0.033, 0.0125], skin: skinC, k: 0.7 }; return d; } femBody2(mb, I, L, r, spike); return finish(mb, I, 'F'); }
-  if (manBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'H'); d.eyes = { p: [0.035, 1.65, 0.1035], s: [0.034, 0.032, 0.011], skin: skinC }; return d; } /* homem novo (GLB modular) */
+  if (!L.tom && manBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'H'); d.eyes = { p: [0.035, 1.65, 0.1035], s: [0.034, 0.032, 0.011], skin: skinC }; return d; } /* homem novo (GLB modular) */
   if (tomBody(mb, I, L, r, spike)) { const d = finish(mb, I, 'T'); d.eyes = tomEyes(L, skinC); return d; }
   // ---------- quadril e cinto ----------
   mb.setBone(I.hips);

@@ -144,3 +144,9 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Mãos: o braço do corpo agora é achado pela malha (ligado ao braço de cima), então a mão inteira segue o braço (antes parte da palma ficava presa ao quadril e esticava/abria).
 - Roupa do personagem desenhada dos dois lados, com o lado de dentro escuro: a perna da bermuda/calça não fica mais vazada mostrando o chão.
 - Barra da perna da roupa: a pele fica visível 2,2 cm para dentro (cintura 4,5 cm).
+
+## 22/12 (5) — volta o Tom
+- Pedido: voltar o personagem Tom (TomHollow.glb = assets/models/personagem_masculino_tom.glb, já no projeto) como estava antes.
+- Jogador e os outros jogadores (multiplayer) usam o Tom (`look.tom = true`, `buildChibiMesh` pula o homem modular). O personagem modular (hero.bin) fica no projeto, sem uso pelo jogador.
+- Roupas novas (camisetas, camisas, jaqueta, blazer, calças, bermudas, sapatos, tênis) viram as cores do Tom; camiseta, bermuda e tênis iniciais seguem as cores escolhidas na criação.
+- NPCs continuam com o homem modular (corrigido na rodada anterior).
