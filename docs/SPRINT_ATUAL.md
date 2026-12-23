@@ -170,3 +170,8 @@ Atualizar este arquivo a cada pedido: mover para "Feito" o que foi entregue e ma
 - Armários da parede mais altos (3 m). Armário da Safe: 32 espaços abertos (8 por linha), o resto travado com X; o que passar de 32 volta para o jogador ao abrir. O inventário do personagem não mudou.
 - Mercador num lado do galpão e o de missões do outro, um pouco longe; mercadores só nas 2 Safes (sem mercador andando pelo mapa).
 - Roupa: pode tirar tudo (clicar ou arrastar o slot); sem calça/bermuda o personagem fica de sunga, nunca nu.
+
+## 23/12 (2) — salinhas de troca e missões, roupa do personagem
+- Galpão da Safe: tenda e carro (van do Arthur) removidos. Duas salinhas de tijolo iguais (como o print), uma em cada lado: mercador (troca, compra e venda) e missões (Arthur na Safe Sul, Helena na Norte), cada um atrás de uma bancada, com armários, caixote, botijão, lona e luminária.
+- Mercador de colete tático; Arthur sem chapéu.
+- Roupa do personagem limpa: camisa de uma cor no tronco e ombros, manga curta reta na camiseta e comprida nas camisas/jaquetas; bermuda com barra reta (sem os rasgos do modelo).

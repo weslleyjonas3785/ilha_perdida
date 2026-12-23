@@ -62,7 +62,8 @@ export class Missions {
   _pickSpot() { const g = this.g, w = g.world, P = g.player.pos; const V = (w.vehicleSpots || []).filter((v) => { const d = Math.hypot(v.x - P[0], v.z - P[2]); return d > 220 && d < 1100 && !(w.toxicAt(v.x, v.z) > 0) && !(w.siteAt && w.siteAt(v.x, v.z, 40)); });
     if (V.length) { const v = V[Math.floor(Math.random() * V.length)]; return [v.x, v.z, v.yaw || 0]; }
     for (let k = 0; k < 200; k++) { const a = Math.random() * 6.283, d = 250 + Math.random() * 700; const x = P[0] + Math.cos(a) * d, z = P[2] + Math.sin(a) * d; if (w.toxicAt(x, z) > 0 || w.height(x, z) < 1.5) continue; return [x, z, Math.random() * 6.283]; } return [P[0] + 60, P[2] + 60, 0]; }
-  _placeAt(x, z, yaw, until, quiet) { const g = this.g; this._despawnArthur(); const y = g.world.height(x, z); this.ar = { x, z, yaw, y, until };
+  _placeAt(x, z, yaw, until, quiet, noVan) { const g = this.g; this._despawnArthur(); const y = g.world.height(x, z); this.ar = { x, z, yaw, y, until, noVan: !!noVan };
+    if (noVan) { if (this._vanCol) { g.physics.remove(this._vanCol); this._vanCol = null; } this.ar.ax = x; this.ar.az = z; this.ar.ay = y; this.offers = null; return; } /* dentro do galpão da Safe: sem a van */
     // van: colisor e posição do Arthur (ao lado da porta)
     if (this._vanCol) g.physics.remove(this._vanCol); const sp = carSpec(this._vanSeed()); this._vanCol = g.physics.add({ type: 'box', x, z, hx: sp.L / 2, hz: sp.W / 2, rot: yaw, y0: y, y1: y + sp.H });
     const s = Math.sin(yaw), c = Math.cos(yaw); this.ar.ax = x + c * 0 + s * 2.4; this.ar.az = z - s * 0 + c * 2.4; /* 2,4 m para o lado da van */ this.ar.ay = g.world.height(this.ar.ax, this.ar.az);
@@ -134,14 +135,14 @@ export class Missions {
 
   // ---------- por quadro ----------
   update(dt) { const g = this.g; if (g.state !== 'playing' && !g.dedicated) return; const now = Date.now(); const P = g.player;
-    { const sp = g.safes && g.safes.arthurSpot(P.pos); if (sp) { if (!this.ar || Math.hypot(this.ar.x - sp[0], this.ar.z - sp[1]) > 1) this._placeAt(sp[0], sp[1], sp[2], 1e15, !!this.ar); } /* o Arthur fica fixo no motorhome da Safe Sul */
+    { const sp = g.safes && g.safes.arthurSpot(P.pos); if (sp) { if (!this.ar || !this.ar.noVan || Math.hypot(this.ar.x - sp[0], this.ar.z - sp[1]) > 1) this._placeAt(sp[0], sp[1], sp[2], 1e15, !!this.ar, true); } /* o Arthur fica fixo no motorhome da Safe Sul */
       else if (!this.ar || now > this.ar.until) { const [x, z, yaw] = this._pickSpot(); this._placeAt(x, z, yaw, now + MOVE_MS); } }
     const A = this.ar, d = Math.hypot(A.ax - P.pos[0], A.az - P.pos[2]);
     { const h = g.safes && g.safes.questSpot2 && g.safes.questSpot2(); this.ar2 = h; const d2 = h ? Math.hypot(h[0] - P.pos[0], h[1] - P.pos[2]) : 1e9; /* Helena: missões na Safe Norte (mesmo livro do Arthur) */
       if (h && d2 < 170 && (!this.c2 || this.c2.dead || !g.creatures.list.includes(this.c2))) { const c = g.creatures.spawnAt('helena', h[0], g.world.height(h[0], h[1]) + 0.05, h[1]); if (c) { c.quest = true; c.yaw = h[2]; this.c2 = c; } }
       else if (this.c2 && (!h || d2 > 230)) { g.creatures.remove(this.c2); this.c2 = null; }
       if (this.c2) { const c = this.c2; c.pos[0] = h[0]; c.pos[2] = h[1]; } this._d2 = d2; }
-    if (d < 170 && (!this.c || this.c.dead || !g.creatures.list.includes(this.c))) { const c = g.creatures.spawnAt('arthur', A.ax, A.ay + 0.05, A.az); if (c) { c.quest = true; c.yaw = A.yaw + Math.PI / 2; this.c = c; } }
+    if (d < 170 && (!this.c || this.c.dead || !g.creatures.list.includes(this.c))) { const c = g.creatures.spawnAt('arthur', A.ax, A.ay + 0.05, A.az); if (c) { c.quest = true; c.yaw = A.noVan ? A.yaw : A.yaw + Math.PI / 2; this.c = c; } }
     else if (d > 230 && this.c) this._despawnArthur();
     // missão: cria os alvos quando você chega perto do lugar marcado
     const cur = this.cur; if (cur) { const m = this._tpl(cur.tier, cur.id);
@@ -156,7 +157,7 @@ export class Missions {
     if (c.clips && c.clips.idle && c.anim && c.anim.cur !== c.clips.idle && !c._idleSet) { c.anim.play(c.clips.idle, 0.3); c._idleSet = true; } }
 
   // ---------- desenho ----------
-  render(items) { const A = this.ar; if (!A) return; const g = this.g, eye = g.cam.eye; if (Math.abs(A.x - eye[0]) > 220 || Math.abs(A.z - eye[2]) > 220) return;
+  render(items) { const A = this.ar; if (!A || A.noVan) return; const g = this.g, eye = g.cam.eye; if (Math.abs(A.x - eye[0]) > 220 || Math.abs(A.z - eye[2]) > 220) return;
     if (!this._vanMesh) this._vanMesh = g.renderer.createMesh(carMesh(this._vanSeed())); items.push({ mesh: this._vanMesh, model: mat4.compose([A.x, A.y, A.z], A.yaw), sphere: [A.x, A.y + 1, A.z, 4] }); }
   drawMap(c, map) { /* o Arthur e a Helena ficam nas Áreas Safe (o mapa já mostra as Safes) */ c.save(); c.font = '700 13px Barlow, sans-serif'; c.textAlign = 'center'; c.lineWidth = 3;
     const m = this.cur && this.cur.mark; if (m) { const [x, y] = map.toScreen(m.x, m.z); c.strokeStyle = '#ff9a1a'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 9, 0, 6.29); c.stroke(); c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x + 6, y); c.moveTo(x, y - 6); c.lineTo(x, y + 6); c.stroke(); c.fillStyle = '#ffb04a'; c.strokeStyle = 'rgba(0,0,0,0.85)'; const t = '📖 ' + (this._tpl(this.cur.tier, this.cur.id).name); c.strokeText(t, x, y - 14); c.fillText(t, x, y - 14); }
