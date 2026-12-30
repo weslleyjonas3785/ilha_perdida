@@ -6,6 +6,7 @@
 - No fim de toda entrega: mandar o jogo jogável (`ilha_perdida.html`) e publicar o artefato.
 - **Tudo vale também no multiplayer** (ver [06_MULTIPLAYER.md](06_MULTIPLAYER.md)): o que um vê/faz, o outro perto vê.
 - Documentar cada pedido nesta pasta `docs/` (ver [INDICE.md](INDICE.md)).
+- **Prints de teste:** no fim de todo trabalho, apagar as capturas de tela usadas nos testes (`/tmp/mt/*.png|jpg` e prévias de trabalho). Nunca guardar prints na pasta do jogo. Texturas e ícones de origem (`/tmp/hero/tex`, `/tmp/galp/img*`, `/tmp/fr/ic_*`) não são prints: ficam.
 
 ## Pastas
 | Caminho | O que é |
